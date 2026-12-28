@@ -18,10 +18,11 @@ public partial class VisualColonia : Node3D
         public required Label3D Texto { get; init; }
         public required MeshInstance3D Anel { get; init; }
         public required Node3D Estrelas { get; init; }
-        public (TipoTarefa? Tarefa, string? Descricao, Item? Item, Motivo Motivo, bool Tonto, bool ComFome, bool Comendo) Mostrado { get; set; } = (null, null, null, (Motivo)(-1), false, false, false);
+        public (TipoTarefa? Tarefa, string? Descricao, Item? Item, Motivo Motivo, bool Tonto, bool ComFome, bool Comendo, int Saude) Mostrado { get; set; } = (null, null, null, (Motivo)(-1), false, false, false, 0);
     }
 
     private readonly Dictionary<Gelmo, Boneco> _bonecos = [];
+    private readonly Dictionary<Oco, VisualOco> _ocos = [];
     private readonly Dictionary<Item, MeshInstance3D> _itens = [];
     private readonly Dictionary<string, ArrayMesh> _modelosDeItens = [];
     private readonly StandardMaterial3D _material = new()
@@ -91,6 +92,11 @@ public partial class VisualColonia : Node3D
             CriarBoneco(gelmo);
             _bonecos[gelmo].Corpo.Nascer();
         };
+        colonia.OcoCaiu += oco =>
+        {
+            if (_ocos.Remove(oco, out var visual)) visual.Cair();
+        };
+        colonia.Golpeou += onde => Faiscar(ParaGodot(onde));
     }
 
     private void CriarBoneco(Gelmo gelmo)
@@ -108,6 +114,33 @@ public partial class VisualColonia : Node3D
         _bonecos.Add(gelmo, new Boneco { Raiz = raiz, Corpo = corpo, Texto = texto, Anel = anel, Estrelas = estrelas });
     }
 
+    /// <summary>Lascas curtas no ponto em que um golpe acertou.</summary>
+    private void Faiscar(Vector3 onde)
+    {
+        var faiscas = new CpuParticles3D
+        {
+            Position = onde, OneShot = true, Emitting = true, Amount = 9, Lifetime = 0.35, Explosiveness = 1f, Spread = 180f,
+            InitialVelocityMin = 1.5f, InitialVelocityMax = 3.5f, Gravity = new Vector3(0, -9f, 0), Mesh = new BoxMesh { Size = Vector3.One * 0.05f },
+            MaterialOverride = new StandardMaterial3D { AlbedoColor = new Color("ffd98a"), ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded },
+            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+        };
+        AddChild(faiscas);
+        faiscas.Finished += faiscas.QueueFree;
+    }
+
+    private void AtualizarOcos(float mistura, float delta)
+    {
+        foreach (var oco in _colonia.Ocos)
+        {
+            if (!_ocos.TryGetValue(oco, out var visual))
+            {
+                _ocos.Add(oco, visual = new VisualOco(_brilhoDoCoracao, CriarTexto(new Vector3(0, 2.35f, 0))));
+                AddChild(visual);
+            }
+            visual.Atualizar(oco, mistura, delta);
+        }
+    }
+
     /// <summary>Mistura vai de 0 (tick anterior) a 1 (tick atual).</summary>
     public void Atualizar(float mistura, float delta)
     {
@@ -123,6 +156,12 @@ public partial class VisualColonia : Node3D
                 boneco.Corpo.Rotation = new Vector3(0, Mathf.LerpAngle(boneco.Corpo.Rotation.Y, giro, 1f - Mathf.Exp(-12f * delta)), 0);
             }
 
+            else if (gelmo.Inimigo is { } inimigo)
+            {
+                var ate = inimigo.Posicao - gelmo.Posicao;
+                boneco.Corpo.Rotation = new Vector3(0, Mathf.LerpAngle(boneco.Corpo.Rotation.Y, Mathf.Atan2(-ate.X, -ate.Z), 1f - Mathf.Exp(-12f * delta)), 0);
+            }
+
             // À mesa, come virado para ela.
             else if (gelmo.Tarefa is { Assento: not null, Posto: { } mesa } && Comendo(gelmo))
             {
@@ -136,6 +175,7 @@ public partial class VisualColonia : Node3D
             AtualizarTexto(gelmo, boneco);
         }
 
+        AtualizarOcos(mistura, delta);
         _tempo += delta;
         foreach (var (posto, visual) in _postos)
         {
@@ -147,7 +187,8 @@ public partial class VisualColonia : Node3D
                 cristal.Position = cristal.Position with { Y = 1.75f + 0.04f * Mathf.Sin(_tempo * 1.1f) };
                 cristal.Scale = Vector3.One * (1f + 0.03f * batida);
                 _brilhoDoCoracao.EmissionEnergyMultiplier = 0.12f + 0.4f * batida;
-                visual.Luz!.LightEnergy = 1.4f + 1.2f * batida;
+                visual.Luz!.LightEnergy = posto.SemCristal ? 0f : 1.4f + 1.2f * batida;
+                cristal.Visible = !posto.SemCristal;
             }
             if (visual.Chama is not { } chama) continue;
             var tremor = 0.9f + 0.1f * Mathf.Sin(_tempo * 11f + posto.Id) + 0.06f * Mathf.Sin(_tempo * 23f);
@@ -186,6 +227,8 @@ public partial class VisualColonia : Node3D
             }
             // O monte cresce com a quantidade.
             visual.Scale = Vector3.One * (0.75f + 0.09f * Mathf.Min(item.Quantidade, 8));
+            // O cristal tem a origem no meio, e não no pé.
+            if (item.Tipo == Colonia.CristalDoCoracao) (visual.Scale, visual.Position) = (Vector3.One * 0.55f, visual.Position + Vector3.Up * (item.Carregador is null ? 0.42f : 0.25f));
         }
 
         _anelDoItem.Visible = ItemSelecionado is { Carregador: null };
@@ -348,7 +391,9 @@ public partial class VisualColonia : Node3D
             }
             if (visual.Luz is not null) visual.Luz.Visible = posto.EmUso || posto.Mesa || visual.Cristal is not null;
 
-            var aviso = posto.Pronto && posto.Impedimento != Motivo.Nenhum ? $"{posto.Tipo.Nome}: {posto.Impedimento.Texto()}"
+            var aviso = posto.SemCristal ? "caldeira vazia: falta o Coração"
+                : posto.Dano > 0f ? $"{posto.Tipo.Nome}: aguenta mais {Mathf.CeilToInt(100f * (1f - posto.Dano / (posto.Tipo.Porta?.Resistencia ?? 150f)))}%"
+                : posto.Pronto && posto.Impedimento != Motivo.Nenhum ? $"{posto.Tipo.Nome}: {posto.Impedimento.Texto()}"
                 : posto.Falta is not { } falta || posto.EmUso ? ""
                 : (posto.Pronto ? "falta " : $"{posto.Tipo.Nome}: falta ") + $"{_catalogo[falta.Tipo].Nome} ({falta.Quantidade})";
             if (visual.Texto.Text == aviso) continue;
@@ -359,14 +404,16 @@ public partial class VisualColonia : Node3D
 
     private void AtualizarTexto(Gelmo gelmo, Boneco boneco)
     {
-        var estado = (gelmo.Tarefa?.Tipo, gelmo.Tarefa?.Descricao, gelmo.Item, gelmo.Tarefa?.Motivo ?? gelmo.Motivo, gelmo.Tonto, gelmo.ComFome, Comendo(gelmo));
+        var estado = (gelmo.Tarefa?.Tipo, gelmo.Tarefa?.Descricao, gelmo.Item, gelmo.Tarefa?.Motivo ?? gelmo.Motivo, gelmo.Tonto, gelmo.ComFome, Comendo(gelmo),
+            gelmo.Desmaiado ? 1 : gelmo.Inimigo is not null ? 2 + (int)(gelmo.Vida / 10f) : gelmo.Ferido ? 20 + (int)(gelmo.Vida / 5f) : 0);
         if (estado == boneco.Mostrado) return;
         boneco.Mostrado = estado;
 
         var problema = estado.Item4 != Motivo.Nenhum;
-        boneco.Texto.Text = gelmo.Tonto ? "ai, minha cabeça!" : problema ? $"! {estado.Item4.Texto()}" : Atividade(gelmo);
+        boneco.Texto.Text = gelmo.Desmaiado ? "desmaiado" : gelmo.Tonto ? "ai, minha cabeça!" : gelmo.Inimigo is not null ? $"lutando ({Mathf.CeilToInt(gelmo.Vida)}%)" :
+            gelmo.Deitado ? $"descansando ({Mathf.CeilToInt(gelmo.Vida)}%)" : problema ? $"! {estado.Item4.Texto()}" : Atividade(gelmo);
         if (gelmo.ComFome && gelmo.Tarefa?.Tipo != TipoTarefa.Comer) boneco.Texto.Text = $"com fome\n{boneco.Texto.Text}".TrimEnd();
-        boneco.Texto.Modulate = problema || gelmo.ComFome ? CorDoProblema : CorDaAtividade;
+        boneco.Texto.Modulate = problema || gelmo.ComFome || gelmo.Ferido || gelmo.Inimigo is not null ? CorDoProblema : CorDaAtividade;
     }
 
     private static bool Comendo(Gelmo gelmo) => gelmo is { Tarefa.Tipo: TipoTarefa.Comer, Item: not null, Trabalhando: true };
@@ -379,6 +426,7 @@ public partial class VisualColonia : Node3D
         return tarefa.Tipo switch
         {
             TipoTarefa.Ir => "indo",
+            TipoTarefa.Descansar => "indo para a cama",
             TipoTarefa.Comer => Comendo(gelmo) ? "comendo" : gelmo.Item is null ? "indo comer" : "indo para a mesa",
             TipoTarefa.Pegar => $"buscando {nome}",
             TipoTarefa.Largar => $"largando {nome}",
@@ -394,7 +442,9 @@ public partial class VisualColonia : Node3D
     {
         if (!_modelosDeItens.TryGetValue(item.Tipo, out var modelo))
             _modelosDeItens.Add(item.Tipo, modelo = ModelosColonia.Item(_catalogo[item.Tipo]));
-        var visual = new MeshInstance3D { Mesh = modelo, MaterialOverride = _material };
+        var visual = new MeshInstance3D { Mesh = modelo, MaterialOverride = item.Tipo == Colonia.CristalDoCoracao ? _brilhoDoCoracao : _material };
+        if (item.Tipo == Colonia.CristalDoCoracao)
+            visual.AddChild(new OmniLight3D { LightColor = new Color("7fe3ff"), OmniRange = 6f, LightEnergy = 1.8f });
         AddChild(visual);
         _itens.Add(item, visual);
         return visual;

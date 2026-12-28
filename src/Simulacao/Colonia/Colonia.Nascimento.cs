@@ -44,7 +44,7 @@ public sealed partial class Colonia
             int x = canto.X + dx, z = canto.Z + dz;
             if (x < 0 || z < 0 || x >= _navegacao.Mundo.Largura || z >= _navegacao.Mundo.Profundidade) continue;
             var lugar = new Celula(x, _navegacao.Mundo.AlturaDoChao(x, z), z);
-            if (Colocar(new Posto(modelo.Id, modelo.Tipo, lugar) { Gerado = modelo.Gerado }) is { } posto) return posto;
+            if (Colocar(new Posto(modelo.Id, modelo.Tipo, lugar) { Gerado = modelo.Gerado, SemCristal = modelo.SemCristal }) is { } posto) return posto;
         }
         return null;
     }
@@ -53,7 +53,7 @@ public sealed partial class Colonia
     {
         foreach (var posto in _postos)
         {
-            if (posto.Tipo.Gera is not { } gera || !posto.Saidas.Any(c => Cabe(c, gera.Item))) continue;
+            if (posto.Tipo.Gera is not { } gera || posto.SemCristal || !posto.Saidas.Any(c => Cabe(c, gera.Item))) continue;
             posto.Gerado += DuracaoDoTick;
             if (posto.Gerado < gera.Segundos) continue;
             posto.Gerado = 0f;

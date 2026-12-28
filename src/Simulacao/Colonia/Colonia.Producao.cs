@@ -44,7 +44,7 @@ public sealed partial class Colonia
         if (!posto.Tipo.Fixo) Retirar(posto);
     }
 
-    private void Retirar(Posto posto)
+    private void Retirar(Posto posto, float devolve = 1f)
     {
         if (!_postos.Remove(posto)) return;
         foreach (var (c, _) in posto.Celulas())
@@ -57,7 +57,8 @@ public sealed partial class Colonia
         CancelarAutomaticas(t => t.Posto == posto || posto.Celulas().Any(p => p.Celula == t.Destino));
         TestarDeNovo(m => m is Motivo.PlantaEmCima or Motivo.SemCaminho or Motivo.SemEspaco);
         if (!posto.Pronto) return;
-        foreach (var (tipo, quantos) in posto.Tipo.Custo ?? []) CriarItem(tipo, posto.Canto, quantos);
+        foreach (var (tipo, quantos) in posto.Tipo.Custo ?? [])
+            if ((int)(quantos * devolve) is > 0 and var volta) CriarItem(tipo, posto.Canto, volta);
     }
 
     /// <summary>Troca o que o posto produz. O trabalho em andamento para, e o material que não serve mais sai do posto.</summary>
@@ -238,12 +239,13 @@ public sealed partial class Colonia
     private void Organizar()
     {
         CuidarDaPlantacao();
+        DevolverCoracao();
         if (_postos.Count == 0) return;
 
         CancelarAutomaticas(t => !t.Ativa && t.Tipo switch
         {
             TipoTarefa.Produzir => Rodadas(t.Posto!) == 0 || t.Posto!.Impedimento != Motivo.Nenhum,
-            TipoTarefa.Levar => t.Item is not { Carregador: null, Quantidade: > 0 } item || EmEntrada(item.Celula) || !Cabe(t.Destino, item.Tipo) || EmForjaParada(t.Destino),
+            TipoTarefa.Levar => t.Item is not { Carregador: null, Quantidade: > 0 } item || EmEntrada(item.Celula) || !Recebe(t.Destino, item) || EmForjaParada(t.Destino),
             _ => false,
         });
 

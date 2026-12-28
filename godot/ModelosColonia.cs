@@ -219,6 +219,10 @@ public static class ModelosColonia
             ModelosPlantas.Geodo(m, new Vector3(0.15f, 0.11f, 0.09f), 0.13f, 2);
             ModelosPlantas.Geodo(m, new Vector3(0.02f, 0.11f, -0.16f), 0.13f, 3);
         }
+        else if (tipo.Forma == "coracao")
+        {
+            return Cristal();
+        }
         else if (tipo.Forma == "lasca")
         {
             m.Tronco(new Vector3(0, 0.02f, 0), new Vector3(0.03f, 0.2f, 0), 0.07f, 0.13f, 5, cor.Darkened(0.15f), cor);

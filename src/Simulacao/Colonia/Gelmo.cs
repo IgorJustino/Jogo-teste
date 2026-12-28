@@ -30,6 +30,22 @@ public sealed class Gelmo
     public bool Nadando { get; internal set; }
 
     public bool Caindo { get; internal set; }
+
+    /// <summary>De 0 a 100. Em zero desmaia; ninguém morre.</summary>
+    public float Vida { get; internal set; } = 100f;
+    public Oco? Inimigo { get; internal set; }
+    public bool Desmaiado { get; internal set; }
+
+    /// <summary>Desmaiou e ainda não se recuperou: não trabalha nem luta, mas obedece a ordens diretas.</summary>
+    public bool Ferido { get; internal set; }
+    public bool Deitado => Desmaiado || (Ferido && (Tarefa is null || (Tarefa.Tipo == TipoTarefa.Descansar && Trabalhando)));
+
+    internal bool LutaOrdenada { get; set; }
+    internal float Golpe { get; set; }
+    internal Celula AlvoDaLuta { get; set; }
+    internal double DesmaiadoAte { get; set; }
+    internal double SemLutarAte { get; set; }
+    internal double ProximoDescanso { get; set; }
     internal float VelocidadeDeQueda { get; set; }
     internal float InicioDaQueda { get; set; }
 

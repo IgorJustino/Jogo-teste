@@ -17,7 +17,7 @@ Decisão: a função do Gelmo vem do equipamento que ele usa, não de uma profis
 **C. Construção**
 - Jogador desenha a planta; Gelmos trazem o material e montam de baixo para cima.
 - Blocos: inteiro, duplo, escada, arco, coluna, tábua, viga.
-- Portas (a lenha é valor inicial). Gelmos passam sozinhos; inimigos, quando existirem, precisam derrubar.
+- Portas (a lenha é valor inicial). Gelmos passam sozinhos; os Ocos precisam derrubar.
   Trancada, nem os Gelmos passam: quem precisava dela mostra "porta trancada no caminho", e ninguém monta escada para pular o muro.
   Ficam no nível do chão; o muro desenhado por cima pula o vão e fecha a verga.
   - Madeira (1x2): 4 lenhas.
@@ -101,10 +101,24 @@ Decisão: a função do Gelmo vem do equipamento que ele usa, não de uma profis
 
 - O Coração já está no mapa no começo, com uma lasca. Solta outra a cada 4 min e guarda até 2.
   Não se desmonta nem se cava embaixo dele; se o chão ceder, ele se assenta no lugar firme mais próximo.
-- Cama (1x2): 2 lenhas e 3 fibras. Por enquanto só conta quantos Gelmos cabem na colônia; ninguém dorme ainda.
+- Cama (1x2): 2 lenhas e 3 fibras. Conta quantos Gelmos cabem na colônia e serve para os feridos se recuperarem; ninguém dorme ainda.
 - Forja (3x2): 4 blocos de pedra e 2 barras de cobre. Com 4 batatas, 4 cascalhos e 1 lasca, um Gelmo molda outro em 20 s.
 - Só nasce alguém com cama livre e se sobrar ao menos 1 batata para cada um, já contando o novo.
   Enquanto não dá, a forja mostra o motivo, não recebe material, e a batata que está nela pode ser comida.
+
+## O primeiro Oco (valores iniciais, a ajustar)
+
+- Por enquanto só vem quando chamado (F9). Entra pela borda norte ou sul, anda a 2 blocos/s e tem 250 de vida.
+- Contorna obstáculos quando compensa; senão derruba, a 10 de dano/s: porta de madeira 100, com ferragens 250, portão 600,
+  bloco talhado 360 cada, posto 150. Do que ele derruba, metade do material se perde. O dano fica; para consertar, desmonte e refaça.
+- Água funda o detém. Sem caminho por 60 s, a névoa se desfaz. Água rasa o atrasa pela metade.
+- Leva 4 s para arrancar o Coração e foge a 1,3 bloco/s, sem revidar. Se sair do mapa com ele, a partida acaba.
+  Derrotado, larga o cristal; os Gelmos o devolvem à caldeira sozinhos, com urgência. Vazia, ela não solta lascas.
+- Gelmos a até 12 blocos largam o trabalho e lutam com o martelo (8 a cada 0,9 s). Se ele estiver arrancando ou levando
+  o Coração, o alarme chega a 40 blocos. Ordem direta do jogador vem antes da luta; botão direito no Oco manda atacar.
+- Gelmo tem 100 de vida; o Oco tira 10 a cada 1,2 s. Em zero, desmaia por 15 s e vai para uma cama livre, onde se recupera
+  em 40 s. Sem cama, descansa no chão e volta com 60 de vida. Ninguém morre.
+- Um Gelmo sozinho perde; três vencem.
 
 ## Economia da pedra
 

@@ -23,6 +23,12 @@ public sealed class Posto
 
     /// <summary>Porta que nem os Gelmos atravessam.</summary>
     public bool Trancada { get; internal set; }
+
+    /// <summary>Quanto já apanhou dos Ocos.</summary>
+    public float Dano { get; internal set; }
+
+    /// <summary>Caldeira sem o cristal: um Oco o arrancou.</summary>
+    public bool SemCristal { get; internal set; }
     public Receita Receita => !Pronto ? _montagem : Tipo.Opcoes.Count > 0 ? Tipo.Opcoes[Escolhida] : SemReceita;
 
     /// <summary>Qual das opções do tipo o jogador escolheu. Pode ser decidida antes de o posto ficar pronto.</summary>

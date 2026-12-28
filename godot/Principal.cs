@@ -39,6 +39,9 @@ public partial class Principal : Node3D
         GetNode<Controles>("Controles").Iniciar(mapa.Mundo, _colonia, catalogos, _visual, camera);
 
         AddChild(_quedas);
+        var invasao = new PainelInvasao { Name = "Invasao" };
+        GetNode("Interface").AddChild(invasao);
+        invasao.Iniciar(_colonia, camera.Focar);
         var pontes = new VisualPontes { Name = "Pontes" };
         AddChild(pontes);
         pontes.Iniciar(_colonia);

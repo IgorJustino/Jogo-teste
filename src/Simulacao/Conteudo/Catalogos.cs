@@ -17,8 +17,8 @@ public sealed record Receita(Dictionary<string, int> Entra, string? Sai, float S
 /// <summary>Item que o posto solta sozinho de tempos em tempos, enquanto há lugar para ele.</summary>
 public sealed record Geracao(string Item, float Segundos);
 
-/// <summary>Porta: Gelmos passam por ela, a menos que o jogador a tranque. Altura do vão, em blocos.</summary>
-public sealed record Porta(int Altura);
+/// <summary>Porta: Gelmos passam por ela, a menos que o jogador a tranque. Altura do vão, em blocos, e quanto dano aguenta.</summary>
+public sealed record Porta(int Altura, float Resistencia = 100f);
 
 /// <summary>
 /// Lugar de trabalho que transforma itens, como estrado, bancada e fornalha. Lugares é a planta vista

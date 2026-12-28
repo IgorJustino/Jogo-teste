@@ -190,6 +190,7 @@ public sealed partial class Colonia
     /// <summary>Manda quem está à toa para o lugar aceito mais perto, andando. Um pedido por vez.</summary>
     private void Afastar(Gelmo gelmo, Func<Celula, bool> aceita)
     {
+        if (gelmo.Inimigo is not null || gelmo.Desmaiado) return;
         if (_tarefas.Exists(t => t.Dono == gelmo && t.Estado != EstadoTarefa.Concluida)) return;
         // Se não há saída a pé, o pedido segue mesmo assim: sem caminho, ele monta uma escada.
         var destino = AndandoAte(gelmo.Celula, aceita) ?? _navegacao.Assentar(gelmo.Celula, aceita);

@@ -25,7 +25,8 @@ public partial class Controles : Node
         "J: colher batata-geodo selvagem (a plantada é colhida sozinha)      K: ponte de corda (arraste de um ponto ao outro, ou clique nos dois)\n" +
         "Postos (clique):   P: estrado   N: bancada   M: fornalha (clique nela para escolher o metal)   L: fogueira com mesa   Y: cama   I: forja de Gelmos      Z: desmarcar obras, ou desmontar o posto ou a ponte clicada\n" +
         "O: porta (de novo troca o tipo, R gira; depois de pronta, clique nela para trancar)\n" +
-        "U: urgente, arraste sobre obras ou postos para passarem na frente      F1: esconder esta ajuda";
+        "U: urgente, arraste sobre obras ou postos para passarem na frente      F1: esconder esta ajuda\n" +
+        "F9 (teste): chamar um Oco. Botão direito nele: atacar";
 
     // Dali para cima o mapa é de pinheiros; no vale, de carvalhos.
     private const int AlturaDosPinheiros = 12;
@@ -222,6 +223,9 @@ public partial class Controles : Node
             case Key.V:
                 Empunhar(Ferramenta.Cortar, 1);
                 break;
+            case Key.F9:
+                _aviso.Text = colonia.ChamarOco() is null ? "Nenhum Oco achou por onde entrar" : "";
+                break;
             case Key.F1:
                 _ajuda.Visible = !_ajuda.Visible;
                 break;
@@ -348,6 +352,12 @@ public partial class Controles : Node
     private void Mandar(Colonia colonia, InputEventMouseButton clique)
     {
         var (_, item, celula) = Apontar(colonia, clique.Position);
+        if (_visual.Selecionados.Count > 0 && OcoSobOCursor(colonia, clique.Position) is { } oco)
+        {
+            colonia.OrdenarAtacar(_visual.Selecionados.ToList(), oco);
+            Confirmar(VisualColonia.ParaGodot(oco.Posicao));
+            return;
+        }
         if (celula is not { } destino) return;
 
         if (_visual.ItemSelecionado is { } levar)
@@ -377,6 +387,16 @@ public partial class Controles : Node
         }
 
         Confirmar(VisualColonia.ParaGodot(destino.Centro));
+    }
+
+    private Oco? OcoSobOCursor(Colonia colonia, Vector2 tela)
+    {
+        var (origem, direcao) = (_camera.ProjectRayOrigin(tela), _camera.ProjectRayNormal(tela));
+        return colonia.Ocos.FirstOrDefault(o =>
+        {
+            var ate = VisualColonia.ParaGodot(o.Posicao) + Vector3.Up - origem;
+            return (ate - direcao * ate.Dot(direcao)).Length() < 0.9f;
+        });
     }
 
     /// <summary>O que está sob o cursor: o Gelmo ou item mais próximo do raio, e o lugar livre no terreno.</summary>

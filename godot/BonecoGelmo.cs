@@ -46,6 +46,8 @@ public partial class BonecoGelmo : Node3D
     private BoneAttachment3D _carga = null!;
     private readonly PesFirmes _pes = new() { Name = "PesFirmes" };
     private float _tontura;
+    private float _deitado;
+    private float _ferida;
     private float _idade = 1f;
     private MeshInstance3D _olhos = null!;
     private int _piscar;
@@ -91,8 +93,15 @@ public partial class BonecoGelmo : Node3D
         Animar(gelmo, delta);
         Piscar(delta);
 
-        // O cristal enfraquece com a fome e pisca na tontura.
+        // Deita de costas e se levanta devagar.
+        _deitado = Mathf.MoveToward(_deitado, gelmo.Deitado ? 1f : 0f, delta / 0.5f);
+        var tombo = Mathf.SmoothStep(0f, 1f, _deitado);
+        (Rotation, Position) = (Rotation with { X = tombo * Mathf.Pi / 2f }, new Vector3(0, tombo * 0.3f, 0));
+
+        // O cristal enfraquece com a fome e pisca na tontura e quando ferido.
         var brilho = Mathf.Clamp(gelmo.Saciedade / 45f, 0.12f, 1f);
+        _ferida += delta;
+        if (gelmo.Ferido && Mathf.Sin(_ferida * 5f) < 0f) brilho = 0f;
         if (gelmo.Tonto)
         {
             // Tombo é só um susto: achata, volta e cambaleia.
@@ -144,7 +153,8 @@ public partial class BonecoGelmo : Node3D
         if (velocidade < 0.5f) velocidade = deslocamento.Length() * Colonia.TicksPorSegundo;
         _semAndar = velocidade > 0.1f ? 0f : _semAndar + delta;
         var anda = _semAndar < EsperaParaParar;
-        var trabalha = gelmo.Trabalhando && gelmo.Tarefa?.Tipo >= TipoTarefa.Cavar;
+        var luta = gelmo.Inimigo is not null && gelmo.Trabalhando;
+        var trabalha = luta || (gelmo.Trabalhando && gelmo.Tarefa?.Tipo >= TipoTarefa.Cavar);
 
         var (nome, ritmo) = (anda, gelmo.Item is not null, trabalha) switch
         {
@@ -166,7 +176,7 @@ public partial class BonecoGelmo : Node3D
         }
         _animacao.SpeedScale = ritmo;
         // Colher e plantar são com as mãos.
-        _martelo.Visible = nome == "talhar" && gelmo.Tarefa is { Tipo: TipoTarefa.Cavar or TipoTarefa.Produzir or TipoTarefa.Construir or TipoTarefa.Coletar } tarefa &&
+        _martelo.Visible = gelmo.Inimigo is not null || nome == "talhar" && gelmo.Tarefa is { Tipo: TipoTarefa.Cavar or TipoTarefa.Produzir or TipoTarefa.Construir or TipoTarefa.Coletar } tarefa &&
             tarefa.Categoria is not (Categoria.Colher or Categoria.Alimento);
     }
 }
