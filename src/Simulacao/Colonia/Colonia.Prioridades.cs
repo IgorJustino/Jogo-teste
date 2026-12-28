@@ -1,7 +1,7 @@
 namespace Simulacao.Colonia;
 
 /// <summary>Tipos de trabalho que o jogador pode priorizar.</summary>
-public enum Categoria { Construir, Produzir, Transportar, Cavar, Cortar, Colher, Plantar }
+public enum Categoria { Construir, Produzir, Transportar, Cavar, Cortar, Colher, Plantar, Alimento }
 
 public enum Prioridade { Parada, Baixa, Normal, Alta }
 
@@ -12,7 +12,7 @@ public sealed partial class Colonia
 
     // Construir vem antes: só há tarefa pronta quando o material já existe.
     private readonly Prioridade[] _prioridades =
-        [Prioridade.Alta, Prioridade.Normal, Prioridade.Normal, Prioridade.Normal, Prioridade.Normal, Prioridade.Normal, Prioridade.Normal];
+        [Prioridade.Alta, Prioridade.Normal, Prioridade.Normal, Prioridade.Normal, Prioridade.Normal, Prioridade.Normal, Prioridade.Normal, Prioridade.Alta];
 
     public Prioridade PrioridadeDe(Categoria categoria) => _prioridades[(int)categoria];
 
@@ -65,6 +65,7 @@ public sealed partial class Colonia
             {
                 "cortar" => Categoria.Cortar,
                 "colher" => Categoria.Colher,
+                "alimento" => Categoria.Alimento,
                 _ => Categoria.Cavar,
             } : Categoria.Cavar,
             // Levar material para montar um posto ou uma ponte já é construir.

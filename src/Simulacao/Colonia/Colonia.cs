@@ -50,6 +50,7 @@ public sealed partial class Colonia
     {
         _navegacao = navegacao;
         (_catalogos, _blocos, _tiposDeItem) = (catalogos, catalogos?.Blocos, catalogos?.Itens);
+        _haFome = _tiposDeItem?.Todos.Any(t => t.Alimento > 0f) ?? false;
         foreach (var planta in plantas ?? []) _plantas[CelulaDa(planta)] = planta;
         _buscador = new BuscadorDeCaminhos(navegacao);
         // Antes da colônia, para ela já encontrar as distâncias atualizadas.
@@ -160,6 +161,7 @@ public sealed partial class Colonia
     private void Atualizar(Gelmo gelmo)
     {
         gelmo.PosicaoAnterior = gelmo.Posicao;
+        SentirFome(gelmo);
         if (!_navegacao.PodeFicar(gelmo.Celula)) Reposicionar(gelmo);
         if (CairGelmo(gelmo) || Recuperar(gelmo)) return;
         UsarEscada(gelmo);
@@ -200,6 +202,8 @@ public sealed partial class Colonia
             if (tarefa.Estado == EstadoTarefa.Livre && Aceitar(gelmo, tarefa)) return;
             gelmo.Motivo = tarefa.Motivo;
         }
+
+        if (IrComer(gelmo)) return;
 
         while (MaisProxima(gelmo) is { } tarefa)
         {
@@ -257,7 +261,7 @@ public sealed partial class Colonia
     private Motivo Impedimento(Gelmo gelmo, Tarefa tarefa)
     {
         if (tarefa.Tipo >= TipoTarefa.Cavar) return ImpedimentoDeObra(gelmo, tarefa);
-        if (tarefa.Tipo is TipoTarefa.Pegar or TipoTarefa.Levar)
+        if (tarefa.Tipo is TipoTarefa.Pegar or TipoTarefa.Levar or TipoTarefa.Comer)
         {
             if (gelmo.Item is not null) return Motivo.MaosCheias;
             if (tarefa.Item!.Carregador is not null || tarefa.Item.Quantidade == 0 || _reservas.DonoDoItem(tarefa.Item) is not null) return Motivo.ItemIndisponivel;
@@ -356,7 +360,7 @@ public sealed partial class Colonia
 
     private void Andar(Gelmo gelmo)
     {
-        var resta = (gelmo.Item is null ? Velocidade : VelocidadeComCarga) * DuracaoDoTick;
+        var resta = (gelmo.Item is null ? Velocidade : VelocidadeComCarga) * Ritmo(gelmo) * DuracaoDoTick;
         while (resta > 0f && gelmo.Passo < gelmo.Caminho.Count)
         {
             var proxima = gelmo.Caminho[gelmo.Passo];
@@ -395,7 +399,7 @@ public sealed partial class Colonia
         var pegando = BuscandoItem(gelmo, tarefa);
         if (!pegando && tarefa.Tipo == TipoTarefa.Construir && !PodeErguer(gelmo, tarefa)) return;
 
-        gelmo.Trabalho += DuracaoDoTick;
+        gelmo.Trabalho += DuracaoDoTick * Ritmo(gelmo);
         RegistrarProgresso(gelmo);
         if (gelmo.Trabalho < (pegando ? DuracaoDoManuseio : Duracao(tarefa))) return;
         gelmo.Trabalho = 0f;
@@ -411,7 +415,14 @@ public sealed partial class Colonia
             Pegar(gelmo, tarefa);
             ReverTarefasDeItens();
             if (tarefa.Tipo == TipoTarefa.Pegar) Concluir(tarefa);
-            else BuscarCaminho(gelmo);
+            // Quem vai comer já come ali mesmo.
+            else if (tarefa.Tipo != TipoTarefa.Comer) BuscarCaminho(gelmo);
+            return;
+        }
+
+        if (tarefa.Tipo == TipoTarefa.Comer)
+        {
+            TerminarRefeicao(gelmo, tarefa);
             return;
         }
 
@@ -443,9 +454,10 @@ public sealed partial class Colonia
 
     private void Bloquear(Tarefa tarefa, Motivo motivo)
     {
-        // Pedido interno para abrir espaço: se não deu, desfaz-se, e quem precisar pede de novo.
-        if (tarefa is { Automatica: true, Dono: not null })
+        // Pedido interno, como abrir espaço ou comer: se não deu, desfaz-se, e quem precisar pede de novo.
+        if (tarefa is { Automatica: true, Dono: { } dono })
         {
+            if (tarefa is { Tipo: TipoTarefa.Comer, Item: { } comida }) dono.ComidasRecusadas.Add(comida);
             Concluir(tarefa);
             return;
         }
@@ -467,7 +479,7 @@ public sealed partial class Colonia
         gelmo.Tarefa = null;
         gelmo.Motivo = tarefa.Dono == gelmo ? tarefa.Motivo : Motivo.Nenhum;
         LimparCaminho(gelmo);
-        if (tarefa.Tipo is TipoTarefa.Levar or TipoTarefa.Construir && gelmo.Item is { } carga && carga == tarefa.Item)
+        if (tarefa.Tipo is TipoTarefa.Levar or TipoTarefa.Construir or TipoTarefa.Comer && gelmo.Item is { } carga && carga == tarefa.Item)
         {
             gelmo.Item = null;
             PorNoChao(carga, gelmo.Celula, true);

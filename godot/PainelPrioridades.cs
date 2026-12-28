@@ -7,19 +7,18 @@ namespace Jogo;
 /// <summary>Lista de tipos de trabalho. Clicar troca a prioridade; o botão direito volta uma.</summary>
 public partial class PainelPrioridades : VBoxContainer
 {
-    private static readonly string[] Nomes = ["Construir", "Produzir", "Transportar", "Cavar e minerar", "Cortar árvores", "Colher fibra", "Plantar"];
+    private static readonly string[] Nomes = ["Construir", "Produzir", "Transportar", "Cavar e minerar", "Cortar árvores", "Colher fibra", "Plantar", "Colher batata"];
 
     private Colonia _colonia = null!;
+    private Label _comida = null!;
+    private double _espera;
 
     public void Iniciar(Colonia colonia)
     {
         _colonia = colonia;
         MouseFilter = MouseFilterEnum.Ignore;
-        var titulo = new Label { Text = "Prioridades (clique para mudar)", MouseFilter = MouseFilterEnum.Ignore };
-        titulo.AddThemeFontSizeOverride("font_size", 16);
-        titulo.AddThemeColorOverride("font_outline_color", Colors.Black);
-        titulo.AddThemeConstantOverride("outline_size", 5);
-        AddChild(titulo);
+        _comida = CriarRotulo("");
+        CriarRotulo("Prioridades (clique para mudar)");
 
         foreach (var categoria in Enum.GetValues<Categoria>())
         {
@@ -41,6 +40,26 @@ public partial class PainelPrioridades : VBoxContainer
                 Mostrar(botao, categoria);
             };
         }
+    }
+
+    public override void _Process(double delta)
+    {
+        _espera -= delta;
+        if (_espera > 0) return;
+        _espera = 0.5;
+        var comida = _colonia.Comida;
+        _comida.Text = $"Batatas-geodo: {comida}";
+        _comida.AddThemeColorOverride("font_color", new Color(comida < _colonia.Gelmos.Count ? "ffb347" : "f4ead6"));
+    }
+
+    private Label CriarRotulo(string texto)
+    {
+        var rotulo = new Label { Text = texto, MouseFilter = MouseFilterEnum.Ignore };
+        rotulo.AddThemeFontSizeOverride("font_size", 16);
+        rotulo.AddThemeColorOverride("font_outline_color", Colors.Black);
+        rotulo.AddThemeConstantOverride("outline_size", 5);
+        AddChild(rotulo);
+        return rotulo;
     }
 
     private void Mostrar(Button botao, Categoria categoria)

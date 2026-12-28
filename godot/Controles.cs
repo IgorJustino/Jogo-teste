@@ -11,7 +11,7 @@ namespace Jogo;
 /// <summary>Transforma cliques e teclas em ordens, com resposta imediata: som e marcador no chão.</summary>
 public partial class Controles : Node
 {
-    private enum Ferramenta { Nenhuma, Cavar, Construir, Posto, Cortar, Colher, Plantar, Ponte, Urgente, Desmarcar }
+    private enum Ferramenta { Nenhuma, Cavar, Construir, Posto, Cortar, Colher, Batata, Plantar, Ponte, Urgente, Desmarcar }
 
     private const int AlturaMaxima = 12;
     private const int LadoMaximo = 40;
@@ -22,14 +22,14 @@ public partial class Controles : Node
         "Botão direito: ir ou pegar   Ctrl + direito: largar   X: cancelar ordens\n" +
         "Item selecionado + direito no chão: pedir que alguém leve\n" +
         "Obras (arraste com o botão esquerdo):   C: cavar ou minerar rocha   B: muro   V: cortar árvores   G: colher fibra   H: plantar árvores   R/F: altura\n" +
-        "K: ponte de corda (arraste de um ponto ao outro, ou clique nos dois)\n" +
+        "J: colher batata-geodo, que nasce perto da água      K: ponte de corda (arraste de um ponto ao outro, ou clique nos dois)\n" +
         "Postos (clique):   P: estrado   N: bancada   M: fornalha      Z: desmarcar obras, ou desmontar o posto ou a ponte clicada\n" +
         "U: urgente, arraste sobre obras ou postos para passarem na frente      F1: esconder esta ajuda";
 
     // Dali para cima o mapa é de pinheiros; no vale, de carvalhos.
     private const int AlturaDosPinheiros = 12;
 
-    private readonly List<(string Texto, Tarefa Primeira, int Total)> _problemas = [];
+    private readonly List<(string Texto, Celula Lugar, int Total)> _problemas = [];
     private readonly Button[] _botoes = new Button[MaximoDeProblemas];
 
     private Mundo _mundo = null!;
@@ -55,6 +55,15 @@ public partial class Controles : Node
     private readonly StandardMaterial3D _corBoa = VisualColonia.MaterialFantasma(new Color(0.5f, 1f, 0.55f, 0.45f));
     private readonly StandardMaterial3D _corRuim = VisualColonia.MaterialFantasma(new Color(1f, 0.35f, 0.3f, 0.45f));
     private Label _aviso = null!;
+
+    // Setas sobre os pés de batata prontos, visíveis até através das árvores.
+    private readonly MultiMesh _destaques = new()
+    {
+        TransformFormat = MultiMesh.TransformFormatEnum.Transform3D,
+        Mesh = new PrismMesh { Size = new Vector3(0.9f, 0.9f, 0.9f) },
+        InstanceCount = 128,
+        VisibleInstanceCount = 0,
+    };
     private Label _ajuda = null!;
 
     public void Iniciar(Mundo mundo, Colonia colonia, Catalogos catalogos, VisualColonia visual, CameraEstrategia camera)
@@ -70,6 +79,9 @@ public partial class Controles : Node
         AddChild(_previa);
         _previaDaPonte = new MeshInstance3D { Visible = false, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
         AddChild(_previaDaPonte);
+        var destaque = VisualColonia.MaterialFantasma(new Color(0.5f, 0.89f, 1f, 0.85f));
+        destaque.NoDepthTest = true;
+        AddChild(new MultiMeshInstance3D { Name = "Destaques", Multimesh = _destaques, MaterialOverride = destaque, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
 
         var interfaceDoJogo = GetNode<CanvasLayer>("../Interface");
         var ajuda = new Label { Text = Ajuda, MouseFilter = Control.MouseFilterEnum.Ignore };
@@ -111,6 +123,22 @@ public partial class Controles : Node
         if (_colonia is null || _espera > 0) return;
         _espera = 0.25;
         AtualizarProblemas(_colonia);
+        Destacar(_colonia);
+    }
+
+    private void Destacar(Colonia colonia)
+    {
+        var total = 0;
+        if (_ferramenta == Ferramenta.Batata)
+        {
+            var ponta = Basis.FromEuler(new Vector3(Mathf.Pi, 0, 0));
+            foreach (var c in colonia.ProntasPara("alimento"))
+            {
+                if (total == _destaques.InstanceCount) break;
+                _destaques.SetInstanceTransform(total++, new Transform3D(ponta, VisualColonia.ParaGodot(c.Centro) + Vector3.Up * 1.8f));
+            }
+        }
+        _destaques.VisibleInstanceCount = total;
     }
 
     public override void _UnhandledInput(InputEvent evento)
@@ -172,6 +200,9 @@ public partial class Controles : Node
                 break;
             case Key.K:
                 Empunhar(Ferramenta.Ponte, 1);
+                break;
+            case Key.J:
+                Empunhar(Ferramenta.Batata, 1);
                 break;
             case Key.G:
                 Empunhar(Ferramenta.Colher, 1);
@@ -323,6 +354,7 @@ public partial class Controles : Node
             Ferramenta.Cortar => "Cortar árvores",
             Ferramenta.Plantar => "Plantar árvores: carvalho no vale, pinheiro no alto",
             Ferramenta.Ponte => "Ponte: escolha o primeiro ponto",
+            Ferramenta.Batata => "Colher batata-geodo: os pés ficam perto da água",
             Ferramenta.Colher => "Colher fibra de capim e arbustos",
             Ferramenta.Urgente => "Urgente: passe sobre obras ou postos",
             Ferramenta.Desmarcar => "Desmarcar obras, ou desmontar o posto ou a ponte clicada",
@@ -461,7 +493,7 @@ public partial class Controles : Node
                 (menor, maior) = (_fim, _fim + new Vector3I(_posto.Largura - 1, 0, _posto.Profundidade - 1));
                 break;
             // Um clique só pega também em volta: acertar o pé de uma árvore é difícil.
-            case Ferramenta.Cortar or Ferramenta.Colher when inicio.X == fim.X && inicio.Z == fim.Z:
+            case Ferramenta.Cortar or Ferramenta.Colher or Ferramenta.Batata when inicio.X == fim.X && inicio.Z == fim.Z:
                 (menor, maior) = (menor - new Vector3I(1, 0, 1), maior + new Vector3I(1, 0, 1));
                 break;
             case Ferramenta.Desmarcar or Ferramenta.Urgente:
@@ -500,14 +532,14 @@ public partial class Controles : Node
                 return;
             }
         }
-        else if (_ferramenta is Ferramenta.Cortar or Ferramenta.Colher)
+        else if (_ferramenta is Ferramenta.Cortar or Ferramenta.Colher or Ferramenta.Batata)
         {
-            var coleta = _ferramenta == Ferramenta.Cortar ? "cortar" : "colher";
+            var (coleta, verbo) = _ferramenta switch { Ferramenta.Cortar => ("cortar", "cortar"), Ferramenta.Batata => ("alimento", "colher"), _ => ("colher", "colher") };
             var total = 0;
             for (var z = menor.Z; z <= maior.Z; z++)
             for (var x = menor.X; x <= maior.X; x++)
                 if (colonia.PedirColeta(new Celula(x, _mundo.AlturaDoChao(x, z), z), coleta) is not null) total++;
-            _aviso.Text = total == 0 ? $"Nada para {coleta} aqui" : $"Marcadas para {coleta}: {total}";
+            _aviso.Text = total == 0 ? $"Nada para {verbo} aqui" : $"Marcadas para {verbo}: {total}";
             if (total == 0) return;
         }
         else if (_ferramenta == Ferramenta.Urgente)
@@ -596,7 +628,9 @@ public partial class Controles : Node
         foreach (var tarefa in colonia.Tarefas)
             // Esperar a vez da camada faz parte da obra; não é problema para o jogador resolver.
             if (tarefa.Motivo is not (Motivo.Nenhum or Motivo.AguardaCamada or Motivo.Pausada))
-                Juntar(tarefa);
+                Juntar(Descrever(tarefa), tarefa.Local);
+        foreach (var gelmo in colonia.Gelmos)
+            if (gelmo.MotivoDaFome != Motivo.Nenhum) Juntar($"Comer: {gelmo.MotivoDaFome.Texto()}", gelmo.Celula);
 
         for (var i = 0; i < MaximoDeProblemas; i++)
         {
@@ -604,12 +638,11 @@ public partial class Controles : Node
             if (i < _problemas.Count) _botoes[i].Text = _problemas[i].Total > 1 ? $"{_problemas[i].Texto} ({_problemas[i].Total})" : _problemas[i].Texto;
         }
 
-        void Juntar(Tarefa tarefa)
+        void Juntar(string texto, Celula lugar)
         {
-            var texto = Descrever(tarefa);
             var igual = _problemas.FindIndex(p => p.Texto == texto);
             if (igual >= 0) _problemas[igual] = _problemas[igual] with { Total = _problemas[igual].Total + 1 };
-            else if (_problemas.Count < MaximoDeProblemas) _problemas.Add((texto, tarefa, 1));
+            else if (_problemas.Count < MaximoDeProblemas) _problemas.Add((texto, lugar, 1));
         }
     }
 
@@ -624,8 +657,7 @@ public partial class Controles : Node
     private void MostrarProblema(int indice)
     {
         if (indice >= _problemas.Count) return;
-        var tarefa = _problemas[indice].Primeira;
-        _camera.Focar(VisualColonia.ParaGodot(tarefa.Local.Centro));
+        _camera.Focar(VisualColonia.ParaGodot(_problemas[indice].Lugar.Centro));
     }
 
     /// <summary>Bipe curto gerado por código: duas notas que somem rápido.</summary>

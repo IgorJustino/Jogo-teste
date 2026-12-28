@@ -20,7 +20,7 @@ public partial class VisualColonia : Node3D
         public required MeshInstance3D Anel { get; init; }
         public required Node3D Estrelas { get; init; }
         public required StandardMaterial3D Cristal { get; init; }
-        public (TipoTarefa? Tarefa, string? Descricao, Item? Item, Motivo Motivo, bool Tonto) Mostrado { get; set; } = (null, null, null, (Motivo)(-1), false);
+        public (TipoTarefa? Tarefa, string? Descricao, Item? Item, Motivo Motivo, bool Tonto, bool ComFome) Mostrado { get; set; } = (null, null, null, (Motivo)(-1), false, false);
         public float Passada { get; set; }
         public float Tontura { get; set; }
     }
@@ -142,7 +142,11 @@ public partial class VisualColonia : Node3D
             else altura = 1f - 0.4f * Mathf.Exp(-3f * boneco.Tontura) * Mathf.Cos(boneco.Tontura * 14f);
             var largura = 1f / Mathf.Sqrt(altura);
             boneco.Corpo.Scale = new Vector3(largura, altura, largura);
-            boneco.Cristal.EmissionEnergyMultiplier = gelmo.Tonto && Mathf.Sin(boneco.Tontura * 16f) < 0f ? 0f : 0.9f;
+            // O cristal enfraquece com a fome e pisca na tontura.
+            var brilho = Mathf.Clamp(gelmo.Saciedade / 45f, 0.12f, 1f);
+            if (gelmo.Tonto && Mathf.Sin(boneco.Tontura * 16f) < 0f) brilho = 0f;
+            boneco.Cristal.EmissionEnergyMultiplier = 0.9f * brilho;
+            boneco.Cristal.AlbedoColor = CorDoCristal.Darkened(0.65f * (1f - brilho));
             if (gelmo.Tonto)
             {
                 boneco.Tontura += delta;
@@ -325,13 +329,14 @@ public partial class VisualColonia : Node3D
 
     private void AtualizarTexto(Gelmo gelmo, Boneco boneco)
     {
-        var estado = (gelmo.Tarefa?.Tipo, gelmo.Tarefa?.Descricao, gelmo.Item, gelmo.Tarefa?.Motivo ?? gelmo.Motivo, gelmo.Tonto);
+        var estado = (gelmo.Tarefa?.Tipo, gelmo.Tarefa?.Descricao, gelmo.Item, gelmo.Tarefa?.Motivo ?? gelmo.Motivo, gelmo.Tonto, gelmo.ComFome);
         if (estado == boneco.Mostrado) return;
         boneco.Mostrado = estado;
 
         var problema = estado.Item4 != Motivo.Nenhum;
         boneco.Texto.Text = gelmo.Tonto ? "ai, minha cabeça!" : problema ? $"! {estado.Item4.Texto()}" : Atividade(gelmo);
-        boneco.Texto.Modulate = problema ? CorDoProblema : CorDaAtividade;
+        if (gelmo.ComFome && gelmo.Tarefa?.Tipo != TipoTarefa.Comer) boneco.Texto.Text = $"com fome\n{boneco.Texto.Text}".TrimEnd();
+        boneco.Texto.Modulate = problema || gelmo.ComFome ? CorDoProblema : CorDaAtividade;
     }
 
     private string Atividade(Gelmo gelmo)
@@ -341,6 +346,7 @@ public partial class VisualColonia : Node3D
         return tarefa.Tipo switch
         {
             TipoTarefa.Ir => "indo",
+            TipoTarefa.Comer => gelmo.Item is null ? "indo comer" : "comendo",
             TipoTarefa.Pegar => $"buscando {nome}",
             TipoTarefa.Largar => $"largando {nome}",
             TipoTarefa.Cavar => "cavando",

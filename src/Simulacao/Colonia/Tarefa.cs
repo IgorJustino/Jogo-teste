@@ -1,12 +1,12 @@
 namespace Simulacao.Colonia;
 
-public enum TipoTarefa { Ir, Pegar, Largar, Levar, Cavar, Coletar, Produzir, Plantar, Construir }
+public enum TipoTarefa { Ir, Pegar, Largar, Levar, Comer, Cavar, Coletar, Produzir, Plantar, Construir }
 
 public enum EstadoTarefa { Livre, Reservada, EmExecucao, Bloqueada, Concluida, Cancelada }
 
 /// <summary>Por que uma tarefa ou um Gelmo está parado.</summary>
 public enum Motivo { Nenhum, SemCaminho, SemEspaco, ItemIndisponivel, MaosCheias, MaosVazias, DestinoOcupado, DestinoInvalido, SemProgresso,
-    AguardaCamada, FaltaBloco, EstradoCheio, PlantaEmCima, SemApoio, PonteObstruida, Pausada }
+    AguardaCamada, FaltaBloco, EstradoCheio, PlantaEmCima, SemApoio, PonteObstruida, Pausada, FaltaComida }
 
 public static class Motivos
 {
@@ -24,6 +24,7 @@ public static class Motivos
         Motivo.FaltaBloco => "falta bloco de pedra",
         Motivo.EstradoCheio => "saída cheia",
         Motivo.PlantaEmCima => "há uma árvore, rocha ou posto em cima",
+        Motivo.FaltaComida => "falta comida",
         Motivo.Pausada => "parado pelo jogador",
         Motivo.PonteObstruida => "há algo no caminho da ponte",
         Motivo.SemApoio => "sem apoio: longe demais de uma coluna firme",

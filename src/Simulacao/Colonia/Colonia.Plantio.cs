@@ -9,7 +9,7 @@ public sealed partial class Colonia
     private const int EtapasDoCrescimento = 5;
     private const int AlturaLivreParaCrescer = 6;
 
-    // Árvores novas. Enquanto crescem, não barram o caminho nem rendem o total.
+    // Árvores novas e plantas que rebrotam. Enquanto crescem, não barram o caminho nem rendem o total.
     private readonly Dictionary<Celula, (double Plantada, int Etapa, float EscalaFinal)> _mudas = [];
     private readonly List<Celula> _aCrescer = [];
 
@@ -28,6 +28,8 @@ public sealed partial class Colonia
     private bool PodePlantar(Celula c)
     {
         if (!_navegacao.PodeFicar(c) || _navegacao.TemEscada(c) || _lugares.ContainsKey(c) || _mudas.ContainsKey(c)) return false;
+        // Uma árvore não toma o lugar de um pé de batata.
+        if (_plantas.TryGetValue(c, out var atual) && TipoDa(atual) is { Rebrota: > 0 }) return false;
         return TipoEm(c with { Y = c.Y - 1 })?.Id is "base:grama" or "base:terra";
     }
 
@@ -58,6 +60,15 @@ public sealed partial class Colonia
         PorPlanta(c, new Planta(tarefa.Especie!, c.X + 0.5f, c.Y, c.Z + 0.5f, variacao * MathF.Tau, 1f / EtapasDoCrescimento));
     }
 
+    private void Rebrotar(Celula c, Planta colhida)
+    {
+        if (TipoDa(colhida) is not { Rebrota: > 0 }) return;
+        _mudas[c] = (Agora, 1, colhida.Escala);
+        PorPlanta(c, colhida with { Escala = colhida.Escala / EtapasDoCrescimento });
+    }
+
+    private float TempoDeCrescer(Planta planta) => TipoDa(planta) is { Crescimento: > 0 } arvore ? arvore.Crescimento : TipoDa(planta)!.Rebrota;
+
     private void PorPlanta(Celula c, Planta planta)
     {
         _plantas[c] = planta;
@@ -69,12 +80,13 @@ public sealed partial class Colonia
     {
         _aCrescer.Clear();
         foreach (var (c, muda) in _mudas)
-            if (Agora - muda.Plantada >= TipoDa(_plantas[c])!.Crescimento / (EtapasDoCrescimento - 1) * muda.Etapa) _aCrescer.Add(c);
+            if (Agora - muda.Plantada >= TempoDeCrescer(_plantas[c]) / (EtapasDoCrescimento - 1) * muda.Etapa) _aCrescer.Add(c);
 
         foreach (var c in _aCrescer)
         {
             var livre = true;
-            for (var y = 1; y <= AlturaLivreParaCrescer; y++) livre &= !_navegacao.Cheio(c.X, c.Y + y, c.Z);
+            var arvore = TipoDa(_plantas[c])!.Crescimento > 0;
+            for (var y = 1; arvore && y <= AlturaLivreParaCrescer; y++) livre &= !_navegacao.Cheio(c.X, c.Y + y, c.Z);
             if (!livre) continue;
 
             var muda = _mudas[c];
@@ -83,7 +95,8 @@ public sealed partial class Colonia
             PlantaRemovida?.Invoke(planta);
             PorPlanta(c, planta with { Escala = muda.EscalaFinal * etapa / EtapasDoCrescimento });
             if (etapa < EtapasDoCrescimento) _mudas[c] = muda with { Etapa = etapa };
-            else Amadurecer(c);
+            else if (arvore) Amadurecer(c);
+            else _mudas.Remove(c);
         }
     }
 

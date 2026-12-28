@@ -12,6 +12,8 @@ namespace Jogo;
 public partial class VisualPlantas : Node3D
 {
     private const int LadoDaRegiao = 32;
+    // Tem folhas finas, que precisam aparecer dos dois lados.
+    private const string Batateira = "base:batateira";
 
     private readonly Dictionary<Planta, (MultiMesh[] Lotes, int Indice)> _lotes = [];
 
@@ -25,6 +27,7 @@ public partial class VisualPlantas : Node3D
 
     private readonly Dictionary<string, LoteNovo> _novas = [];
     private StandardMaterial3D _material = null!;
+    private StandardMaterial3D _folhas = null!;
 
     private static readonly float[] LimitesDasGrandes = [70f, 150f, 0f];
     private static readonly float[] LimitesDasPequenas = [45f, 110f];
@@ -41,6 +44,7 @@ public partial class VisualPlantas : Node3D
         _material = material;
         var folhas = (StandardMaterial3D)material.Duplicate();
         folhas.CullMode = BaseMaterial3D.CullModeEnum.Disabled;
+        _folhas = folhas;
 
         foreach (var doTipo in plantas.GroupBy(p => p.Tipo))
         {
@@ -49,7 +53,7 @@ public partial class VisualPlantas : Node3D
             var modelos = limites.Select((_, detalhe) => ModelosPlantas.Criar(doTipo.Key, detalhe)).ToArray();
 
             foreach (var regiao in doTipo.GroupBy(p => ((int)p.X / LadoDaRegiao, (int)p.Z / LadoDaRegiao)))
-                CriarLotes(regiao.ToArray(), regiao.Key, modelos, limites, pequena ? folhas : material, !pequena);
+                CriarLotes(regiao.ToArray(), regiao.Key, modelos, limites, pequena || doTipo.Key == Batateira ? folhas : material, !pequena);
         }
     }
 
@@ -59,7 +63,7 @@ public partial class VisualPlantas : Node3D
         {
             var malha = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, Mesh = ModelosPlantas.Criar(planta.Tipo, 1) };
             _novas.Add(planta.Tipo, lote = new LoteNovo { Malha = malha });
-            AddChild(new MultiMeshInstance3D { Multimesh = malha, MaterialOverride = _material });
+            AddChild(new MultiMeshInstance3D { Multimesh = malha, MaterialOverride = planta.Tipo == Batateira ? _folhas : _material });
         }
         lote.Plantas.Add(planta);
         lote.Mudou = true;

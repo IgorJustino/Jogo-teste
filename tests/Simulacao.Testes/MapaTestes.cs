@@ -65,6 +65,7 @@ public class MapaTestes
         Assert.InRange(porTipo["base:pinheiro"] + porTipo["base:carvalho"], 800, 1000);
         Assert.InRange(porTipo["base:rocha"], 130, 170);
         Assert.InRange(porTipo["base:arbusto"], 350, 450);
+        Assert.InRange(porTipo["base:batateira"], 50, 70);
         Assert.InRange(porTipo["base:flor_amarela"] + porTipo["base:flor_rosa"], 100, 360);
 
         var inicio = (Lado - GeradorTerreno.LadoAreaInicial) / 2;

@@ -56,11 +56,21 @@ Decisão: a função do Gelmo vem do equipamento que ele usa, não de uma profis
 ## Prioridades de trabalho
 
 - Ordem de escolha: ordem direta, urgente, prioridade do tipo de trabalho e, no empate, a mais perto.
-- Tipos: construir, produzir, transportar, cavar, cortar, colher, plantar. Níveis: alta, normal, baixa, parado.
-  Começa tudo em normal, menos construir, em alta.
+- Tipos: construir, produzir, transportar, cavar, cortar, colher fibra, plantar, colher batata.
+  Níveis: alta, normal, baixa, parado. Começa tudo em normal, menos construir e colher batata, em alta.
 - Tarefa que não pode ser feita agora não segura as de prioridade menor.
 - Urgente se marca sobre obras ou postos e vale até para um tipo parado. No posto, vale para o abastecimento.
 - Mudar a prioridade não interrompe quem já começou.
+
+## Batata-geodo e fome (valores iniciais, a ajustar)
+
+- Batata selvagem: cerca de 70 pés no mapa, a até 6 blocos da água. Rende 2 batatas em 3 s e rebrota em 8 min.
+  Cada colheita é uma ordem do jogador.
+- Saciedade de 0 a 100, cai 6 por minuto. Uma batata devolve 60: cada Gelmo come 1 a cada 10 min.
+- Em 40 ou menos, o Gelmo termina a tarefa atual e vai comer a batata livre mais próxima (3 s). Ordem direta vem antes.
+- Abaixo de 25 fica com fome: anda e trabalha 30% mais devagar, avisa, e o cristal do peito enfraquece. Zero não mata.
+- Sem comida ou sem caminho até ela, volta ao trabalho, mostra o motivo e procura de novo a cada 10 s.
+- A partida começa com 8 batatas.
 
 ## Economia da pedra
 

@@ -34,6 +34,15 @@ public sealed class Gelmo
     public bool Tonto { get; internal set; }
     internal double TontoAte { get; set; }
 
+    /// <summary>De 0 a 100. Cai com o tempo e sobe ao comer. Chegar a zero não mata.</summary>
+    public float Saciedade { get; internal set; } = 100f;
+    public bool ComFome => Saciedade < Colonia.LimiteDaFome;
+
+    /// <summary>Por que não conseguiu comer na última tentativa.</summary>
+    public Motivo MotivoDaFome { get; internal set; }
+    internal double ProximaRefeicao { get; set; }
+    internal HashSet<Item> ComidasRecusadas { get; } = [];
+
     internal List<Celula> Caminho { get; } = [];
     /// <summary>Resultado da última busca, antes de ser adotado como caminho.</summary>
     internal List<Celula> Rota { get; } = [];

@@ -5,5 +5,6 @@
   { "id": "base:fibra", "nome": "fibra", "cor": "#9aa552", "forma": "feixe", "pilha": 8, "carga": 4 },
   { "id": "base:corda", "nome": "corda", "cor": "#c2a26a", "forma": "rolo", "pilha": 8, "carga": 4 },
   { "id": "base:minerio_ferro", "nome": "minério de ferro", "cor": "#a8623c", "forma": "monte", "pilha": 8, "carga": 4 },
-  { "id": "base:barra_ferro", "nome": "barra de ferro", "cor": "#8f969e", "forma": "barra", "pilha": 4, "carga": 2 }
+  { "id": "base:barra_ferro", "nome": "barra de ferro", "cor": "#8f969e", "forma": "barra", "pilha": 4, "carga": 2 },
+  { "id": "base:batata_geodo", "nome": "batata-geodo", "cor": "#8a8378", "forma": "geodo", "pilha": 8, "carga": 4, "alimento": 60 }
 ]

@@ -11,6 +11,7 @@ internal static class GeradorPlantas
     private const int Rochas = 150;
     private const int Arbustos = 400;
     private const int GruposDeFlores = 45;
+    private const int Batateiras = 70;
     private const int AreaDeBosqueNaEncosta = 9500;
     private const float ParteDeBosqueNoVale = 0.7f;
     private const float ParteComTufos = 0.1f;
@@ -86,6 +87,12 @@ internal static class GeradorPlantas
         foreach (var (x, z) in celulas)
             if (!ocupado[x, z] && sorteio.NextSingle() < ParteComTufos)
                 Colocar("base:tufo", x, z, 0.7f, 1.2f);
+
+        // Por último, para não mudar o resto do mapa de uma semente já conhecida.
+        // A distância vale só entre elas: capim há em todo lugar.
+        var pes = new bool[lado, lado];
+        Plantar("base:batateira", todas, Batateiras, 1f, 1f, 1f, (x, z) =>
+            Livre(pes, x, z, 4f) && Vizinho(x, z, 6, (a, b) => chao[a, b] < GeradorTerreno.NivelAgua) && (pes[x, z] = true));
 
         return plantas;
 

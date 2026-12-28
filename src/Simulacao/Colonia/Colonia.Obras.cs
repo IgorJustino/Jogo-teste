@@ -47,6 +47,13 @@ public sealed partial class Colonia
             ? RegistrarObra(TipoTarefa.Coletar, celula, tipo.Acao)
             : null;
 
+    /// <summary>Plantas de um tipo de coleta que já podem ser colhidas e ainda não foram marcadas.</summary>
+    public IEnumerable<Celula> ProntasPara(string coleta)
+    {
+        foreach (var (c, planta) in _plantas)
+            if (TipoDa(planta)?.Coleta == coleta && !_mudas.ContainsKey(c) && !_obras.ContainsKey(c)) yield return c;
+    }
+
     private TipoPlanta? TipoDa(Planta planta) => _catalogos?.Plantas.GetValueOrDefault(planta.Tipo);
 
     private Tarefa? RegistrarObra(TipoTarefa tipo, Celula celula, string? descricao = null, string? especie = null)
@@ -132,6 +139,7 @@ public sealed partial class Colonia
         TipoTarefa.Cavar => TipoEm(tarefa.Destino)?.Dureza ?? 1f,
         TipoTarefa.Coletar => _plantas.TryGetValue(tarefa.Destino, out var planta) && TipoDa(planta) is { } tipo ? tipo.Segundos * planta.Escala : 1f,
         TipoTarefa.Produzir => tarefa.Posto!.Receita.Segundos,
+        TipoTarefa.Comer => DuracaoDaRefeicao,
         TipoTarefa.Plantar => DuracaoDoPlantio,
         TipoTarefa.Construir => DuracaoDaMontagem,
         _ => DuracaoDoManuseio,
@@ -222,7 +230,9 @@ public sealed partial class Colonia
 
             case TipoTarefa.Coletar:
                 Encerrar(tarefa);
+                var haPlanta = _plantas.TryGetValue(c, out var colhida);
                 ColherPlanta(c);
+                if (haPlanta) Rebrotar(c, colhida);
                 break;
 
             case TipoTarefa.Plantar:

@@ -16,12 +16,14 @@ public static class InicioDeJogo
         Celula NoChao(int x, int z) => new(x, mundo.AlturaDoChao(x, z), z);
 
         for (var i = 0; i < Nomes.Length; i++)
-            colonia.CriarGelmo(Nomes[i], NoChao(centroX - 4 + i * 2, centroZ + i % 2));
+            // Saciedades diferentes, para não pararem todos para comer ao mesmo tempo.
+            colonia.CriarGelmo(Nomes[i], NoChao(centroX - 4 + i * 2, centroZ + i % 2)).Saciedade = 100f - i * 8f;
         for (var i = 0; i < 6; i++)
         {
             colonia.CriarItem(Colonia.Cascalho, NoChao(centroX - 9 + i % 3 * 2, centroZ - 7 + i / 3 * 2), 4);
             colonia.CriarItem("base:lenha", NoChao(centroX + 5 + i % 3 * 2, centroZ - 7 + i / 3 * 2));
         }
+        for (var i = 0; i < 2; i++) colonia.CriarItem("base:batata_geodo", NoChao(centroX - 1 + i * 2, centroZ - 7), 4);
         return colonia;
     }
 }

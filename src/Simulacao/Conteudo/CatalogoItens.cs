@@ -3,14 +3,16 @@ using System.Text.Json;
 namespace Simulacao.Conteudo;
 
 /// <summary>Tipo de item definido por um mod. Cor no formato #rrggbb; Forma escolhe o modelo provisório.</summary>
-/// <remarks>Pilha é quantos cabem num lugar do chão; Carga é quantos um Gelmo leva por viagem.</remarks>
-public sealed record TipoItem(string Id, string Nome, string Cor, string Forma, int Pilha = 1, int Carga = 1);
+/// <remarks>Pilha é quantos cabem num lugar do chão; Carga é quantos um Gelmo leva por viagem. Alimento é quanto uma unidade mata da fome, de 0 a 100.</remarks>
+public sealed record TipoItem(string Id, string Nome, string Cor, string Forma, int Pilha = 1, int Carga = 1, float Alimento = 0f);
 
 public sealed class CatalogoItens
 {
     private static readonly JsonSerializerOptions Opcoes = new() { PropertyNameCaseInsensitive = true };
 
     private readonly Dictionary<string, TipoItem> _tipos = [];
+
+    public IReadOnlyCollection<TipoItem> Todos => _tipos.Values;
 
     public TipoItem this[string id] =>
         _tipos.TryGetValue(id, out var tipo) ? tipo : throw new KeyNotFoundException($"Item desconhecido: '{id}'.");

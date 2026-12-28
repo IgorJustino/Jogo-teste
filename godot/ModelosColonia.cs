@@ -171,6 +171,12 @@ public static class ModelosColonia
             m.Caixa(new Vector3(0, 0.07f, 0.11f), new Vector3(0.56f, 0.13f, 0.17f), cor.Darkened(0.25f), cor.Lightened(0.1f));
             m.Caixa(new Vector3(0, 0.2f, 0), new Vector3(0.56f, 0.13f, 0.17f), cor.Darkened(0.15f), cor.Lightened(0.2f));
         }
+        else if (tipo.Forma == "geodo")
+        {
+            ModelosPlantas.Geodo(m, new Vector3(-0.13f, 0.12f, 0.06f), 0.14f, 1);
+            ModelosPlantas.Geodo(m, new Vector3(0.15f, 0.11f, 0.09f), 0.13f, 2);
+            ModelosPlantas.Geodo(m, new Vector3(0.02f, 0.11f, -0.16f), 0.13f, 3);
+        }
         else if (tipo.Forma == "bloco")
         {
             m.Caixa(new Vector3(0, 0.22f, 0), new Vector3(0.44f, 0.44f, 0.44f), cor.Darkened(0.15f), cor.Lightened(0.12f));

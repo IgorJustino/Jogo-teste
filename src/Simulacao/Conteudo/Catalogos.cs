@@ -5,8 +5,9 @@ namespace Simulacao.Conteudo;
 /// <summary>
 /// Planta ou rocha que se coleta. Quantidade e Segundos valem para a escala 1. Só dá para plantar a que tem
 /// Crescimento, em segundos até ficar adulta; Espaco é a distância mínima até outra árvore.
+/// Com Rebrota, a colheita não mata a planta: ela rende de novo depois desses segundos.
 /// </summary>
-public sealed record TipoPlanta(string Id, string Nome, string Coleta, string Acao, string Solta, float Quantidade, float Segundos, float Crescimento = 0f, float Espaco = 1f);
+public sealed record TipoPlanta(string Id, string Nome, string Coleta, string Acao, string Solta, float Quantidade, float Segundos, float Crescimento = 0f, float Espaco = 1f, float Rebrota = 0f);
 
 /// <summary>O que entra, o que sai e o tempo de trabalho. Sem Sai, o resultado é o próprio posto montado.</summary>
 public sealed record Receita(Dictionary<string, int> Entra, string? Sai, float Segundos, string Acao, int Quantidade = 1);
