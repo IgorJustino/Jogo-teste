@@ -1,0 +1,45 @@
+# Pedravento (nome provisório)
+
+Escala: 1 bloco = 1 m = 1 unidade Godot.
+
+1. **Clima:** acolhedor de dia, tenso à noite. Ciclo de 20 min: 13 dia, 2 entardecer, 5 noite.
+   À noite, só tochas e janelas dão luz quente (raio 8).
+2. **Luz:** fim de tarde. Sol a 25° do horizonte, cor #FFD2A1, sombras suaves.
+   Céu #6FA3C7 no topo e #F2C9A0 no horizonte. Luz ambiente #8FA3B8.
+   Névoa exponencial #E3C7A8, densidade 0.002 (cerca de 33% a 200 m).
+3. **Estilo:** textura pintada à mão, simples, sem contorno. 128 px por bloco, rugosidade 0.8 a 1.0,
+   sem metal exceto ferramentas. 3 a 4 tons por material.
+4. **Chão:** vale de rio com encostas em degraus, 256x256, desnível de 48 blocos.
+   - Grama #7A8B3C, limpa, com tufos em 10% da área.
+   - Terra #6B4A2F, com pedrinhas. Camada de 3 blocos sob a grama.
+   - Pedra #85878A, com veios claros #A9A59B. Aparece em encostas acima de 50°.
+   - Neve #E8EEF2, lisa, só acima da altura 40.
+5. **Árvores:** cerca de 900 no mapa, em bosques com clareiras de 12 a 20 blocos.
+   - Pinheiro: 7 a 9 blocos, copa de 3, #3F5E3A. Encostas, 1 a cada 12 m².
+   - Carvalho: 5 a 6 blocos, copa redonda de 5, #6E8436. Vale, 1 a cada 80 m².
+   - Área inicial de 40x40 plana e sem árvores. Até 1.500 triângulos, 3 LODs.
+6. **Pedras e plantas:** rochas de 1 a 2 blocos, cerca de 150, junto às encostas.
+   Arbustos de 0,8 bloco, cerca de 400, na borda dos bosques.
+   Flores #D9A441 e #B5546A, em grupos de 5 a 8, só perto da água.
+7. **Quem são:** "Musgos", pequeno povo da floresta, criaturas originais. Pele cor de casca #9C7B5A,
+   orelhas em forma de folha, nariz redondo, barba ou tranças de musgo #6F8F4E.
+8. **Corpo:** 1,5 bloco de altura, 0,8 de largura. Robusto e caricato. Cabeça = 1/3 da altura,
+   mãos grandes, pernas curtas. Até 4.000 triângulos, cerca de 30 ossos, textura de 1024 px.
+9. **Roupa:** túnica de linho #CDBB98, avental de couro e capuz. Cor do capuz + ferramenta nas costas = profissão:
+   lenhador verde #4F7A4A, pedreiro azul #4A6C8C, construtor ocre #C98A2E, guarda vinho #8C3B3B.
+10. **Jeito:** animados, um pouco atrapalhados. Andam a 2,5 blocos/s, 1,8 com carga.
+    Animações: parado, andar, carregar, cortar, minerar, construir, tropeçar (2% das viagens) e comemorar.
+    O tropeço não atrasa a tarefa.
+11. **Castelo:** base de pedra talhada #9A968C, andares de madeira escura #4B3424,
+    telhado de ardósia #55606B, bandeiras na cor do jogador.
+12. **Construir:** blocos de 1x1x1 e 2x1x1; peças prontas: porta 2x3, escada, janela, telhado e ameia.
+    O jogador faz a planta, os Musgos executam.
+    Bloco sem apoio até 3 blocos de distância não pode ser colocado.
+13. **Inimigos (a definir):** sugestão "Ocos", armaduras vazias movidas por névoa.
+    Primeiro ataque na noite 3, depois a cada 2 noites, com aviso de 60 s.
+14. **O que gosto (hipótese, confirmar):** Castle Story: ver o castelo subir bloco a bloco pelas mãos dos
+    trabalhadores. Timberborn: água e relevo que mudam o jeito de construir.
+15. **O que irrita (detalhado em `mecanicas.md`):** Castle Story: trabalhadores que travam ou ignoram ordens.
+    Timberborn: pouca ameaça externa, então defender não importa.
+    **Diferencial:** cada trabalhador mostra o que faz e por que parou, e o castelo precisa resistir
+    tanto à água quanto aos ataques.

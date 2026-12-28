@@ -1,0 +1,100 @@
+using System.Collections.Generic;
+using System.IO;
+using System.Runtime.InteropServices;
+using Godot;
+using Simulacao.Conteudo;
+using Simulacao.Terreno;
+
+namespace Jogo;
+
+/// <summary>Desenha o mundo: uma malha por pedaço, refeita só quando o pedaço muda.</summary>
+public partial class VisualTerreno : Node3D
+{
+    private const int LadoDaTextura = 512;
+
+    private readonly Dictionary<PosicaoPedaco, MeshInstance3D> _instancias = [];
+    private readonly List<PosicaoPedaco> _alterados = [];
+    private readonly MalhaPedaco _malha = new();
+    private readonly ShaderMaterial _material = new();
+
+    private Mundo? _mundo;
+    private CatalogoBlocos? _catalogo;
+
+    public void Iniciar(Mundo mundo, CatalogoBlocos catalogo, string pastaDeMods)
+    {
+        (_mundo, _catalogo) = (mundo, catalogo);
+        _material.Shader = GD.Load<Shader>("res://terreno.gdshader");
+        _material.SetShaderParameter("texturas", CarregarTexturas(catalogo, pastaDeMods));
+        AtualizarAlterados();
+    }
+
+    public override void _Process(double delta) => AtualizarAlterados();
+
+    private void AtualizarAlterados()
+    {
+        if (_mundo is null || _catalogo is null) return;
+
+        _alterados.Clear();
+        _mundo.RetirarAlterados(_alterados);
+        foreach (var pedaco in _alterados)
+        {
+            _malha.Montar(_mundo, _catalogo, pedaco);
+            Aplicar(pedaco);
+        }
+    }
+
+    private void Aplicar(PosicaoPedaco pedaco)
+    {
+        if (!_instancias.TryGetValue(pedaco, out var instancia))
+        {
+            if (_malha.Indices.Count == 0) return;
+            instancia = new MeshInstance3D
+            {
+                Position = new Vector3(pedaco.X, pedaco.Y, pedaco.Z) * Mundo.LadoPedaco,
+                Mesh = new ArrayMesh(),
+            };
+            _instancias.Add(pedaco, instancia);
+            AddChild(instancia);
+        }
+
+        var mesh = (ArrayMesh)instancia.Mesh;
+        mesh.ClearSurfaces();
+        if (_malha.Indices.Count == 0) return;
+
+        var dados = new Godot.Collections.Array();
+        dados.Resize((int)Mesh.ArrayType.Max);
+        dados[(int)Mesh.ArrayType.Vertex] = ParaGodot(_malha.Vertices);
+        dados[(int)Mesh.ArrayType.Normal] = ParaGodot(_malha.Normais);
+        dados[(int)Mesh.ArrayType.TexUV] =
+            MemoryMarshal.Cast<System.Numerics.Vector2, Vector2>(CollectionsMarshal.AsSpan(_malha.TexturaEBrilho)).ToArray();
+        dados[(int)Mesh.ArrayType.Index] = _malha.Indices.ToArray();
+        mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, dados);
+        mesh.SurfaceSetMaterial(0, _material);
+    }
+
+    /// <summary>Junta as texturas dos mods numa pilha só, para o terreno usar um único material.</summary>
+    private static Texture2DArray CarregarTexturas(CatalogoBlocos catalogo, string pastaDeMods)
+    {
+        var imagens = new Godot.Collections.Array<Image>();
+        foreach (var textura in catalogo.Texturas)
+        {
+            var partes = textura.Split(':');
+            var caminho = Path.Combine(pastaDeMods, partes[0], "texturas", partes[1] + ".png");
+            var imagem = Image.LoadFromFile(caminho) ?? throw new FileNotFoundException("Textura não encontrada.", caminho);
+            // A pilha exige imagens do mesmo formato e tamanho.
+            imagem.Convert(Image.Format.Rgb8);
+            if (imagem.GetWidth() != LadoDaTextura || imagem.GetHeight() != LadoDaTextura)
+                imagem.Resize(LadoDaTextura, LadoDaTextura);
+            imagem.GenerateMipmaps();
+            imagens.Add(imagem);
+        }
+
+        var pilha = new Texture2DArray();
+        pilha.CreateFromImages(imagens);
+        return pilha;
+    }
+
+    // Os dois tipos são três floats em sequência, então basta copiar a memória.
+    private static Vector3[] ParaGodot(List<System.Numerics.Vector3> lista) =>
+        MemoryMarshal.Cast<System.Numerics.Vector3, Vector3>(CollectionsMarshal.AsSpan(lista)).ToArray();
+}

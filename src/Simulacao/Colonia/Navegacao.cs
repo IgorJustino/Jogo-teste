@@ -1,0 +1,104 @@
+using System.Numerics;
+using Simulacao.Conteudo;
+using Simulacao.Terreno;
+
+namespace Simulacao.Colonia;
+
+/// <summary>Espaço de 1 m³ onde ficam os pés de alguém ou um item.</summary>
+public readonly record struct Celula(int X, int Y, int Z)
+{
+    public Vector3 Centro => new(X + 0.5f, Y, Z + 0.5f);
+}
+
+/// <summary>Diz onde um Musgo pode ficar e para onde pode dar o próximo passo.</summary>
+public sealed class Navegacao
+{
+    public const int MaximoDeVizinhos = 8;
+
+    private const float CustoDoDegrau = 0.4f;
+    private const float Diagonal = 1.41421356f;
+
+    private static readonly (int X, int Z)[] Lados = [(1, 0), (-1, 0), (0, 1), (0, -1)];
+
+    // Quase nenhuma célula tem obstáculo: consultar a altura da coluna é mais rápido que um conjunto.
+    private readonly byte[] _alturaDoObstaculo;
+    private readonly float _nivelAgua;
+
+    public Mundo Mundo { get; }
+
+    public Navegacao(Mundo mundo, float nivelAgua = 0f, IEnumerable<Planta>? plantas = null)
+    {
+        (Mundo, _nivelAgua) = (mundo, nivelAgua);
+        _alturaDoObstaculo = new byte[mundo.Largura * mundo.Profundidade];
+        foreach (var p in plantas ?? [])
+            if (p.Tipo is "base:pinheiro" or "base:carvalho" or "base:rocha")
+                _alturaDoObstaculo[(int)p.X + mundo.Largura * (int)p.Z] = (byte)p.Y;
+    }
+
+    /// <summary>Precisa de chão, dois blocos livres de altura e água no máximo pela cintura.</summary>
+    public bool PodeFicar(Celula c) =>
+        Cheio(c.X, c.Y - 1, c.Z) && !Cheio(c.X, c.Y, c.Z) && !Cheio(c.X, c.Y + 1, c.Z) &&
+        c.Y >= _nivelAgua - 1f && _alturaDoObstaculo[c.X + Mundo.Largura * c.Z] != c.Y;
+
+    /// <summary>Preenche os passos possíveis, com o custo de cada um, e devolve quantos são.</summary>
+    public int Vizinhos(Celula c, Span<(Celula Celula, float Custo)> saida)
+    {
+        var total = 0;
+        foreach (var (dx, dz) in Lados)
+        {
+            var plano = new Celula(c.X + dx, c.Y, c.Z + dz);
+            if (PodeFicar(plano)) saida[total++] = (plano, 1f);
+            else if (PodeFicar(plano with { Y = c.Y + 1 }) && !Cheio(c.X, c.Y + 2, c.Z)) saida[total++] = (plano with { Y = c.Y + 1 }, 1f + CustoDoDegrau);
+            else if (PodeFicar(plano with { Y = c.Y - 1 }) && !Cheio(plano.X, c.Y + 1, plano.Z)) saida[total++] = (plano with { Y = c.Y - 1 }, 1f + CustoDoDegrau);
+        }
+
+        // Na diagonal, só no plano e sem raspar em quinas.
+        for (var dx = -1; dx <= 1; dx += 2)
+        for (var dz = -1; dz <= 1; dz += 2)
+            if (PodeFicar(new Celula(c.X + dx, c.Y, c.Z + dz)) && PodeFicar(c with { X = c.X + dx }) && PodeFicar(c with { Z = c.Z + dz }))
+                saida[total++] = (new Celula(c.X + dx, c.Y, c.Z + dz), Diagonal);
+
+        return total;
+    }
+
+    public bool PodePassar(Celula de, Celula para)
+    {
+        Span<(Celula Celula, float Custo)> vizinhos = stackalloc (Celula, float)[MaximoDeVizinhos];
+        foreach (var (celula, _) in vizinhos[..Vizinhos(de, vizinhos)])
+            if (celula == para) return true;
+        return false;
+    }
+
+    /// <summary>Menor custo possível entre duas células em terreno plano.</summary>
+    public static float Distancia(Celula a, Celula b)
+    {
+        int dx = Math.Abs(a.X - b.X), dz = Math.Abs(a.Z - b.Z);
+        return Math.Max(dx, dz) + (Diagonal - 1f) * Math.Min(dx, dz);
+    }
+
+    /// <summary>
+    /// Lugar válido mais próximo de quem ficou sem chão ou foi soterrado: primeiro cai ou sobe
+    /// na própria coluna, depois procura em volta.
+    /// </summary>
+    public Celula Assentar(Celula c, Func<Celula, bool>? aceita = null)
+    {
+        while (c.Y > 0 && !Cheio(c.X, c.Y, c.Z) && !Cheio(c.X, c.Y - 1, c.Z)) c = c with { Y = c.Y - 1 };
+        while (c.Y < Mundo.Altura && (Cheio(c.X, c.Y, c.Z) || Cheio(c.X, c.Y + 1, c.Z))) c = c with { Y = c.Y + 1 };
+
+        for (var raio = 0; raio <= 8; raio++)
+        for (var dz = -raio; dz <= raio; dz++)
+        for (var dx = -raio; dx <= raio; dx++)
+        {
+            if (Math.Max(Math.Abs(dx), Math.Abs(dz)) != raio) continue;
+            for (var i = 0; i <= 2 * raio; i++)
+            {
+                var dy = i % 2 == 0 ? -i / 2 : (i + 1) / 2;
+                var tentativa = new Celula(c.X + dx, c.Y + dy, c.Z + dz);
+                if (PodeFicar(tentativa) && aceita?.Invoke(tentativa) != false) return tentativa;
+            }
+        }
+        return c;
+    }
+
+    private bool Cheio(int x, int y, int z) => Mundo.Obter(x, y, z) != CatalogoBlocos.Ar;
+}

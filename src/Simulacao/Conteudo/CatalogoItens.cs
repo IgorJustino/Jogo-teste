@@ -1,0 +1,29 @@
+using System.Text.Json;
+
+namespace Simulacao.Conteudo;
+
+/// <summary>Tipo de item definido por um mod. Cor no formato #rrggbb; Forma escolhe o modelo provisório.</summary>
+public sealed record TipoItem(string Id, string Nome, string Cor, string Forma);
+
+public sealed class CatalogoItens
+{
+    private static readonly JsonSerializerOptions Opcoes = new() { PropertyNameCaseInsensitive = true };
+
+    private readonly Dictionary<string, TipoItem> _tipos = [];
+
+    public TipoItem this[string id] =>
+        _tipos.TryGetValue(id, out var tipo) ? tipo : throw new KeyNotFoundException($"Item desconhecido: '{id}'.");
+
+    public void CarregarJson(string mod, string json)
+    {
+        foreach (var item in JsonSerializer.Deserialize<List<TipoItem>>(json, Opcoes) ?? [])
+        {
+            if (item.Id is null || !item.Id.StartsWith(mod + ":", StringComparison.Ordinal))
+                throw new FormatException($"Item '{item.Id}' do mod '{mod}' deve começar com '{mod}:'.");
+            if (item.Nome is null || item.Cor is null || item.Forma is null)
+                throw new FormatException($"Item '{item.Id}' precisa de nome, cor e forma.");
+            if (!_tipos.TryAdd(item.Id, item))
+                throw new FormatException($"Item repetido: '{item.Id}'.");
+        }
+    }
+}

@@ -1,0 +1,4 @@
+[
+  { "id": "base:cascalho", "nome": "cascalho", "cor": "#85878a", "forma": "monte" },
+  { "id": "base:lenha", "nome": "lenha", "cor": "#6b4a32", "forma": "tora" }
+]

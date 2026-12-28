@@ -1,0 +1,41 @@
+using System.Numerics;
+
+namespace Simulacao.Colonia;
+
+internal enum EstadoBusca { Nenhuma, Pendente, Achou, Falhou }
+
+/// <summary>Um trabalhador da colônia.</summary>
+public sealed class Musgo
+{
+    public required int Id { get; init; }
+    public required string Nome { get; init; }
+
+    public Celula Celula { get; internal set; }
+    public Vector3 Posicao { get; internal set; }
+
+    /// <summary>Posição no tick anterior: o visual mistura as duas para o movimento parecer contínuo.</summary>
+    public Vector3 PosicaoAnterior { get; internal set; }
+
+    public Item? Item { get; internal set; }
+    public Tarefa? Tarefa { get; internal set; }
+
+    /// <summary>Por que está parado, mesmo sem tarefa atual.</summary>
+    public Motivo Motivo { get; internal set; }
+
+    public bool Andando => Tarefa is not null && Busca == EstadoBusca.Nenhuma && Passo < Caminho.Count;
+
+    internal List<Celula> Caminho { get; } = [];
+    /// <summary>Resultado da última busca, antes de ser adotado como caminho.</summary>
+    internal List<Celula> Rota { get; } = [];
+
+    internal int Passo { get; set; }
+    internal EstadoBusca Busca { get; set; }
+
+    /// <summary>A busca atual confere o segundo trecho (item até destino) antes de aceitar a tarefa.</summary>
+    internal bool ConferindoEntrega { get; set; }
+
+    internal HashSet<Celula> PosicoesRecusadas { get; } = [];
+    internal double UltimoProgresso { get; set; }
+    internal int EtapaDeSocorro { get; set; }
+    internal float Trabalho { get; set; }
+}

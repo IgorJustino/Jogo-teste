@@ -1,0 +1,6 @@
+[
+  { "id": "base:pedra", "nome": "Pedra", "textura": "pedra" },
+  { "id": "base:terra", "nome": "Terra", "textura": "terra" },
+  { "id": "base:grama", "nome": "Grama", "textura": "terra", "topo": "grama_topo", "lado": "grama_lado" },
+  { "id": "base:neve", "nome": "Neve", "textura": "neve" }
+]

@@ -1,0 +1,112 @@
+using System.Numerics;
+using Simulacao.Conteudo;
+
+namespace Simulacao.Terreno;
+
+/// <summary>
+/// Monta a malha (triângulos) de um pedaço, só com as faces que encostam no ar.
+/// Reutilize a mesma instância: as listas são mantidas para evitar alocações.
+/// </summary>
+public sealed class MalhaPedaco
+{
+    private readonly record struct Face(Vector3 Normal, Vector3 A, Vector3 B, Vector3 C, Vector3 D);
+
+    // Vértices em sentido horário vistos de fora: é assim que a Godot reconhece a frente.
+    private static readonly Face[] Faces =
+    [
+        new(new(0, 1, 0), new(0, 1, 0), new(1, 1, 0), new(1, 1, 1), new(0, 1, 1)),
+        new(new(0, -1, 0), new(0, 0, 1), new(1, 0, 1), new(1, 0, 0), new(0, 0, 0)),
+        new(new(1, 0, 0), new(1, 0, 0), new(1, 0, 1), new(1, 1, 1), new(1, 1, 0)),
+        new(new(-1, 0, 0), new(0, 0, 0), new(0, 1, 0), new(0, 1, 1), new(0, 0, 1)),
+        new(new(0, 0, 1), new(0, 0, 1), new(0, 1, 1), new(1, 1, 1), new(1, 0, 1)),
+        new(new(0, 0, -1), new(0, 0, 0), new(1, 0, 0), new(1, 1, 0), new(0, 1, 0)),
+    ];
+
+    public List<Vector3> Vertices { get; } = [];
+    public List<Vector3> Normais { get; } = [];
+
+    /// <summary>X é a posição da textura no catálogo; Y é o brilho, de 0 a 1.</summary>
+    public List<Vector2> TexturaEBrilho { get; } = [];
+
+    public List<int> Indices { get; } = [];
+
+    public void Montar(Mundo mundo, CatalogoBlocos catalogo, PosicaoPedaco pedaco)
+    {
+        Vertices.Clear();
+        Normais.Clear();
+        TexturaEBrilho.Clear();
+        Indices.Clear();
+
+        const int lado = Mundo.LadoPedaco;
+        for (var ly = 0; ly < lado; ly++)
+        for (var lz = 0; lz < lado; lz++)
+        for (var lx = 0; lx < lado; lx++)
+        {
+            int x = pedaco.X * lado + lx, y = pedaco.Y * lado + ly, z = pedaco.Z * lado + lz;
+            var bloco = mundo.Obter(x, y, z);
+            if (bloco == CatalogoBlocos.Ar) continue;
+
+            var tipo = catalogo[bloco];
+            foreach (ref readonly var face in Faces.AsSpan())
+            {
+                int fx = x + (int)face.Normal.X, fy = y + (int)face.Normal.Y, fz = z + (int)face.Normal.Z;
+                // O fundo do mapa nunca é visto.
+                if (fy < 0 || mundo.Obter(fx, fy, fz) != CatalogoBlocos.Ar) continue;
+
+                var textura = face.Normal.Y > 0 ? tipo.Topo : face.Normal.Y < 0 ? tipo.Fundo : tipo.Lado;
+                Adicionar(mundo, face, new Vector3(lx, ly, lz), (fx, fy, fz), textura, Tom(x, y, z));
+            }
+        }
+    }
+
+    private void Adicionar(Mundo mundo, in Face face, Vector3 origem, (int X, int Y, int Z) frente, int textura, float tom)
+    {
+        var inicio = Vertices.Count;
+        var a = Luz(mundo, face.Normal, face.A, frente);
+        var b = Luz(mundo, face.Normal, face.B, frente);
+        var c = Luz(mundo, face.Normal, face.C, frente);
+        var d = Luz(mundo, face.Normal, face.D, frente);
+
+        Vertices.Add(origem + face.A);
+        Vertices.Add(origem + face.B);
+        Vertices.Add(origem + face.C);
+        Vertices.Add(origem + face.D);
+        TexturaEBrilho.Add(new Vector2(textura, a * tom));
+        TexturaEBrilho.Add(new Vector2(textura, b * tom));
+        TexturaEBrilho.Add(new Vector2(textura, c * tom));
+        TexturaEBrilho.Add(new Vector2(textura, d * tom));
+        for (var i = 0; i < 4; i++) Normais.Add(face.Normal);
+
+        // Corta o quadrado pela diagonal mais clara, para o sombreamento ficar simétrico.
+        var desvio = a + c >= b + d ? 0 : 1;
+        Indices.Add(inicio + desvio);
+        Indices.Add(inicio + desvio + 1);
+        Indices.Add(inicio + desvio + 2);
+        Indices.Add(inicio + desvio);
+        Indices.Add(inicio + desvio + 2);
+        Indices.Add(inicio + (desvio + 3) % 4);
+    }
+
+    /// <summary>Oclusão de ambiente: escurece o canto cercado por blocos, o que dá leitura aos degraus.</summary>
+    private static float Luz(Mundo mundo, Vector3 normal, Vector3 canto, (int X, int Y, int Z) frente)
+    {
+        int sx = canto.X > 0 ? 1 : -1, sy = canto.Y > 0 ? 1 : -1, sz = canto.Z > 0 ? 1 : -1;
+        bool Cheio(int dx, int dy, int dz) =>
+            mundo.Obter(frente.X + dx, frente.Y + dy, frente.Z + dz) != CatalogoBlocos.Ar;
+
+        bool lado1, lado2, diagonal;
+        if (normal.Y != 0) (lado1, lado2, diagonal) = (Cheio(sx, 0, 0), Cheio(0, 0, sz), Cheio(sx, 0, sz));
+        else if (normal.X != 0) (lado1, lado2, diagonal) = (Cheio(0, sy, 0), Cheio(0, 0, sz), Cheio(0, sy, sz));
+        else (lado1, lado2, diagonal) = (Cheio(sx, 0, 0), Cheio(0, sy, 0), Cheio(sx, sy, 0));
+
+        var cercado = lado1 && lado2 ? 3 : (lado1 ? 1 : 0) + (lado2 ? 1 : 0) + (diagonal ? 1 : 0);
+        return 1f - cercado * 0.15f;
+    }
+
+    // Pequena diferença de tom, para dar para contar os blocos sem desenhar contorno.
+    private static float Tom(int x, int y, int z)
+    {
+        var h = unchecked((uint)(x * 73856093 ^ y * 19349663 ^ z * 83492791));
+        return 0.94f + (h >> 8 & 15) / 15f * 0.06f;
+    }
+}

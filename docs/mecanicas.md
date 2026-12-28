@@ -1,0 +1,76 @@
+# Mecânicas de Pedravento
+
+Decisão: a função do Musgo vem do equipamento que ele usa, não de uma profissão fixa.
+
+## O que o jogo precisa ter
+
+**A. Ordens**
+- Diretas: ir, pegar, largar, colocar, atacar, defender.
+- De área: cavar, minerar, cortar, colher, plantar, pescar, construir.
+- Prioridade: perigo > ordem direta > necessidade urgente > tarefa de área.
+
+**B. Pedra e estoque**
+- Cavar o chão ou minerar rocha externa gera cascalho.
+- Estrado 2x2: 4 cascalhos viram 1 bloco de pedra posicionável.
+- Terra não vira pedra. Cada estrado aceita os itens que o jogador escolher.
+
+**C. Construção**
+- Jogador desenha a planta; Musgos trazem o material e montam de baixo para cima.
+- Blocos: inteiro, duplo, escada, arco, coluna, tábua, viga.
+
+**D. Produção (valores iniciais)**
+- 3 fibras -> 1 corda (bancada)
+- 2 minérios de ferro + 1 lenha -> 1 barra (fornalha, 20 s)
+- 2 cristais + 1 barra -> 1 núcleo mágico (oficina)
+
+**E. Equipamento define a função**
+- Cavaleiro: espada + escudo, segura a linha.
+- Arqueiro: arco, alcance 18, tiro rápido.
+- Besteiro: besta, alcance 24, lento, fura armadura.
+- Mago: cajado com núcleo, dano em área, alcance 14.
+- Armadilhas: estacas, rede e fosso com tampa. Rearmadas por Musgos.
+
+**F. Colônia**
+- Necessidades: comida, sono, abrigo e ânimo (0 a 100).
+- Abaixo de 25, trabalha 30% mais devagar e avisa o jogador.
+- Comida: pesca (cais), plantação (3 dias, perto da água), coleta.
+- Peixe é limitado por lago e se repõe com o tempo.
+- Gestão: profissões, turnos, prioridades e metas de estoque.
+
+**G. Água**
+- Simulada por célula, com nível de 0 a 1, a 5 atualizações/s.
+- Serve para fosso, represa, irrigação e pesca.
+- Profundidade 1 atrasa inimigos; 2 ou mais bloqueia os sem barco.
+
+## Problema nº 1: trabalhador que trava ou ignora ordem
+
+**Regra:** nenhuma ordem some em silêncio. Ela é executada, fica em espera com motivo visível,
+ou é cancelada pelo jogador.
+
+1. Quadro central de tarefas. Estados: livre, reservada, em execução, bloqueada, concluída.
+2. Antes de aceitar: checar caminho, material, ferramenta e espaço.
+3. Reserva de item, destino e posição de trabalho, com validade de 10 s renovada enquanto houver
+   progresso. Dois Musgos não disputam o mesmo item.
+4. Terreno mudou: recalcular só os caminhos que passam pelo trecho alterado.
+5. Sem progresso por 3 s: novo caminho. 6 s: outra posição de trabalho.
+   10 s: soltar as reservas, devolver a tarefa e pegar outra.
+6. Tarefa bloqueada é testada de novo quando o motivo muda, ou a cada 15 s.
+7. Ordem direta responde em até 0,2 s, com som e marcador no chão.
+8. Ícone sobre a cabeça + texto: "sem caminho", "falta corda", "estrado cheio", "sem ferramenta".
+   Clicar leva a câmera ao problema.
+9. Construção: recusar passo que prenda o Musgo ou isole o resto da obra.
+   Se ficar preso, ele cria uma escada provisória.
+
+**Teste de aceitação:** 50 Musgos, 500 tarefas, terreno mudando. Nenhum parado mais de 10 s sem
+motivo visível; nenhuma reserva órfã.
+
+**Diferencial:** uma colônia que obedece e se explica, onde a água que alimenta o povo também
+defende o castelo.
+
+## Ordem de construção
+1. Terreno, 5 Musgos e as ordens ir, pegar e largar.
+2. Cavar, estrado e construir, já com o teste de travamento.
+3. Bancada, fornalha e corda.
+4. Fome, pesca e plantação.
+5. Água dinâmica.
+6. Equipamentos, armadilhas e invasões.
