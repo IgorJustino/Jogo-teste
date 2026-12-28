@@ -126,6 +126,7 @@ public sealed partial class Colonia
     private Tarefa Registrar(TipoTarefa tipo, Celula destino, Item? item, Musgo? dono, bool automatica = false, string? descricao = null, Posto? posto = null, string? especie = null)
     {
         var tarefa = new Tarefa { Id = _proximoId++, Tipo = tipo, Destino = destino, Item = item, Dono = dono, Automatica = automatica, Descricao = descricao, Posto = posto, Especie = especie };
+        Classificar(tarefa);
         _tarefas.Add(tarefa);
         return tarefa;
     }
@@ -160,7 +161,7 @@ public sealed partial class Colonia
     {
         musgo.PosicaoAnterior = musgo.Posicao;
         if (!_navegacao.PodeFicar(musgo.Celula)) Reposicionar(musgo);
-        if (CairMusgo(musgo)) return;
+        if (CairMusgo(musgo) || Recuperar(musgo)) return;
         UsarEscada(musgo);
         // Quem está à toa olha o quadro 5 vezes por segundo, cada um na sua vez.
         if (musgo.Tarefa is null && (_tick + musgo.Id) % 4 == 0) Escolher(musgo);
@@ -215,11 +216,14 @@ public sealed partial class Colonia
     {
         Tarefa? melhor = null;
         var menor = float.MaxValue;
+        var maiorNivel = 0;
         foreach (var tarefa in _tarefas)
         {
-            if (tarefa.Dono is not null || tarefa.Estado != EstadoTarefa.Livre || !Pronta(tarefa)) continue;
+            if (tarefa.Dono is not null || tarefa.Estado != EstadoTarefa.Livre) continue;
+            var nivel = Nivel(tarefa);
+            if (nivel < maiorNivel || ConferirPausa(tarefa) || !Pronta(tarefa)) continue;
             var distancia = Navegacao.Distancia(musgo.Celula, tarefa.Local);
-            if (distancia < menor) (melhor, menor) = (tarefa, distancia);
+            if (nivel > maiorNivel || distancia < menor) (melhor, menor, maiorNivel) = (tarefa, distancia, nivel);
         }
         return melhor;
     }
@@ -439,6 +443,13 @@ public sealed partial class Colonia
 
     private void Bloquear(Tarefa tarefa, Motivo motivo)
     {
+        // Pedido interno para abrir espaço: se não deu, desfaz-se, e quem precisar pede de novo.
+        if (tarefa is { Automatica: true, Dono: not null })
+        {
+            Concluir(tarefa);
+            return;
+        }
+
         tarefa.Motivo = motivo;
         tarefa.UltimoTeste = Agora;
         tarefa.ProximoTeste = Agora + IntervaloDeTeste;
@@ -545,7 +556,7 @@ public sealed partial class Colonia
     {
         var altura = musgo.Posicao.Y;
         musgo.Celula = _navegacao.Assentar(musgo.Celula);
-        if (!musgo.Caindo) musgo.VelocidadeDeQueda = 0f;
+        if (!musgo.Caindo) (musgo.VelocidadeDeQueda, musgo.InicioDaQueda) = (0f, altura);
         musgo.Caindo = altura > musgo.Celula.Y;
         musgo.Posicao = musgo.Celula.Centro with { Y = Math.Max(altura, musgo.Celula.Y) };
         if (musgo.Tarefa is not null) BuscarCaminho(musgo);

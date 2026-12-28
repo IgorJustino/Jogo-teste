@@ -28,6 +28,11 @@ public sealed class Musgo
 
     public bool Caindo { get; internal set; }
     internal float VelocidadeDeQueda { get; set; }
+    internal float InicioDaQueda { get; set; }
+
+    /// <summary>Levou um tombo ou um bloco na cabeça. É só um susto: passa em segundos e não custa nada.</summary>
+    public bool Tonto { get; internal set; }
+    internal double TontoAte { get; set; }
 
     internal List<Celula> Caminho { get; } = [];
     /// <summary>Resultado da última busca, antes de ser adotado como caminho.</summary>

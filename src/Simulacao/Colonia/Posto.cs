@@ -20,6 +20,7 @@ public sealed class Posto
 
     /// <summary>O primeiro item que falta para trabalhar e quantos, ou null se há material.</summary>
     public (string Tipo, int Quantidade)? Falta { get; internal set; }
+    public bool Urgente { get; internal set; }
     public bool EmUso { get; internal set; }
 
     /// <summary>Lugares onde entra material, na etapa atual.</summary>

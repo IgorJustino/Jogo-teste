@@ -24,6 +24,8 @@ public sealed class Queda
 public sealed partial class Colonia
 {
     private const float Gravidade = 14f;
+    private const float TomboQueAtordoa = 3f;
+    private const double DuracaoDaTontura = 2.5;
 
     // Um desabamento enorme se espalha por alguns ticks em vez de travar um quadro.
     private const int BlocosQueSeSoltamPorTick = 48;
@@ -47,6 +49,8 @@ public sealed partial class Colonia
             var lugar = new Celula(queda.X, (int)queda.Altura, queda.Z);
             BlocoCaiu?.Invoke(lugar.Centro);
             SoltarMaterial(queda.Bloco, lugar);
+            foreach (var musgo in _musgos)
+                if (musgo.Celula.X == lugar.X && musgo.Celula.Z == lugar.Z && Math.Abs(musgo.Celula.Y - lugar.Y) <= 1) Atordoar(musgo);
         }
 
         if (_estabilidade.Soltos.Count == 0) return;
@@ -105,8 +109,20 @@ public sealed partial class Colonia
         var altura = musgo.Posicao.Y - musgo.VelocidadeDeQueda * DuracaoDoTick;
         musgo.Caindo = altura > musgo.Celula.Y;
         musgo.Posicao = musgo.Celula.Centro with { Y = Math.Max(altura, musgo.Celula.Y) };
+        if (!musgo.Caindo && musgo.InicioDaQueda - musgo.Celula.Y >= TomboQueAtordoa) Atordoar(musgo);
         if (musgo.Tarefa is not null) RegistrarProgresso(musgo);
         return true;
+    }
+
+    private void Atordoar(Musgo musgo) => (musgo.Tonto, musgo.TontoAte) = (true, Agora + DuracaoDaTontura);
+
+    /// <summary>Devolve true enquanto o Musgo estiver tonto. A tarefa e a carga continuam com ele.</summary>
+    private bool Recuperar(Musgo musgo)
+    {
+        if (!musgo.Tonto) return false;
+        musgo.Tonto = Agora < musgo.TontoAte;
+        if (musgo.Tarefa is not null) RegistrarProgresso(musgo);
+        return musgo.Tonto;
     }
 
     /// <summary>A obra ainda sem apoio passará a ter quando os blocos marcados em volta ficarem prontos?</summary>

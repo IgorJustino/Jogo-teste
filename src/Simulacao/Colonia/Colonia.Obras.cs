@@ -151,11 +151,7 @@ public sealed partial class Colonia
         {
             if (outro.Celula.X != c.X || outro.Celula.Z != c.Z || outro.Celula.Y > c.Y || outro.Celula.Y < c.Y - 1) continue;
             // Quem está à toa abre espaço. Se não abrir, a regra dos 10 s devolve a tarefa.
-            if (outro.Tarefa is null)
-            {
-                Registrar(TipoTarefa.Ir, _navegacao.Assentar(c, l => (l.X != c.X || l.Z != c.Z) && !_obras.ContainsKey(l)), null, outro);
-                Escolher(outro);
-            }
+            if (outro.Tarefa is null) Afastar(outro, l => (l.X != c.X || l.Z != c.Z) && !_obras.ContainsKey(l));
             return false;
         }
 
@@ -164,6 +160,30 @@ public sealed partial class Colonia
         musgo.PosicoesRecusadas.Add(musgo.Celula);
         BuscarCaminho(musgo);
         return false;
+    }
+
+    /// <summary>Manda quem está à toa para o lugar aceito mais perto, andando. Um pedido por vez.</summary>
+    private void Afastar(Musgo musgo, Func<Celula, bool> aceita)
+    {
+        if (_tarefas.Exists(t => t.Dono == musgo && t.Estado != EstadoTarefa.Concluida)) return;
+        // Se não há saída a pé, o pedido segue mesmo assim: sem caminho, ele monta uma escada.
+        var destino = AndandoAte(musgo.Celula, aceita) ?? _navegacao.Assentar(musgo.Celula, aceita);
+        Registrar(TipoTarefa.Ir, destino, null, musgo, true);
+        Escolher(musgo);
+    }
+
+    private Celula? AndandoAte(Celula origem, Func<Celula, bool> aceita)
+    {
+        var vistas = new HashSet<Celula> { origem };
+        var fila = new Queue<Celula>([origem]);
+        Span<(Celula Celula, float Custo)> vizinhos = stackalloc (Celula, float)[Navegacao.MaximoDeVizinhos];
+        while (vistas.Count < 400 && fila.TryDequeue(out var c))
+        {
+            if (aceita(c)) return c;
+            foreach (var (v, _) in vizinhos[.._navegacao.Vizinhos(c, vizinhos)])
+                if (vistas.Add(v)) fila.Enqueue(v);
+        }
+        return null;
     }
 
     private bool FicariaPreso(Celula posicao, Celula novoBloco) =>
@@ -356,9 +376,7 @@ public sealed partial class Colonia
         // Quem ficou sem tarefa desce, para a escada poder ser recolhida.
         if (musgo.Tarefa is null && musgo.Motivo == Motivo.Nenhum && (_tick + musgo.Id) % 40 == 0 && _navegacao.TemEscada(musgo.Celula))
         {
-            var pe = musgo.Celula;
-            while (_navegacao.TemEscada(pe with { Y = pe.Y - 1 })) pe = pe with { Y = pe.Y - 1 };
-            Registrar(TipoTarefa.Ir, _navegacao.Assentar(pe, l => !_navegacao.TemEscada(l) && !_obras.ContainsKey(l)), null, musgo);
+            Afastar(musgo, l => !_navegacao.TemEscada(l) && !_obras.ContainsKey(l));
         }
         for (var c = musgo.Celula; _usoDaEscada.ContainsKey(c); c = c with { Y = c.Y - 1 }) _usoDaEscada[c] = Agora;
         for (var c = musgo.Celula with { Y = musgo.Celula.Y + 1 }; _usoDaEscada.ContainsKey(c); c = c with { Y = c.Y + 1 }) _usoDaEscada[c] = Agora;

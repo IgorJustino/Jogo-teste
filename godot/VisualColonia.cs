@@ -17,8 +17,10 @@ public partial class VisualColonia : Node3D
         public required Node3D Corpo { get; init; }
         public required Label3D Texto { get; init; }
         public required MeshInstance3D Anel { get; init; }
-        public (TipoTarefa? Tarefa, string? Descricao, Item? Item, Motivo Motivo) Mostrado { get; set; } = (null, null, null, (Motivo)(-1));
+        public required Node3D Estrelas { get; init; }
+        public (TipoTarefa? Tarefa, string? Descricao, Item? Item, Motivo Motivo, bool Tonto) Mostrado { get; set; } = (null, null, null, (Motivo)(-1), false);
         public float Passada { get; set; }
+        public float Tontura { get; set; }
     }
 
     private readonly Dictionary<Musgo, Boneco> _bonecos = [];
@@ -45,6 +47,12 @@ public partial class VisualColonia : Node3D
 
     private readonly Dictionary<Posto, VisualDePosto> _postos = [];
     private readonly Dictionary<TipoTarefa, MultiMesh> _obras = [];
+    // Marca amarela sobre cada tarefa urgente.
+    private readonly MultiMesh _urgentes = new()
+    {
+        TransformFormat = MultiMesh.TransformFormatEnum.Transform3D,
+        Mesh = new PrismMesh { Size = new Vector3(0.4f, 0.4f, 0.4f) },
+    };
     private readonly MultiMesh _escadas = new() { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D };
     private readonly List<Item> _sumiram = [];
     private double _esperaDasObras;
@@ -62,6 +70,7 @@ public partial class VisualColonia : Node3D
         CriarFantasmas(TipoTarefa.Plantar, new Color(0.5f, 0.9f, 0.4f, 0.4f), 0.5f);
         CriarFantasmas(TipoTarefa.Construir, new Color(0.55f, 0.8f, 1f, 0.3f), 0.96f);
         _escadas.Mesh = ModelosColonia.Escada();
+        AddChild(new MultiMeshInstance3D { Multimesh = _urgentes, MaterialOverride = MaterialFantasma(new Color(1f, 0.8f, 0.2f, 0.9f)), CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
         AddChild(new MultiMeshInstance3D { Multimesh = _escadas, MaterialOverride = _material });
 
         var modelo = ModelosColonia.Musgo();
@@ -74,8 +83,10 @@ public partial class VisualColonia : Node3D
             raiz.AddChild(corpo);
             raiz.AddChild(anel);
             raiz.AddChild(texto);
+            var estrelas = CriarEstrelas();
+            raiz.AddChild(estrelas);
             AddChild(raiz);
-            _bonecos.Add(musgo, new Boneco { Raiz = raiz, Corpo = corpo, Texto = texto, Anel = anel });
+            _bonecos.Add(musgo, new Boneco { Raiz = raiz, Corpo = corpo, Texto = texto, Anel = anel, Estrelas = estrelas });
         }
     }
 
@@ -98,6 +109,14 @@ public partial class VisualColonia : Node3D
             boneco.Passada = musgo.Andando || musgo.Trabalhando ? boneco.Passada + delta * 9f : 0f;
             boneco.Corpo.Position = new Vector3(0, Mathf.Abs(Mathf.Sin(boneco.Passada)) * 0.07f, 0);
             boneco.Corpo.Rotation = boneco.Corpo.Rotation with { Z = Mathf.Sin(boneco.Passada) * 0.07f };
+            // Tombo é só um susto: cambaleia com estrelas em volta da cabeça.
+            boneco.Estrelas.Visible = musgo.Tonto;
+            if (musgo.Tonto)
+            {
+                boneco.Tontura += delta;
+                boneco.Estrelas.Rotation = new Vector3(0, boneco.Tontura * 5f, 0);
+                boneco.Corpo.Rotation = boneco.Corpo.Rotation with { Z = Mathf.Sin(boneco.Tontura * 6f) * 0.22f };
+            }
             AtualizarTexto(musgo, boneco);
         }
 
@@ -140,6 +159,25 @@ public partial class VisualColonia : Node3D
 
     public static Vector3 ParaGodot(System.Numerics.Vector3 v) => new(v.X, v.Y, v.Z);
 
+    private static Node3D CriarEstrelas()
+    {
+        var volta = new Node3D { Position = new Vector3(0, 1.62f, 0), Visible = false };
+        var malha = new PrismMesh { Size = new Vector3(0.13f, 0.13f, 0.05f) };
+        var cor = new StandardMaterial3D { AlbedoColor = new Color("ffd94a"), ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded };
+        for (var i = 0; i < 4; i++)
+        {
+            var angulo = i * Mathf.Tau / 4f;
+            volta.AddChild(new MeshInstance3D
+            {
+                Mesh = malha,
+                MaterialOverride = cor,
+                Position = new Vector3(Mathf.Cos(angulo) * 0.38f, 0.05f * (i % 2), Mathf.Sin(angulo) * 0.38f),
+                CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+            });
+        }
+        return volta;
+    }
+
     private void CriarFantasmas(TipoTarefa tipo, Color cor, float tamanho)
     {
         var lote = new MultiMesh
@@ -173,6 +211,20 @@ public partial class VisualColonia : Node3D
                 if (t.Tipo == tipo) lote.SetInstanceTransform(i++, new Transform3D(Basis.Identity, ParaGodot(t.Destino.Centro) + Vector3.Up * 0.5f));
             lote.VisibleInstanceCount = total;
         }
+
+        var urgentes = 0;
+        foreach (var t in _colonia.Tarefas)
+            if (t.Urgente && !t.Automatica) urgentes++;
+        foreach (var p in _colonia.Postos)
+            if (p.Urgente) urgentes++;
+        if (_urgentes.InstanceCount < urgentes) _urgentes.InstanceCount = urgentes * 2;
+        _urgentes.VisibleInstanceCount = urgentes;
+        // De ponta para baixo, apontando para o trabalho.
+        var ponta = Basis.FromEuler(new Vector3(Mathf.Pi, 0, 0));
+        foreach (var t in _colonia.Tarefas)
+            if (t.Urgente && !t.Automatica) _urgentes.SetInstanceTransform(--urgentes, new Transform3D(ponta, ParaGodot(t.Destino.Centro) + Vector3.Up * 1.5f));
+        foreach (var p in _colonia.Postos)
+            if (p.Urgente) _urgentes.SetInstanceTransform(--urgentes, new Transform3D(ponta, new Vector3(p.Canto.X + p.Tipo.Largura / 2f, p.Canto.Y + 1.9f, p.Canto.Z + p.Tipo.Profundidade / 2f)));
 
         if (_escadas.InstanceCount < _colonia.Escadas.Count) _escadas.InstanceCount = _colonia.Escadas.Count * 2;
         var degrau = 0;
@@ -241,12 +293,12 @@ public partial class VisualColonia : Node3D
 
     private void AtualizarTexto(Musgo musgo, Boneco boneco)
     {
-        var estado = (musgo.Tarefa?.Tipo, musgo.Tarefa?.Descricao, musgo.Item, musgo.Tarefa?.Motivo ?? musgo.Motivo);
+        var estado = (musgo.Tarefa?.Tipo, musgo.Tarefa?.Descricao, musgo.Item, musgo.Tarefa?.Motivo ?? musgo.Motivo, musgo.Tonto);
         if (estado == boneco.Mostrado) return;
         boneco.Mostrado = estado;
 
         var problema = estado.Item4 != Motivo.Nenhum;
-        boneco.Texto.Text = problema ? $"! {estado.Item4.Texto()}" : Atividade(musgo);
+        boneco.Texto.Text = musgo.Tonto ? "ai, minha cabeça!" : problema ? $"! {estado.Item4.Texto()}" : Atividade(musgo);
         boneco.Texto.Modulate = problema ? CorDoProblema : CorDaAtividade;
     }
 

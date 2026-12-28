@@ -172,6 +172,31 @@ public class ObrasTestes
     }
 
     [Fact]
+    public void Quem_esta_no_ultimo_vao_do_muro_sai_pelo_lado_que_alcanca()
+    {
+        // Sala fechada de 4x4 por fora; falta só um canto, com um Musgo à toa em cima dele.
+        for (var y = 0; y < 3; y++)
+        for (var z = 10; z < 14; z++)
+        for (var x = 10; x < 14; x++)
+            if ((x is 10 or 13 || z is 10 or 13) && !(x == 13 && z == 13 && y > 0)) _mundo.Definir(x, Chao + y, z, Base.Blocos.IndiceDe("base:pedra_talhada"));
+        var folgado = _colonia.CriarMusgo("Folgado", Em(13, 13, Chao + 1));
+        _colonia.CriarMusgo("Pedreiro", Em(17, 17));
+        _colonia.CriarItem(Colonia.Colonia.BlocoDePedra, Em(18, 17), 2);
+        // Trabalho que o folgado não pega: ele fica à toa, parado no vão.
+        _colonia.DefinirPrioridade(Categoria.Construir, Prioridade.Parada);
+        Passar(_colonia, 1);
+        var obra = _colonia.PedirConstruir(Em(13, 13, Chao + 1))!;
+        _colonia.DefinirUrgencia(obra, true);
+        for (var i = 0; i < 20 * 20 && _colonia.Tarefas.Count > 0; i++)
+        {
+            _colonia.Tick();
+            Assert.True(_colonia.Tarefas.Count(t => t.Tipo == TipoTarefa.Ir) <= 1);
+        }
+        Assert.Equal(EstadoTarefa.Concluida, obra.Estado);
+        Assert.Empty(_colonia.Tarefas);
+    }
+
+    [Fact]
     public void Buraco_fundo_nao_prende_ninguem()
     {
         for (var i = 0; i < 3; i++) _colonia.CriarMusgo("M" + i, Em(5 + i, 5));

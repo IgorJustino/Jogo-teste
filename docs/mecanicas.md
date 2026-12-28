@@ -50,7 +50,17 @@ Decisão: a função do Musgo vem do equipamento que ele usa, não de uma profis
 - Vale para o terreno também: um túnel largo demais desaba.
 - O bloco que cai vira material no chão: o talhado volta inteiro, a pedra vira 4 cascalhos.
 - Árvore ou rocha sobre o que caiu vira o material dela. Posto sem chão se desfaz e solta o conteúdo.
-- Quem estava em cima cai junto. Ainda não há dano.
+- Quem estava em cima cai junto. O tombo é só simbólico, nunca punitivo (decisão): de 3 blocos ou mais, ou com um
+  bloco na cabeça, o Musgo fica tonto por 2,5 s e continua o que fazia, sem perder nada.
+
+## Prioridades de trabalho
+
+- Ordem de escolha: ordem direta, urgente, prioridade do tipo de trabalho e, no empate, a mais perto.
+- Tipos: construir, produzir, transportar, cavar, cortar, colher, plantar. Níveis: alta, normal, baixa, parado.
+  Começa tudo em normal, menos construir, em alta.
+- Tarefa que não pode ser feita agora não segura as de prioridade menor.
+- Urgente se marca sobre obras ou postos e vale até para um tipo parado. No posto, vale para o abastecimento.
+- Mudar a prioridade não interrompe quem já começou.
 
 ## Economia da pedra
 

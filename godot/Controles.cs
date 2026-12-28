@@ -11,7 +11,7 @@ namespace Jogo;
 /// <summary>Transforma cliques e teclas em ordens, com resposta imediata: som e marcador no chão.</summary>
 public partial class Controles : Node
 {
-    private enum Ferramenta { Nenhuma, Cavar, Construir, Posto, Cortar, Colher, Plantar, Ponte, Desmarcar }
+    private enum Ferramenta { Nenhuma, Cavar, Construir, Posto, Cortar, Colher, Plantar, Ponte, Urgente, Desmarcar }
 
     private const int AlturaMaxima = 12;
     private const int LadoMaximo = 40;
@@ -23,7 +23,8 @@ public partial class Controles : Node
         "Item selecionado + direito no chão: pedir que alguém leve\n" +
         "Obras (arraste com o botão esquerdo):   C: cavar ou minerar rocha   B: muro   V: cortar árvores   G: colher fibra   H: plantar árvores   R/F: altura\n" +
         "K: ponte de corda (arraste de um ponto ao outro, ou clique nos dois)\n" +
-        "Postos (clique):   P: estrado   N: bancada   M: fornalha      Z: desmarcar obras, ou desmontar o posto ou a ponte clicada";
+        "Postos (clique):   P: estrado   N: bancada   M: fornalha      Z: desmarcar obras, ou desmontar o posto ou a ponte clicada\n" +
+        "U: urgente, arraste sobre obras ou postos para passarem na frente      F1: esconder esta ajuda";
 
     // Dali para cima o mapa é de pinheiros; no vale, de carvalhos.
     private const int AlturaDosPinheiros = 12;
@@ -54,6 +55,7 @@ public partial class Controles : Node
     private readonly StandardMaterial3D _corBoa = VisualColonia.MaterialFantasma(new Color(0.5f, 1f, 0.55f, 0.45f));
     private readonly StandardMaterial3D _corRuim = VisualColonia.MaterialFantasma(new Color(1f, 0.35f, 0.3f, 0.45f));
     private Label _aviso = null!;
+    private Label _ajuda = null!;
 
     public void Iniciar(Mundo mundo, Colonia colonia, Catalogos catalogos, VisualColonia visual, CameraEstrategia camera)
     {
@@ -75,6 +77,7 @@ public partial class Controles : Node
         ajuda.AddThemeColorOverride("font_outline_color", Colors.Black);
         ajuda.AddThemeConstantOverride("outline_size", 6);
         interfaceDoJogo.AddChild(ajuda);
+        _ajuda = ajuda;
         ajuda.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.BottomLeft, Control.LayoutPresetMode.Minsize, 16);
 
         _aviso = new Label { HorizontalAlignment = HorizontalAlignment.Center, MouseFilter = Control.MouseFilterEnum.Ignore };
@@ -83,6 +86,10 @@ public partial class Controles : Node
         _aviso.AddThemeConstantOverride("outline_size", 8);
         interfaceDoJogo.AddChild(_aviso);
         _aviso.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.TopWide, Control.LayoutPresetMode.Minsize, 16);
+
+        var prioridades = new PainelPrioridades { Name = "Prioridades", Position = new Vector2(16, 96) };
+        interfaceDoJogo.AddChild(prioridades);
+        prioridades.Iniciar(colonia);
 
         var painel = new VBoxContainer { Name = "Problemas", MouseFilter = Control.MouseFilterEnum.Ignore };
         interfaceDoJogo.AddChild(painel);
@@ -153,6 +160,12 @@ public partial class Controles : Node
                 break;
             case Key.V:
                 Empunhar(Ferramenta.Cortar, 1);
+                break;
+            case Key.F1:
+                _ajuda.Visible = !_ajuda.Visible;
+                break;
+            case Key.U:
+                Empunhar(Ferramenta.Urgente, AlturaMaxima);
                 break;
             case Key.H:
                 Empunhar(Ferramenta.Plantar, 1);
@@ -311,6 +324,7 @@ public partial class Controles : Node
             Ferramenta.Plantar => "Plantar árvores: carvalho no vale, pinheiro no alto",
             Ferramenta.Ponte => "Ponte: escolha o primeiro ponto",
             Ferramenta.Colher => "Colher fibra de capim e arbustos",
+            Ferramenta.Urgente => "Urgente: passe sobre obras ou postos",
             Ferramenta.Desmarcar => "Desmarcar obras, ou desmontar o posto ou a ponte clicada",
             _ => "",
         };
@@ -450,7 +464,7 @@ public partial class Controles : Node
             case Ferramenta.Cortar or Ferramenta.Colher when inicio.X == fim.X && inicio.Z == fim.Z:
                 (menor, maior) = (menor - new Vector3I(1, 0, 1), maior + new Vector3I(1, 0, 1));
                 break;
-            case Ferramenta.Desmarcar:
+            case Ferramenta.Desmarcar or Ferramenta.Urgente:
                 (menor.Y, maior.Y) = (inicio.Y - _altura, inicio.Y + _altura);
                 break;
         }
@@ -495,6 +509,10 @@ public partial class Controles : Node
                 if (colonia.PedirColeta(new Celula(x, _mundo.AlturaDoChao(x, z), z), coleta) is not null) total++;
             _aviso.Text = total == 0 ? $"Nada para {coleta} aqui" : $"Marcadas para {coleta}: {total}";
             if (total == 0) return;
+        }
+        else if (_ferramenta == Ferramenta.Urgente)
+        {
+            if (MarcarUrgentes(colonia, menor, maior) == 0) return;
         }
         else if (_ferramenta == Ferramenta.Plantar)
         {
@@ -545,6 +563,21 @@ public partial class Controles : Node
         bool Dentro(Celula c) => c.X >= menor.X && c.X <= maior.X && c.Y >= menor.Y && c.Y <= maior.Y && c.Z >= menor.Z && c.Z <= maior.Z;
     }
 
+    /// <summary>Marca como urgente tudo o que está na área; se já estava tudo marcado, desmarca.</summary>
+    private int MarcarUrgentes(Colonia colonia, Vector3I menor, Vector3I maior)
+    {
+        var tarefas = colonia.Tarefas.Where(t => t.Dono is null && !t.Automatica &&
+            t.Destino.X >= menor.X && t.Destino.X <= maior.X && t.Destino.Z >= menor.Z && t.Destino.Z <= maior.Z).ToList();
+        var postos = colonia.Postos.Where(p => p.Canto.X <= maior.X && p.Canto.X + p.Tipo.Largura > menor.X &&
+            p.Canto.Z <= maior.Z && p.Canto.Z + p.Tipo.Profundidade > menor.Z).ToList();
+        var total = tarefas.Count + postos.Count;
+        var urgente = tarefas.Exists(t => !t.Urgente) || postos.Exists(p => !p.Urgente);
+        foreach (var t in tarefas) colonia.DefinirUrgencia(t, urgente);
+        foreach (var p in postos) colonia.DefinirUrgencia(p, urgente);
+        _aviso.Text = total == 0 ? "Nada marcado aqui" : urgente ? $"Urgente: {total}" : $"Sem urgência: {total}";
+        return total;
+    }
+
     private void Confirmar(Vector3 ponto)
     {
         _som.Play();
@@ -562,7 +595,7 @@ public partial class Controles : Node
         _problemas.Clear();
         foreach (var tarefa in colonia.Tarefas)
             // Esperar a vez da camada faz parte da obra; não é problema para o jogador resolver.
-            if (tarefa.Motivo is not (Motivo.Nenhum or Motivo.AguardaCamada))
+            if (tarefa.Motivo is not (Motivo.Nenhum or Motivo.AguardaCamada or Motivo.Pausada))
                 Juntar(tarefa);
 
         for (var i = 0; i < MaximoDeProblemas; i++)

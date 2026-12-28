@@ -6,7 +6,7 @@ public enum EstadoTarefa { Livre, Reservada, EmExecucao, Bloqueada, Concluida, C
 
 /// <summary>Por que uma tarefa ou um Musgo está parado.</summary>
 public enum Motivo { Nenhum, SemCaminho, SemEspaco, ItemIndisponivel, MaosCheias, MaosVazias, DestinoOcupado, DestinoInvalido, SemProgresso,
-    AguardaCamada, FaltaBloco, EstradoCheio, PlantaEmCima, SemApoio, PonteObstruida }
+    AguardaCamada, FaltaBloco, EstradoCheio, PlantaEmCima, SemApoio, PonteObstruida, Pausada }
 
 public static class Motivos
 {
@@ -24,6 +24,7 @@ public static class Motivos
         Motivo.FaltaBloco => "falta bloco de pedra",
         Motivo.EstradoCheio => "saída cheia",
         Motivo.PlantaEmCima => "há uma árvore, rocha ou posto em cima",
+        Motivo.Pausada => "parado pelo jogador",
         Motivo.PonteObstruida => "há algo no caminho da ponte",
         Motivo.SemApoio => "sem apoio: longe demais de uma coluna firme",
         _ => "",
@@ -70,6 +71,9 @@ public sealed class Tarefa
 
     /// <summary>O que o Musgo faz, nas tarefas em que isso vem do conteúdo: "cortando pinheiro".</summary>
     public string? Descricao { get; init; }
+
+    public Categoria Categoria { get; internal set; }
+    public bool Urgente { get; internal set; }
 
     /// <summary>O que será plantado.</summary>
     public string? Especie { get; init; }
