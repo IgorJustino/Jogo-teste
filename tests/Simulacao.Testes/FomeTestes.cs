@@ -138,6 +138,79 @@ public class FomeTestes(ITestOutputHelper saida)
         Assert.Equal(4, colonia.Comida);
     }
 
+    private static Posto Mesa(Colonia.Colonia colonia, Celula canto)
+    {
+        var mesa = colonia.CriarPosto("base:fogueira", canto)!;
+        colonia.CriarItem("base:cascalho", canto with { X = canto.X + 4 }, 8);
+        colonia.CriarItem("base:lenha", canto with { X = canto.X + 5 }, 3);
+        for (var i = 0; i < 200 * 20 && !mesa.Pronto; i++) colonia.Tick();
+        Assert.True(mesa.Pronto);
+        return mesa;
+    }
+
+    [Fact]
+    public void Cada_um_come_no_seu_assento_e_a_comida_rende_mais()
+    {
+        var (_, colonia) = Criar();
+        for (var i = 0; i < 5; i++) colonia.CriarGelmo("G" + i, Em(5 + i, 5));
+        var mesa = Mesa(colonia, Em(12, 12));
+        Assert.Equal(6, mesa.Assentos.Count);
+
+        // A colônia guarda na mesa a batata solta.
+        colonia.CriarItem(Batata, Em(25, 25), 8);
+        Passar(colonia, 90);
+        Assert.Equal(8, mesa.Saidas.Sum(c => colonia.ItemEm(c)?.Quantidade ?? 0));
+
+        foreach (var g in colonia.Gelmos) g.Saciedade = 20f;
+        var sentados = new Dictionary<Gelmo, Celula>();
+        for (var i = 0; i < 40 * 20; i++)
+        {
+            colonia.Tick();
+            Assert.All(colonia.Gelmos, g => Assert.Equal(Motivo.Nenhum, g.MotivoDaFome));
+            var ocupados = colonia.Gelmos.Where(g => g.Tarefa?.Assento is not null).Select(g => g.Tarefa!.Assento).ToList();
+            Assert.Equal(ocupados.Count, ocupados.Distinct().Count());
+            foreach (var g in colonia.Gelmos)
+                if (g.Tarefa?.Assento is { } a && g.Trabalhando && g.Item is not null)
+                {
+                    Assert.Equal(a, g.Celula);
+                    sentados[g] = a;
+                }
+        }
+        Assert.Equal(5, sentados.Count);
+        Assert.All(colonia.Gelmos, g => Assert.InRange(g.Saciedade, 88f, 95f));
+        Assert.Equal(3, colonia.Comida);
+        Assert.Empty(colonia.Tarefas);
+    }
+
+    [Theory]
+    [InlineData("cercada")]
+    [InlineData("desmontada")]
+    [InlineData("longe")]
+    public void Sem_chegar_a_mesa_come_onde_esta(string caso)
+    {
+        var (mundo, colonia) = Criar();
+        var gelmo = colonia.CriarGelmo("A", Em(5, 5));
+        var mesa = Mesa(colonia, caso == "longe" ? Em(27, 27) : Em(14, 12));
+        colonia.DefinirPrioridade(Categoria.Transportar, Prioridade.Parada);
+        colonia.OrdenarIr([gelmo], Em(2, 2));
+        Passar(colonia, 30);
+        colonia.CriarItem(Batata, Em(3, 2), 2);
+        gelmo.Saciedade = 30f;
+        for (var i = 0; i < 30 * 20 && gelmo.Item is null; i++) colonia.Tick();
+        Passar(colonia, 1);
+        Assert.Equal(caso != "longe", gelmo.Tarefa?.Assento is not null);
+        if (caso == "desmontada") colonia.RemoverPosto(mesa);
+        if (caso == "cercada")
+            for (var y = 0; y < 3; y++)
+            for (var z = 11; z <= 16; z++)
+            for (var x = 13; x <= 17; x++)
+                if (x is 13 or 17 || z is 11 or 16) mundo.Definir(x, Chao + y, z, Base.Blocos.IndiceDe("base:pedra_talhada"));
+        Passar(colonia, 25);
+        Assert.InRange(gelmo.Saciedade, 84f, 90f);
+        Assert.Equal(1, colonia.Comida);
+        Assert.Empty(colonia.Reservas.Donos);
+    }
+
     [Theory]
     [InlineData(1)]
     [InlineData(7)]

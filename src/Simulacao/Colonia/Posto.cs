@@ -5,6 +5,8 @@ namespace Simulacao.Colonia;
 /// <summary>Um posto no mapa. Enquanto não fica pronto, a "receita" dele é a própria montagem.</summary>
 public sealed class Posto
 {
+    private static readonly Receita SemReceita = new([], null, 0f, "");
+
     private readonly Receita _montagem;
 
     public int Id { get; }
@@ -13,7 +15,10 @@ public sealed class Posto
     /// <summary>Canto de menor X e Z.</summary>
     public Celula Canto { get; }
     public bool Pronto { get; internal set; }
-    public Receita Receita => Pronto ? Tipo.Receita : _montagem;
+    public Receita Receita => Pronto ? Tipo.Receita ?? SemReceita : _montagem;
+
+    /// <summary>Mesa: não produz, mas quem come sentado aproveita melhor a comida.</summary>
+    public bool Mesa => Tipo.Refeicao > 0f;
 
     /// <summary>A ponte que esta obra vai abrir; null nos postos comuns.</summary>
     public Ponte? Ponte { get; init; }
@@ -26,6 +31,7 @@ public sealed class Posto
     /// <summary>Lugares onde entra material, na etapa atual.</summary>
     public IReadOnlyList<Celula> Entradas { get; internal set; } = [];
     public IReadOnlyList<Celula> Saidas { get; internal set; } = [];
+    public IReadOnlyList<Celula> Assentos { get; internal set; } = [];
 
     internal Posto(int id, TipoPosto tipo, Celula canto)
     {

@@ -113,12 +113,48 @@ public static class ModelosColonia
                 Piso(new Vector3(0.5f, 0, 1.5f));
                 Piso(new Vector3(1.5f, 0, 1.5f));
                 break;
+            case "base:fogueira":
+                for (var i = 0; i < 8; i++)
+                {
+                    var ang = i * Mathf.Tau / 8f;
+                    m.Bola(new Vector3(1.5f + Mathf.Cos(ang) * 0.38f, 0.08f, 0.5f + Mathf.Sin(ang) * 0.38f), new Vector3(0.14f, 0.12f, 0.12f), 1, 0.2f, i, pedra.Darkened(0.25f), pedra.Lightened(0.1f), true);
+                }
+                for (var i = 0; i < 3; i++)
+                {
+                    var ang = i * Mathf.Pi / 3f;
+                    var fora = new Vector3(Mathf.Cos(ang), 0, Mathf.Sin(ang)) * 0.27f;
+                    m.Tronco(new Vector3(1.5f, 0.08f, 0.5f) - fora, new Vector3(1.5f, 0.14f, 0.5f) + fora, 0.055f, 0.05f, 6, madeira.Darkened(0.3f), madeira.Darkened(0.5f));
+                }
+                foreach (var z in (float[])[1.35f, 3.65f])
+                    m.Caixa(new Vector3(1.5f, 0.27f, z), new Vector3(0.6f, 0.54f, 0.24f), pedra.Darkened(0.2f), pedra);
+                for (var i = 0; i < 3; i++)
+                    m.Caixa(new Vector3(1.2f + i * 0.3f, 0.59f, 2.5f), new Vector3(0.28f, 0.1f, 2.9f), madeira.Darkened(0.2f), madeira.Lightened(0.06f * i));
+                // Assentos baixos de pedra, e um estrado de cada lado do fogo para as batatas.
+                foreach (var x in (float[])[0.5f, 2.5f])
+                {
+                    Piso(new Vector3(x, 0, 0.5f));
+                    for (var z = 1; z <= 3; z++)
+                        m.Bola(new Vector3(x, 0.02f, z + 0.5f), new Vector3(0.36f, 0.07f, 0.36f), 1, 0.06f, z, pedra.Darkened(0.15f), pedra.Lightened(0.05f), true);
+                }
+                break;
             default:
                 return Estrado();
         }
         return m.Terminar();
 
         void Piso(Vector3 centro) => m.Caixa(centro + Vector3.Up * 0.03f, new Vector3(0.9f, 0.06f, 0.9f), madeira.Darkened(0.35f), madeira.Darkened(0.1f));
+    }
+
+    /// <summary>Labaredas da fogueira, com a origem no chão.</summary>
+    public static ArrayMesh Chama()
+    {
+        var m = new ConstrutorMalha();
+        foreach (var (x, z, altura, raio) in ((float, float, float, float)[])[(0f, 0f, 0.75f, 0.17f), (0.13f, 0.06f, 0.5f, 0.11f), (-0.12f, 0.08f, 0.55f, 0.11f), (0.02f, -0.13f, 0.45f, 0.1f)])
+        {
+            m.Tronco(new Vector3(x, 0, z), new Vector3(x, altura * 0.3f, z), raio * 0.6f, raio, 6, new Color("ffd36a"), new Color("ffb347"));
+            m.Tronco(new Vector3(x, altura * 0.3f, z), new Vector3(x * 0.6f, altura, z * 0.6f), raio, 0.002f, 6, new Color("ff8a2e"), new Color("ffb347"));
+        }
+        return m.Terminar();
     }
 
     /// <summary>Um bloco de altura de escada, de pé no centro da célula.</summary>

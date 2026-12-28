@@ -20,7 +20,7 @@ public partial class VisualColonia : Node3D
         public required MeshInstance3D Anel { get; init; }
         public required Node3D Estrelas { get; init; }
         public required StandardMaterial3D Cristal { get; init; }
-        public (TipoTarefa? Tarefa, string? Descricao, Item? Item, Motivo Motivo, bool Tonto, bool ComFome) Mostrado { get; set; } = (null, null, null, (Motivo)(-1), false, false);
+        public (TipoTarefa? Tarefa, string? Descricao, Item? Item, Motivo Motivo, bool Tonto, bool ComFome, bool Comendo) Mostrado { get; set; } = (null, null, null, (Motivo)(-1), false, false, false);
         public float Passada { get; set; }
         public float Tontura { get; set; }
     }
@@ -57,6 +57,7 @@ public partial class VisualColonia : Node3D
         public required MeshInstance3D Modelo { get; init; }
         public required Label3D Texto { get; init; }
         public OmniLight3D? Luz { get; set; }
+        public MeshInstance3D? Chama { get; set; }
         public bool Pronto { get; set; }
     }
 
@@ -71,6 +72,7 @@ public partial class VisualColonia : Node3D
     private readonly MultiMesh _escadas = new() { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D };
     private readonly List<Item> _sumiram = [];
     private double _esperaDasObras;
+    private float _tempo;
 
     public HashSet<Gelmo> Selecionados { get; } = [];
     public Item? ItemSelecionado { get; set; }
@@ -130,6 +132,13 @@ public partial class VisualColonia : Node3D
                 boneco.Corpo.Rotation = new Vector3(0, Mathf.LerpAngle(boneco.Corpo.Rotation.Y, giro, 1f - Mathf.Exp(-12f * delta)), 0);
             }
 
+            // À mesa, come virado para ela.
+            else if (gelmo.Tarefa is { Assento: not null, Posto: { } mesa } && Comendo(gelmo))
+            {
+                var giro = gelmo.Posicao.X < mesa.Canto.X + mesa.Tipo.Largura / 2f ? -Mathf.Pi / 2f : Mathf.Pi / 2f;
+                boneco.Corpo.Rotation = new Vector3(0, Mathf.LerpAngle(boneco.Corpo.Rotation.Y, giro, 1f - Mathf.Exp(-12f * delta)), 0);
+            }
+
             // Balanço provisório no lugar da animação de andar.
             boneco.Passada = gelmo.Andando || gelmo.Trabalhando ? boneco.Passada + delta * 9f : 0f;
             boneco.Corpo.Position = new Vector3(0, Mathf.Abs(Mathf.Sin(boneco.Passada)) * 0.07f, 0);
@@ -154,6 +163,15 @@ public partial class VisualColonia : Node3D
                 boneco.Corpo.Rotation = boneco.Corpo.Rotation with { Z = Mathf.Sin(boneco.Tontura * 6f) * 0.22f };
             }
             AtualizarTexto(gelmo, boneco);
+        }
+
+        _tempo += delta;
+        foreach (var (posto, visual) in _postos)
+        {
+            if (visual.Chama is not { } chama) continue;
+            var tremor = 0.9f + 0.1f * Mathf.Sin(_tempo * 11f + posto.Id) + 0.06f * Mathf.Sin(_tempo * 23f);
+            chama.Scale = new Vector3(1f, tremor, 1f);
+            visual.Luz!.LightEnergy = 1.8f * tremor;
         }
 
         _esperaDasObras -= delta;
@@ -317,7 +335,20 @@ public partial class VisualColonia : Node3D
                     visual.Modelo.AddChild(visual.Luz);
                 }
             }
-            if (visual.Luz is not null) visual.Luz.Visible = posto.EmUso;
+            if (posto.Pronto && posto.Mesa && visual.Luz is null)
+            {
+                visual.Luz = new OmniLight3D { Position = new Vector3(1.5f, 0.9f, 0.5f), LightColor = new Color("ffa14d"), OmniRange = 8f };
+                visual.Chama = new MeshInstance3D
+                {
+                    Mesh = ModelosColonia.Chama(),
+                    Position = new Vector3(1.5f, 0.12f, 0.5f),
+                    MaterialOverride = new StandardMaterial3D { VertexColorUseAsAlbedo = true, VertexColorIsSrgb = true, ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded },
+                    CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+                };
+                visual.Modelo.AddChild(visual.Luz);
+                visual.Modelo.AddChild(visual.Chama);
+            }
+            if (visual.Luz is not null) visual.Luz.Visible = posto.EmUso || posto.Mesa;
 
             var aviso = posto.Falta is not { } falta || posto.EmUso ? ""
                 : (posto.Pronto ? "falta " : $"{posto.Tipo.Nome}: falta ") + $"{_catalogo[falta.Tipo].Nome} ({falta.Quantidade})";
@@ -329,7 +360,7 @@ public partial class VisualColonia : Node3D
 
     private void AtualizarTexto(Gelmo gelmo, Boneco boneco)
     {
-        var estado = (gelmo.Tarefa?.Tipo, gelmo.Tarefa?.Descricao, gelmo.Item, gelmo.Tarefa?.Motivo ?? gelmo.Motivo, gelmo.Tonto, gelmo.ComFome);
+        var estado = (gelmo.Tarefa?.Tipo, gelmo.Tarefa?.Descricao, gelmo.Item, gelmo.Tarefa?.Motivo ?? gelmo.Motivo, gelmo.Tonto, gelmo.ComFome, Comendo(gelmo));
         if (estado == boneco.Mostrado) return;
         boneco.Mostrado = estado;
 
@@ -339,6 +370,8 @@ public partial class VisualColonia : Node3D
         boneco.Texto.Modulate = problema || gelmo.ComFome ? CorDoProblema : CorDaAtividade;
     }
 
+    private static bool Comendo(Gelmo gelmo) => gelmo is { Tarefa.Tipo: TipoTarefa.Comer, Item: not null, Trabalhando: true };
+
     private string Atividade(Gelmo gelmo)
     {
         if (gelmo.Tarefa is not { } tarefa) return "";
@@ -346,7 +379,7 @@ public partial class VisualColonia : Node3D
         return tarefa.Tipo switch
         {
             TipoTarefa.Ir => "indo",
-            TipoTarefa.Comer => gelmo.Item is null ? "indo comer" : "comendo",
+            TipoTarefa.Comer => Comendo(gelmo) ? "comendo" : gelmo.Item is null ? "indo comer" : "indo para a mesa",
             TipoTarefa.Pegar => $"buscando {nome}",
             TipoTarefa.Largar => $"largando {nome}",
             TipoTarefa.Cavar => "cavando",

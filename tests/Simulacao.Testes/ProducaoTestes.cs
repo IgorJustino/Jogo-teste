@@ -148,6 +148,8 @@ public class ProducaoTestes(ITestOutputHelper saida)
     [InlineData("""[{ "id": "base:x", "nome": "x", "lugares": [["base:lenha"]], "receita": { "entra": { "base:lenha": 1 }, "sai": "base:corda", "acao": "x" } }]""")]
     [InlineData("""[{ "id": "base:x", "nome": "x", "lugares": [["base:lenha", "base:corda"]], "receita": { "entra": { "base:lenha": 9 }, "sai": "base:corda", "acao": "x" } }]""")]
     [InlineData("""[{ "id": "outro:x", "nome": "x", "lugares": [["base:lenha", "base:corda"]], "receita": { "entra": { "base:lenha": 1 }, "sai": "base:corda", "acao": "x" } }]""")]
+    [InlineData("""[{ "id": "base:x", "nome": "x", "lugares": [["base:lenha", "#"]], "refeicao": 1.5 }]""")]
+    [InlineData("""[{ "id": "base:x", "nome": "x", "lugares": [["base:lenha", "base:corda", "@"]], "receita": { "entra": { "base:lenha": 1 }, "sai": "base:corda", "acao": "x" } }]""")]
     public void Posto_impossivel_e_recusado_na_carga(string json)
     {
         var catalogos = Catalogos.Carregar(Path.Combine(AppContext.BaseDirectory, "mods"), "base");

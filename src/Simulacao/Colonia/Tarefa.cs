@@ -51,6 +51,9 @@ public sealed class Tarefa
     public required int Id { get; init; }
     public required TipoTarefa Tipo { get; init; }
     public required Celula Destino { get; init; }
+
+    /// <summary>Assento reservado numa mesa, para quem vai comer sentado.</summary>
+    public Celula? Assento { get; internal set; }
     public Item? Item { get; internal set; }
     public Gelmo? Dono { get; init; }
 
@@ -67,8 +70,8 @@ public sealed class Tarefa
     public bool Ativa => Estado is EstadoTarefa.Reservada or EstadoTarefa.EmExecucao;
 
     /// <summary>Onde está o problema ou o trabalho, para a câmera.</summary>
-    /// <summary>Posto em que se trabalha, nas tarefas de produzir.</summary>
-    public Posto? Posto { get; init; }
+    /// <summary>Posto em que se trabalha, nas tarefas de produzir, ou a mesa de quem vai comer.</summary>
+    public Posto? Posto { get; internal set; }
 
     /// <summary>O que o Gelmo faz, nas tarefas em que isso vem do conteúdo: "cortando pinheiro".</summary>
     public string? Descricao { get; init; }

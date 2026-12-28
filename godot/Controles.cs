@@ -23,7 +23,7 @@ public partial class Controles : Node
         "Item selecionado + direito no chão: pedir que alguém leve\n" +
         "Obras (arraste com o botão esquerdo):   C: cavar ou minerar rocha   B: muro   V: cortar árvores   G: colher fibra   H: plantar árvores   R/F: altura\n" +
         "J: colher batata-geodo, que nasce perto da água      K: ponte de corda (arraste de um ponto ao outro, ou clique nos dois)\n" +
-        "Postos (clique):   P: estrado   N: bancada   M: fornalha      Z: desmarcar obras, ou desmontar o posto ou a ponte clicada\n" +
+        "Postos (clique):   P: estrado   N: bancada   M: fornalha   L: fogueira com mesa      Z: desmarcar obras, ou desmontar o posto ou a ponte clicada\n" +
         "U: urgente, arraste sobre obras ou postos para passarem na frente      F1: esconder esta ajuda";
 
     // Dali para cima o mapa é de pinheiros; no vale, de carvalhos.
@@ -185,6 +185,9 @@ public partial class Controles : Node
                 break;
             case Key.M:
                 EmpunharPosto("base:fornalha");
+                break;
+            case Key.L:
+                EmpunharPosto("base:fogueira");
                 break;
             case Key.V:
                 Empunhar(Ferramenta.Cortar, 1);

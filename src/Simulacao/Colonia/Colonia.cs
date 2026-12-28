@@ -172,7 +172,8 @@ public sealed partial class Colonia
         switch (gelmo.Busca)
         {
             case EstadoBusca.Falhou:
-                if (TentarEscada(gelmo, tarefa)) BuscarCaminho(gelmo);
+                if (tarefa.Assento is not null) ComerEmPe(gelmo, tarefa);
+                else if (TentarEscada(gelmo, tarefa)) BuscarCaminho(gelmo);
                 else Bloquear(tarefa, Motivo.SemCaminho);
                 return;
             case EstadoBusca.Achou:
@@ -292,7 +293,7 @@ public sealed partial class Colonia
         var livres = new List<Celula>();
         var haviaLugar = false;
         var obra = alvo == tarefa.Destino && tarefa.Tipo is TipoTarefa.Cavar or TipoTarefa.Construir && !BuscandoItem(gelmo, tarefa);
-        var raio = tarefa.Tipo == TipoTarefa.Ir ? 0 : 1;
+        var raio = tarefa.Tipo == TipoTarefa.Ir || tarefa.Assento is not null ? 0 : 1;
         var alturas = obra ? AlcanceVertical : raio;
         gelmo.Candidatas.Clear();
         for (var dy = -alturas; dy <= alturas; dy++)
@@ -317,13 +318,18 @@ public sealed partial class Colonia
             return;
         }
         gelmo.Candidatas.AddRange(livres);
+        if (livres.Count == 0 && tarefa.Assento is not null)
+        {
+            ComerEmPe(gelmo, tarefa);
+            return;
+        }
 
         if (livres.Count == 0) Bloquear(tarefa, haviaLugar ? Motivo.SemEspaco : Motivo.SemCaminho);
         else _buscador.Pedir(gelmo, origem, livres, tarefa.Dono is not null);
     }
 
     private static Celula AlvoAtual(Gelmo gelmo, Tarefa tarefa) =>
-        BuscandoItem(gelmo, tarefa) ? tarefa.Item!.Celula : tarefa.Destino;
+        BuscandoItem(gelmo, tarefa) ? tarefa.Item!.Celula : tarefa.Assento ?? tarefa.Destino;
 
     /// <summary>Durante a conferência da entrega, vale como se o item já estivesse nas mãos.</summary>
     private static bool BuscandoItem(Gelmo gelmo, Tarefa tarefa) =>
@@ -415,8 +421,8 @@ public sealed partial class Colonia
             Pegar(gelmo, tarefa);
             ReverTarefasDeItens();
             if (tarefa.Tipo == TipoTarefa.Pegar) Concluir(tarefa);
-            // Quem vai comer já come ali mesmo.
-            else if (tarefa.Tipo != TipoTarefa.Comer) BuscarCaminho(gelmo);
+            // Sem mesa por perto, come ali mesmo.
+            else if (tarefa.Tipo != TipoTarefa.Comer || EscolherAssento(gelmo, tarefa)) BuscarCaminho(gelmo);
             return;
         }
 

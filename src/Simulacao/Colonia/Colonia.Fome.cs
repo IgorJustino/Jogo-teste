@@ -11,6 +11,7 @@ public sealed partial class Colonia
     private const float RitmoComFome = 0.7f;
     private const float DuracaoDaRefeicao = 3f;
     private const double EsperaSemComida = 10;
+    private const float DistanciaMaximaDaMesa = 30f;
 
     private readonly bool _haFome;
 
@@ -48,6 +49,14 @@ public sealed partial class Colonia
         while (ComidaMaisProxima(gelmo) is { } comida)
             if (Aceitar(gelmo, Registrar(TipoTarefa.Comer, comida.Celula, comida, gelmo, true, "comendo"))) return true;
 
+        // Há comida, mas outro está se servindo do monte: espera a vez, sem alarme.
+        if (gelmo.ComidasRecusadas.Count == 0 && _itens.Exists(i => EhComida(i) && i.Carregador is null))
+        {
+            gelmo.MotivoDaFome = Motivo.Nenhum;
+            gelmo.ProximaRefeicao = Agora + 1;
+            return false;
+        }
+
         // Nada ao alcance: volta ao trabalho, com o aviso na tela, e procura de novo mais tarde.
         gelmo.MotivoDaFome = gelmo.ComidasRecusadas.Count > 0 ? Motivo.SemCaminho : Motivo.FaltaComida;
         gelmo.ComidasRecusadas.Clear();
@@ -68,11 +77,42 @@ public sealed partial class Colonia
         return melhor;
     }
 
+    /// <summary>Com a comida na mão, reserva o assento livre mais próximo. Falso se não houver mesa por perto.</summary>
+    private bool EscolherAssento(Gelmo gelmo, Tarefa tarefa)
+    {
+        var menor = DistanciaMaximaDaMesa;
+        foreach (var posto in _postos)
+        {
+            if (!posto.Mesa) continue;
+            foreach (var c in posto.Assentos)
+            {
+                var distancia = Navegacao.Distancia(gelmo.Celula, c);
+                if (distancia >= menor || !_navegacao.PodeFicar(c) || _reservas.DonoDoDestino(c) is not null || _reservas.DonoDaPosicao(c) is not null) continue;
+                (menor, tarefa.Assento, tarefa.Posto) = (distancia, c, posto);
+            }
+        }
+        if (tarefa.Assento is not { } assento) return false;
+        _reservas.ReservarDestino(assento, tarefa);
+        return true;
+    }
+
+    /// <summary>A mesa ficou fora de alcance no meio do caminho: come onde está.</summary>
+    private void ComerEmPe(Gelmo gelmo, Tarefa tarefa)
+    {
+        _reservas.Soltar(tarefa, TipoReserva.Destino);
+        _reservas.Soltar(tarefa, TipoReserva.Posicao);
+        (tarefa.Assento, tarefa.Posto) = (null, null);
+        tarefa.Estado = EstadoTarefa.EmExecucao;
+        LimparCaminho(gelmo);
+    }
+
     private void TerminarRefeicao(Gelmo gelmo, Tarefa tarefa)
     {
         var porcao = gelmo.Item!;
         gelmo.Item = null;
-        gelmo.Saciedade = Math.Min(100f, gelmo.Saciedade + _tiposDeItem![porcao.Tipo].Alimento);
+        // Refeição quente, sentado à mesa, sustenta por mais tempo.
+        var rende = tarefa.Posto?.Tipo.Refeicao ?? 1f;
+        gelmo.Saciedade = Math.Min(100f, gelmo.Saciedade + _tiposDeItem![porcao.Tipo].Alimento * rende);
         gelmo.MotivoDaFome = Motivo.Nenhum;
         gelmo.ComidasRecusadas.Clear();
         porcao.Quantidade = 0;

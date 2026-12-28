@@ -68,12 +68,17 @@ public sealed partial class Colonia
         var custo = new Queue<KeyValuePair<string, int>>(posto.Pronto ? [] : posto.Receita.Entra);
         var entradas = new List<Celula>();
         var saidas = new List<Celula>();
+        var assentos = new List<Celula>();
         foreach (var (c, tipo) in posto.Celulas())
         {
             var lugar = new Lugar("", false, 0);
             if (tipo == TipoPosto.Corpo)
             {
                 if (posto.Pronto) _navegacao.PorObstaculo(c);
+            }
+            else if (posto.Pronto && tipo == TipoPosto.Assento)
+            {
+                assentos.Add(c);
             }
             else if (posto.Pronto)
             {
@@ -87,7 +92,7 @@ public sealed partial class Colonia
             }
             _lugares[c] = lugar;
         }
-        (posto.Entradas, posto.Saidas) = (entradas, saidas);
+        (posto.Entradas, posto.Saidas, posto.Assentos) = (entradas, saidas, assentos);
 
         CancelarAutomaticas(t => t.Item is not null && _lugares.TryGetValue(t.Destino, out var l) && l.Tipo != t.Item.Tipo);
         foreach (var (c, _) in posto.Celulas())
@@ -257,6 +262,7 @@ public sealed partial class Colonia
             tarefas++;
             posto.EmUso |= t.Ativa;
         }
+        if (posto is { Mesa: true, Pronto: true }) return;
         for (var vagas = Math.Min(posto.Pronto ? posto.Tipo.Vagas : 1, Rodadas(posto)); tarefas < vagas; tarefas++)
             Registrar(TipoTarefa.Produzir, posto.Entradas[tarefas % posto.Entradas.Count], null, null, true, posto.Receita.Acao, posto);
     }

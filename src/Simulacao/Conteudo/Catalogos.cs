@@ -14,11 +14,13 @@ public sealed record Receita(Dictionary<string, int> Entra, string? Sai, float S
 
 /// <summary>
 /// Lugar de trabalho que transforma itens, como estrado, bancada e fornalha. Lugares é a planta vista
-/// de cima: cada célula diz o item que aceita, e "#" é o corpo do posto, onde ninguém pisa.
+/// de cima: cada célula diz o item que aceita, "#" é o corpo do posto, onde ninguém pisa, e "@" é um assento.
+/// Uma mesa não tem receita, e sim Refeicao: quanto a comida rende ali em relação a comer em pé.
 /// </summary>
-public sealed record TipoPosto(string Id, string Nome, string[][] Lugares, Receita Receita, Dictionary<string, int>? Custo = null, float Montagem = 0f, int Vagas = 1)
+public sealed record TipoPosto(string Id, string Nome, string[][] Lugares, Receita? Receita, Dictionary<string, int>? Custo = null, float Montagem = 0f, int Vagas = 1, float Refeicao = 0f)
 {
     public const string Corpo = "#";
+    public const string Assento = "@";
 
     public int Largura => Lugares[0].Length;
     public int Profundidade => Lugares.Length;
@@ -78,14 +80,20 @@ public sealed class Catalogos
             if (!certo) throw new FormatException($"Posto '{posto.Id}': {problema}");
         }
 
-        Exigir(posto.Nome is not null && posto.Receita is { Entra.Count: > 0, Sai: not null, Acao: not null }, "faltam nome ou receita com entra, sai e acao.");
+        Exigir(posto.Nome is not null, "falta o nome.");
+        Exigir(posto.Refeicao > 0f ? posto.Receita is null : posto.Receita is { Entra.Count: > 0, Sai: not null, Acao: not null }, "precisa de receita com entra, sai e acao, ou então de refeicao.");
         Exigir(posto.Lugares is { Length: > 0 } && posto.Lugares[0].Length > 0 && posto.Lugares.All(l => l.Length == posto.Largura), "lugares deve ser um retângulo.");
-        Exigir(posto.Vagas > 0 && posto.Receita!.Quantidade > 0, "vagas e quantidade devem ser pelo menos 1.");
+        Exigir(posto.Vagas > 0 && posto.Receita is not { Quantidade: <= 0 }, "vagas e quantidade devem ser pelo menos 1.");
         var lugares = posto.Lugares!.SelectMany(l => l).Where(l => l != TipoPosto.Corpo).ToList();
-        foreach (var id in lugares) _ = Itens[id];
-        Exigir(lugares.Contains(posto.Receita!.Sai!), "não há lugar para o que sai.");
-        foreach (var (id, quantos) in posto.Receita.Entra)
-            Exigir(quantos > 0 && quantos <= lugares.Count(l => l == id) * Itens[id].Pilha, $"não cabe '{id}' suficiente para a receita.");
+        Exigir(lugares.Contains(TipoPosto.Assento) == posto.Refeicao > 0f, "assentos e refeicao andam juntos.");
+        foreach (var id in lugares)
+            if (id != TipoPosto.Assento) _ = Itens[id];
+        if (posto.Receita is { } receita)
+        {
+            Exigir(lugares.Contains(receita.Sai!), "não há lugar para o que sai.");
+            foreach (var (id, quantos) in receita.Entra)
+                Exigir(quantos > 0 && quantos <= lugares.Count(l => l == id) * Itens[id].Pilha, $"não cabe '{id}' suficiente para a receita.");
+        }
         Exigir((posto.Custo?.Count ?? 0) <= lugares.Count, "o custo tem mais itens diferentes do que lugares.");
         foreach (var (id, quantos) in posto.Custo ?? [])
             Exigir(quantos > 0 && quantos <= Itens[id].Pilha, $"o custo de '{id}' não cabe numa pilha.");

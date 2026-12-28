@@ -71,6 +71,9 @@ Decisão: a função do Gelmo vem do equipamento que ele usa, não de uma profis
 - Abaixo de 25 fica com fome: anda e trabalha 30% mais devagar, avisa, e o cristal do peito enfraquece. Zero não mata.
 - Sem comida ou sem caminho até ela, volta ao trabalho, mostra o motivo e procura de novo a cada 10 s.
 - A partida começa com 8 batatas.
+- Fogueira com mesa (3x4): custa 8 cascalhos e 3 lenhas. Seis assentos e lugar para 16 batatas, que a colônia abastece sozinha.
+  Quem pega a batata a até 30 blocos dela vai comer sentado, e a refeição rende 25% a mais.
+  Sem mesa perto, sem assento livre ou sem caminho, come onde está.
 
 ## Economia da pedra
 
@@ -104,7 +107,7 @@ Decisão: a função do Gelmo vem do equipamento que ele usa, não de uma profis
 
 ## Postos
 
-Estrado, bancada e fornalha são o mesmo sistema ("posto"), descrito em `mods/base/postos.json`.
+Estrado, bancada, fornalha e fogueira são o mesmo sistema ("posto"), descrito em `mods/base/postos.json`.
 Os demais números ficam em `blocos.json`, `itens.json` e `plantas.json`.
 
 ## Problema nº 1: trabalhador que trava ou ignora ordem
