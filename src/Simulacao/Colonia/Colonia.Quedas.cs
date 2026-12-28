@@ -49,8 +49,8 @@ public sealed partial class Colonia
             var lugar = new Celula(queda.X, (int)queda.Altura, queda.Z);
             BlocoCaiu?.Invoke(lugar.Centro);
             SoltarMaterial(queda.Bloco, lugar);
-            foreach (var musgo in _musgos)
-                if (musgo.Celula.X == lugar.X && musgo.Celula.Z == lugar.Z && Math.Abs(musgo.Celula.Y - lugar.Y) <= 1) Atordoar(musgo);
+            foreach (var gelmo in _gelmos)
+                if (gelmo.Celula.X == lugar.X && gelmo.Celula.Z == lugar.Z && Math.Abs(gelmo.Celula.Y - lugar.Y) <= 1) Atordoar(gelmo);
         }
 
         if (_estabilidade.Soltos.Count == 0) return;
@@ -102,27 +102,27 @@ public sealed partial class Colonia
     }
 
     /// <summary>Leva quem perdeu o chão até o novo lugar. Devolve true enquanto estiver no ar.</summary>
-    private bool CairMusgo(Musgo musgo)
+    private bool CairGelmo(Gelmo gelmo)
     {
-        if (!musgo.Caindo) return false;
-        musgo.VelocidadeDeQueda += Gravidade * DuracaoDoTick;
-        var altura = musgo.Posicao.Y - musgo.VelocidadeDeQueda * DuracaoDoTick;
-        musgo.Caindo = altura > musgo.Celula.Y;
-        musgo.Posicao = musgo.Celula.Centro with { Y = Math.Max(altura, musgo.Celula.Y) };
-        if (!musgo.Caindo && musgo.InicioDaQueda - musgo.Celula.Y >= TomboQueAtordoa) Atordoar(musgo);
-        if (musgo.Tarefa is not null) RegistrarProgresso(musgo);
+        if (!gelmo.Caindo) return false;
+        gelmo.VelocidadeDeQueda += Gravidade * DuracaoDoTick;
+        var altura = gelmo.Posicao.Y - gelmo.VelocidadeDeQueda * DuracaoDoTick;
+        gelmo.Caindo = altura > gelmo.Celula.Y;
+        gelmo.Posicao = gelmo.Celula.Centro with { Y = Math.Max(altura, gelmo.Celula.Y) };
+        if (!gelmo.Caindo && gelmo.InicioDaQueda - gelmo.Celula.Y >= TomboQueAtordoa) Atordoar(gelmo);
+        if (gelmo.Tarefa is not null) RegistrarProgresso(gelmo);
         return true;
     }
 
-    private void Atordoar(Musgo musgo) => (musgo.Tonto, musgo.TontoAte) = (true, Agora + DuracaoDaTontura);
+    private void Atordoar(Gelmo gelmo) => (gelmo.Tonto, gelmo.TontoAte) = (true, Agora + DuracaoDaTontura);
 
-    /// <summary>Devolve true enquanto o Musgo estiver tonto. A tarefa e a carga continuam com ele.</summary>
-    private bool Recuperar(Musgo musgo)
+    /// <summary>Devolve true enquanto o Gelmo estiver tonto. A tarefa e a carga continuam com ele.</summary>
+    private bool Recuperar(Gelmo gelmo)
     {
-        if (!musgo.Tonto) return false;
-        musgo.Tonto = Agora < musgo.TontoAte;
-        if (musgo.Tarefa is not null) RegistrarProgresso(musgo);
-        return musgo.Tonto;
+        if (!gelmo.Tonto) return false;
+        gelmo.Tonto = Agora < gelmo.TontoAte;
+        if (gelmo.Tarefa is not null) RegistrarProgresso(gelmo);
+        return gelmo.Tonto;
     }
 
     /// <summary>A obra ainda sem apoio passará a ter quando os blocos marcados em volta ficarem prontos?</summary>

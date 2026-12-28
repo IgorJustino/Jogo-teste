@@ -33,7 +33,7 @@ Escala: 1 bloco = 1 m = 1 unidade Godot.
 11. **Castelo:** base de pedra talhada #9A968C, andares de madeira escura #4B3424,
     telhado de ardósia #55606B, bandeiras na cor do jogador.
 12. **Construir:** blocos de 1x1x1 e 2x1x1; peças prontas: porta 2x3, escada, janela, telhado e ameia.
-    O jogador faz a planta, os Musgos executam.
+    O jogador faz a planta, os Gelmos executam.
     Bloco sem apoio até 3 blocos de distância não pode ser colocado.
 13. **Inimigos:** os Ocos, armaduras vazias movidas por névoa, que vêm roubar o Coração.
     Primeiro ataque na noite 3, depois a cada 2 noites, com aviso de 60 s.

@@ -18,7 +18,7 @@ public class PrioridadeTestes
             _mundo.PreencherColuna(x, z, 0, Chao, Base.Blocos.IndiceDe("base:pedra"));
         var plantas = Enumerable.Range(0, 5).Select(i => new Planta("base:tufo", 6.5f + i, Chao, 4.5f, 0, 1f)).Append(new Planta("base:carvalho", 25.5f, Chao, 25.5f, 0, 1f)).ToArray();
         _colonia = new Colonia.Colonia(new Navegacao(_mundo, 0, plantas), Base.Tudo, plantas);
-        _colonia.CriarMusgo("A", Em(4, 4));
+        _colonia.CriarGelmo("A", Em(4, 4));
     }
 
     private static Celula Em(int x, int z, int y = Chao) => new(x, y, z);
@@ -102,19 +102,19 @@ public class PrioridadeTestes
     public void Tombo_so_deixa_tonto_e_a_ordem_continua()
     {
         for (var y = 0; y < 5; y++) _mundo.Definir(10, Chao + y, 10, Base.Blocos.IndiceDe("base:pedra_talhada"));
-        var musgo = _colonia.CriarMusgo("B", Em(10, 10, Chao + 5));
-        _colonia.OrdenarPegar(musgo, _colonia.CriarItem("base:lenha", Em(10, 10, Chao + 5)));
+        var gelmo = _colonia.CriarGelmo("B", Em(10, 10, Chao + 5));
+        _colonia.OrdenarPegar(gelmo, _colonia.CriarItem("base:lenha", Em(10, 10, Chao + 5)));
         Passar(2);
-        var carga = musgo.Item;
+        var carga = gelmo.Item;
         Assert.NotNull(carga);
         _mundo.Definir(10, Chao, 10, CatalogoBlocos.Ar);
-        _colonia.OrdenarIr([musgo], Em(20, 5));
+        _colonia.OrdenarIr([gelmo], Em(20, 5));
         Passar(2);
-        Assert.True(musgo.Tonto);
-        Assert.Same(carga, musgo.Item);
+        Assert.True(gelmo.Tonto);
+        Assert.Same(carga, gelmo.Item);
         Passar(20);
-        Assert.False(musgo.Tonto);
-        Assert.Equal(Em(20, 5), musgo.Celula);
-        Assert.Same(carga, musgo.Item);
+        Assert.False(gelmo.Tonto);
+        Assert.Equal(Em(20, 5), gelmo.Celula);
+        Assert.Same(carga, gelmo.Item);
     }
 }

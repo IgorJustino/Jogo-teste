@@ -1,6 +1,6 @@
 # Mecânicas de Pedravento
 
-Decisão: a função do Musgo vem do equipamento que ele usa, não de uma profissão fixa.
+Decisão: a função do Gelmo vem do equipamento que ele usa, não de uma profissão fixa.
 
 ## O que o jogo precisa ter
 
@@ -15,7 +15,7 @@ Decisão: a função do Musgo vem do equipamento que ele usa, não de uma profis
 - Terra não vira bloco, mas solta um pouco de cascalho (ver economia da pedra). Cada estrado aceita os itens que o jogador escolher.
 
 **C. Construção**
-- Jogador desenha a planta; Musgos trazem o material e montam de baixo para cima.
+- Jogador desenha a planta; Gelmos trazem o material e montam de baixo para cima.
 - Blocos: inteiro, duplo, escada, arco, coluna, tábua, viga.
 
 **D. Produção (valores iniciais)**
@@ -28,7 +28,7 @@ Decisão: a função do Musgo vem do equipamento que ele usa, não de uma profis
 - Arqueiro: arco, alcance 18, tiro rápido.
 - Besteiro: besta, alcance 24, lento, fura armadura.
 - Artilheiro: canhão de cristal com núcleo, dano em área, alcance 14.
-- Armadilhas: estacas, rede e fosso com tampa. Rearmadas por Musgos.
+- Armadilhas: estacas, rede e fosso com tampa. Rearmadas por Gelmos.
 
 **F. Colônia**
 - Necessidades: comida, sono, abrigo e ânimo (0 a 100).
@@ -51,7 +51,7 @@ Decisão: a função do Musgo vem do equipamento que ele usa, não de uma profis
 - O bloco que cai vira material no chão: o talhado volta inteiro, a pedra vira 4 cascalhos.
 - Árvore ou rocha sobre o que caiu vira o material dela. Posto sem chão se desfaz e solta o conteúdo.
 - Quem estava em cima cai junto. O tombo é só simbólico, nunca punitivo (decisão): de 3 blocos ou mais, ou com um
-  bloco na cabeça, o Musgo fica tonto por 2,5 s e continua o que fazia, sem perder nada.
+  bloco na cabeça, o Gelmo fica tonto por 2,5 s e continua o que fazia, sem perder nada.
 
 ## Prioridades de trabalho
 
@@ -64,8 +64,8 @@ Decisão: a função do Musgo vem do equipamento que ele usa, não de uma profis
 
 ## Economia da pedra
 
-- 1 bloco talhado = 4 cascalhos. Um Musgo talha no estrado em 4 s.
-- O Musgo carrega 4 cascalhos; com cesto, 8 (o cesto depende dos equipamentos, etapa 6).
+- 1 bloco talhado = 4 cascalhos. Um Gelmo talha no estrado em 4 s.
+- O Gelmo carrega 4 cascalhos; com cesto, 8 (o cesto depende dos equipamentos, etapa 6).
 - Cavar 1 bloco de pedra do chão: 4 cascalhos (rende 1 para 1).
 - Rocha externa: 6 cascalhos por bloco de volume (rende mais, mas acaba).
   Por enquanto, volume = escala da rocha no mapa.
@@ -75,7 +75,7 @@ Decisão: a função do Musgo vem do equipamento que ele usa, não de uma profis
 ## Madeira, fibra e ferro (valores iniciais, a ajustar)
 
 - Pinheiro: 4 lenhas, 5 s. Carvalho: 6 lenhas, 7 s. Variam com o tamanho.
-- Plantar não pede semente: o jogador marca a área, em grama ou terra, e os Musgos plantam (3 s por árvore).
+- Plantar não pede semente: o jogador marca a área, em grama ou terra, e os Gelmos plantam (3 s por árvore).
   Pinheiro cresce em 10 min, a 3 blocos de outra árvore; carvalho em 15 min, a 5 blocos.
   A muda não barra o caminho nem pode ser cortada; sob um teto, ela espera para crescer.
 - Arbusto: 3 fibras. Tufo de capim: 1 fibra.
@@ -105,7 +105,7 @@ ou é cancelada pelo jogador.
 1. Quadro central de tarefas. Estados: livre, reservada, em execução, bloqueada, concluída.
 2. Antes de aceitar: checar caminho, material, ferramenta e espaço.
 3. Reserva de item, destino e posição de trabalho, com validade de 10 s renovada enquanto houver
-   progresso. Dois Musgos não disputam o mesmo item.
+   progresso. Dois Gelmos não disputam o mesmo item.
 4. Terreno mudou: recalcular só os caminhos que passam pelo trecho alterado.
 5. Sem progresso por 3 s: novo caminho. 6 s: outra posição de trabalho.
    10 s: soltar as reservas, devolver a tarefa e pegar outra.
@@ -113,17 +113,17 @@ ou é cancelada pelo jogador.
 7. Ordem direta responde em até 0,2 s, com som e marcador no chão.
 8. Ícone sobre a cabeça + texto: "sem caminho", "falta corda", "estrado cheio", "sem ferramenta".
    Clicar leva a câmera ao problema.
-9. Construção: recusar passo que prenda o Musgo ou isole o resto da obra.
+9. Construção: recusar passo que prenda o Gelmo ou isole o resto da obra.
    Se ficar preso, ele cria uma escada provisória.
 
-**Teste de aceitação:** 50 Musgos, 500 tarefas, terreno mudando. Nenhum parado mais de 10 s sem
+**Teste de aceitação:** 50 Gelmos, 500 tarefas, terreno mudando. Nenhum parado mais de 10 s sem
 motivo visível; nenhuma reserva órfã.
 
 **Diferencial:** uma colônia que obedece e se explica, onde a água que alimenta o povo também
 defende o castelo.
 
 ## Ordem de construção
-1. Terreno, 5 Musgos e as ordens ir, pegar e largar.
+1. Terreno, 5 Gelmos e as ordens ir, pegar e largar.
 2. Cavar, estrado e construir, já com o teste de travamento.
 3. Bancada, fornalha e corda.
 4. Batata-geodo selvagem, fome e comer no estoque; fogueira com mesa; Coração, camas e nascimento na forja;

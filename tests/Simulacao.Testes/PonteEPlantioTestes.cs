@@ -25,7 +25,7 @@ public class PonteEPlantioTestes(ITestOutputHelper saida)
             _mundo.PreencherColuna(x, z, topo - 1, topo, Base.Blocos.IndiceDe("base:grama"));
         }
         var colonia = new Colonia.Colonia(new Navegacao(_mundo, 0, plantas), Base.Tudo, plantas);
-        for (var i = 0; i < 3; i++) colonia.CriarMusgo("M" + i, Em(4 + i, 10));
+        for (var i = 0; i < 3; i++) colonia.CriarGelmo("M" + i, Em(4 + i, 10));
         return colonia;
     }
 
@@ -53,16 +53,16 @@ public class PonteEPlantioTestes(ITestOutputHelper saida)
         Assert.Equal((Corda, Colonia.Colonia.CordasPara(a, b)), obra.Falta);
 
         colonia.CriarItem(Corda, Em(5, 14), 8);
-        colonia.OrdenarIr([colonia.Musgos[0]], Em(40, 30, Chao + subida));
+        colonia.OrdenarIr([colonia.Gelmos[0]], Em(40, 30, Chao + subida));
         Passar(colonia, 120);
         Assert.Single(colonia.Pontes);
         Assert.Empty(colonia.Postos);
         Assert.Empty(colonia.Tarefas);
         Assert.Equal(8 - Colonia.Colonia.CordasPara(a, b), Total(colonia, Corda));
-        Assert.Equal(Em(40, 30, Chao + subida), colonia.Musgos[0].Celula);
-        colonia.OrdenarIr(colonia.Musgos, Em(5, 5));
+        Assert.Equal(Em(40, 30, Chao + subida), colonia.Gelmos[0].Celula);
+        colonia.OrdenarIr(colonia.Gelmos, Em(5, 5));
         Passar(colonia, 60);
-        Assert.All(colonia.Musgos, m => Assert.True(m.Celula.X < 16));
+        Assert.All(colonia.Gelmos, m => Assert.True(m.Celula.X < 16));
     }
 
     [Fact]
@@ -89,17 +89,17 @@ public class PonteEPlantioTestes(ITestOutputHelper saida)
         colonia.PedirPonte(Em(15, 20), Em(28, 20));
         Passar(colonia, 60);
         var ponte = Assert.Single(colonia.Pontes);
-        colonia.OrdenarIr([colonia.Musgos[0]], Em(22, 20));
+        colonia.OrdenarIr([colonia.Gelmos[0]], Em(22, 20));
         Passar(colonia, 20);
-        Assert.Equal(Em(22, 20), colonia.Musgos[0].Celula);
+        Assert.Equal(Em(22, 20), colonia.Gelmos[0].Celula);
 
         if (perdeAPonta) _mundo.Definir(28, Chao - 1, 20, CatalogoBlocos.Ar);
         else colonia.RemoverPonte(ponte);
         Passar(colonia, 5);
         Assert.Empty(colonia.Pontes);
         Assert.Equal(4, Total(colonia, Corda));
-        Assert.Equal(2, colonia.Musgos[0].Celula.Y);
-        Assert.False(colonia.Musgos[0].Caindo);
+        Assert.Equal(2, colonia.Gelmos[0].Celula.Y);
+        Assert.False(colonia.Gelmos[0].Caindo);
     }
 
     [Fact]
@@ -173,7 +173,7 @@ public class PonteEPlantioTestes(ITestOutputHelper saida)
         colonia.CriarItem(Corda, NoChao(125, 125), 8);
         var outroLado = new Celula(b.X - 3, 0, b.Z);
         outroLado = NoChao(outroLado.X, outroLado.Z);
-        colonia.OrdenarIr([colonia.Musgos[0]], outroLado);
+        colonia.OrdenarIr([colonia.Gelmos[0]], outroLado);
         Passar(colonia, 5);
         Assert.Equal(Motivo.SemCaminho, colonia.Tarefas[0].Motivo);
         // Marcada de propósito a partir da margem que ninguém alcança.
@@ -181,6 +181,6 @@ public class PonteEPlantioTestes(ITestOutputHelper saida)
         for (var i = 0; i < 240 * 20 && colonia.Tarefas.Any(t => t.Tipo == TipoTarefa.Ir); i++) colonia.Tick();
         saida.WriteLine($"PONTE semente {semente}: {a} a {b}, {Colonia.Colonia.Comprimento(a, b):0} m, {Colonia.Colonia.CordasPara(a, b)} cordas; atravessou aos {colonia.Agora:0} s");
         Assert.Single(colonia.Pontes);
-        Assert.True(colonia.Musgos[0].Celula.X <= b.X);
+        Assert.True(colonia.Gelmos[0].Celula.X <= b.X);
     }
 }

@@ -69,7 +69,7 @@ public partial class VisualPontes : Node3D
     private static float Piso(float comprimento, float subida, float parte) => subida * parte - 4f * Barriga(comprimento) * parte * (1f - parte);
 
     /// <summary>
-    /// A simulação anda de célula em célula, em ziguezague quando a ponte é inclinada. Aqui o Musgo
+    /// A simulação anda de célula em célula, em ziguezague quando a ponte é inclinada. Aqui o Gelmo
     /// é trazido para perto do meio das tábuas e para a altura delas.
     /// </summary>
     public static Vector3 Ajustar(Colonia colonia, Vector3 posicao)

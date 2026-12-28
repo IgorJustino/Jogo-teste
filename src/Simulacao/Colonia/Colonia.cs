@@ -4,7 +4,7 @@ using Simulacao.Terreno;
 namespace Simulacao.Colonia;
 
 /// <summary>
-/// Os Musgos, os itens e o quadro de tarefas. Avança em ticks fixos.
+/// Os Gelmos, os itens e o quadro de tarefas. Avança em ticks fixos.
 /// Regra central: toda ordem é executada, espera com motivo visível ou é cancelada pelo jogador.
 /// </summary>
 public sealed partial class Colonia
@@ -26,7 +26,7 @@ public sealed partial class Colonia
     private readonly Navegacao _navegacao;
     private readonly BuscadorDeCaminhos _buscador;
     private readonly Reservas _reservas = new();
-    private readonly List<Musgo> _musgos = [];
+    private readonly List<Gelmo> _gelmos = [];
     private readonly List<Item> _itens = [];
     private readonly List<Tarefa> _tarefas = [];
     private readonly Dictionary<Celula, Item> _itensNoChao = [];
@@ -34,7 +34,7 @@ public sealed partial class Colonia
     private long _tick;
     private int _proximoId = 1;
 
-    public IReadOnlyList<Musgo> Musgos => _musgos;
+    public IReadOnlyList<Gelmo> Gelmos => _gelmos;
     public IReadOnlyList<Item> Itens => _itens;
 
     /// <summary>Tarefas ainda não concluídas nem canceladas, na ordem em que foram pedidas.</summary>
@@ -57,12 +57,12 @@ public sealed partial class Colonia
         navegacao.Mundo.BlocoMudou += AoMudarBloco;
     }
 
-    public Musgo CriarMusgo(string nome, Celula perto)
+    public Gelmo CriarGelmo(string nome, Celula perto)
     {
         var celula = _navegacao.Assentar(perto);
-        var musgo = new Musgo { Id = _proximoId++, Nome = nome, Celula = celula, Posicao = celula.Centro, PosicaoAnterior = celula.Centro };
-        _musgos.Add(musgo);
-        return musgo;
+        var gelmo = new Gelmo { Id = _proximoId++, Nome = nome, Celula = celula, Posicao = celula.Centro, PosicaoAnterior = celula.Centro };
+        _gelmos.Add(gelmo);
+        return gelmo;
     }
 
     public Item CriarItem(string tipo, Celula perto, int quantidade = 1, bool juntar = false)
@@ -78,27 +78,27 @@ public sealed partial class Colonia
     // ---- Ordens ----
 
     /// <summary>Manda um grupo para perto de um ponto; cada um recebe um lugar próprio.</summary>
-    public void OrdenarIr(IReadOnlyList<Musgo> grupo, Celula destino)
+    public void OrdenarIr(IReadOnlyList<Gelmo> grupo, Celula destino)
     {
         var usados = new HashSet<Celula>();
-        foreach (var musgo in grupo)
+        foreach (var gelmo in grupo)
         {
             var lugar = usados.Count == 0 ? destino : _navegacao.Assentar(destino, c => !usados.Contains(c));
             usados.Add(lugar);
-            Ordenar(musgo, TipoTarefa.Ir, lugar);
+            Ordenar(gelmo, TipoTarefa.Ir, lugar);
         }
     }
 
-    public Tarefa OrdenarPegar(Musgo musgo, Item item)
+    public Tarefa OrdenarPegar(Gelmo gelmo, Item item)
     {
         // Ordem direta vence tarefa de área que já tinha separado o item.
         if (_reservas.DonoDoItem(item) is { Dono: null } outra) Soltar(outra, EstadoTarefa.Livre);
-        return Ordenar(musgo, TipoTarefa.Pegar, item.Celula, item);
+        return Ordenar(gelmo, TipoTarefa.Pegar, item.Celula, item);
     }
 
-    public Tarefa OrdenarLargar(Musgo musgo, Celula destino) => Ordenar(musgo, TipoTarefa.Largar, destino);
+    public Tarefa OrdenarLargar(Gelmo gelmo, Celula destino) => Ordenar(gelmo, TipoTarefa.Largar, destino);
 
-    /// <summary>Pede que qualquer Musgo livre leve o item até o destino.</summary>
+    /// <summary>Pede que qualquer Gelmo livre leve o item até o destino.</summary>
     public Tarefa PedirTransporte(Item item, Celula destino) => Registrar(TipoTarefa.Levar, destino, item, null);
 
     public void Cancelar(Tarefa tarefa)
@@ -108,22 +108,22 @@ public sealed partial class Colonia
         EsquecerObra(tarefa);
     }
 
-    public void CancelarOrdens(Musgo musgo)
+    public void CancelarOrdens(Gelmo gelmo)
     {
         for (var i = _tarefas.Count - 1; i >= 0; i--)
-            if (_tarefas[i].Dono == musgo) Cancelar(_tarefas[i]);
+            if (_tarefas[i].Dono == gelmo) Cancelar(_tarefas[i]);
     }
 
-    private Tarefa Ordenar(Musgo musgo, TipoTarefa tipo, Celula destino, Item? item = null)
+    private Tarefa Ordenar(Gelmo gelmo, TipoTarefa tipo, Celula destino, Item? item = null)
     {
-        CancelarOrdens(musgo);
-        if (musgo.Tarefa is { } deArea) Soltar(deArea, EstadoTarefa.Livre);
-        var tarefa = Registrar(tipo, destino, item, musgo);
-        Escolher(musgo);
+        CancelarOrdens(gelmo);
+        if (gelmo.Tarefa is { } deArea) Soltar(deArea, EstadoTarefa.Livre);
+        var tarefa = Registrar(tipo, destino, item, gelmo);
+        Escolher(gelmo);
         return tarefa;
     }
 
-    private Tarefa Registrar(TipoTarefa tipo, Celula destino, Item? item, Musgo? dono, bool automatica = false, string? descricao = null, Posto? posto = null, string? especie = null)
+    private Tarefa Registrar(TipoTarefa tipo, Celula destino, Item? item, Gelmo? dono, bool automatica = false, string? descricao = null, Posto? posto = null, string? especie = null)
     {
         var tarefa = new Tarefa { Id = _proximoId++, Tipo = tipo, Destino = destino, Item = item, Dono = dono, Automatica = automatica, Descricao = descricao, Posto = posto, Especie = especie };
         Classificar(tarefa);
@@ -150,69 +150,69 @@ public sealed partial class Colonia
         if (_tick % TicksEntreOrganizacoes == 0) Organizar();
         _haBloco = _itens.Exists(i => i.Tipo == BlocoDePedra && Disponivel(i) && !EmEntrada(i.Celula));
         _buscador.Processar(CelulasDeBuscaPorTick);
-        foreach (var musgo in _musgos) Atualizar(musgo);
+        foreach (var gelmo in _gelmos) Atualizar(gelmo);
 
         if (!_haConcluidas) return;
         _tarefas.RemoveAll(t => t.Estado == EstadoTarefa.Concluida);
         _haConcluidas = false;
     }
 
-    private void Atualizar(Musgo musgo)
+    private void Atualizar(Gelmo gelmo)
     {
-        musgo.PosicaoAnterior = musgo.Posicao;
-        if (!_navegacao.PodeFicar(musgo.Celula)) Reposicionar(musgo);
-        if (CairMusgo(musgo) || Recuperar(musgo)) return;
-        UsarEscada(musgo);
+        gelmo.PosicaoAnterior = gelmo.Posicao;
+        if (!_navegacao.PodeFicar(gelmo.Celula)) Reposicionar(gelmo);
+        if (CairGelmo(gelmo) || Recuperar(gelmo)) return;
+        UsarEscada(gelmo);
         // Quem está à toa olha o quadro 5 vezes por segundo, cada um na sua vez.
-        if (musgo.Tarefa is null && (_tick + musgo.Id) % 4 == 0) Escolher(musgo);
-        if (musgo.Tarefa is not { } tarefa) return;
+        if (gelmo.Tarefa is null && (_tick + gelmo.Id) % 4 == 0) Escolher(gelmo);
+        if (gelmo.Tarefa is not { } tarefa) return;
 
-        switch (musgo.Busca)
+        switch (gelmo.Busca)
         {
             case EstadoBusca.Falhou:
-                if (TentarEscada(musgo, tarefa)) BuscarCaminho(musgo);
+                if (TentarEscada(gelmo, tarefa)) BuscarCaminho(gelmo);
                 else Bloquear(tarefa, Motivo.SemCaminho);
                 return;
             case EstadoBusca.Achou:
-                AdotarCaminho(musgo, tarefa);
+                AdotarCaminho(gelmo, tarefa);
                 break;
-            case EstadoBusca.Nenhuma when musgo.Passo < musgo.Caminho.Count:
-                Andar(musgo);
+            case EstadoBusca.Nenhuma when gelmo.Passo < gelmo.Caminho.Count:
+                Andar(gelmo);
                 break;
             case EstadoBusca.Nenhuma:
-                Trabalhar(musgo, tarefa);
+                Trabalhar(gelmo, tarefa);
                 break;
         }
 
-        if (musgo.Tarefa == tarefa) Socorrer(musgo);
+        if (gelmo.Tarefa == tarefa) Socorrer(gelmo);
     }
 
     // ---- Escolha ----
 
-    private void Escolher(Musgo musgo)
+    private void Escolher(Gelmo gelmo)
     {
-        musgo.Motivo = Motivo.Nenhum;
+        gelmo.Motivo = Motivo.Nenhum;
 
         for (var i = 0; i < _tarefas.Count; i++)
         {
             var tarefa = _tarefas[i];
-            if (tarefa.Dono != musgo) continue;
-            if (tarefa.Estado == EstadoTarefa.Livre && Aceitar(musgo, tarefa)) return;
-            musgo.Motivo = tarefa.Motivo;
+            if (tarefa.Dono != gelmo) continue;
+            if (tarefa.Estado == EstadoTarefa.Livre && Aceitar(gelmo, tarefa)) return;
+            gelmo.Motivo = tarefa.Motivo;
         }
 
-        while (MaisProxima(musgo) is { } tarefa)
+        while (MaisProxima(gelmo) is { } tarefa)
         {
-            if (musgo.Item is not null)
+            if (gelmo.Item is not null)
             {
-                musgo.Motivo = Motivo.MaosCheias;
+                gelmo.Motivo = Motivo.MaosCheias;
                 return;
             }
-            if (Aceitar(musgo, tarefa)) return;
+            if (Aceitar(gelmo, tarefa)) return;
         }
     }
 
-    private Tarefa? MaisProxima(Musgo musgo)
+    private Tarefa? MaisProxima(Gelmo gelmo)
     {
         Tarefa? melhor = null;
         var menor = float.MaxValue;
@@ -222,75 +222,75 @@ public sealed partial class Colonia
             if (tarefa.Dono is not null || tarefa.Estado != EstadoTarefa.Livre) continue;
             var nivel = Nivel(tarefa);
             if (nivel < maiorNivel || ConferirPausa(tarefa) || !Pronta(tarefa)) continue;
-            var distancia = Navegacao.Distancia(musgo.Celula, tarefa.Local);
+            var distancia = Navegacao.Distancia(gelmo.Celula, tarefa.Local);
             if (nivel > maiorNivel || distancia < menor) (melhor, menor, maiorNivel) = (tarefa, distancia, nivel);
         }
         return melhor;
     }
 
-    private bool Aceitar(Musgo musgo, Tarefa tarefa)
+    private bool Aceitar(Gelmo gelmo, Tarefa tarefa)
     {
-        var motivo = Impedimento(musgo, tarefa);
+        var motivo = Impedimento(gelmo, tarefa);
         if (motivo != Motivo.Nenhum)
         {
             Bloquear(tarefa, motivo);
             return false;
         }
 
-        if (tarefa.Tipo == TipoTarefa.Construir) tarefa.Item = AcharBloco(musgo);
+        if (tarefa.Tipo == TipoTarefa.Construir) tarefa.Item = AcharBloco(gelmo);
         tarefa.Estado = EstadoTarefa.Reservada;
-        tarefa.Executor = musgo;
+        tarefa.Executor = gelmo;
         tarefa.UltimoTeste = Agora;
         if (tarefa.Item is not null) _reservas.ReservarItem(tarefa.Item, tarefa);
         if (tarefa.Tipo is TipoTarefa.Largar or TipoTarefa.Levar && !_lugares.ContainsKey(tarefa.Destino))
             _reservas.ReservarDestino(tarefa.Destino, tarefa);
-        musgo.JaTentouEscada = false;
+        gelmo.JaTentouEscada = false;
 
-        musgo.Tarefa = tarefa;
-        musgo.Motivo = Motivo.Nenhum;
-        musgo.PosicoesRecusadas.Clear();
-        RegistrarProgresso(musgo);
-        BuscarCaminho(musgo);
-        return musgo.Tarefa == tarefa;
+        gelmo.Tarefa = tarefa;
+        gelmo.Motivo = Motivo.Nenhum;
+        gelmo.PosicoesRecusadas.Clear();
+        RegistrarProgresso(gelmo);
+        BuscarCaminho(gelmo);
+        return gelmo.Tarefa == tarefa;
     }
 
-    private Motivo Impedimento(Musgo musgo, Tarefa tarefa)
+    private Motivo Impedimento(Gelmo gelmo, Tarefa tarefa)
     {
-        if (tarefa.Tipo >= TipoTarefa.Cavar) return ImpedimentoDeObra(musgo, tarefa);
+        if (tarefa.Tipo >= TipoTarefa.Cavar) return ImpedimentoDeObra(gelmo, tarefa);
         if (tarefa.Tipo is TipoTarefa.Pegar or TipoTarefa.Levar)
         {
-            if (musgo.Item is not null) return Motivo.MaosCheias;
+            if (gelmo.Item is not null) return Motivo.MaosCheias;
             if (tarefa.Item!.Carregador is not null || tarefa.Item.Quantidade == 0 || _reservas.DonoDoItem(tarefa.Item) is not null) return Motivo.ItemIndisponivel;
         }
-        if (tarefa.Tipo == TipoTarefa.Largar && musgo.Item is null) return Motivo.MaosVazias;
+        if (tarefa.Tipo == TipoTarefa.Largar && gelmo.Item is null) return Motivo.MaosVazias;
         if (tarefa.Tipo is TipoTarefa.Largar or TipoTarefa.Levar)
         {
             if (!_navegacao.PodeFicar(tarefa.Destino)) return Motivo.DestinoInvalido;
             if (_reservas.DonoDoDestino(tarefa.Destino) is not null) return Motivo.DestinoOcupado;
-            if (ItemEm(tarefa.Destino) != tarefa.Item && !Cabe(tarefa.Destino, (musgo.Item ?? tarefa.Item)!.Tipo)) return Lotado(tarefa.Destino);
+            if (ItemEm(tarefa.Destino) != tarefa.Item && !Cabe(tarefa.Destino, (gelmo.Item ?? tarefa.Item)!.Tipo)) return Lotado(tarefa.Destino);
         }
         return Motivo.Nenhum;
     }
 
     // ---- Caminho ----
 
-    private void BuscarCaminho(Musgo musgo)
+    private void BuscarCaminho(Gelmo gelmo)
     {
-        var tarefa = musgo.Tarefa!;
+        var tarefa = gelmo.Tarefa!;
         _reservas.Soltar(tarefa, TipoReserva.Posicao);
-        musgo.ConferindoEntrega = false;
-        LimparCaminho(musgo);
-        Procurar(musgo, tarefa, musgo.Celula, AlvoAtual(musgo, tarefa));
+        gelmo.ConferindoEntrega = false;
+        LimparCaminho(gelmo);
+        Procurar(gelmo, tarefa, gelmo.Celula, AlvoAtual(gelmo, tarefa));
     }
 
-    private void Procurar(Musgo musgo, Tarefa tarefa, Celula origem, Celula alvo, bool podeMontar = true)
+    private void Procurar(Gelmo gelmo, Tarefa tarefa, Celula origem, Celula alvo, bool podeMontar = true)
     {
         var livres = new List<Celula>();
         var haviaLugar = false;
-        var obra = alvo == tarefa.Destino && tarefa.Tipo is TipoTarefa.Cavar or TipoTarefa.Construir && !BuscandoItem(musgo, tarefa);
+        var obra = alvo == tarefa.Destino && tarefa.Tipo is TipoTarefa.Cavar or TipoTarefa.Construir && !BuscandoItem(gelmo, tarefa);
         var raio = tarefa.Tipo == TipoTarefa.Ir ? 0 : 1;
         var alturas = obra ? AlcanceVertical : raio;
-        musgo.Candidatas.Clear();
+        gelmo.Candidatas.Clear();
         for (var dy = -alturas; dy <= alturas; dy++)
         for (var dz = -raio; dz <= raio; dz++)
         for (var dx = -raio; dx <= raio; dx++)
@@ -300,7 +300,7 @@ public sealed partial class Colonia
             var c = new Celula(alvo.X + dx, alvo.Y + dy, alvo.Z + dz);
             if (!_navegacao.PodeFicar(c)) continue;
             haviaLugar = true;
-            if (musgo.PosicoesRecusadas.Contains(c)) continue;
+            if (gelmo.PosicoesRecusadas.Contains(c)) continue;
             if (_reservas.DonoDaPosicao(c) is { } dono && dono != tarefa) continue;
             livres.Add(c);
         }
@@ -309,82 +309,82 @@ public sealed partial class Colonia
         if (obra && !haviaLugar && tarefa.Tipo == TipoTarefa.Cavar && _navegacao.PodeFicar(emCima)) livres.Add(emCima);
         if (obra && !haviaLugar && livres.Count == 0 && podeMontar && MontarAndaime(alvo))
         {
-            Procurar(musgo, tarefa, origem, alvo, false);
+            Procurar(gelmo, tarefa, origem, alvo, false);
             return;
         }
-        musgo.Candidatas.AddRange(livres);
+        gelmo.Candidatas.AddRange(livres);
 
         if (livres.Count == 0) Bloquear(tarefa, haviaLugar ? Motivo.SemEspaco : Motivo.SemCaminho);
-        else _buscador.Pedir(musgo, origem, livres, tarefa.Dono is not null);
+        else _buscador.Pedir(gelmo, origem, livres, tarefa.Dono is not null);
     }
 
-    private static Celula AlvoAtual(Musgo musgo, Tarefa tarefa) =>
-        BuscandoItem(musgo, tarefa) ? tarefa.Item!.Celula : tarefa.Destino;
+    private static Celula AlvoAtual(Gelmo gelmo, Tarefa tarefa) =>
+        BuscandoItem(gelmo, tarefa) ? tarefa.Item!.Celula : tarefa.Destino;
 
     /// <summary>Durante a conferência da entrega, vale como se o item já estivesse nas mãos.</summary>
-    private static bool BuscandoItem(Musgo musgo, Tarefa tarefa) =>
-        tarefa.Item is not null && tarefa.Item != musgo.Item && !musgo.ConferindoEntrega;
+    private static bool BuscandoItem(Gelmo gelmo, Tarefa tarefa) =>
+        tarefa.Item is not null && tarefa.Item != gelmo.Item && !gelmo.ConferindoEntrega;
 
-    private void AdotarCaminho(Musgo musgo, Tarefa tarefa)
+    private void AdotarCaminho(Gelmo gelmo, Tarefa tarefa)
     {
-        musgo.Busca = EstadoBusca.Nenhuma;
-        if (!musgo.ConferindoEntrega)
+        gelmo.Busca = EstadoBusca.Nenhuma;
+        if (!gelmo.ConferindoEntrega)
         {
-            musgo.Caminho.Clear();
-            musgo.Caminho.AddRange(musgo.Rota);
-            musgo.Passo = 0;
-            var fim = musgo.Caminho.Count > 0 ? musgo.Caminho[^1] : musgo.Celula;
+            gelmo.Caminho.Clear();
+            gelmo.Caminho.AddRange(gelmo.Rota);
+            gelmo.Passo = 0;
+            var fim = gelmo.Caminho.Count > 0 ? gelmo.Caminho[^1] : gelmo.Celula;
             if (!_reservas.TentarPosicao(fim, tarefa))
             {
-                BuscarCaminho(musgo);
+                BuscarCaminho(gelmo);
                 return;
             }
 
             // Antes de sair, confere se também dá para chegar do item até a entrega.
-            if (tarefa.Tipo is TipoTarefa.Levar or TipoTarefa.Construir && musgo.Item is null && tarefa.Estado == EstadoTarefa.Reservada)
+            if (tarefa.Tipo is TipoTarefa.Levar or TipoTarefa.Construir && gelmo.Item is null && tarefa.Estado == EstadoTarefa.Reservada)
             {
-                musgo.ConferindoEntrega = true;
-                Procurar(musgo, tarefa, fim, tarefa.Destino);
+                gelmo.ConferindoEntrega = true;
+                Procurar(gelmo, tarefa, fim, tarefa.Destino);
                 return;
             }
         }
 
-        musgo.ConferindoEntrega = false;
+        gelmo.ConferindoEntrega = false;
         tarefa.Estado = EstadoTarefa.EmExecucao;
         tarefa.Motivo = Motivo.Nenhum;
     }
 
-    private void Andar(Musgo musgo)
+    private void Andar(Gelmo gelmo)
     {
-        var resta = (musgo.Item is null ? Velocidade : VelocidadeComCarga) * DuracaoDoTick;
-        while (resta > 0f && musgo.Passo < musgo.Caminho.Count)
+        var resta = (gelmo.Item is null ? Velocidade : VelocidadeComCarga) * DuracaoDoTick;
+        while (resta > 0f && gelmo.Passo < gelmo.Caminho.Count)
         {
-            var proxima = musgo.Caminho[musgo.Passo];
-            if (!_navegacao.PodePassar(musgo.Celula, proxima))
+            var proxima = gelmo.Caminho[gelmo.Passo];
+            if (!_navegacao.PodePassar(gelmo.Celula, proxima))
             {
-                BuscarCaminho(musgo);
+                BuscarCaminho(gelmo);
                 return;
             }
 
-            var falta = proxima.Centro - musgo.Posicao;
+            var falta = proxima.Centro - gelmo.Posicao;
             var distancia = falta.Length();
             if (distancia > resta)
             {
-                musgo.Posicao += falta * (resta / distancia);
+                gelmo.Posicao += falta * (resta / distancia);
                 return;
             }
 
             resta -= distancia;
-            musgo.Posicao = proxima.Centro;
-            musgo.Celula = proxima;
-            musgo.Passo++;
-            RegistrarProgresso(musgo);
+            gelmo.Posicao = proxima.Centro;
+            gelmo.Celula = proxima;
+            gelmo.Passo++;
+            RegistrarProgresso(gelmo);
         }
     }
 
     // ---- Trabalho ----
 
-    private void Trabalhar(Musgo musgo, Tarefa tarefa)
+    private void Trabalhar(Gelmo gelmo, Tarefa tarefa)
     {
         if (tarefa.Tipo == TipoTarefa.Ir)
         {
@@ -392,13 +392,13 @@ public sealed partial class Colonia
             return;
         }
 
-        var pegando = BuscandoItem(musgo, tarefa);
-        if (!pegando && tarefa.Tipo == TipoTarefa.Construir && !PodeErguer(musgo, tarefa)) return;
+        var pegando = BuscandoItem(gelmo, tarefa);
+        if (!pegando && tarefa.Tipo == TipoTarefa.Construir && !PodeErguer(gelmo, tarefa)) return;
 
-        musgo.Trabalho += DuracaoDoTick;
-        RegistrarProgresso(musgo);
-        if (musgo.Trabalho < (pegando ? DuracaoDoManuseio : Duracao(tarefa))) return;
-        musgo.Trabalho = 0f;
+        gelmo.Trabalho += DuracaoDoTick;
+        RegistrarProgresso(gelmo);
+        if (gelmo.Trabalho < (pegando ? DuracaoDoManuseio : Duracao(tarefa))) return;
+        gelmo.Trabalho = 0f;
 
         if (pegando)
         {
@@ -408,27 +408,27 @@ public sealed partial class Colonia
                 Bloquear(tarefa, Motivo.ItemIndisponivel);
                 return;
             }
-            Pegar(musgo, tarefa);
+            Pegar(gelmo, tarefa);
             ReverTarefasDeItens();
             if (tarefa.Tipo == TipoTarefa.Pegar) Concluir(tarefa);
-            else BuscarCaminho(musgo);
+            else BuscarCaminho(gelmo);
             return;
         }
 
         if (tarefa.Tipo >= TipoTarefa.Cavar)
         {
-            TerminarObra(musgo, tarefa);
+            TerminarObra(gelmo, tarefa);
             return;
         }
 
-        if (!_navegacao.PodeFicar(tarefa.Destino) || !Cabe(tarefa.Destino, musgo.Item!.Tipo))
+        if (!_navegacao.PodeFicar(tarefa.Destino) || !Cabe(tarefa.Destino, gelmo.Item!.Tipo))
         {
             Bloquear(tarefa, _navegacao.PodeFicar(tarefa.Destino) ? Lotado(tarefa.Destino) : Motivo.DestinoInvalido);
             return;
         }
 
-        var carga = musgo.Item!;
-        musgo.Item = null;
+        var carga = gelmo.Item!;
+        gelmo.Item = null;
         Concluir(tarefa);
         PorNoChao(carga, tarefa.Destino);
     }
@@ -461,51 +461,51 @@ public sealed partial class Colonia
     {
         tarefa.Estado = novoEstado;
         _reservas.Soltar(tarefa);
-        if (tarefa.Executor is not { } musgo) return;
+        if (tarefa.Executor is not { } gelmo) return;
 
         tarefa.Executor = null;
-        musgo.Tarefa = null;
-        musgo.Motivo = tarefa.Dono == musgo ? tarefa.Motivo : Motivo.Nenhum;
-        LimparCaminho(musgo);
-        if (tarefa.Tipo is TipoTarefa.Levar or TipoTarefa.Construir && musgo.Item is { } carga && carga == tarefa.Item)
+        gelmo.Tarefa = null;
+        gelmo.Motivo = tarefa.Dono == gelmo ? tarefa.Motivo : Motivo.Nenhum;
+        LimparCaminho(gelmo);
+        if (tarefa.Tipo is TipoTarefa.Levar or TipoTarefa.Construir && gelmo.Item is { } carga && carga == tarefa.Item)
         {
-            musgo.Item = null;
-            PorNoChao(carga, musgo.Celula, true);
+            gelmo.Item = null;
+            PorNoChao(carga, gelmo.Celula, true);
         }
         if (tarefa.Tipo == TipoTarefa.Construir) tarefa.Item = null;
     }
 
-    private void LimparCaminho(Musgo musgo)
+    private void LimparCaminho(Gelmo gelmo)
     {
-        _buscador.Desistir(musgo);
-        musgo.Busca = EstadoBusca.Nenhuma;
-        musgo.Caminho.Clear();
-        musgo.Passo = 0;
-        musgo.Trabalho = 0f;
+        _buscador.Desistir(gelmo);
+        gelmo.Busca = EstadoBusca.Nenhuma;
+        gelmo.Caminho.Clear();
+        gelmo.Passo = 0;
+        gelmo.Trabalho = 0f;
     }
 
-    private void RegistrarProgresso(Musgo musgo)
+    private void RegistrarProgresso(Gelmo gelmo)
     {
-        musgo.UltimoProgresso = Agora;
-        musgo.EtapaDeSocorro = 0;
-        musgo.Tarefa!.ValidadeDasReservas = Agora + ValidadeDaReserva;
+        gelmo.UltimoProgresso = Agora;
+        gelmo.EtapaDeSocorro = 0;
+        gelmo.Tarefa!.ValidadeDasReservas = Agora + ValidadeDaReserva;
     }
 
     /// <summary>Sem progresso: 3 s, novo caminho; 6 s, outra posição. Aos 10 s a reserva vence e a tarefa é devolvida.</summary>
-    private void Socorrer(Musgo musgo)
+    private void Socorrer(Gelmo gelmo)
     {
-        if (musgo.Busca == EstadoBusca.Pendente) return;
-        var parado = Agora - musgo.UltimoProgresso;
-        if (parado >= EsperaOutraPosicao && musgo.EtapaDeSocorro < 2)
+        if (gelmo.Busca == EstadoBusca.Pendente) return;
+        var parado = Agora - gelmo.UltimoProgresso;
+        if (parado >= EsperaOutraPosicao && gelmo.EtapaDeSocorro < 2)
         {
-            musgo.EtapaDeSocorro = 2;
-            if (musgo.Caminho.Count > 0) musgo.PosicoesRecusadas.Add(musgo.Caminho[^1]);
-            BuscarCaminho(musgo);
+            gelmo.EtapaDeSocorro = 2;
+            if (gelmo.Caminho.Count > 0) gelmo.PosicoesRecusadas.Add(gelmo.Caminho[^1]);
+            BuscarCaminho(gelmo);
         }
-        else if (parado >= EsperaNovoCaminho && musgo.EtapaDeSocorro < 1)
+        else if (parado >= EsperaNovoCaminho && gelmo.EtapaDeSocorro < 1)
         {
-            musgo.EtapaDeSocorro = 1;
-            BuscarCaminho(musgo);
+            gelmo.EtapaDeSocorro = 1;
+            BuscarCaminho(gelmo);
         }
     }
 
@@ -517,26 +517,26 @@ public sealed partial class Colonia
         DesfazerPostoSobre(x, y, z);
         if (_pontes.Count > 0) ConferirPontes(x, y, z);
 
-        foreach (var musgo in _musgos)
-            if (musgo.Tarefa is not null && musgo.Busca != EstadoBusca.Pendente && CaminhoPassaPor(musgo, x, y, z))
-                BuscarCaminho(musgo);
+        foreach (var gelmo in _gelmos)
+            if (gelmo.Tarefa is not null && gelmo.Busca != EstadoBusca.Pendente && CaminhoPassaPor(gelmo, x, y, z))
+                BuscarCaminho(gelmo);
 
         foreach (var c in (ReadOnlySpan<Celula>)[new(x, y, z), new(x, y - 1, z), new(x, y + 1, z)])
         {
             if (_navegacao.PodeFicar(c) || !_itensNoChao.Remove(c, out var item)) continue;
             PorNoChao(item, c);
             // O item mudou de lugar: quem ia buscá-lo precisa de outra rota.
-            if (_reservas.DonoDoItem(item)?.Executor is { } musgo) BuscarCaminho(musgo);
+            if (_reservas.DonoDoItem(item)?.Executor is { } gelmo) BuscarCaminho(gelmo);
         }
 
         TestarDeNovo(m => m is Motivo.SemCaminho or Motivo.SemEspaco or Motivo.SemProgresso or Motivo.DestinoInvalido or Motivo.PlantaEmCima or Motivo.SemApoio);
     }
 
-    private static bool CaminhoPassaPor(Musgo musgo, int x, int y, int z)
+    private static bool CaminhoPassaPor(Gelmo gelmo, int x, int y, int z)
     {
-        for (var i = musgo.Passo; i < musgo.Caminho.Count; i++)
+        for (var i = gelmo.Passo; i < gelmo.Caminho.Count; i++)
         {
-            var c = musgo.Caminho[i];
+            var c = gelmo.Caminho[i];
             if (Math.Abs(c.X - x) <= 1 && Math.Abs(c.Z - z) <= 1 && y >= c.Y - 1 && y <= c.Y + 2) return true;
         }
         return false;
@@ -552,13 +552,13 @@ public sealed partial class Colonia
                 tarefa.ProximoTeste = Math.Min(tarefa.ProximoTeste, tarefa.UltimoTeste + IntervaloMinimoDeTeste);
     }
 
-    private void Reposicionar(Musgo musgo)
+    private void Reposicionar(Gelmo gelmo)
     {
-        var altura = musgo.Posicao.Y;
-        musgo.Celula = _navegacao.Assentar(musgo.Celula);
-        if (!musgo.Caindo) (musgo.VelocidadeDeQueda, musgo.InicioDaQueda) = (0f, altura);
-        musgo.Caindo = altura > musgo.Celula.Y;
-        musgo.Posicao = musgo.Celula.Centro with { Y = Math.Max(altura, musgo.Celula.Y) };
-        if (musgo.Tarefa is not null) BuscarCaminho(musgo);
+        var altura = gelmo.Posicao.Y;
+        gelmo.Celula = _navegacao.Assentar(gelmo.Celula);
+        if (!gelmo.Caindo) (gelmo.VelocidadeDeQueda, gelmo.InicioDaQueda) = (0f, altura);
+        gelmo.Caindo = altura > gelmo.Celula.Y;
+        gelmo.Posicao = gelmo.Celula.Centro with { Y = Math.Max(altura, gelmo.Celula.Y) };
+        if (gelmo.Tarefa is not null) BuscarCaminho(gelmo);
     }
 }

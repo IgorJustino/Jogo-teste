@@ -45,7 +45,7 @@ public sealed partial class Colonia
     {
         if (ConferirPonte(a, b) != ProblemaDePonte.Nenhum) return null;
         // O material vai para a ponta que a colônia alcança, não importa de qual lado o jogador começou.
-        if (_musgos.Count > 0 && PrimeiraAlcancada(_musgos[0].Celula, a, b) == b) (a, b) = (b, a);
+        if (_gelmos.Count > 0 && PrimeiraAlcancada(_gelmos[0].Celula, a, b) == b) (a, b) = (b, a);
 
         var celulas = new List<Celula>();
         Tracar(a, b, celulas);

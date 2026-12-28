@@ -18,7 +18,7 @@ public partial class Controles : Node
     private const float Alcance = 500f;
     private const int MaximoDeProblemas = 6;
     private const string Ajuda =
-        "Clique: selecionar Musgo ou item (Shift soma)   1 a 5: escolher Musgo   T: todos   Esc: soltar seleção\n" +
+        "Clique: selecionar Gelmo ou item (Shift soma)   1 a 5: escolher Gelmo   T: todos   Esc: soltar seleção\n" +
         "Botão direito: ir ou pegar   Ctrl + direito: largar   X: cancelar ordens\n" +
         "Item selecionado + direito no chão: pedir que alguém leve\n" +
         "Obras (arraste com o botão esquerdo):   C: cavar ou minerar rocha   B: muro   V: cortar árvores   G: colher fibra   H: plantar árvores   R/F: altura\n" +
@@ -137,11 +137,11 @@ public partial class Controles : Node
         {
             case >= Key.Key1 and <= Key.Key9:
                 var indice = (int)(tecla.PhysicalKeycode - Key.Key1);
-                if (indice < colonia.Musgos.Count) Escolher(colonia.Musgos[indice], tecla.ShiftPressed);
+                if (indice < colonia.Gelmos.Count) Escolher(colonia.Gelmos[indice], tecla.ShiftPressed);
                 break;
             case Key.T:
                 _visual.ItemSelecionado = null;
-                _visual.Selecionados.UnionWith(colonia.Musgos);
+                _visual.Selecionados.UnionWith(colonia.Gelmos);
                 break;
             case Key.C:
                 Empunhar(Ferramenta.Cavar, 1);
@@ -193,17 +193,17 @@ public partial class Controles : Node
                 _visual.Selecionados.Clear();
                 break;
             case Key.X:
-                foreach (var musgo in _visual.Selecionados) colonia.CancelarOrdens(musgo);
+                foreach (var gelmo in _visual.Selecionados) colonia.CancelarOrdens(gelmo);
                 break;
         }
     }
 
     private void Selecionar(Colonia colonia, InputEventMouseButton clique)
     {
-        var (musgo, item, _) = Apontar(colonia, clique.Position);
-        if (musgo is not null)
+        var (gelmo, item, _) = Apontar(colonia, clique.Position);
+        if (gelmo is not null)
         {
-            Escolher(musgo, clique.ShiftPressed);
+            Escolher(gelmo, clique.ShiftPressed);
             return;
         }
 
@@ -211,11 +211,11 @@ public partial class Controles : Node
         _visual.ItemSelecionado = item;
     }
 
-    private void Escolher(Musgo musgo, bool somar)
+    private void Escolher(Gelmo gelmo, bool somar)
     {
         _visual.ItemSelecionado = null;
         if (!somar) _visual.Selecionados.Clear();
-        if (!_visual.Selecionados.Add(musgo)) _visual.Selecionados.Remove(musgo);
+        if (!_visual.Selecionados.Add(gelmo)) _visual.Selecionados.Remove(gelmo);
     }
 
     private void Mandar(Colonia colonia, InputEventMouseButton clique)
@@ -252,15 +252,15 @@ public partial class Controles : Node
         Confirmar(VisualColonia.ParaGodot(destino.Centro));
     }
 
-    /// <summary>O que está sob o cursor: o Musgo ou item mais próximo do raio, e o lugar livre no terreno.</summary>
-    private (Musgo? Musgo, Item? Item, Celula? Celula) Apontar(Colonia colonia, Vector2 tela)
+    /// <summary>O que está sob o cursor: o Gelmo ou item mais próximo do raio, e o lugar livre no terreno.</summary>
+    private (Gelmo? Gelmo, Item? Item, Celula? Celula) Apontar(Colonia colonia, Vector2 tela)
     {
         var origem = _camera.ProjectRayOrigin(tela);
         var direcao = _camera.ProjectRayNormal(tela);
         var impacto = Raio.Lancar(_mundo, new(origem.X, origem.Y, origem.Z), new(direcao.X, direcao.Y, direcao.Z), Alcance);
         var limite = (impacto?.Distancia ?? Alcance) + 1f;
 
-        var musgo = MaisPertoDoRaio(colonia.Musgos, m => VisualColonia.ParaGodot(m.Posicao) + Vector3.Up * 0.75f, 0.75f);
+        var gelmo = MaisPertoDoRaio(colonia.Gelmos, m => VisualColonia.ParaGodot(m.Posicao) + Vector3.Up * 0.75f, 0.75f);
         var item = MaisPertoDoRaio(colonia.Itens.Where(i => i.Carregador is null), i => VisualColonia.ParaGodot(i.Celula.Centro) + Vector3.Up * 0.2f, 0.5f);
 
         Celula? celula = null;
@@ -271,7 +271,7 @@ public partial class Controles : Node
             while (c.Y > 0 && _mundo.Obter(c.X, c.Y - 1, c.Z) == CatalogoBlocos.Ar) c = c with { Y = c.Y - 1 };
             celula = c;
         }
-        return (musgo, item, celula);
+        return (gelmo, item, celula);
 
         T? MaisPertoDoRaio<T>(IEnumerable<T> opcoes, Func<T, Vector3> centro, float raio) where T : class
         {

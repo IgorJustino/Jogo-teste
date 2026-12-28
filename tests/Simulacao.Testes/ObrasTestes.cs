@@ -43,7 +43,7 @@ public class ObrasTestes
     [Fact]
     public void Cavar_pedra_rende_4_e_montes_vao_ate_8()
     {
-        _colonia.CriarMusgo("A", Em(5, 5));
+        _colonia.CriarGelmo("A", Em(5, 5));
         for (var x = 10; x < 13; x++) Assert.NotNull(_colonia.PedirCavar(Em(x, 10, Chao - 1)));
         Assert.Null(_colonia.PedirCavar(Em(10, 10, Chao - 1)));
         Passar(_colonia, 30);
@@ -56,7 +56,7 @@ public class ObrasTestes
     [Fact]
     public void Terra_rende_1_cascalho_a_cada_4_blocos()
     {
-        _colonia.CriarMusgo("A", Em(5, 5));
+        _colonia.CriarGelmo("A", Em(5, 5));
         for (var x = 10; x < 18; x++)
         {
             _mundo.Definir(x, Chao - 1, 10, Base.Blocos.IndiceDe("base:terra"));
@@ -73,7 +73,7 @@ public class ObrasTestes
         var colonia = Criar(new Planta("base:rocha", 10.5f, Chao, 10.5f, 0, 2f));
         Planta? removida = null;
         colonia.PlantaRemovida += p => removida = p;
-        colonia.CriarMusgo("A", Em(5, 5));
+        colonia.CriarGelmo("A", Em(5, 5));
         Assert.NotNull(colonia.PedirColeta(Em(10, 10)));
         Passar(colonia, 15);
         Assert.Equal(12, Total(colonia, Colonia.Colonia.Cascalho));
@@ -82,20 +82,20 @@ public class ObrasTestes
     }
 
     [Fact]
-    public void Musgo_leva_4_por_viagem()
+    public void Gelmo_leva_4_por_viagem()
     {
-        var musgo = _colonia.CriarMusgo("A", Em(5, 5));
+        var gelmo = _colonia.CriarGelmo("A", Em(5, 5));
         var monte = _colonia.CriarItem(Colonia.Colonia.Cascalho, Em(8, 5), 7);
-        _colonia.OrdenarPegar(musgo, monte);
+        _colonia.OrdenarPegar(gelmo, monte);
         Passar(_colonia, 3);
-        Assert.Equal(4, musgo.Item!.Quantidade);
+        Assert.Equal(4, gelmo.Item!.Quantidade);
         Assert.Equal(3, monte.Quantidade);
     }
 
     [Fact]
     public void Estrado_e_abastecido_e_4_cascalhos_viram_1_bloco()
     {
-        _colonia.CriarMusgo("A", Em(5, 5));
+        _colonia.CriarGelmo("A", Em(5, 5));
         _colonia.CriarItem(Colonia.Colonia.Cascalho, Em(12, 5), 8);
         _colonia.CriarItem(Colonia.Colonia.Cascalho, Em(12, 8), 3);
         var estrado = _colonia.CriarPosto("base:estrado", Em(5, 8))!;
@@ -109,7 +109,7 @@ public class ObrasTestes
     [Fact]
     public void Estrado_cheio_para_com_motivo_e_nao_perde_cascalho()
     {
-        _colonia.CriarMusgo("A", Em(5, 5));
+        _colonia.CriarGelmo("A", Em(5, 5));
         for (var i = 0; i < 6; i++) _colonia.CriarItem(Colonia.Colonia.Cascalho, Em(10 + i, 5), 8);
         _colonia.CriarPosto("base:estrado", Em(5, 8));
         Passar(_colonia, 300);
@@ -121,7 +121,7 @@ public class ObrasTestes
     [Fact]
     public void Sem_bloco_a_obra_espera_com_motivo()
     {
-        _colonia.CriarMusgo("A", Em(5, 5));
+        _colonia.CriarGelmo("A", Em(5, 5));
         var obra = _colonia.PedirConstruir(Em(10, 10))!;
         Passar(_colonia, 5);
         Assert.Equal(Motivo.FaltaBloco, obra.Motivo);
@@ -137,7 +137,7 @@ public class ObrasTestes
     [InlineData(6)]
     public void Muro_sobe_de_baixo_para_cima_mesmo_acima_do_alcance(int altura)
     {
-        for (var i = 0; i < 4; i++) _colonia.CriarMusgo("M" + i, Em(5 + i, 5));
+        for (var i = 0; i < 4; i++) _colonia.CriarGelmo("M" + i, Em(5 + i, 5));
         for (var i = 0; i < 12; i++) _colonia.CriarItem(Colonia.Colonia.BlocoDePedra, Em(3 + i, 3), 4);
         var obras = new List<Tarefa>();
         for (var y = altura - 1; y >= 0; y--)
@@ -147,16 +147,16 @@ public class ObrasTestes
         Assert.All(obras, o => Assert.Equal(EstadoTarefa.Concluida, o.Estado));
 
         // Depois da obra, quem ficou no alto ainda consegue descer.
-        _colonia.OrdenarIr(_colonia.Musgos, Em(25, 25));
+        _colonia.OrdenarIr(_colonia.Gelmos, Em(25, 25));
         Passar(_colonia, 60);
-        Assert.All(_colonia.Musgos, m => Assert.Equal(Chao, m.Celula.Y));
+        Assert.All(_colonia.Gelmos, m => Assert.Equal(Chao, m.Celula.Y));
         Assert.Empty(_colonia.Escadas);
     }
 
     [Fact]
     public void Torre_oca_e_fechada_sem_prender_quem_constroi()
     {
-        var musgo = _colonia.CriarMusgo("A", Em(11, 11));
+        var gelmo = _colonia.CriarGelmo("A", Em(11, 11));
         _colonia.CriarItem(Colonia.Colonia.BlocoDePedra, Em(12, 11), 4);
         for (var i = 0; i < 6; i++) _colonia.CriarItem(Colonia.Colonia.BlocoDePedra, Em(20 + i, 11), 4);
         for (var y = 0; y < 2; y++)
@@ -166,21 +166,21 @@ public class ObrasTestes
 
         Passar(_colonia, 300);
         Assert.Empty(_colonia.Tarefas);
-        _colonia.OrdenarIr([musgo], Em(25, 25));
+        _colonia.OrdenarIr([gelmo], Em(25, 25));
         Passar(_colonia, 30);
-        Assert.Equal(Em(25, 25), musgo.Celula);
+        Assert.Equal(Em(25, 25), gelmo.Celula);
     }
 
     [Fact]
     public void Quem_esta_no_ultimo_vao_do_muro_sai_pelo_lado_que_alcanca()
     {
-        // Sala fechada de 4x4 por fora; falta só um canto, com um Musgo à toa em cima dele.
+        // Sala fechada de 4x4 por fora; falta só um canto, com um Gelmo à toa em cima dele.
         for (var y = 0; y < 3; y++)
         for (var z = 10; z < 14; z++)
         for (var x = 10; x < 14; x++)
             if ((x is 10 or 13 || z is 10 or 13) && !(x == 13 && z == 13 && y > 0)) _mundo.Definir(x, Chao + y, z, Base.Blocos.IndiceDe("base:pedra_talhada"));
-        var folgado = _colonia.CriarMusgo("Folgado", Em(13, 13, Chao + 1));
-        _colonia.CriarMusgo("Pedreiro", Em(17, 17));
+        var folgado = _colonia.CriarGelmo("Folgado", Em(13, 13, Chao + 1));
+        _colonia.CriarGelmo("Pedreiro", Em(17, 17));
         _colonia.CriarItem(Colonia.Colonia.BlocoDePedra, Em(18, 17), 2);
         // Trabalho que o folgado não pega: ele fica à toa, parado no vão.
         _colonia.DefinirPrioridade(Categoria.Construir, Prioridade.Parada);
@@ -199,7 +199,7 @@ public class ObrasTestes
     [Fact]
     public void Buraco_fundo_nao_prende_ninguem()
     {
-        for (var i = 0; i < 3; i++) _colonia.CriarMusgo("M" + i, Em(5 + i, 5));
+        for (var i = 0; i < 3; i++) _colonia.CriarGelmo("M" + i, Em(5 + i, 5));
         for (var y = 1; y <= 5; y++)
         for (var z = 10; z < 14; z++)
         for (var x = 10; x < 14; x++)
@@ -209,15 +209,15 @@ public class ObrasTestes
         Assert.Empty(_colonia.Tarefas);
         Assert.Equal(320, Total(_colonia, Colonia.Colonia.Cascalho));
 
-        _colonia.OrdenarIr(_colonia.Musgos, Em(25, 25));
+        _colonia.OrdenarIr(_colonia.Gelmos, Em(25, 25));
         Passar(_colonia, 60);
-        Assert.All(_colonia.Musgos, m => Assert.Equal(Chao, m.Celula.Y));
+        Assert.All(_colonia.Gelmos, m => Assert.Equal(Chao, m.Celula.Y));
     }
 
     [Fact]
     public void Pilar_isolado_e_cavado_por_cima()
     {
-        _colonia.CriarMusgo("A", Em(5, 5));
+        _colonia.CriarGelmo("A", Em(5, 5));
         for (var y = 0; y < 5; y++)
         {
             _mundo.Definir(15, Chao + y, 15, Base.Blocos.IndiceDe("base:pedra"));
@@ -233,23 +233,23 @@ public class ObrasTestes
     [InlineData(14)]
     public void Coluna_isolada_e_erguida_com_escada_ao_lado(int altura)
     {
-        for (var i = 0; i < 3; i++) _colonia.CriarMusgo("M" + i, Em(5 + i, 5));
+        for (var i = 0; i < 3; i++) _colonia.CriarGelmo("M" + i, Em(5 + i, 5));
         for (var i = 0; i < 4; i++) _colonia.CriarItem(Colonia.Colonia.BlocoDePedra, Em(5 + i, 8), 4);
         for (var y = 0; y < altura; y++) _colonia.PedirConstruir(Em(15, 15, Chao + y));
         for (var i = 0; i < 400 * 20 && _colonia.Tarefas.Count > 0; i++) _colonia.Tick();
         Assert.Empty(_colonia.Tarefas);
         Assert.Equal(Chao + altura, _mundo.AlturaDoChao(15, 15));
 
-        _colonia.OrdenarIr(_colonia.Musgos, Em(25, 25));
+        _colonia.OrdenarIr(_colonia.Gelmos, Em(25, 25));
         Passar(_colonia, 60);
-        Assert.All(_colonia.Musgos, m => Assert.Equal(Chao, m.Celula.Y));
+        Assert.All(_colonia.Gelmos, m => Assert.Equal(Chao, m.Celula.Y));
         Assert.Empty(_colonia.Escadas);
     }
 
     [Fact]
     public void Tirar_a_base_de_uma_coluna_alta_derruba_o_resto()
     {
-        _colonia.CriarMusgo("A", Em(5, 5));
+        _colonia.CriarGelmo("A", Em(5, 5));
         for (var y = 0; y < 8; y++) _mundo.Definir(15, Chao + y, 15, Base.Blocos.IndiceDe("base:pedra_talhada"));
         _colonia.PedirCavar(Em(15, 15, Chao + 4));
         Passar(_colonia, 40);
@@ -262,14 +262,14 @@ public class ObrasTestes
     public void Arvore_em_cima_impede_cavar_com_motivo()
     {
         var colonia = Criar(new Planta("base:carvalho", 10.5f, Chao, 10.5f, 0, 1f));
-        colonia.CriarMusgo("A", Em(5, 5));
+        colonia.CriarGelmo("A", Em(5, 5));
         var tarefa = colonia.PedirCavar(Em(10, 10, Chao - 1))!;
         Passar(colonia, 5);
         Assert.Equal(Motivo.PlantaEmCima, tarefa.Motivo);
     }
 }
 
-/// <summary>Aceitação da etapa 2: 50 Musgos e 500 tarefas de cavar, levar e construir, com o terreno mudando.</summary>
+/// <summary>Aceitação da etapa 2: 50 Gelmos e 500 tarefas de cavar, levar e construir, com o terreno mudando.</summary>
 public class AceitacaoObrasTestes(ITestOutputHelper saida)
 {
     [Theory]
@@ -285,7 +285,7 @@ public class AceitacaoObrasTestes(ITestOutputHelper saida)
         Celula NoChao(int x, int z) => new(x, mundo.AlturaDoChao(x, z), z);
         Celula Sortear(int raio) => NoChao(128 + sorteio.Next(-raio, raio), 128 + sorteio.Next(-raio, raio));
 
-        for (var i = 0; i < 50; i++) colonia.CriarMusgo("M" + i, Sortear(18));
+        for (var i = 0; i < 50; i++) colonia.CriarGelmo("M" + i, Sortear(18));
         for (var i = 0; i < 6; i++) Assert.NotNull(colonia.CriarPosto("base:estrado", NoChao(120 + i * 3, 128)));
         // O castelo pede 132 blocos, ou 528 cascalhos; a pedreira só atravessa terra e rende 64.
         // Sobram até 3 em cada lugar dos estrados, por isso a folga.
@@ -309,7 +309,7 @@ public class AceitacaoObrasTestes(ITestOutputHelper saida)
         }
         Assert.DoesNotContain(null, tarefas);
 
-        var parados = colonia.Musgos.ToDictionary(m => m, _ => (Posicao: Vector3.Zero, Trabalho: 0f, Desde: 0.0));
+        var parados = colonia.Gelmos.ToDictionary(m => m, _ => (Posicao: Vector3.Zero, Trabalho: 0f, Desde: 0.0));
         double maiorParada = 0, soma = 0, pior = 0;
         var relogio = new System.Diagnostics.Stopwatch();
         const int ticks = 900 * 20;
@@ -330,12 +330,12 @@ public class AceitacaoObrasTestes(ITestOutputHelper saida)
 
             var haTarefaLivre = false;
             foreach (var t in colonia.Tarefas) haTarefaLivre |= t is { Estado: EstadoTarefa.Livre, Motivo: Motivo.Nenhum };
-            foreach (var musgo in colonia.Musgos)
+            foreach (var gelmo in colonia.Gelmos)
             {
-                var (posicao, trabalho, desde) = parados[musgo];
-                var motivo = musgo.Tarefa?.Motivo ?? musgo.Motivo;
-                if (musgo.Posicao != posicao || musgo.Trabalho != trabalho || motivo != Motivo.Nenhum || (musgo.Tarefa is null && !haTarefaLivre))
-                    parados[musgo] = (musgo.Posicao, musgo.Trabalho, colonia.Agora);
+                var (posicao, trabalho, desde) = parados[gelmo];
+                var motivo = gelmo.Tarefa?.Motivo ?? gelmo.Motivo;
+                if (gelmo.Posicao != posicao || gelmo.Trabalho != trabalho || motivo != Motivo.Nenhum || (gelmo.Tarefa is null && !haTarefaLivre))
+                    parados[gelmo] = (gelmo.Posicao, gelmo.Trabalho, colonia.Agora);
                 else maiorParada = Math.Max(maiorParada, colonia.Agora - desde);
             }
             foreach (var t in colonia.Reservas.Donos)

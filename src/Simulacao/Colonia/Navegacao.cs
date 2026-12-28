@@ -10,7 +10,7 @@ public readonly record struct Celula(int X, int Y, int Z)
     public Vector3 Centro => new(X + 0.5f, Y, Z + 0.5f);
 }
 
-/// <summary>Diz onde um Musgo pode ficar e para onde pode dar o próximo passo.</summary>
+/// <summary>Diz onde um Gelmo pode ficar e para onde pode dar o próximo passo.</summary>
 public sealed class Navegacao
 {
     public const int MaximoDeVizinhos = 10;

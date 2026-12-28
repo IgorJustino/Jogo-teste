@@ -5,11 +5,12 @@ using Simulacao.Conteudo;
 
 namespace Jogo;
 
-/// <summary>Mostra Musgos e itens, com um texto sobre cada Musgo dizendo o que faz ou por que parou.</summary>
+/// <summary>Mostra Gelmos e itens, com um texto sobre cada Gelmo dizendo o que faz ou por que parou.</summary>
 public partial class VisualColonia : Node3D
 {
     private static readonly Color CorDaAtividade = new("f4ead6");
     private static readonly Color CorDoProblema = new("ffb347");
+    private static readonly Color CorDoCristal = new("ffc65c");
 
     private sealed class Boneco
     {
@@ -18,12 +19,13 @@ public partial class VisualColonia : Node3D
         public required Label3D Texto { get; init; }
         public required MeshInstance3D Anel { get; init; }
         public required Node3D Estrelas { get; init; }
+        public required StandardMaterial3D Cristal { get; init; }
         public (TipoTarefa? Tarefa, string? Descricao, Item? Item, Motivo Motivo, bool Tonto) Mostrado { get; set; } = (null, null, null, (Motivo)(-1), false);
         public float Passada { get; set; }
         public float Tontura { get; set; }
     }
 
-    private readonly Dictionary<Musgo, Boneco> _bonecos = [];
+    private readonly Dictionary<Gelmo, Boneco> _bonecos = [];
     private readonly Dictionary<Item, MeshInstance3D> _itens = [];
     private readonly Dictionary<string, ArrayMesh> _modelosDeItens = [];
     private readonly StandardMaterial3D _material = new()
@@ -32,6 +34,19 @@ public partial class VisualColonia : Node3D
         VertexColorIsSrgb = true,
         Roughness = 0.9f,
         CullMode = BaseMaterial3D.CullModeEnum.Disabled,
+    };
+
+    private readonly StandardMaterial3D _gelatina = new()
+    {
+        AlbedoColor = new Color(1f, 1f, 1f, 0.8f),
+        VertexColorUseAsAlbedo = true,
+        VertexColorIsSrgb = true,
+        // Grava a profundidade antes, para um braço não aparecer através do outro.
+        Transparency = BaseMaterial3D.TransparencyEnum.AlphaDepthPrePass,
+        Roughness = 0.25f,
+        RimEnabled = true,
+        Rim = 0.6f,
+        RimTint = 0.6f,
     };
 
     private Colonia _colonia = null!;
@@ -57,7 +72,7 @@ public partial class VisualColonia : Node3D
     private readonly List<Item> _sumiram = [];
     private double _esperaDasObras;
 
-    public HashSet<Musgo> Selecionados { get; } = [];
+    public HashSet<Gelmo> Selecionados { get; } = [];
     public Item? ItemSelecionado { get; set; }
 
     public void Iniciar(Colonia colonia, CatalogoItens catalogo)
@@ -73,11 +88,21 @@ public partial class VisualColonia : Node3D
         AddChild(new MultiMeshInstance3D { Multimesh = _urgentes, MaterialOverride = MaterialFantasma(new Color(1f, 0.8f, 0.2f, 0.9f)), CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
         AddChild(new MultiMeshInstance3D { Multimesh = _escadas, MaterialOverride = _material });
 
-        var modelo = ModelosColonia.Musgo();
-        foreach (var musgo in colonia.Musgos)
+        var (gelatina, solido, cristal) = (ModelosColonia.GelmoGelatina(), ModelosColonia.GelmoSolido(), ModelosColonia.GelmoCristal());
+        foreach (var gelmo in colonia.Gelmos)
         {
-            var raiz = new Node3D { Name = musgo.Nome };
-            var corpo = new MeshInstance3D { Mesh = modelo, MaterialOverride = _material };
+            var raiz = new Node3D { Name = gelmo.Nome };
+            var corpo = new MeshInstance3D { Mesh = gelatina, MaterialOverride = _gelatina };
+            corpo.AddChild(new MeshInstance3D { Mesh = solido, MaterialOverride = _material });
+            var brilho = new StandardMaterial3D
+            {
+                AlbedoColor = CorDoCristal,
+                VertexColorUseAsAlbedo = true,
+                EmissionEnabled = true,
+                Emission = CorDoCristal,
+                Roughness = 0.2f,
+            };
+            corpo.AddChild(new MeshInstance3D { Mesh = cristal, MaterialOverride = brilho });
             var anel = CriarAnel(0.55f, new Color("fff3c4"));
             var texto = CriarTexto(new Vector3(0, 1.95f, 0));
             raiz.AddChild(corpo);
@@ -86,19 +111,19 @@ public partial class VisualColonia : Node3D
             var estrelas = CriarEstrelas();
             raiz.AddChild(estrelas);
             AddChild(raiz);
-            _bonecos.Add(musgo, new Boneco { Raiz = raiz, Corpo = corpo, Texto = texto, Anel = anel, Estrelas = estrelas });
+            _bonecos.Add(gelmo, new Boneco { Raiz = raiz, Corpo = corpo, Texto = texto, Anel = anel, Estrelas = estrelas, Cristal = brilho });
         }
     }
 
     /// <summary>Mistura vai de 0 (tick anterior) a 1 (tick atual).</summary>
     public void Atualizar(float mistura, float delta)
     {
-        foreach (var (musgo, boneco) in _bonecos)
+        foreach (var (gelmo, boneco) in _bonecos)
         {
-            boneco.Raiz.Position = VisualPontes.Ajustar(_colonia, ParaGodot(musgo.PosicaoAnterior).Lerp(ParaGodot(musgo.Posicao), mistura));
-            boneco.Anel.Visible = Selecionados.Contains(musgo);
+            boneco.Raiz.Position = VisualPontes.Ajustar(_colonia, ParaGodot(gelmo.PosicaoAnterior).Lerp(ParaGodot(gelmo.Posicao), mistura));
+            boneco.Anel.Visible = Selecionados.Contains(gelmo);
 
-            var direcao = musgo.Posicao - musgo.PosicaoAnterior;
+            var direcao = gelmo.Posicao - gelmo.PosicaoAnterior;
             if (new Vector2(direcao.X, direcao.Z).LengthSquared() > 1e-6f)
             {
                 var giro = Mathf.Atan2(-direcao.X, -direcao.Z);
@@ -106,18 +131,25 @@ public partial class VisualColonia : Node3D
             }
 
             // Balanço provisório no lugar da animação de andar.
-            boneco.Passada = musgo.Andando || musgo.Trabalhando ? boneco.Passada + delta * 9f : 0f;
+            boneco.Passada = gelmo.Andando || gelmo.Trabalhando ? boneco.Passada + delta * 9f : 0f;
             boneco.Corpo.Position = new Vector3(0, Mathf.Abs(Mathf.Sin(boneco.Passada)) * 0.07f, 0);
             boneco.Corpo.Rotation = boneco.Corpo.Rotation with { Z = Mathf.Sin(boneco.Passada) * 0.07f };
-            // Tombo é só um susto: cambaleia com estrelas em volta da cabeça.
-            boneco.Estrelas.Visible = musgo.Tonto;
-            if (musgo.Tonto)
+            // Corpo de gelatina: estica no alto do passo e achata na pisada, sem mudar de volume.
+            var altura = 0.96f + Mathf.Abs(Mathf.Sin(boneco.Passada)) * 0.08f;
+            // Tombo é só um susto: achata, cambaleia com estrelas em volta da cabeça, e o cristal pisca.
+            boneco.Estrelas.Visible = gelmo.Tonto;
+            if (!gelmo.Tonto) boneco.Tontura = 0f;
+            else altura = 1f - 0.4f * Mathf.Exp(-3f * boneco.Tontura) * Mathf.Cos(boneco.Tontura * 14f);
+            var largura = 1f / Mathf.Sqrt(altura);
+            boneco.Corpo.Scale = new Vector3(largura, altura, largura);
+            boneco.Cristal.EmissionEnergyMultiplier = gelmo.Tonto && Mathf.Sin(boneco.Tontura * 16f) < 0f ? 0f : 0.9f;
+            if (gelmo.Tonto)
             {
                 boneco.Tontura += delta;
                 boneco.Estrelas.Rotation = new Vector3(0, boneco.Tontura * 5f, 0);
                 boneco.Corpo.Rotation = boneco.Corpo.Rotation with { Z = Mathf.Sin(boneco.Tontura * 6f) * 0.22f };
             }
-            AtualizarTexto(musgo, boneco);
+            AtualizarTexto(gelmo, boneco);
         }
 
         _esperaDasObras -= delta;
@@ -140,9 +172,9 @@ public partial class VisualColonia : Node3D
         foreach (var item in _colonia.Itens)
         {
             if (!_itens.TryGetValue(item, out var visual)) visual = CriarItem(item);
-            if (item.Carregador is { } musgo)
+            if (item.Carregador is { } gelmo)
             {
-                var boneco = _bonecos[musgo];
+                var boneco = _bonecos[gelmo];
                 visual.GlobalTransform = boneco.Corpo.GlobalTransform.TranslatedLocal(new Vector3(0, 0.55f, -0.42f));
             }
             else
@@ -291,21 +323,21 @@ public partial class VisualColonia : Node3D
         }
     }
 
-    private void AtualizarTexto(Musgo musgo, Boneco boneco)
+    private void AtualizarTexto(Gelmo gelmo, Boneco boneco)
     {
-        var estado = (musgo.Tarefa?.Tipo, musgo.Tarefa?.Descricao, musgo.Item, musgo.Tarefa?.Motivo ?? musgo.Motivo, musgo.Tonto);
+        var estado = (gelmo.Tarefa?.Tipo, gelmo.Tarefa?.Descricao, gelmo.Item, gelmo.Tarefa?.Motivo ?? gelmo.Motivo, gelmo.Tonto);
         if (estado == boneco.Mostrado) return;
         boneco.Mostrado = estado;
 
         var problema = estado.Item4 != Motivo.Nenhum;
-        boneco.Texto.Text = musgo.Tonto ? "ai, minha cabeça!" : problema ? $"! {estado.Item4.Texto()}" : Atividade(musgo);
+        boneco.Texto.Text = gelmo.Tonto ? "ai, minha cabeça!" : problema ? $"! {estado.Item4.Texto()}" : Atividade(gelmo);
         boneco.Texto.Modulate = problema ? CorDoProblema : CorDaAtividade;
     }
 
-    private string Atividade(Musgo musgo)
+    private string Atividade(Gelmo gelmo)
     {
-        if (musgo.Tarefa is not { } tarefa) return "";
-        var nome = (musgo.Item ?? tarefa.Item) is { } item ? _catalogo[item.Tipo].Nome : "";
+        if (gelmo.Tarefa is not { } tarefa) return "";
+        var nome = (gelmo.Item ?? tarefa.Item) is { } item ? _catalogo[item.Tipo].Nome : "";
         return tarefa.Tipo switch
         {
             TipoTarefa.Ir => "indo",
@@ -313,8 +345,8 @@ public partial class VisualColonia : Node3D
             TipoTarefa.Largar => $"largando {nome}",
             TipoTarefa.Cavar => "cavando",
             TipoTarefa.Coletar or TipoTarefa.Produzir or TipoTarefa.Plantar => tarefa.Descricao ?? "",
-            TipoTarefa.Construir => musgo.Item is null ? "buscando bloco" : "construindo",
-            _ => musgo.Item is null ? $"buscando {nome}" : $"levando {nome}",
+            TipoTarefa.Construir => gelmo.Item is null ? "buscando bloco" : "construindo",
+            _ => gelmo.Item is null ? $"buscando {nome}" : $"levando {nome}",
         };
     }
 

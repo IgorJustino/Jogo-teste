@@ -23,7 +23,7 @@ public sealed partial class Colonia
     private Motivo Lotado(Celula c) => _lugares.ContainsKey(c) ? Motivo.EstradoCheio : Motivo.DestinoOcupado;
 
     /// <summary>Tira do monte o que cabe numa viagem. O que sobra continua no chão, livre para outro.</summary>
-    private void Pegar(Musgo musgo, Tarefa tarefa)
+    private void Pegar(Gelmo gelmo, Tarefa tarefa)
     {
         var monte = tarefa.Item!;
         var carga = _tiposDeItem?[monte.Tipo].Carga ?? 1;
@@ -44,8 +44,8 @@ public sealed partial class Colonia
             _itensNoChao.Remove(monte.Celula);
         }
 
-        levado.Carregador = musgo;
-        musgo.Item = levado;
+        levado.Carregador = gelmo;
+        gelmo.Item = levado;
     }
 
     /// <summary>Larga perto do ponto, juntando com montes do mesmo tipo até o limite da pilha.</summary>

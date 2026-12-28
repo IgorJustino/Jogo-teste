@@ -90,9 +90,9 @@ public sealed partial class Colonia
         !_navegacao.Cheio(c.X, c.Y + 1, c.Z) || !_navegacao.Cheio(c.X + 1, c.Y, c.Z) || !_navegacao.Cheio(c.X - 1, c.Y, c.Z) ||
         !_navegacao.Cheio(c.X, c.Y, c.Z + 1) || !_navegacao.Cheio(c.X, c.Y, c.Z - 1);
 
-    private Motivo ImpedimentoDeObra(Musgo musgo, Tarefa tarefa)
+    private Motivo ImpedimentoDeObra(Gelmo gelmo, Tarefa tarefa)
     {
-        if (musgo.Item is not null) return Motivo.MaosCheias;
+        if (gelmo.Item is not null) return Motivo.MaosCheias;
         var c = tarefa.Destino;
         switch (tarefa.Tipo)
         {
@@ -108,20 +108,20 @@ public sealed partial class Colonia
             default:
                 if (_navegacao.Cheio(c.X, c.Y, c.Z)) return Motivo.DestinoOcupado;
                 if (_navegacao.TemObstaculo(c)) return Motivo.PlantaEmCima;
-                if (AcharBloco(musgo) is not null) return Motivo.Nenhum;
+                if (AcharBloco(gelmo) is not null) return Motivo.Nenhum;
                 _haBloco = false;
                 return Motivo.FaltaBloco;
         }
     }
 
-    private Item? AcharBloco(Musgo musgo)
+    private Item? AcharBloco(Gelmo gelmo)
     {
         Item? melhor = null;
         var menor = float.MaxValue;
         foreach (var item in _itens)
         {
             if (item.Tipo != BlocoDePedra || !Disponivel(item) || EmEntrada(item.Celula)) continue;
-            var distancia = Navegacao.Distancia(musgo.Celula, item.Celula);
+            var distancia = Navegacao.Distancia(gelmo.Celula, item.Celula);
             if (distancia < menor) (melhor, menor) = (item, distancia);
         }
         return melhor;
@@ -144,10 +144,10 @@ public sealed partial class Colonia
     }
 
     /// <summary>Antes de erguer o bloco: ninguém no lugar, e quem constrói não pode ficar fechado.</summary>
-    private bool PodeErguer(Musgo musgo, Tarefa tarefa)
+    private bool PodeErguer(Gelmo gelmo, Tarefa tarefa)
     {
         var c = tarefa.Destino;
-        foreach (var outro in _musgos)
+        foreach (var outro in _gelmos)
         {
             if (outro.Celula.X != c.X || outro.Celula.Z != c.Z || outro.Celula.Y > c.Y || outro.Celula.Y < c.Y - 1) continue;
             // Quem está à toa abre espaço. Se não abrir, a regra dos 10 s devolve a tarefa.
@@ -156,20 +156,20 @@ public sealed partial class Colonia
         }
 
         // Basta conferir ao começar: a montagem dura um segundo.
-        if (musgo.Trabalho > 0f || !FicariaPreso(musgo.Celula, c)) return true;
-        musgo.PosicoesRecusadas.Add(musgo.Celula);
-        BuscarCaminho(musgo);
+        if (gelmo.Trabalho > 0f || !FicariaPreso(gelmo.Celula, c)) return true;
+        gelmo.PosicoesRecusadas.Add(gelmo.Celula);
+        BuscarCaminho(gelmo);
         return false;
     }
 
     /// <summary>Manda quem está à toa para o lugar aceito mais perto, andando. Um pedido por vez.</summary>
-    private void Afastar(Musgo musgo, Func<Celula, bool> aceita)
+    private void Afastar(Gelmo gelmo, Func<Celula, bool> aceita)
     {
-        if (_tarefas.Exists(t => t.Dono == musgo && t.Estado != EstadoTarefa.Concluida)) return;
+        if (_tarefas.Exists(t => t.Dono == gelmo && t.Estado != EstadoTarefa.Concluida)) return;
         // Se não há saída a pé, o pedido segue mesmo assim: sem caminho, ele monta uma escada.
-        var destino = AndandoAte(musgo.Celula, aceita) ?? _navegacao.Assentar(musgo.Celula, aceita);
-        Registrar(TipoTarefa.Ir, destino, null, musgo, true);
-        Escolher(musgo);
+        var destino = AndandoAte(gelmo.Celula, aceita) ?? _navegacao.Assentar(gelmo.Celula, aceita);
+        Registrar(TipoTarefa.Ir, destino, null, gelmo, true);
+        Escolher(gelmo);
     }
 
     private Celula? AndandoAte(Celula origem, Func<Celula, bool> aceita)
@@ -206,7 +206,7 @@ public sealed partial class Colonia
         return vistas;
     }
 
-    private void TerminarObra(Musgo musgo, Tarefa tarefa)
+    private void TerminarObra(Gelmo gelmo, Tarefa tarefa)
     {
         var c = tarefa.Destino;
         var mundo = _navegacao.Mundo;
@@ -245,8 +245,8 @@ public sealed partial class Colonia
                     Bloquear(tarefa, Motivo.SemApoio);
                     return;
                 }
-                var usado = musgo.Item!;
-                musgo.Item = null;
+                var usado = gelmo.Item!;
+                gelmo.Item = null;
                 Encerrar(tarefa);
                 usado.Quantidade = 0;
                 _itens.Remove(usado);
@@ -293,15 +293,15 @@ public sealed partial class Colonia
     // ---- Escadas ----
 
     /// <summary>
-    /// Sem caminho, tenta uma escada provisória em dois casos: o Musgo está preso num buraco ou no
+    /// Sem caminho, tenta uma escada provisória em dois casos: o Gelmo está preso num buraco ou no
     /// alto de um muro, ou a obra fica num nível que ele não alcança.
     /// </summary>
-    private bool TentarEscada(Musgo musgo, Tarefa tarefa)
+    private bool TentarEscada(Gelmo gelmo, Tarefa tarefa)
     {
-        if (musgo.JaTentouEscada || !_buscador.ConheceRegiao(musgo.Celula)) return false;
-        musgo.JaTentouEscada = true;
+        if (gelmo.JaTentouEscada || !_buscador.ConheceRegiao(gelmo.Celula)) return false;
+        gelmo.JaTentouEscada = true;
 
-        if (RegiaoPequena(musgo.Celula, null) is { } prisao)
+        if (RegiaoPequena(gelmo.Celula, null) is { } prisao)
         {
             foreach (var c in prisao)
                 if (LigarPorEscada(c, outra => !prisao.Contains(outra))) return true;
@@ -309,10 +309,10 @@ public sealed partial class Colonia
         else if (tarefa.Tipo is TipoTarefa.Cavar or TipoTarefa.Construir)
         {
             // Se a obra fica no fundo de um buraco, a escada pode sair de qualquer ponto dele.
-            if (musgo.Candidatas.Count > 0 && RegiaoPequena(musgo.Candidatas[0], null) is { } buraco)
+            if (gelmo.Candidatas.Count > 0 && RegiaoPequena(gelmo.Candidatas[0], null) is { } buraco)
                 foreach (var c in buraco)
                     if (LigarPorEscada(c, _buscador.Alcancavel)) return true;
-            foreach (var c in musgo.Candidatas)
+            foreach (var c in gelmo.Candidatas)
                 if (LigarPorEscada(c, _buscador.Alcancavel)) return true;
         }
         return false;
@@ -370,22 +370,22 @@ public sealed partial class Colonia
         return true;
     }
 
-    private void UsarEscada(Musgo musgo)
+    private void UsarEscada(Gelmo gelmo)
     {
         if (_usoDaEscada.Count == 0) return;
         // Quem ficou sem tarefa desce, para a escada poder ser recolhida.
-        if (musgo.Tarefa is null && musgo.Motivo == Motivo.Nenhum && (_tick + musgo.Id) % 40 == 0 && _navegacao.TemEscada(musgo.Celula))
+        if (gelmo.Tarefa is null && gelmo.Motivo == Motivo.Nenhum && (_tick + gelmo.Id) % 40 == 0 && _navegacao.TemEscada(gelmo.Celula))
         {
-            Afastar(musgo, l => !_navegacao.TemEscada(l) && !_obras.ContainsKey(l));
+            Afastar(gelmo, l => !_navegacao.TemEscada(l) && !_obras.ContainsKey(l));
         }
-        for (var c = musgo.Celula; _usoDaEscada.ContainsKey(c); c = c with { Y = c.Y - 1 }) _usoDaEscada[c] = Agora;
-        for (var c = musgo.Celula with { Y = musgo.Celula.Y + 1 }; _usoDaEscada.ContainsKey(c); c = c with { Y = c.Y + 1 }) _usoDaEscada[c] = Agora;
+        for (var c = gelmo.Celula; _usoDaEscada.ContainsKey(c); c = c with { Y = c.Y - 1 }) _usoDaEscada[c] = Agora;
+        for (var c = gelmo.Celula with { Y = gelmo.Celula.Y + 1 }; _usoDaEscada.ContainsKey(c); c = c with { Y = c.Y + 1 }) _usoDaEscada[c] = Agora;
 
         // Uma verificação por tick basta para recolher as que ninguém usa.
-        if (musgo != _musgos[0]) return;
+        if (gelmo != _gelmos[0]) return;
         foreach (var (c, uso) in _usoDaEscada)
         {
-            if (Agora - uso < DuracaoDaEscadaSemUso || _musgos.Exists(m => m.Caminho.Contains(c))) continue;
+            if (Agora - uso < DuracaoDaEscadaSemUso || _gelmos.Exists(m => m.Caminho.Contains(c))) continue;
             TirarEscada(c);
             break;
         }

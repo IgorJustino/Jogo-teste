@@ -4,7 +4,7 @@ public enum TipoTarefa { Ir, Pegar, Largar, Levar, Cavar, Coletar, Produzir, Pla
 
 public enum EstadoTarefa { Livre, Reservada, EmExecucao, Bloqueada, Concluida, Cancelada }
 
-/// <summary>Por que uma tarefa ou um Musgo está parado.</summary>
+/// <summary>Por que uma tarefa ou um Gelmo está parado.</summary>
 public enum Motivo { Nenhum, SemCaminho, SemEspaco, ItemIndisponivel, MaosCheias, MaosVazias, DestinoOcupado, DestinoInvalido, SemProgresso,
     AguardaCamada, FaltaBloco, EstradoCheio, PlantaEmCima, SemApoio, PonteObstruida, Pausada }
 
@@ -41,17 +41,17 @@ public sealed class Item
     public int Quantidade { get; internal set; } = 1;
 
     public Celula Celula { get; internal set; }
-    public Musgo? Carregador { get; internal set; }
+    public Gelmo? Carregador { get; internal set; }
 }
 
-/// <summary>Uma ordem no quadro. Com Dono é ordem direta; sem Dono, qualquer Musgo pode assumir.</summary>
+/// <summary>Uma ordem no quadro. Com Dono é ordem direta; sem Dono, qualquer Gelmo pode assumir.</summary>
 public sealed class Tarefa
 {
     public required int Id { get; init; }
     public required TipoTarefa Tipo { get; init; }
     public required Celula Destino { get; init; }
     public Item? Item { get; internal set; }
-    public Musgo? Dono { get; init; }
+    public Gelmo? Dono { get; init; }
 
     /// <summary>Criada pela própria colônia, como abastecer um estrado. É refeita sozinha se deixar de valer.</summary>
     public bool Automatica { get; init; }
@@ -61,7 +61,7 @@ public sealed class Tarefa
     /// <summary>Continua visível durante um novo teste e só some quando a tarefa volta a andar.</summary>
     public Motivo Motivo { get; internal set; }
 
-    public Musgo? Executor { get; internal set; }
+    public Gelmo? Executor { get; internal set; }
 
     public bool Ativa => Estado is EstadoTarefa.Reservada or EstadoTarefa.EmExecucao;
 
@@ -69,7 +69,7 @@ public sealed class Tarefa
     /// <summary>Posto em que se trabalha, nas tarefas de produzir.</summary>
     public Posto? Posto { get; init; }
 
-    /// <summary>O que o Musgo faz, nas tarefas em que isso vem do conteúdo: "cortando pinheiro".</summary>
+    /// <summary>O que o Gelmo faz, nas tarefas em que isso vem do conteúdo: "cortando pinheiro".</summary>
     public string? Descricao { get; init; }
 
     public Categoria Categoria { get; internal set; }

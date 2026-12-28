@@ -6,12 +6,12 @@ namespace Simulacao.Colonia;
 /// </summary>
 internal sealed class BuscadorDeCaminhos
 {
-    private sealed record Pedido(Musgo Musgo, Celula Origem, List<Celula> Destinos);
+    private sealed record Pedido(Gelmo Gelmo, Celula Origem, List<Celula> Destinos);
 
     private const int LimiteDaExtensao = 1500;
 
     private readonly LinkedList<Pedido> _fila = [];
-    private readonly Dictionary<Musgo, Pedido> _pendentes = [];
+    private readonly Dictionary<Gelmo, Pedido> _pendentes = [];
     private readonly PriorityQueue<Celula, float> _abertos = new();
     private readonly Navegacao _navegacao;
 
@@ -42,20 +42,20 @@ internal sealed class BuscadorDeCaminhos
         _alcance = new bool[total];
     }
 
-    public void Pedir(Musgo musgo, Celula origem, List<Celula> destinos, bool urgente)
+    public void Pedir(Gelmo gelmo, Celula origem, List<Celula> destinos, bool urgente)
     {
-        Desistir(musgo);
-        var pedido = new Pedido(musgo, origem, destinos);
-        _pendentes[musgo] = pedido;
-        musgo.Busca = EstadoBusca.Pendente;
+        Desistir(gelmo);
+        var pedido = new Pedido(gelmo, origem, destinos);
+        _pendentes[gelmo] = pedido;
+        gelmo.Busca = EstadoBusca.Pendente;
         if (urgente) _fila.AddFirst(pedido);
         else _fila.AddLast(pedido);
     }
 
-    public void Desistir(Musgo musgo)
+    public void Desistir(Gelmo gelmo)
     {
-        if (!_pendentes.Remove(musgo, out var pedido)) return;
-        musgo.Busca = EstadoBusca.Nenhuma;
+        if (!_pendentes.Remove(gelmo, out var pedido)) return;
+        gelmo.Busca = EstadoBusca.Nenhuma;
         if (_atual == pedido) _atual = null;
         else _fila.Remove(pedido);
     }
@@ -187,14 +187,14 @@ internal sealed class BuscadorDeCaminhos
 
     private void Terminar(EstadoBusca resultado)
     {
-        _atual!.Musgo.Busca = resultado;
-        _pendentes.Remove(_atual.Musgo);
+        _atual!.Gelmo.Busca = resultado;
+        _pendentes.Remove(_atual.Gelmo);
         _atual = null;
     }
 
     private void Refazer(Celula fim)
     {
-        var caminho = _atual!.Musgo.Rota;
+        var caminho = _atual!.Gelmo.Rota;
         caminho.Clear();
         var origem = Indice(_atual.Origem);
         for (var i = Indice(fim); i != origem; i = _anterior[i]) caminho.Add(CelulaDe(i));

@@ -3,7 +3,7 @@ using System.Text.Json;
 namespace Simulacao.Conteudo;
 
 /// <summary>Tipo de item definido por um mod. Cor no formato #rrggbb; Forma escolhe o modelo provisório.</summary>
-/// <remarks>Pilha é quantos cabem num lugar do chão; Carga é quantos um Musgo leva por viagem.</remarks>
+/// <remarks>Pilha é quantos cabem num lugar do chão; Carga é quantos um Gelmo leva por viagem.</remarks>
 public sealed record TipoItem(string Id, string Nome, string Cor, string Forma, int Pilha = 1, int Carga = 1);
 
 public sealed class CatalogoItens

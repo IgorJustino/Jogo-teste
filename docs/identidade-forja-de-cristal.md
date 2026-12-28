@@ -96,7 +96,6 @@ Quem é ferido desmaia e é levado para a cama; o prejuízo fica no castelo e no
 Regra de leitura: luz quente é aliada, roxo frio é ameaça.
 
 ## O que muda no projeto atual
-- Musgos viram Gelmos (docs e código).
 - Cristais viram o centro do jogo. Em `mecanicas.md`, o mago vira artilheiro e o "núcleo mágico"
   vira "núcleo de cristal" (2 cristais + 1 barra, na oficina), usado no canhão.
 - O ferro e as barras passam a ter papel maior, por causa da forja.

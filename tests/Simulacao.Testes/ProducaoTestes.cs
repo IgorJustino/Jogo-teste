@@ -13,13 +13,13 @@ public class ProducaoTestes(ITestOutputHelper saida)
 
     private readonly Mundo _mundo = new(32, 32, 32);
 
-    private Colonia.Colonia Criar(int musgos, params Planta[] plantas)
+    private Colonia.Colonia Criar(int gelmos, params Planta[] plantas)
     {
         for (var z = 0; z < 32; z++)
         for (var x = 0; x < 32; x++)
             _mundo.PreencherColuna(x, z, 0, Chao, Base.Blocos.IndiceDe("base:pedra"));
         var colonia = new Colonia.Colonia(new Navegacao(_mundo, 0, plantas), Base.Tudo, plantas);
-        for (var i = 0; i < musgos; i++) colonia.CriarMusgo("M" + i, Em(3 + i, 3));
+        for (var i = 0; i < gelmos; i++) colonia.CriarGelmo("M" + i, Em(3 + i, 3));
         return colonia;
     }
 
@@ -79,9 +79,9 @@ public class ProducaoTestes(ITestOutputHelper saida)
         Assert.Equal((Fibra, 2), bancada.Falta);
         Assert.Empty(colonia.Tarefas);
         // Ninguém atravessa nem fica em cima do corpo da bancada.
-        colonia.OrdenarIr(colonia.Musgos, Em(10, 10));
+        colonia.OrdenarIr(colonia.Gelmos, Em(10, 10));
         Passar(colonia, 10);
-        Assert.DoesNotContain(colonia.Musgos, m => m.Celula == Em(10, 10) || m.Celula == Em(11, 10));
+        Assert.DoesNotContain(colonia.Gelmos, m => m.Celula == Em(10, 10) || m.Celula == Em(11, 10));
     }
 
     [Fact]
@@ -130,7 +130,7 @@ public class ProducaoTestes(ITestOutputHelper saida)
         Assert.Empty(colonia.Postos);
         Assert.Empty(colonia.Tarefas);
         Assert.Equal((3, 5, 1), (Total(colonia, Lenha), Total(colonia, Fibra), Total(colonia, Corda)));
-        Assert.All(colonia.Musgos, m => Assert.Null(m.Item));
+        Assert.All(colonia.Gelmos, m => Assert.Null(m.Item));
         Assert.NotNull(colonia.CriarPosto("base:estrado", Em(10, 10)));
     }
 

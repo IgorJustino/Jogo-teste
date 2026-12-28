@@ -43,30 +43,30 @@ public class ColoniaTestes
     [Fact]
     public void Vai_ate_o_destino_a_2_5_blocos_por_segundo()
     {
-        var musgo = Colonia.CriarMusgo("A", Em(2, 2));
-        Colonia.OrdenarIr([musgo], Em(12, 2));
+        var gelmo = Colonia.CriarGelmo("A", Em(2, 2));
+        Colonia.OrdenarIr([gelmo], Em(12, 2));
         Passar(3.5);
-        Assert.NotEqual(Em(12, 2), musgo.Celula);
+        Assert.NotEqual(Em(12, 2), gelmo.Celula);
         Passar(1);
-        Assert.Equal(Em(12, 2), musgo.Celula);
+        Assert.Equal(Em(12, 2), gelmo.Celula);
         Assert.Empty(Colonia.Tarefas);
     }
 
     [Fact]
     public void Ordem_direta_comeca_a_andar_em_ate_0_2_segundo()
     {
-        var musgo = Colonia.CriarMusgo("A", Em(2, 2));
+        var gelmo = Colonia.CriarGelmo("A", Em(2, 2));
         Passar(1);
-        var antes = musgo.Posicao;
-        Colonia.OrdenarIr([musgo], Em(25, 25));
+        var antes = gelmo.Posicao;
+        Colonia.OrdenarIr([gelmo], Em(25, 25));
         Passar(0.2);
-        Assert.NotEqual(antes, musgo.Posicao);
+        Assert.NotEqual(antes, gelmo.Posicao);
     }
 
     [Fact]
     public void Grupo_recebe_lugares_diferentes()
     {
-        var grupo = Enumerable.Range(0, 5).Select(i => Colonia.CriarMusgo("M", Em(2 + i, 2))).ToList();
+        var grupo = Enumerable.Range(0, 5).Select(i => Colonia.CriarGelmo("M", Em(2 + i, 2))).ToList();
         Colonia.OrdenarIr(grupo, Em(15, 15));
         Passar(15);
         Assert.Equal(5, grupo.Select(m => m.Celula).Distinct().Count());
@@ -76,24 +76,24 @@ public class ColoniaTestes
     [Fact]
     public void Pega_e_larga()
     {
-        var musgo = Colonia.CriarMusgo("A", Em(2, 2));
+        var gelmo = Colonia.CriarGelmo("A", Em(2, 2));
         var item = Colonia.CriarItem("base:lenha", Em(6, 2));
-        Colonia.OrdenarPegar(musgo, item);
+        Colonia.OrdenarPegar(gelmo, item);
         Passar(4);
-        Assert.Same(item, musgo.Item);
+        Assert.Same(item, gelmo.Item);
         Assert.Null(Colonia.ItemEm(Em(6, 2)));
 
-        Colonia.OrdenarLargar(musgo, Em(10, 10));
+        Colonia.OrdenarLargar(gelmo, Em(10, 10));
         Passar(8);
-        Assert.Null(musgo.Item);
+        Assert.Null(gelmo.Item);
         Assert.Same(item, Colonia.ItemEm(Em(10, 10)));
     }
 
     [Fact]
-    public void Dois_musgos_nao_disputam_o_mesmo_item()
+    public void Dois_gelmos_nao_disputam_o_mesmo_item()
     {
-        var a = Colonia.CriarMusgo("A", Em(2, 2));
-        var b = Colonia.CriarMusgo("B", Em(2, 6));
+        var a = Colonia.CriarGelmo("A", Em(2, 2));
+        var b = Colonia.CriarGelmo("B", Em(2, 6));
         var item = Colonia.CriarItem("base:lenha", Em(10, 4));
         Colonia.OrdenarPegar(a, item);
         Colonia.OrdenarPegar(b, item);
@@ -107,33 +107,33 @@ public class ColoniaTestes
     public void Sem_caminho_mostra_o_motivo_e_retoma_quando_abre()
     {
         Parede(10, Pedra);
-        var musgo = Colonia.CriarMusgo("A", Em(2, 2));
-        Colonia.OrdenarIr([musgo], Em(20, 2));
+        var gelmo = Colonia.CriarGelmo("A", Em(2, 2));
+        Colonia.OrdenarIr([gelmo], Em(20, 2));
         Passar(1);
-        Assert.Equal(Motivo.SemCaminho, musgo.Motivo);
+        Assert.Equal(Motivo.SemCaminho, gelmo.Motivo);
         Assert.Equal(EstadoTarefa.Bloqueada, Assert.Single(Colonia.Tarefas).Estado);
 
         for (var y = 4; y < 7; y++) _mundo.Definir(10, y, 2, CatalogoBlocos.Ar);
         Passar(11);
-        Assert.Equal(Em(20, 2), musgo.Celula);
+        Assert.Equal(Em(20, 2), gelmo.Celula);
     }
 
     [Fact]
     public void Parede_no_meio_do_caminho_faz_desviar()
     {
-        var musgo = Colonia.CriarMusgo("A", Em(2, 2));
-        Colonia.OrdenarIr([musgo], Em(20, 2));
+        var gelmo = Colonia.CriarGelmo("A", Em(2, 2));
+        Colonia.OrdenarIr([gelmo], Em(20, 2));
         Passar(1);
         Parede(10, Pedra);
         for (var y = 4; y < 7; y++) _mundo.Definir(10, y, 12, CatalogoBlocos.Ar);
         Passar(20);
-        Assert.Equal(Em(20, 2), musgo.Celula);
+        Assert.Equal(Em(20, 2), gelmo.Celula);
     }
 
     [Fact]
     public void Transporte_e_assumido_por_quem_esta_livre_e_so_comeca_se_puder_entregar()
     {
-        var musgo = Colonia.CriarMusgo("A", Em(2, 2));
+        var gelmo = Colonia.CriarGelmo("A", Em(2, 2));
         var item = Colonia.CriarItem("base:lenha", Em(5, 5));
         Parede(10, Pedra);
         var impossivel = Colonia.PedirTransporte(item, Em(20, 5));
@@ -146,20 +146,20 @@ public class ColoniaTestes
         Passar(15);
         Assert.Equal(EstadoTarefa.Concluida, possivel.Estado);
         Assert.Same(item, Colonia.ItemEm(Em(5, 20)));
-        Assert.Null(musgo.Item);
+        Assert.Null(gelmo.Item);
     }
 
     [Fact]
     public void Ordem_direta_interrompe_transporte_sem_perder_item_nem_reserva()
     {
-        var musgo = Colonia.CriarMusgo("A", Em(2, 2));
+        var gelmo = Colonia.CriarGelmo("A", Em(2, 2));
         var item = Colonia.CriarItem("base:lenha", Em(4, 2));
         var transporte = Colonia.PedirTransporte(item, Em(25, 2));
         Passar(4);
-        Assert.Same(item, musgo.Item);
+        Assert.Same(item, gelmo.Item);
 
-        Colonia.OrdenarIr([musgo], Em(4, 12));
-        Assert.Null(musgo.Item);
+        Colonia.OrdenarIr([gelmo], Em(4, 12));
+        Assert.Null(gelmo.Item);
         Assert.Null(item.Carregador);
         Assert.Equal(EstadoTarefa.Livre, transporte.Estado);
 
@@ -169,14 +169,14 @@ public class ColoniaTestes
     }
 
     [Fact]
-    public void Item_e_musgo_caem_quando_o_chao_some()
+    public void Item_e_gelmo_caem_quando_o_chao_some()
     {
-        var musgo = Colonia.CriarMusgo("A", Em(5, 5));
+        var gelmo = Colonia.CriarGelmo("A", Em(5, 5));
         var item = Colonia.CriarItem("base:lenha", Em(8, 8));
         _mundo.Definir(5, 3, 5, CatalogoBlocos.Ar);
         _mundo.Definir(8, 3, 8, CatalogoBlocos.Ar);
         Passar(0.1);
-        Assert.Equal(3, musgo.Celula.Y);
+        Assert.Equal(3, gelmo.Celula.Y);
         Assert.Equal(3, item.Celula.Y);
         Assert.Same(item, Colonia.ItemEm(item.Celula));
     }
@@ -197,7 +197,7 @@ public class ColoniaTestes
         var navegacao = new Navegacao(_mundo);
         var buscador = new BuscadorDeCaminhos(navegacao);
         _mundo.BlocoMudou += buscador.AoMudarBloco;
-        var musgo = new Musgo { Id = 1, Nome = "A" };
+        var gelmo = new Gelmo { Id = 1, Nome = "A" };
         int achou = 0, falhou = 0;
 
         for (var rodada = 0; rodada < 1500; rodada++)
@@ -209,11 +209,11 @@ public class ColoniaTestes
 
             Celula origem = Em(sorteio.Next(32), sorteio.Next(32)), destino = Em(sorteio.Next(32), sorteio.Next(32));
             if (!navegacao.PodeFicar(origem) || !navegacao.PodeFicar(destino)) continue;
-            buscador.Pedir(musgo, origem, [destino], false);
+            buscador.Pedir(gelmo, origem, [destino], false);
             buscador.Processar(int.MaxValue);
 
             var esperado = Alcanca(navegacao, origem, destino);
-            Assert.Equal(esperado ? EstadoBusca.Achou : EstadoBusca.Falhou, musgo.Busca);
+            Assert.Equal(esperado ? EstadoBusca.Achou : EstadoBusca.Falhou, gelmo.Busca);
             if (esperado) achou++; else falhou++;
         }
         Assert.True(achou > 100 && falhou > 100, $"Cenário pouco variado: {achou} e {falhou}.");
@@ -247,12 +247,12 @@ public class AceitacaoTestes(ITestOutputHelper saida)
 {
     private const byte Pedra = 1;
 
-    /// <summary>Teste de aceitação de docs/mecanicas.md: 50 Musgos, 500 tarefas, terreno mudando.</summary>
+    /// <summary>Teste de aceitação de docs/mecanicas.md: 50 Gelmos, 500 tarefas, terreno mudando.</summary>
     [Theory]
     [InlineData(1)]
     [InlineData(2)]
     [InlineData(3)]
-    public void Ninguem_trava_com_50_musgos_500_tarefas_e_terreno_mudando(int semente)
+    public void Ninguem_trava_com_50_gelmos_500_tarefas_e_terreno_mudando(int semente)
     {
         var catalogo = new CatalogoBlocos();
         catalogo.CarregarJson("base", File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "mods", "base", "blocos.json")));
@@ -266,12 +266,12 @@ public class AceitacaoTestes(ITestOutputHelper saida)
             return new Celula(x, mundo.AlturaDoChao(x, z), z);
         }
 
-        for (var i = 0; i < 50; i++) colonia.CriarMusgo("M" + i, Sortear(20));
+        for (var i = 0; i < 50; i++) colonia.CriarGelmo("M" + i, Sortear(20));
         // O raio de 60 alcança o rio e a outra margem: parte das tarefas é impossível de propósito.
         var tarefas = Enumerable.Range(0, 500)
             .Select(_ => colonia.PedirTransporte(colonia.CriarItem("base:lenha", Sortear(35)), Sortear(60))).ToList();
 
-        var parados = colonia.Musgos.ToDictionary(m => m, _ => (Posicao: Vector3.Zero, Desde: 0.0));
+        var parados = colonia.Gelmos.ToDictionary(m => m, _ => (Posicao: Vector3.Zero, Desde: 0.0));
         var relogio = new Stopwatch();
         double pior = 0, maiorParada = 0;
         const int segundos = 600;
@@ -290,12 +290,12 @@ public class AceitacaoTestes(ITestOutputHelper saida)
 
             var haTarefaLivre = false;
             foreach (var t in colonia.Tarefas) haTarefaLivre |= t.Estado == EstadoTarefa.Livre;
-            foreach (var musgo in colonia.Musgos)
+            foreach (var gelmo in colonia.Gelmos)
             {
-                var (posicao, desde) = parados[musgo];
-                var motivo = musgo.Tarefa?.Motivo ?? musgo.Motivo;
-                var semTrabalho = musgo.Tarefa is null && !haTarefaLivre;
-                if (musgo.Posicao != posicao || motivo != Motivo.Nenhum || semTrabalho) parados[musgo] = (musgo.Posicao, colonia.Agora);
+                var (posicao, desde) = parados[gelmo];
+                var motivo = gelmo.Tarefa?.Motivo ?? gelmo.Motivo;
+                var semTrabalho = gelmo.Tarefa is null && !haTarefaLivre;
+                if (gelmo.Posicao != posicao || motivo != Motivo.Nenhum || semTrabalho) parados[gelmo] = (gelmo.Posicao, colonia.Agora);
                 else maiorParada = Math.Max(maiorParada, colonia.Agora - desde);
             }
             foreach (var t in colonia.Reservas.Donos)

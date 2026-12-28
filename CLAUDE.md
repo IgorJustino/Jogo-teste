@@ -1,6 +1,7 @@
 # Projeto: Pedravento (nome provisório), jogo de construção de castelos
 
 Visual e números: `docs/visao.md`. Mecânicas, regras contra travamento e ordem de construção: `docs/mecanicas.md`.
+Povo, história e inimigos: `docs/identidade-forja-de-cristal.md`.
 
 Mistura de Castle Story (construir bloco a bloco e defender) com Timberborn
 (gerenciar uma colônia e sua produção). O jogador comanda trabalhadores que mineram,
@@ -28,7 +29,7 @@ Plano: lançamento gratuito, beta antes da versão final.
 - A simulação avança em passos fixos (ticks), separados do FPS.
 - O estado do mundo deve ser fácil de salvar; salvamentos usam ids de texto, não números.
 - Nenhuma ordem some em silêncio: é executada, espera com motivo visível ou é cancelada pelo jogador.
-- A função do Musgo vem do equipamento, não de profissão fixa.
+- A função do Gelmo vem do equipamento, não de profissão fixa.
 - Estabilidade: cálculo próprio de ligação dos blocos com o chão.
   A física da engine só entra em pedaços que estão caindo.
 - Multiplayer fica fora da primeira versão, mas a simulação não deve impedi-lo.

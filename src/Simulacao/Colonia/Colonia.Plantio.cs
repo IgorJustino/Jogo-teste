@@ -94,6 +94,6 @@ public sealed partial class Colonia
         _buscador.AoMudarBloco(c.X, c.Y, c.Z);
         if (!_itensNoChao.Remove(c, out var item)) return;
         PorNoChao(item, c);
-        if (_reservas.DonoDoItem(item)?.Executor is { } musgo) BuscarCaminho(musgo);
+        if (_reservas.DonoDoItem(item)?.Executor is { } gelmo) BuscarCaminho(gelmo);
     }
 }

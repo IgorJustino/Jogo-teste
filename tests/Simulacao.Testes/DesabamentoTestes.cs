@@ -88,7 +88,7 @@ public class DesabamentoTestes(ITestOutputHelper saida)
     {
         var mundo = Plano();
         var colonia = Criar(mundo);
-        colonia.CriarMusgo("A", new Celula(5, Chao, 5));
+        colonia.CriarGelmo("A", new Celula(5, Chao, 5));
         for (var i = 0; i < 3; i++) colonia.CriarItem(Colonia.Colonia.BlocoDePedra, new Celula(6 + i, Chao, 6), 4);
         for (var y = 0; y < 2; y++) mundo.Definir(10, Chao + y, 10, Talhada);
         // Marcados de fora para dentro: os três primeiros esperam a vez, o último nunca terá apoio.
@@ -109,19 +109,19 @@ public class DesabamentoTestes(ITestOutputHelper saida)
         var mundo = Plano();
         var colonia = Criar(mundo);
         for (var y = 0; y < 6; y++) mundo.Definir(10, Chao + y, 10, Talhada);
-        var musgo = colonia.CriarMusgo("A", new Celula(10, Chao + 6, 10));
+        var gelmo = colonia.CriarGelmo("A", new Celula(10, Chao + 6, 10));
         var cavar = colonia.PedirCavar(new Celula(10, Chao + 3, 10))!;
         mundo.Definir(10, Chao, 10, CatalogoBlocos.Ar);
         colonia.Tick();
         colonia.Tick();
-        Assert.True(musgo.Caindo);
-        Assert.InRange(musgo.Posicao.Y, Chao + 5f, Chao + 6f);
+        Assert.True(gelmo.Caindo);
+        Assert.InRange(gelmo.Posicao.Y, Chao + 5f, Chao + 6f);
         Passar(colonia, 5);
-        Assert.False(musgo.Caindo);
+        Assert.False(gelmo.Caindo);
         Assert.Equal(EstadoTarefa.Concluida, cavar.Estado);
-        colonia.OrdenarIr([musgo], new Celula(20, Chao, 20));
+        colonia.OrdenarIr([gelmo], new Celula(20, Chao, 20));
         Passar(colonia, 15);
-        Assert.Equal(new Celula(20, Chao, 20), musgo.Celula);
+        Assert.Equal(new Celula(20, Chao, 20), gelmo.Celula);
     }
 
     [Fact]
@@ -129,7 +129,7 @@ public class DesabamentoTestes(ITestOutputHelper saida)
     {
         var mundo = Plano();
         var colonia = Criar(mundo);
-        colonia.CriarMusgo("A", new Celula(5, Chao, 5));
+        colonia.CriarGelmo("A", new Celula(5, Chao, 5));
         colonia.CriarPosto("base:estrado", new Celula(10, Chao, 10));
         colonia.CriarItem(Colonia.Colonia.Cascalho, new Celula(8, Chao, 8), 3);
         Passar(colonia, 20);
@@ -141,7 +141,7 @@ public class DesabamentoTestes(ITestOutputHelper saida)
     }
 
     [Fact]
-    public void Musgos_cavam_sob_uma_laje_e_ninguem_trava_quando_ela_cai()
+    public void Gelmos_cavam_sob_uma_laje_e_ninguem_trava_quando_ela_cai()
     {
         var mundo = Plano(48);
         // Laje de 20x20x4 sobre pilares de 2x2 a cada 6 blocos.
@@ -152,7 +152,7 @@ public class DesabamentoTestes(ITestOutputHelper saida)
             if (x % 6 < 2 && z % 6 < 2) mundo.PreencherColuna(x, z, Chao, Chao + 3, Pedra);
         }
         var colonia = Criar(mundo);
-        for (var i = 0; i < 30; i++) colonia.CriarMusgo("M" + i, new Celula(2 + i % 10, Chao, 2 + i / 10));
+        for (var i = 0; i < 30; i++) colonia.CriarGelmo("M" + i, new Celula(2 + i % 10, Chao, 2 + i / 10));
         // A borda da laje já nasce fora do alcance e cai logo no começo.
         var antes = Blocos();
         Passar(colonia, 10);
@@ -180,7 +180,7 @@ public class DesabamentoTestes(ITestOutputHelper saida)
         Assert.True(antes - depois > 1000);
         Assert.Equal((antes - depois) * 4, Total(colonia, Colonia.Colonia.Cascalho));
 
-        colonia.OrdenarIr(colonia.Musgos, new Celula(40, Chao, 40));
+        colonia.OrdenarIr(colonia.Gelmos, new Celula(40, Chao, 40));
         Passar(colonia, 90);
         Assert.Empty(colonia.Tarefas);
 
