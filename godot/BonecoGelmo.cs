@@ -22,6 +22,9 @@ public partial class BonecoGelmo : Node3D
     private static readonly PackedScene Modelo = GD.Load<PackedScene>("res://modelos/gelmo.glb");
 
     private static readonly StandardMaterial3D Solido = new() { VertexColorUseAsAlbedo = true, Roughness = 0.9f, CullMode = BaseMaterial3D.CullModeEnum.Disabled };
+
+    // As cores do equipamento vêm do código em sRGB; as do modelo do Blender já vêm lineares.
+    private static readonly StandardMaterial3D Metal = new() { VertexColorUseAsAlbedo = true, VertexColorIsSrgb = true, Roughness = 0.6f, Metallic = 0.2f };
     private static readonly StandardMaterial3D Gelatina = new()
     {
         AlbedoColor = new Color(1f, 1f, 1f, 0.82f),
@@ -162,10 +165,15 @@ public partial class BonecoGelmo : Node3D
             _esqueleto.AddChild(presilha);
             var malha = ModelosColonia.Equipamento(tipo);
             var repouso = _esqueleto.GetBoneGlobalRest(osso);
-            // Corrige os eixos do osso uma vez: depois a peça acompanha a mão ou o antebraço em todas as poses.
-            var posicao = repouso.Origin + (arma ? new Vector3(0, -0.075f, -0.025f) : new Vector3(-0.13f, -0.06f, -0.07f));
+            // Corrige os eixos uma vez. Cabeça e peito usam centros no espaço de repouso do modelo, como em gelmo.py.
+            var posicao = tipo.Forma switch
+            {
+                "capacete" => new Vector3(0, 1.24f, 0.02f),
+                "armadura" => new Vector3(0, 0.7f, 0),
+                _ => repouso.Origin + (arma ? new Vector3(0, -0.075f, -0.025f) : new Vector3(-0.13f, -0.06f, -0.07f)),
+            };
             var giro = arma ? new Basis(Vector3.Right, -Mathf.Pi / 2f) : Basis.Identity;
-            var modelo = new MeshInstance3D { Mesh = malha, MaterialOverride = Solido, Transform = repouso.AffineInverse() * new Transform3D(giro, posicao) };
+            var modelo = new MeshInstance3D { Mesh = malha, MaterialOverride = Metal, Transform = repouso.AffineInverse() * new Transform3D(giro, posicao) };
             presilha.AddChild(modelo);
             BoneAttachment3D? guarda = null;
             MeshInstance3D? guardado = null;
@@ -177,7 +185,7 @@ public partial class BonecoGelmo : Node3D
                 // No trabalho e ao carregar, a lâmina fica voltada para baixo ao lado do avental.
                 guardado = new MeshInstance3D
                 {
-                    Mesh = malha, MaterialOverride = Solido,
+                    Mesh = malha, MaterialOverride = Metal,
                     Transform = quadril.AffineInverse() * new Transform3D(new Basis(Vector3.Forward, Mathf.Pi - 0.18f), quadril.Origin + new Vector3(0.32f, 0.28f, 0.14f)),
                 };
                 guarda.AddChild(guardado);
@@ -210,6 +218,7 @@ public partial class BonecoGelmo : Node3D
 
     private void Animar(Gelmo gelmo, float delta)
     {
+        // Inclui a lentidão do equipamento sem mudar o ritmo de trabalho ou de golpe.
         var deslocamento = gelmo.Posicao - gelmo.PosicaoAnterior;
         var velocidade = new Vector2(deslocamento.X, deslocamento.Z).Length() * Colonia.TicksPorSegundo;
         // Numa escada quase não há avanço na horizontal: vale a subida.

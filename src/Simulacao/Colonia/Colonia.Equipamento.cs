@@ -30,6 +30,14 @@ public sealed partial class Colonia
         return Math.Min(1f, defesa);
     }
 
+    /// <summary>Soma das frações de lentidão ao andar, limitada a 100%. Não altera trabalho, golpes, nado ou queda.</summary>
+    public float LentidaoDe(Gelmo gelmo)
+    {
+        var lentidao = 0f;
+        foreach (var item in gelmo._equipamentos.Values) lentidao += _tiposDeItem![item.Tipo].Equipamento!.Lentidao;
+        return Math.Min(1f, lentidao);
+    }
+
     private void Vestir(Gelmo gelmo, Tarefa tarefa)
     {
         var item = tarefa.Item!;

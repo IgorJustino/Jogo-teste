@@ -194,19 +194,29 @@ public static class ModelosColonia
 
     public static ArrayMesh Item(TipoItem tipo)
     {
-        if (tipo.Forma is "espada" or "escudo")
+        if (tipo.Forma is "espada" or "escudo" or "capacete" or "armadura")
         {
             var equipamento = Equipamento(tipo);
-            // Deitado no chão. A mesma malha vai para a mão ou o braço, sem esta transformação.
+            // Capacete em pé, demais peças deitadas. A mesma malha acompanha o osso quando vestida.
             var dados = equipamento.SurfaceGetArrays(0);
             var vertices = dados[(int)Mesh.ArrayType.Vertex].AsVector3Array();
             var normais = dados[(int)Mesh.ArrayType.Normal].AsVector3Array();
-            var giro = new Basis(Vector3.Right, -Mathf.Pi / 2f);
+            var giro = tipo.Forma switch
+            {
+                "capacete" => Basis.Identity,
+                // A abertura frontal fica para cima, visível também na saída da bancada.
+                "armadura" => new Basis(Vector3.Right, Mathf.Pi / 2f),
+                _ => new Basis(Vector3.Right, -Mathf.Pi / 2f),
+            };
+            var baixo = float.MaxValue;
             for (var i = 0; i < vertices.Length; i++)
             {
-                vertices[i] = giro * vertices[i] + Vector3.Up * 0.08f;
+                vertices[i] = giro * vertices[i];
                 normais[i] = giro * normais[i];
+                baixo = Mathf.Min(baixo, vertices[i].Y);
             }
+            var altura = tipo.Forma is "capacete" or "armadura" ? 0.03f - baixo : 0.08f;
+            for (var i = 0; i < vertices.Length; i++) vertices[i] += Vector3.Up * altura;
             dados[(int)Mesh.ArrayType.Vertex] = vertices;
             dados[(int)Mesh.ArrayType.Normal] = normais;
             var deitado = new ArrayMesh();
@@ -281,7 +291,7 @@ public static class ModelosColonia
         return m.Terminar();
     }
 
-    /// <summary>Origem na empunhadura da espada ou no centro do escudo. Modelos originais de lâminas facetadas e madeira rebitada.</summary>
+    /// <summary>Modelos originais. Origem na empunhadura, no centro do escudo, da testa ou do peito; o encaixe fica em BonecoGelmo.</summary>
     public static ArrayMesh Equipamento(TipoItem tipo)
     {
         var m = new ConstrutorMalha();
@@ -305,6 +315,77 @@ public static class ModelosColonia
                 foreach (var y in (float[])[0.21f, -0.09f])
                     m.Bola(new Vector3(x, y, -0.08f), new Vector3(0.024f, 0.024f, 0.02f), 0, 0, 0, ferro, ferro.Lightened(0.3f), true);
             m.Caixa(new Vector3(0, 0.02f, 0.07f), new Vector3(0.2f, 0.06f, 0.06f), madeira.Darkened(0.4f), madeira);
+        }
+        else if (tipo.Forma == "capacete")
+        {
+            // Calota de doze gomos com friso de cobre: envolve toda a casca de pedra, inclusive a crista.
+            // Frente alta e nuca baixa deixam olhos e barba livres. Coordenadas relativas a (0, 1.24, 0.02).
+            var cobre = new Color("c9764a");
+            for (var i = 0; i < 12; i++)
+            {
+                var a = Borda(i);
+                var b = Borda(i + 1);
+                var c = Alto(i + 1);
+                var d = Alto(i);
+                var normal = new Vector3((a + b).X, 0.3f, (a + b).Z).Normalized();
+                m.Face(a, b, c, d, normal, i % 3 == 0 ? ferro.Lightened(0.12f) : ferro);
+                var topo = new Vector3(0, 0.32f, 0.015f);
+                var normalDoTopo = (c - d).Cross(topo - d).Normalized();
+                if (normalDoTopo.Y < 0) normalDoTopo = -normalDoTopo;
+                m.Faceta(d, c, topo, normalDoTopo, ferro.Lightened(0.18f));
+                m.Tronco(a, b, 0.018f, 0.018f, 5, cobre, cobre.Darkened(0.25f));
+                if (i % 3 == 0)
+                    m.Bola(a + Vector3.Up * 0.04f, Vector3.One * 0.022f, 0, 0, 0, cobre.Darkened(0.15f), cobre.Lightened(0.2f), true);
+            }
+            // Nervura curta e larga, com desenho próprio; nenhuma pala sobre o rosto.
+            m.Caixa(new Vector3(0, 0.33f, 0.01f), new Vector3(0.1f, 0.045f, 0.2f), cobre.Darkened(0.2f), cobre);
+
+            static Vector3 Borda(int i)
+            {
+                var angulo = i * Mathf.Tau / 12f;
+                var frente = Mathf.Cos(angulo);
+                return new Vector3(Mathf.Sin(angulo) * 0.33f, -0.255f * Mathf.Max(0, -frente), -frente * 0.36f + 0.015f);
+            }
+
+            static Vector3 Alto(int i)
+            {
+                var angulo = i * Mathf.Tau / 12f;
+                return new Vector3(Mathf.Sin(angulo) * 0.275f, 0.21f, -Mathf.Cos(angulo) * 0.29f + 0.015f);
+            }
+        }
+        else if (tipo.Forma == "armadura")
+        {
+            // Couraça curva que envolve o tronco: aberta em U na frente do cristal e da barba, cavada sob os braços.
+            // Relativa ao peito em (0, 0.7, 0). Gomo 0 é a frente; os lados se espelham.
+            var fibra = new Color("a8925c");
+            var alturas = (float[])[-0.115f, -0.115f, 0.1f, 0.1f, -0.02f, -0.02f, 0.13f, 0.15f, 0.15f];
+            for (var i = -8; i < 8; i++)
+            {
+                var alto = alturas[i >= 0 ? i : -i - 1];
+                var (a, b) = (Volta(i, -0.2f), Volta(i + 1, -0.2f));
+                var (c, d) = (Volta(i + 1, alto), Volta(i, alto));
+                var normal = new Vector3((a + b).X, 0, (a + b).Z).Normalized();
+                m.Face(a, b, c, d, normal, i % 2 == 0 ? ferro : ferro.Darkened(0.1f));
+                m.Face(a * 0.96f, b * 0.96f, c * 0.96f, d * 0.96f, -normal, ferro.Darkened(0.45f));
+                // Debrum na borda de cima, na de baixo e nos degraus entre um gomo e outro.
+                m.Tronco(d, c, 0.014f, 0.014f, 5, fibra, fibra.Darkened(0.25f));
+                m.Tronco(a, b, 0.017f, 0.017f, 5, ferro.Lightened(0.12f), ferro.Darkened(0.2f));
+                var vizinho = alturas[i + 1 >= 8 ? 7 : i + 1 >= 0 ? i + 1 : -i - 2];
+                if (Mathf.Abs(vizinho - alto) > 0.01f) m.Tronco(c, Volta(i + 1, vizinho), 0.014f, 0.014f, 5, fibra, fibra.Darkened(0.25f));
+            }
+            foreach (var lado in (float[])[-1f, 1f])
+            {
+                // Alças por cima do tronco, abaixo das ombreiras de pedra e longe da barba.
+                m.Caixa(new Vector3(lado * 0.19f, 0.135f, 0), new Vector3(0.07f, 0.04f, 0.44f), fibra.Darkened(0.2f), fibra);
+                foreach (var y in (float[])[-0.14f, 0.05f])
+                    m.Bola(Volta(3 * (int)lado, y) * new Vector3(1.03f, 1f, 1.03f), Vector3.One * 0.02f, 0, 0, 0, fibra.Darkened(0.2f), fibra, true);
+            }
+
+            static Vector3 Volta(int i, float y)
+            {
+                var angulo = i * Mathf.Tau / 16f;
+                return new Vector3(Mathf.Sin(angulo) * (0.3f - 0.05f * (y + 0.2f)), y, -Mathf.Cos(angulo) * (0.285f - 0.05f * (y + 0.2f)));
+            }
         }
         else return Item(tipo);
         return m.Terminar();

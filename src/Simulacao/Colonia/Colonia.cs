@@ -393,7 +393,7 @@ public sealed partial class Colonia
 
     private void Andar(Gelmo gelmo)
     {
-        var resta = (gelmo.Item is null ? Velocidade : VelocidadeComCarga) * Ritmo(gelmo) * DuracaoDoTick;
+        var resta = (gelmo.Item is null ? Velocidade : VelocidadeComCarga) * Ritmo(gelmo) * (1f - LentidaoDe(gelmo)) * DuracaoDoTick;
         while (resta > 0f && gelmo.Passo < gelmo.Caminho.Count)
         {
             var proxima = gelmo.Caminho[gelmo.Passo];

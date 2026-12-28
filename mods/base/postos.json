@@ -25,7 +25,9 @@
     "custo": { "base:lenha": 4, "base:bloco_pedra": 2, "base:barra_ferro": 1 }, "montagem": 8,
     "receitas": [
       { "entra": { "base:barra_ferro": 2, "base:lenha": 1 }, "sai": "base:espada", "segundos": 20, "acao": "forjando espada" },
-      { "entra": { "base:barra_ferro": 1, "base:lenha": 2 }, "sai": "base:escudo", "segundos": 15, "acao": "montando escudo" }
+      { "entra": { "base:barra_ferro": 1, "base:lenha": 2 }, "sai": "base:escudo", "segundos": 15, "acao": "montando escudo" },
+      { "entra": { "base:barra_ferro": 1, "base:barra_cobre": 1 }, "sai": "base:capacete", "segundos": 15, "acao": "forjando capacete" },
+      { "entra": { "base:barra_ferro": 3, "base:fibra": 2 }, "sai": "base:armadura", "segundos": 30, "acao": "montando armadura" }
     ]
   },
   {

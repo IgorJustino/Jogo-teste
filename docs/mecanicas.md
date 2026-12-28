@@ -44,17 +44,21 @@ Decisão: a função do Gelmo vem do equipamento que ele usa, não de uma profis
 - Artilheiro: canhão de cristal com núcleo, dano em área, alcance 14.
 - Armadilhas: estacas, rede e fosso com tampa. Rearmadas por Gelmos.
 
-### Bancada do armeiro: espada e escudo
+### Bancada do armeiro: espada, escudo, capacete e armadura
 
 - Bancada do armeiro (3x2): 4 lenhas, 2 blocos de pedra e 1 barra de ferro. Marca-se com F2, como os outros postos.
 - Espada: 2 barras de ferro + 1 lenha, 20 s. Golpe 16, no lugar `mao_d`.
 - Escudo: 1 barra de ferro + 2 lenhas, 15 s. Evita 30% do dano recebido, no lugar `antebraco_e`.
-- Cada peça ocupa uma pilha e uma carga de 1. Custos, tempos, golpe, defesa e lugar no corpo vêm dos JSONs do mod.
+- Capacete: 1 barra de ferro + 1 barra de cobre, 15 s. Evita 10% do dano recebido, no lugar `cabeca`.
+- Armadura: 3 barras de ferro + 2 fibras, 30 s. Evita 25% do dano recebido e reduz a velocidade de andar em 10%, no lugar `peito`.
+- Cada peça ocupa uma pilha e uma carga de 1. Custos, tempos, golpe, defesa, lentidão e lugar no corpo vêm dos JSONs do mod.
   O martelo habitual continua disponível para trabalhar e tem golpe 8; sua definição está em `itens.json`, sem receita ou entrega própria.
-- Clicar na bancada abre o painel com o custo de cada peça, mais e menos, quantidades pendentes e a fila em ordem de produção.
+- Clicar na bancada abre o painel com o custo, tempo e efeitos de cada peça (golpe, defesa e lentidão), mais e menos, quantidades pendentes e a fila em ordem de produção.
+  O fundo é quase opaco; as quatro peças ficam juntas num painel de 610x580, posicionado dentro da tela mesmo ao clicar perto da borda. A fila tem rolagem própria.
   Mais acrescenta uma peça ao fim; menos cancela uma peça do último pedido pendente daquele tipo. Também se pode encomendar antes de a montagem acabar.
 - A bancada só recebe material e trabalha para o primeiro pedido da fila. Guarda apenas os ingredientes da próxima peça, inclusive
-  quando a carga normal da viagem seria maior. Sem pedido, não puxa barras nem lenha. Os demais postos continuam com produção contínua.
+  quando a carga normal da viagem seria maior. As quatro receitas usam as mesmas duas entradas (`1` e `2`), adaptadas aos ingredientes do pedido atual.
+  Sem pedido, não puxa barras, lenha nem fibra. Os demais postos continuam com produção contínua.
 - Cancelar devolve ao chão o material entregue e larga a carga em trânsito, liberando as reservas. O tempo de trabalho parcial se perde,
   mas os ingredientes só são gastos quando a peça fica pronta. O próximo pedido assume a bancada; cancelar não afeta peças já produzidas.
 - Uma peça cabe na saída. Cheia, a bancada espera com "saída cheia"; sem ingredientes, mostra o item e a quantidade que faltam.
@@ -66,9 +70,17 @@ Decisão: a função do Gelmo vem do equipamento que ele usa, não de uma profis
   escolher uma manda tirá-la e largá-la. Equipamento vestido mantém sua identidade, sai dos itens soltos e não ocupa a carga.
 - O golpe vem da arma equipada (o maior golpe, se um mod permitir armas em lugares diferentes); sem arma, usa o martelo.
   As frações de defesa de todos os lugares se somam, limitadas a 100%, e multiplicam o dano recebido por `1 − defesa`.
-  Capacete e armadura ficam para outra etapa; o catálogo aceita outros nomes de lugar sem mudar a simulação.
+  As quatro peças podem ser vestidas juntas: a espada dá golpe 16, e escudo, capacete e armadura somam 65% de defesa (cada golpe de 10 tira 3,5 de vida).
+- `equipamento.lentidao` é opcional (padrão 0), uma fração finita de 0 a 1 validada no catálogo. Soma entre peças, limitada a 100%,
+  e multiplica somente o deslocamento ao andar por `1 − lentidao`, inclusive ao carregar, subir escadas e perseguir na luta.
+  Combina com o ritmo da fome; não muda trabalho, intervalo dos golpes, nado nem queda. Tirar a peça restaura a velocidade imediatamente.
+  A passada animada usa a velocidade realmente percorrida, acompanhando essa redução.
+- No teste de duelo em terreno plano, um Gelmo sozinho com o conjunto completo vence um Oco com **61,50 de vida** (11 golpes recebidos de 3,5),
+  em vez dos aproximadamente 58 estimados. Os valores de vida, golpe, defesa e intervalo não foram alterados para ajustar o resultado.
 - Equipado, o Gelmo continua cavando, produzindo e carregando. Desmaiar mantém as peças no corpo. Na luta, a espada acompanha
   o osso da mão e substitui o martelo; no trabalho, fica guardada junto ao quadril e o martelo trabalha como antes. O escudo acompanha o antebraço.
+  Capacete e armadura acompanham os ossos `cabeca` e `peito`. São desenhos originais por código: calota facetada com friso de cobre cobrindo a casca de pedra,
+  sem pala sobre os olhos, e colete com abertura frontal para o cristal e a barba de gelatina. No chão, o capacete fica em pé e a armadura deitada, com a mesma abertura.
 
 **F. Colônia**
 - Necessidades: comida, sono, abrigo e ânimo (0 a 100).

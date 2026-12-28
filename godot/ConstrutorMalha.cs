@@ -157,6 +157,17 @@ internal sealed class ConstrutorMalha
         }
     }
 
+    /// <summary>Face plana de quatro cantos, com a normal voltada para fora.</summary>
+    public void Face(Vector3 a, Vector3 b, Vector3 c, Vector3 d, Vector3 normal, Color cor)
+    {
+        Triangulo(a, b, c, normal, normal, normal, cor, cor, cor);
+        Triangulo(a, c, d, normal, normal, normal, cor, cor, cor);
+    }
+
+    /// <summary>Faceta triangular, com a normal voltada para fora.</summary>
+    public void Faceta(Vector3 a, Vector3 b, Vector3 c, Vector3 normal, Color cor) =>
+        Triangulo(a, b, c, normal, normal, normal, cor, cor, cor);
+
     /// <summary>Folha triangular. A normal aponta para cima para receber a mesma luz do chão.</summary>
     public void Folha(Vector3 pe, Vector3 ponta, float largura, Color corPe, Color corPonta)
     {
