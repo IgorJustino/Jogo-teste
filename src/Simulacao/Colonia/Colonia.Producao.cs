@@ -20,12 +20,17 @@ public sealed partial class Colonia
     public IReadOnlyList<Posto> Postos => _postos;
 
     /// <summary>Marca um posto com o canto na célula. Devolve null se o lugar não for plano e livre.</summary>
-    public Posto? CriarPosto(string tipo, Celula canto) => Colocar(new Posto(_proximoId++, _catalogos!.Postos[tipo], canto));
+    public Posto? CriarPosto(string tipo, Celula canto, bool girado = false) =>
+        Colocar(new Posto(_proximoId++, _catalogos!.Postos[tipo], canto) { Girado = girado && _catalogos.Postos[tipo].Porta is not null });
 
     private Posto? Colocar(Posto posto)
     {
         foreach (var (c, _) in posto.Celulas())
             if (!_navegacao.PodeFicar(c) || !_navegacao.Cheio(c.X, c.Y - 1, c.Z) || _lugares.ContainsKey(c) || _obras.ContainsKey(c)) return null;
+        // O vão precisa estar livre até em cima, e ninguém pode ter marcado um bloco ali.
+        foreach (var c in posto.Vao())
+            for (var y = c.Y + 1; y < c.Y + posto.Tipo.Porta!.Altura; y++)
+                if (_navegacao.Cheio(c.X, y, c.Z) || _obras.ContainsKey(c with { Y = y })) return null;
 
         foreach (var (c, _) in posto.Celulas()) TirarPlanta(c);
         _postos.Add(posto);
@@ -95,7 +100,7 @@ public sealed partial class Colonia
             {
                 if (posto.Pronto) _navegacao.PorObstaculo(c);
             }
-            else if (posto.Pronto && tipo is TipoPosto.Assento or TipoPosto.Leito)
+            else if (posto.Pronto && tipo is TipoPosto.Assento or TipoPosto.Leito or TipoPosto.Vao)
             {
                 if (tipo == TipoPosto.Assento) assentos.Add(c);
             }
@@ -221,8 +226,11 @@ public sealed partial class Colonia
             AbrirPonte(ponte);
             return;
         }
+        foreach (var (c, lugar) in posto.Celulas())
+            if (lugar == TipoPosto.Canteiro) _lugares.Remove(c);
         posto.Pronto = true;
         DefinirLugares(posto);
+        if (posto.Trancada) FecharVao(posto);
         ReverTarefasDeItens();
     }
 

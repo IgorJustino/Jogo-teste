@@ -52,6 +52,7 @@ public partial class VisualColonia : Node3D
         public OmniLight3D? Luz { get; set; }
         public MeshInstance3D? Chama { get; set; }
         public MeshInstance3D? Cristal { get; set; }
+        public VisualPorta? Porta { get; set; }
         public bool Pronto { get; set; }
     }
 
@@ -125,7 +126,7 @@ public partial class VisualColonia : Node3D
             // À mesa, come virado para ela.
             else if (gelmo.Tarefa is { Assento: not null, Posto: { } mesa } && Comendo(gelmo))
             {
-                var giro = gelmo.Posicao.X < mesa.Canto.X + mesa.Tipo.Largura / 2f ? -Mathf.Pi / 2f : Mathf.Pi / 2f;
+                var giro = gelmo.Posicao.X < mesa.Canto.X + mesa.Largura / 2f ? -Mathf.Pi / 2f : Mathf.Pi / 2f;
                 boneco.Corpo.Rotation = new Vector3(0, Mathf.LerpAngle(boneco.Corpo.Rotation.Y, giro, 1f - Mathf.Exp(-12f * delta)), 0);
             }
 
@@ -138,6 +139,7 @@ public partial class VisualColonia : Node3D
         _tempo += delta;
         foreach (var (posto, visual) in _postos)
         {
+            visual.Porta?.Atualizar(_colonia, delta);
             if (visual.Cristal is { } cristal)
             {
                 // Bate devagar, como um coração.
@@ -257,7 +259,7 @@ public partial class VisualColonia : Node3D
         foreach (var t in _colonia.Tarefas)
             if (t.Urgente && !t.Automatica) _urgentes.SetInstanceTransform(--urgentes, new Transform3D(ponta, ParaGodot(t.Destino.Centro) + Vector3.Up * 1.5f));
         foreach (var p in _colonia.Postos)
-            if (p.Urgente) _urgentes.SetInstanceTransform(--urgentes, new Transform3D(ponta, new Vector3(p.Canto.X + p.Tipo.Largura / 2f, p.Canto.Y + 1.9f, p.Canto.Z + p.Tipo.Profundidade / 2f)));
+            if (p.Urgente) _urgentes.SetInstanceTransform(--urgentes, new Transform3D(ponta, new Vector3(p.Canto.X + p.Largura / 2f, p.Canto.Y + 1.9f, p.Canto.Z + p.Profundidade / 2f)));
 
         if (_escadas.InstanceCount < _colonia.Escadas.Count) _escadas.InstanceCount = _colonia.Escadas.Count * 2;
         var degrau = 0;
@@ -294,20 +296,25 @@ public partial class VisualColonia : Node3D
                 // Até ficar pronto, o posto é só uma plataforma recebendo material.
                 var modelo = new MeshInstance3D
                 {
-                    Mesh = posto.Ponte is null ? ModelosColonia.Estrado() : null,
+                    Mesh = posto.Ponte is null && posto.Tipo.Porta is null ? ModelosColonia.Estrado() : null,
                     MaterialOverride = _material,
                     Position = new Vector3(posto.Canto.X, posto.Canto.Y, posto.Canto.Z),
                 };
-                var texto = CriarTexto(new Vector3(posto.Tipo.Largura / 2f, 2.3f, posto.Tipo.Profundidade / 2f));
+                var texto = CriarTexto(new Vector3(posto.Largura / 2f, posto.Tipo.Porta is { } vao ? vao.Altura + 0.5f : 2.3f, posto.Profundidade / 2f));
                 modelo.AddChild(texto);
                 AddChild(modelo);
                 _postos.Add(posto, visual = new VisualDePosto { Modelo = modelo, Texto = texto });
+                if (posto.Tipo.Porta is not null)
+                {
+                    visual.Porta = new VisualPorta(posto);
+                    modelo.AddChild(visual.Porta);
+                }
             }
 
             if (posto.Pronto && !visual.Pronto)
             {
                 visual.Pronto = true;
-                visual.Modelo.Mesh = ModelosColonia.Posto(posto.Tipo);
+                if (visual.Porta is null) visual.Modelo.Mesh = ModelosColonia.Posto(posto.Tipo);
                 if (posto.Tipo.Id == "base:forja")
                 {
                     visual.Luz = new OmniLight3D { Position = new Vector3(0.6f, 0.9f, 1.4f), LightColor = new Color("7fe3ff"), OmniRange = 5f, LightEnergy = 2f };

@@ -39,5 +39,20 @@
     "lugares": [["#", "#", "#"], ["base:batata_geodo", "base:cascalho", "base:lasca_coracao"]],
     "custo": { "base:bloco_pedra": 4, "base:barra_cobre": 2 }, "montagem": 10,
     "receita": { "entra": { "base:batata_geodo": 4, "base:cascalho": 4, "base:lasca_coracao": 1 }, "nasce": true, "segundos": 20, "acao": "moldando Gelmo" }
+  },
+  {
+    "id": "base:porta_madeira", "nome": "porta de madeira", "porta": { "altura": 2 },
+    "lugares": [["."], ["|"], ["."]],
+    "custo": { "base:lenha": 4 }, "montagem": 5
+  },
+  {
+    "id": "base:porta_ferragens", "nome": "porta com ferragens", "porta": { "altura": 2 },
+    "lugares": [["."], ["|"], ["."]],
+    "custo": { "base:lenha": 4, "base:barra_ferro": 1, "base:barra_cobre": 1 }, "montagem": 7
+  },
+  {
+    "id": "base:portao_reforcado", "nome": "portão reforçado", "porta": { "altura": 3 },
+    "lugares": [[".", "."], ["|", "|"], [".", "."]],
+    "custo": { "base:lenha": 4, "base:barra_ferro": 4 }, "montagem": 10
   }
 ]

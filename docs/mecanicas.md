@@ -17,10 +17,12 @@ Decisão: a função do Gelmo vem do equipamento que ele usa, não de uma profis
 **C. Construção**
 - Jogador desenha a planta; Gelmos trazem o material e montam de baixo para cima.
 - Blocos: inteiro, duplo, escada, arco, coluna, tábua, viga.
-- Portas (decisão; a lenha é valor inicial). Gelmos passam sozinhos, inimigos precisam derrubar:
-  - Madeira: 4 lenhas.
-  - Média: 4 lenhas, 1 barra de ferro e 1 de cobre.
-  - Reforçada: 4 lenhas e 4 barras de ferro.
+- Portas (a lenha é valor inicial). Gelmos passam sozinhos; inimigos, quando existirem, precisam derrubar.
+  Trancada, nem os Gelmos passam: quem precisava dela mostra "porta trancada no caminho", e ninguém monta escada para pular o muro.
+  Ficam no nível do chão; o muro desenhado por cima pula o vão e fecha a verga.
+  - Madeira (1x2): 4 lenhas.
+  - Com ferragens (1x2): 4 lenhas, 1 barra de ferro e 1 de cobre.
+  - Portão reforçado (2x3): 4 lenhas e 4 barras de ferro.
 
 **D. Produção (valores iniciais)**
 - 3 fibras -> 1 corda (bancada)
@@ -130,7 +132,7 @@ Decisão: a função do Gelmo vem do equipamento que ele usa, não de uma profis
 
 ## Postos
 
-Estrado, bancada, fornalha, fogueira, cama, forja e Coração são o mesmo sistema ("posto"), descrito em `mods/base/postos.json`.
+Estrado, bancada, fornalha, fogueira, cama, forja, portas e Coração são o mesmo sistema ("posto"), descrito em `mods/base/postos.json`.
 Os demais números ficam em `blocos.json`, `itens.json` e `plantas.json`.
 
 ## Problema nº 1: trabalhador que trava ou ignora ordem

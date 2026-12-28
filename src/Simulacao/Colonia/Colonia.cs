@@ -176,7 +176,7 @@ public sealed partial class Colonia
             case EstadoBusca.Falhou:
                 if (tarefa.Assento is not null) ComerEmPe(gelmo, tarefa);
                 else if (TentarEscada(gelmo, tarefa)) BuscarCaminho(gelmo);
-                else Bloquear(tarefa, Motivo.SemCaminho);
+                else Bloquear(tarefa, PortaTrancadaSepara(gelmo) ? Motivo.PortaTrancada : Motivo.SemCaminho);
                 return;
             case EstadoBusca.Achou:
                 AdotarCaminho(gelmo, tarefa);
@@ -549,7 +549,7 @@ public sealed partial class Colonia
             if (_reservas.DonoDoItem(item)?.Executor is { } gelmo) BuscarCaminho(gelmo);
         }
 
-        TestarDeNovo(m => m is Motivo.SemCaminho or Motivo.SemEspaco or Motivo.SemProgresso or Motivo.DestinoInvalido or Motivo.PlantaEmCima or Motivo.SemApoio);
+        TestarDeNovo(m => m is Motivo.SemCaminho or Motivo.PortaTrancada or Motivo.SemEspaco or Motivo.SemProgresso or Motivo.DestinoInvalido or Motivo.PlantaEmCima or Motivo.SemApoio);
     }
 
     private static bool CaminhoPassaPor(Gelmo gelmo, int x, int y, int z)

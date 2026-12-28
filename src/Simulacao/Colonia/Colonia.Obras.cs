@@ -37,7 +37,7 @@ public sealed partial class Colonia
     public Tarefa? PedirConstruir(Celula lugar)
     {
         if (!_navegacao.Mundo.Contem(lugar.X, lugar.Y, lugar.Z) || _navegacao.Cheio(lugar.X, lugar.Y, lugar.Z) || _lugares.ContainsKey(lugar) ||
-            _navegacao.TemPonte(lugar) || _navegacao.TemPonte(lugar with { Y = lugar.Y - 1 })) return null;
+            _navegacao.TemPonte(lugar) || _navegacao.TemPonte(lugar with { Y = lugar.Y - 1 }) || _postos.Exists(p => p.NoVao(lugar))) return null;
         return RegistrarObra(TipoTarefa.Construir, lugar);
     }
 
@@ -313,6 +313,8 @@ public sealed partial class Colonia
 
         if (RegiaoPequena(gelmo.Celula, null) is { } prisao)
         {
+            // Trancado pelo jogador não é preso: ninguém pula o muro do próprio castelo.
+            if (TocaPortaTrancada(prisao)) return false;
             foreach (var c in prisao)
                 if (LigarPorEscada(c, outra => !prisao.Contains(outra))) return true;
         }
@@ -320,8 +322,11 @@ public sealed partial class Colonia
         {
             // Se a obra fica no fundo de um buraco, a escada pode sair de qualquer ponto dele.
             if (gelmo.Candidatas.Count > 0 && RegiaoPequena(gelmo.Candidatas[0], null) is { } buraco)
+            {
+                if (TocaPortaTrancada(buraco)) return false;
                 foreach (var c in buraco)
                     if (LigarPorEscada(c, _buscador.Alcancavel)) return true;
+            }
             foreach (var c in gelmo.Candidatas)
                 if (LigarPorEscada(c, _buscador.Alcancavel)) return true;
         }

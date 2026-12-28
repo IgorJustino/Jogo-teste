@@ -15,6 +15,14 @@ public sealed class Posto
     /// <summary>Canto de menor X e Z.</summary>
     public Celula Canto { get; }
     public bool Pronto { get; internal set; }
+
+    /// <summary>Virado um quarto de volta. Só as portas usam, para caber em muros nas duas direções.</summary>
+    public bool Girado { get; init; }
+    public int Largura => Girado ? Tipo.Profundidade : Tipo.Largura;
+    public int Profundidade => Girado ? Tipo.Largura : Tipo.Profundidade;
+
+    /// <summary>Porta que nem os Gelmos atravessam.</summary>
+    public bool Trancada { get; internal set; }
     public Receita Receita => !Pronto ? _montagem : Tipo.Opcoes.Count > 0 ? Tipo.Opcoes[Escolhida] : SemReceita;
 
     /// <summary>Qual das opções do tipo o jogador escolheu. Pode ser decidida antes de o posto ficar pronto.</summary>
@@ -51,8 +59,16 @@ public sealed class Posto
 
     internal IEnumerable<(Celula Celula, string Lugar)> Celulas()
     {
-        for (var z = 0; z < Tipo.Profundidade; z++)
-        for (var x = 0; x < Tipo.Largura; x++)
-            yield return (new Celula(Canto.X + x, Canto.Y, Canto.Z + z), Tipo.Lugares[z][x]);
+        for (var z = 0; z < Profundidade; z++)
+        for (var x = 0; x < Largura; x++)
+        {
+            var lugar = Girado ? Tipo.Lugares[x][z] : Tipo.Lugares[z][x];
+            if (!Pronto || lugar != TipoPosto.Canteiro) yield return (new Celula(Canto.X + x, Canto.Y, Canto.Z + z), lugar);
+        }
     }
+
+    internal IEnumerable<Celula> Vao() => Celulas().Where(c => c.Lugar == TipoPosto.Vao).Select(c => c.Celula);
+
+    /// <summary>O bloco fica dentro do vão da porta, em qualquer altura dele.</summary>
+    internal bool NoVao(Celula c) => Tipo.Porta is { } porta && c.Y >= Canto.Y && c.Y < Canto.Y + porta.Altura && Vao().Contains(c with { Y = Canto.Y });
 }

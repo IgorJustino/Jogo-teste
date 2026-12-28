@@ -15,20 +15,26 @@ public sealed record Receita(Dictionary<string, int> Entra, string? Sai, float S
 /// <summary>Item que o posto solta sozinho de tempos em tempos, enquanto há lugar para ele.</summary>
 public sealed record Geracao(string Item, float Segundos);
 
+/// <summary>Porta: Gelmos passam por ela, a menos que o jogador a tranque. Altura do vão, em blocos.</summary>
+public sealed record Porta(int Altura);
+
 /// <summary>
 /// Lugar de trabalho que transforma itens, como estrado, bancada e fornalha. Lugares é a planta vista
 /// de cima: cada célula diz o item que aceita, "#" é o corpo do posto, onde ninguém pisa, "@" é um assento e "=" é uma cama.
 /// Com várias Receitas, o jogador escolhe uma, e os lugares se adaptam: "1" é o primeiro ingrediente
 /// da receita escolhida, "2" o segundo, e ">" é o que sai.
 /// Uma mesa não tem receita, e sim Refeicao: quanto a comida rende ali em relação a comer em pé.
+/// Na porta, "|" é o vão e "." guarda material só durante a obra; depois fica livre.
 /// Posto Fixo não pode ser desmontado e, se perder o chão, se assenta em outro lugar.
 /// </summary>
-public sealed record TipoPosto(string Id, string Nome, string[][] Lugares, Receita? Receita, Dictionary<string, int>? Custo = null, float Montagem = 0f, int Vagas = 1, float Refeicao = 0f, Geracao? Gera = null, bool Fixo = false, Receita[]? Receitas = null)
+public sealed record TipoPosto(string Id, string Nome, string[][] Lugares, Receita? Receita, Dictionary<string, int>? Custo = null, float Montagem = 0f, int Vagas = 1, float Refeicao = 0f, Geracao? Gera = null, bool Fixo = false, Receita[]? Receitas = null, Porta? Porta = null)
 {
     public const string Corpo = "#";
     public const string Assento = "@";
     public const string Leito = "=";
     public const string Saida = ">";
+    public const string Vao = "|";
+    public const string Canteiro = ".";
 
     /// <summary>As receitas entre as quais o jogador escolhe. Vazia nos postos que não produzem.</summary>
     public IReadOnlyList<Receita> Opcoes { get; } = Receitas ?? (Receita is null ? [] : [Receita]);
@@ -107,17 +113,19 @@ public sealed class Catalogos
 
         Exigir(posto.Nome is not null, "falta o nome.");
         Exigir(posto.Lugares is { Length: > 0 } && posto.Lugares[0].Length > 0 && posto.Lugares.All(l => l.Length == posto.Largura), "lugares deve ser um retângulo.");
-        var papeis = (posto.Receita is null ? 0 : 1) + (posto.Refeicao > 0f ? 1 : 0) + (posto.Gera is null ? 0 : 1) + (posto.Cama ? 1 : 0);
-        Exigir(papeis == 1, "precisa de uma coisa só: receita, refeicao, gera ou cama.");
+        var papeis = (posto.Receita is null ? 0 : 1) + (posto.Refeicao > 0f ? 1 : 0) + (posto.Gera is null ? 0 : 1) + (posto.Cama ? 1 : 0) + (posto.Porta is null ? 0 : 1);
+        Exigir(papeis == 1, "precisa de uma coisa só: receita, refeicao, gera, cama ou porta.");
+        Exigir(posto.Porta is null or { Altura: >= 2 and <= 4 }, "a altura da porta vai de 2 a 4.");
         Exigir(posto.Opcoes.All(r => r is { Entra.Count: > 0, Acao: not null, Quantidade: > 0 } && r.Sai is null == r.Nasce), "a receita precisa de entra, acao e de sai ou nasce.");
         Exigir(posto.Vagas > 0, "vagas deve ser pelo menos 1.");
         var lugares = posto.Lugares!.SelectMany(l => l).Where(l => l != TipoPosto.Corpo).ToList();
         Exigir(lugares.Contains(TipoPosto.Assento) == posto.Refeicao > 0f, "assentos e refeicao andam juntos.");
+        Exigir(lugares.Contains(TipoPosto.Vao) == posto.Porta is not null, "o vão e porta andam juntos.");
         foreach (var id in lugares)
         {
             var livre = id == TipoPosto.Saida || TipoPosto.Ingrediente(id) is not null;
             Exigir(!livre || posto.Receita is not null, $"o lugar '{id}' só vale em posto com receita.");
-            if (!livre && id is not (TipoPosto.Assento or TipoPosto.Leito)) _ = Itens[id];
+            if (!livre && id is not (TipoPosto.Assento or TipoPosto.Leito or TipoPosto.Vao or TipoPosto.Canteiro)) _ = Itens[id];
         }
         Exigir(posto.Gera is null || (posto.Gera.Segundos > 0f && lugares.Contains(posto.Gera.Item)), "gera precisa de segundos e de um lugar para o item.");
         foreach (var receita in posto.Opcoes)

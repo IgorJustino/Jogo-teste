@@ -24,6 +24,7 @@ public partial class Controles : Node
         "Obras (arraste com o botão esquerdo):   C: cavar ou minerar rocha   B: muro   V: cortar árvores   G: colher fibra   H: plantar árvores   R/F: altura\n" +
         "J: colher batata-geodo, que nasce perto da água      K: ponte de corda (arraste de um ponto ao outro, ou clique nos dois)\n" +
         "Postos (clique):   P: estrado   N: bancada   M: fornalha (clique nela para escolher o metal)   L: fogueira com mesa   Y: cama   I: forja de Gelmos      Z: desmarcar obras, ou desmontar o posto ou a ponte clicada\n" +
+        "O: porta (de novo troca o tipo, R gira; depois de pronta, clique nela para trancar)\n" +
         "U: urgente, arraste sobre obras ou postos para passarem na frente      F1: esconder esta ajuda";
 
     // Dali para cima o mapa é de pinheiros; no vale, de carvalhos.
@@ -36,7 +37,10 @@ public partial class Controles : Node
     private Colonia? _colonia;
     private Catalogos _catalogos = null!;
     private CatalogoItens _itens = null!;
+    private static readonly string[] Portas = ["base:porta_madeira", "base:porta_ferragens", "base:portao_reforcado"];
+
     private TipoPosto _posto = null!;
+    private bool _girado;
     private VisualColonia _visual = null!;
     private CameraEstrategia _camera = null!;
     private AudioStreamPlayer _som = null!;
@@ -206,6 +210,12 @@ public partial class Controles : Node
             case Key.I:
                 EmpunharPosto("base:forja");
                 break;
+            case Key.O:
+                // Cada toque passa para a porta seguinte; depois da última, guarda a ferramenta.
+                var atual = _ferramenta == Ferramenta.Posto ? Array.IndexOf(Portas, _posto.Id) : -1;
+                if (atual == Portas.Length - 1) Empunhar(Ferramenta.Nenhuma, 1);
+                else EmpunharPosto(Portas[atual + 1]);
+                break;
             case Key.V:
                 Empunhar(Ferramenta.Cortar, 1);
                 break;
@@ -230,6 +240,10 @@ public partial class Controles : Node
             case Key.Z:
                 Empunhar(Ferramenta.Desmarcar, AlturaMaxima);
                 break;
+            case Key.R when _ferramenta == Ferramenta.Posto:
+                _girado = !_girado;
+                MudarAltura(0);
+                break;
             case Key.R when _ferramenta != Ferramenta.Nenhuma:
                 MudarAltura(1);
                 break;
@@ -252,7 +266,11 @@ public partial class Controles : Node
     private void Selecionar(Colonia colonia, InputEventMouseButton clique)
     {
         var (gelmo, item, _) = Apontar(colonia, clique.Position);
-        if (gelmo is not null)
+        var posto = PostoSobOCursor(colonia, clique.Position);
+        // Quem está atrás de uma porta não rouba o clique dela.
+        var portaNaFrente = posto?.Tipo.Porta is not null && gelmo is not null &&
+            Ocupa(posto).GetCenter().DistanceTo(_camera.GlobalPosition) < VisualColonia.ParaGodot(gelmo.Posicao).DistanceTo(_camera.GlobalPosition);
+        if (gelmo is not null && !portaNaFrente)
         {
             Escolher(gelmo, clique.ShiftPressed);
             return;
@@ -260,7 +278,30 @@ public partial class Controles : Node
 
         if (!clique.ShiftPressed) _visual.Selecionados.Clear();
         _visual.ItemSelecionado = item;
-        if (item is null && PostoSobOCursor(colonia, clique.Position) is { Tipo.Opcoes.Count: > 1 } posto) MostrarReceitas(posto, clique.Position);
+        if (posto is null || (item is not null && posto.Tipo.Porta is null)) return;
+        if (posto.Tipo.Porta is not null)
+        {
+            colonia.Trancar(posto, !posto.Trancada);
+            _aviso.Text = $"{posto.Tipo.Nome}: {(posto.Trancada ? "trancada, ninguém passa" : "destrancada")}";
+            _som.Play();
+        }
+        else if (posto.Tipo.Opcoes.Count > 1)
+        {
+            MostrarReceitas(posto, clique.Position);
+        }
+    }
+
+    /// <summary>Espaço que o posto ocupa. A porta pronta é só o vão, sem os lados que serviram à obra.</summary>
+    private static Aabb Ocupa(Posto posto)
+    {
+        var canto = new Vector3(posto.Canto.X, posto.Canto.Y, posto.Canto.Z);
+        var tamanho = new Vector3(posto.Largura, posto.Tipo.Porta?.Altura ?? 1.2f, posto.Profundidade);
+        if (posto is { Pronto: true, Tipo.Porta: not null })
+        {
+            var eixo = posto.Girado ? Vector3.Right : Vector3.Back;
+            (canto, tamanho) = (canto + eixo, tamanho - eixo * 2f);
+        }
+        return new Aabb(canto, tamanho);
     }
 
     private Posto? PostoSobOCursor(Colonia colonia, Vector2 tela)
@@ -270,7 +311,7 @@ public partial class Controles : Node
         var menor = Alcance;
         foreach (var posto in colonia.Postos)
         {
-            var caixa = new Aabb(new Vector3(posto.Canto.X, posto.Canto.Y, posto.Canto.Z), new Vector3(posto.Tipo.Largura, 1.2f, posto.Tipo.Profundidade));
+            var caixa = Ocupa(posto);
             var distancia = origem.DistanceTo(caixa.GetCenter());
             if (distancia >= menor || !caixa.IntersectsSegment(origem, origem + direcao * Alcance)) continue;
             (melhor, menor) = (posto, distancia);
@@ -384,7 +425,7 @@ public partial class Controles : Node
     private string DescreverPosto()
     {
         var custo = string.Join(" e ", (_posto.Custo ?? []).Select(c => $"{c.Value} {_itens[c.Key].Nome}"));
-        return $"{char.ToUpper(_posto.Nome[0])}{_posto.Nome[1..]}: clique num lugar plano" + (custo == "" ? "" : $" (custa {custo})");
+        return $"{char.ToUpper(_posto.Nome[0])}{_posto.Nome[1..]}: clique num lugar plano" + (_posto.Porta is null ? "" : ", R gira") + (custo == "" ? "" : $" (custa {custo})");
     }
 
     private void Empunhar(Ferramenta ferramenta, int altura)
@@ -541,7 +582,14 @@ public partial class Controles : Node
                 maior.Y = inicio.Y + _altura - 1;
                 break;
             case Ferramenta.Posto:
-                (menor, maior) = (_fim, _fim + new Vector3I(_posto.Largura - 1, 0, _posto.Profundidade - 1));
+                if (_posto.Porta is null)
+                {
+                    (menor, maior) = (_fim, _fim + new Vector3I(_posto.Largura - 1, 0, _posto.Profundidade - 1));
+                    break;
+                }
+                // Na porta, o vão fica sob o cursor.
+                menor = _fim - (_girado ? new Vector3I(1, 0, 0) : new Vector3I(0, 0, 1));
+                maior = menor + (_girado ? new Vector3I(_posto.Profundidade - 1, _posto.Porta.Altura - 1, _posto.Largura - 1) : new Vector3I(_posto.Largura - 1, _posto.Porta.Altura - 1, _posto.Profundidade - 1));
                 break;
             // Um clique só pega também em volta: acertar o pé de uma árvore é difícil.
             case Ferramenta.Cortar or Ferramenta.Colher or Ferramenta.Batata when inicio.X == fim.X && inicio.Z == fim.Z:
@@ -577,9 +625,11 @@ public partial class Controles : Node
         var (menor, maior) = Area();
         if (_ferramenta == Ferramenta.Posto)
         {
-            if (colonia.CriarPosto(_posto.Id, new Celula(menor.X, menor.Y, menor.Z)) is null)
+            if (colonia.CriarPosto(_posto.Id, new Celula(menor.X, menor.Y, menor.Z), _girado) is null)
             {
-                _aviso.Text = $"Aqui não cabe: precisa de {_posto.Largura}x{_posto.Profundidade} plano e livre";
+                _aviso.Text = _posto.Porta is { } porta
+                    ? $"Aqui não cabe: a porta precisa de {_posto.Largura}x{porta.Altura} livre e de chão plano na frente e atrás"
+                    : $"Aqui não cabe: precisa de {_posto.Largura}x{_posto.Profundidade} plano e livre";
                 return;
             }
         }
@@ -613,8 +663,7 @@ public partial class Controles : Node
         {
             // Só com um clique, para uma área grande não levar os postos junto sem querer.
             if (menor.X == maior.X && menor.Z == maior.Z)
-                foreach (var posto in colonia.Postos.Where(p => menor.X >= p.Canto.X && menor.X < p.Canto.X + p.Tipo.Largura &&
-                    menor.Z >= p.Canto.Z && menor.Z < p.Canto.Z + p.Tipo.Profundidade).ToList())
+                foreach (var posto in colonia.Postos.Where(p => Ocupa(p).HasPoint(new Vector3(menor.X + 0.5f, p.Canto.Y + 0.5f, menor.Z + 0.5f))).ToList())
                 {
                     if (posto.Tipo.Fixo) _aviso.Text = $"Isto não pode ser desmontado: {posto.Tipo.Nome}";
                     colonia.RemoverPosto(posto);
@@ -655,8 +704,8 @@ public partial class Controles : Node
     {
         var tarefas = colonia.Tarefas.Where(t => t.Dono is null && !t.Automatica &&
             t.Destino.X >= menor.X && t.Destino.X <= maior.X && t.Destino.Z >= menor.Z && t.Destino.Z <= maior.Z).ToList();
-        var postos = colonia.Postos.Where(p => p.Canto.X <= maior.X && p.Canto.X + p.Tipo.Largura > menor.X &&
-            p.Canto.Z <= maior.Z && p.Canto.Z + p.Tipo.Profundidade > menor.Z).ToList();
+        var postos = colonia.Postos.Where(p => p.Canto.X <= maior.X && p.Canto.X + p.Largura > menor.X &&
+            p.Canto.Z <= maior.Z && p.Canto.Z + p.Profundidade > menor.Z).ToList();
         var total = tarefas.Count + postos.Count;
         var urgente = tarefas.Exists(t => !t.Urgente) || postos.Exists(p => !p.Urgente);
         foreach (var t in tarefas) colonia.DefinirUrgencia(t, urgente);
