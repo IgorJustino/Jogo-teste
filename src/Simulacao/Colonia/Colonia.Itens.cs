@@ -26,7 +26,7 @@ public sealed partial class Colonia
     private void Pegar(Gelmo gelmo, Tarefa tarefa)
     {
         var monte = tarefa.Item!;
-        var carga = tarefa.Tipo == TipoTarefa.Comer ? 1 : _tiposDeItem?[monte.Tipo].Carga ?? 1;
+        var carga = tarefa.Tipo is TipoTarefa.Comer or TipoTarefa.Plantar ? 1 : _tiposDeItem?[monte.Tipo].Carga ?? 1;
         var levado = monte;
         if (monte.Quantidade > carga)
         {

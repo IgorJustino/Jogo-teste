@@ -6,7 +6,7 @@ public enum EstadoTarefa { Livre, Reservada, EmExecucao, Bloqueada, Concluida, C
 
 /// <summary>Por que uma tarefa ou um Gelmo está parado.</summary>
 public enum Motivo { Nenhum, SemCaminho, SemEspaco, ItemIndisponivel, MaosCheias, MaosVazias, DestinoOcupado, DestinoInvalido, SemProgresso,
-    AguardaCamada, FaltaBloco, EstradoCheio, PlantaEmCima, SemApoio, PonteObstruida, Pausada, FaltaComida, FaltaCama, PoucaComida, PortaTrancada }
+    AguardaCamada, FaltaBloco, EstradoCheio, PlantaEmCima, SemApoio, PonteObstruida, Pausada, FaltaComida, FaltaCama, PoucaComida, PortaTrancada, FaltaSemente }
 
 public static class Motivos
 {
@@ -26,6 +26,7 @@ public static class Motivos
         Motivo.PlantaEmCima => "há uma árvore, rocha ou posto em cima",
         Motivo.FaltaComida => "falta comida",
         Motivo.PortaTrancada => "porta trancada no caminho",
+        Motivo.FaltaSemente => "falta batata para plantar (uma por Gelmo fica guardada)",
         Motivo.FaltaCama => "falta cama livre",
         Motivo.PoucaComida => "pouca comida para mais um",
         Motivo.Pausada => "parado pelo jogador",

@@ -55,6 +55,15 @@ public sealed class Navegacao
     internal void PorPonte(Celula c) => _pontes.Add(c);
     internal void TirarPonte(Celula c) => _pontes.Remove(c);
 
+    /// <summary>Há uma coluna do rio a até tantos blocos, em qualquer direção.</summary>
+    public bool PertoDaAgua(Celula c, int raio)
+    {
+        for (var z = Math.Max(c.Z - raio, 0); z <= Math.Min(c.Z + raio, Mundo.Profundidade - 1); z++)
+        for (var x = Math.Max(c.X - raio, 0); x <= Math.Min(c.X + raio, Mundo.Largura - 1); x++)
+            if (_temAgua[x + Mundo.Largura * z]) return true;
+        return false;
+    }
+
     /// <summary>Espaço para alguém passar em pé, acima da água e sem árvore atravessando.</summary>
     internal bool LivreParaPonte(Celula c, int alturaDaArvore)
     {

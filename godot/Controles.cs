@@ -11,7 +11,7 @@ namespace Jogo;
 /// <summary>Transforma cliques e teclas em ordens, com resposta imediata: som e marcador no chão.</summary>
 public partial class Controles : Node
 {
-    private enum Ferramenta { Nenhuma, Cavar, Construir, Posto, Cortar, Colher, Batata, Plantar, Ponte, Urgente, Desmarcar }
+    private enum Ferramenta { Nenhuma, Cavar, Construir, Posto, Cortar, Colher, Batata, Plantar, PlantarBatata, Ponte, Urgente, Desmarcar }
 
     private const int AlturaMaxima = 12;
     private const int LadoMaximo = 40;
@@ -21,8 +21,8 @@ public partial class Controles : Node
         "Clique: selecionar Gelmo ou item (Shift soma)   1 a 5: escolher Gelmo   T: todos   Esc: soltar seleção\n" +
         "Botão direito: ir ou pegar   Ctrl + direito: largar   X: cancelar ordens\n" +
         "Item selecionado + direito no chão: pedir que alguém leve\n" +
-        "Obras (arraste com o botão esquerdo):   C: cavar ou minerar rocha   B: muro   V: cortar árvores   G: colher fibra   H: plantar árvores   R/F: altura\n" +
-        "J: colher batata-geodo, que nasce perto da água      K: ponte de corda (arraste de um ponto ao outro, ou clique nos dois)\n" +
+        "Obras (arraste com o botão esquerdo):   C: cavar ou minerar rocha   B: muro   V: cortar árvores   G: colher fibra   H: plantar árvores; de novo, batatas perto da água   R/F: altura\n" +
+        "J: colher batata-geodo selvagem (a plantada é colhida sozinha)      K: ponte de corda (arraste de um ponto ao outro, ou clique nos dois)\n" +
         "Postos (clique):   P: estrado   N: bancada   M: fornalha (clique nela para escolher o metal)   L: fogueira com mesa   Y: cama   I: forja de Gelmos      Z: desmarcar obras, ou desmontar o posto ou a ponte clicada\n" +
         "O: porta (de novo troca o tipo, R gira; depois de pronta, clique nela para trancar)\n" +
         "U: urgente, arraste sobre obras ou postos para passarem na frente      F1: esconder esta ajuda";
@@ -56,6 +56,9 @@ public partial class Controles : Node
     private MeshInstance3D _previa = null!;
     private MeshInstance3D _previaDaPonte = null!;
     private (Celula, Celula)? _pontasDaPrevia;
+    private const string BatataPlantada = "base:batateira_plantada";
+
+    private readonly StandardMaterial3D _corNormal = VisualColonia.MaterialFantasma(new Color(1f, 1f, 0.7f, 0.35f));
     private readonly StandardMaterial3D _corBoa = VisualColonia.MaterialFantasma(new Color(0.5f, 1f, 0.55f, 0.45f));
     private readonly StandardMaterial3D _corRuim = VisualColonia.MaterialFantasma(new Color(1f, 0.35f, 0.3f, 0.45f));
     private Label _aviso = null!;
@@ -226,7 +229,8 @@ public partial class Controles : Node
                 Empunhar(Ferramenta.Urgente, AlturaMaxima);
                 break;
             case Key.H:
-                Empunhar(Ferramenta.Plantar, 1);
+                // De novo passa para as batatas; mais uma vez guarda a ferramenta.
+                Empunhar(_ferramenta is Ferramenta.Plantar or Ferramenta.PlantarBatata ? Ferramenta.PlantarBatata : Ferramenta.Plantar, 1);
                 break;
             case Key.K:
                 Empunhar(Ferramenta.Ponte, 1);
@@ -445,6 +449,7 @@ public partial class Controles : Node
             Ferramenta.Posto => DescreverPosto(),
             Ferramenta.Cortar => "Cortar árvores",
             Ferramenta.Plantar => "Plantar árvores: carvalho no vale, pinheiro no alto",
+            Ferramenta.PlantarBatata => "Plantar batata-geodo: terra livre a até 6 blocos da água, 1 batata por pé",
             Ferramenta.Ponte => "Ponte: escolha o primeiro ponto",
             Ferramenta.Batata => "Colher batata-geodo: os pés ficam perto da água",
             Ferramenta.Colher => "Colher fibra de capim e arbustos",
@@ -617,7 +622,17 @@ public partial class Controles : Node
         var tamanho = (Vector3)(maior - menor + Vector3I.One);
         _previa.Position = (Vector3)menor + tamanho / 2f;
         ((BoxMesh)_previa.Mesh).Size = tamanho + Vector3.One * 0.08f;
-        _previa.MaterialOverride ??= VisualColonia.MaterialFantasma(new Color(1f, 1f, 0.7f, 0.35f));
+        _previa.MaterialOverride = _ferramenta != Ferramenta.PlantarBatata || _colonia is null ? _corNormal : Cultivaveis(_colonia, menor, maior).Any() ? _corBoa : _corRuim;
+    }
+
+    private IEnumerable<Celula> Cultivaveis(Colonia colonia, Vector3I menor, Vector3I maior)
+    {
+        for (var z = menor.Z; z <= maior.Z; z++)
+        for (var x = menor.X; x <= maior.X; x++)
+        {
+            var c = new Celula(x, _mundo.AlturaDoChao(x, z), z);
+            if (colonia.PodeCultivar(c, BatataPlantada)) yield return c;
+        }
     }
 
     private void Aplicar(Colonia colonia)
@@ -657,6 +672,12 @@ public partial class Controles : Node
                 if (colonia.PedirPlantio(new Celula(x, y, z), y >= AlturaDosPinheiros ? "base:pinheiro" : "base:carvalho") is not null) total++;
             }
             _aviso.Text = total == 0 ? "Aqui não dá para plantar: precisa de grama ou terra, longe de outras árvores" : $"Árvores a plantar: {total}";
+            if (total == 0) return;
+        }
+        else if (_ferramenta == Ferramenta.PlantarBatata)
+        {
+            var total = Cultivaveis(colonia, menor, maior).Count(c => colonia.PedirPlantio(c, BatataPlantada) is not null);
+            _aviso.Text = total == 0 ? "Aqui não dá: a batata-geodo precisa de terra livre a até 6 blocos da água" : $"Batatas a plantar: {total}";
             if (total == 0) return;
         }
         else if (_ferramenta == Ferramenta.Desmarcar)

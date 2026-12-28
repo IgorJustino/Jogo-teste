@@ -237,6 +237,7 @@ public sealed partial class Colonia
     /// <summary>Cria as tarefas automáticas: abastecer os postos e trabalhar neles.</summary>
     private void Organizar()
     {
+        CuidarDaPlantacao();
         if (_postos.Count == 0) return;
 
         CancelarAutomaticas(t => !t.Ativa && t.Tipo switch

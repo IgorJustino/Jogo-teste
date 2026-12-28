@@ -6,8 +6,10 @@ namespace Simulacao.Conteudo;
 /// Planta ou rocha que se coleta. Quantidade e Segundos valem para a escala 1. Só dá para plantar a que tem
 /// Crescimento, em segundos até ficar adulta; Espaco é a distância mínima até outra árvore.
 /// Com Rebrota, a colheita não mata a planta: ela rende de novo depois desses segundos.
+/// Com Semente, é de plantação: plantar gasta um desses itens, e a colônia colhe sozinha. Agua é a distância máxima até o rio, em blocos.
 /// </summary>
-public sealed record TipoPlanta(string Id, string Nome, string Coleta, string Acao, string Solta, float Quantidade, float Segundos, float Crescimento = 0f, float Espaco = 1f, float Rebrota = 0f);
+public sealed record TipoPlanta(string Id, string Nome, string Coleta, string Acao, string Solta, float Quantidade, float Segundos, float Crescimento = 0f, float Espaco = 1f, float Rebrota = 0f,
+    string? Semente = null, int Agua = 0);
 
 /// <summary>O que entra, o que sai e o tempo de trabalho. Com Nasce, o resultado é um Gelmo novo; sem nada disso, o próprio posto montado.</summary>
 public sealed record Receita(Dictionary<string, int> Entra, string? Sai, float Segundos, string Acao, int Quantidade = 1, bool Nasce = false);
@@ -87,6 +89,8 @@ public sealed class Catalogos
             if (planta.Nome is null || planta.Coleta is null || planta.Acao is null || planta.Solta is null)
                 throw new FormatException($"Planta '{planta.Id}' precisa de nome, coleta, acao e solta.");
             _ = Itens[planta.Solta];
+            if (planta.Semente is not null) _ = Itens[planta.Semente];
+            if (planta.Semente is not null && planta.Rebrota <= 0f) throw new FormatException($"Planta '{planta.Id}' tem semente e precisa de rebrota, o tempo para amadurecer.");
             _plantas.Add(planta.Id!, planta);
         }
     }

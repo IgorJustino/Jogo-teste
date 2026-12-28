@@ -382,6 +382,7 @@ public partial class VisualColonia : Node3D
             TipoTarefa.Pegar => $"buscando {nome}",
             TipoTarefa.Largar => $"largando {nome}",
             TipoTarefa.Cavar => "cavando",
+            TipoTarefa.Plantar when tarefa.Item is not null && gelmo.Item is null => $"buscando {nome}",
             TipoTarefa.Coletar or TipoTarefa.Produzir or TipoTarefa.Plantar => tarefa.Descricao ?? "",
             TipoTarefa.Construir => gelmo.Item is null ? "buscando bloco" : "construindo",
             _ => gelmo.Item is null ? $"buscando {nome}" : $"levando {nome}",

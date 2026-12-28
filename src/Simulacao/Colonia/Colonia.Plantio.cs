@@ -2,7 +2,7 @@ using Simulacao.Terreno;
 
 namespace Simulacao.Colonia;
 
-// Plantar árvores e fazê-las crescer.
+// Plantar árvores e batatas, fazê-las crescer e colher a plantação.
 public sealed partial class Colonia
 {
     private const float DuracaoDoPlantio = 3f;
@@ -13,6 +13,12 @@ public sealed partial class Colonia
     private readonly Dictionary<Celula, (double Plantada, int Etapa, float EscalaFinal)> _mudas = [];
     private readonly List<Celula> _aCrescer = [];
 
+    // Com esta sobra por Gelmo, a colheita automática espera, e as batatas ficam guardadas no pé.
+    private const int ComidaDeSobra = 10;
+
+    private readonly HashSet<Celula> _cultivos = [];
+    private readonly Dictionary<string, Motivo> _sementes = [];
+
     public event Action<Planta>? PlantaCriada;
 
     public int Mudas => _mudas.Count;
@@ -20,15 +26,55 @@ public sealed partial class Colonia
     /// <summary>Marca um lugar para plantar. Devolve null se não for terra livre ou se ficar perto demais de outra árvore.</summary>
     public Tarefa? PedirPlantio(Celula lugar, string especie)
     {
-        if (_catalogos?.Plantas.GetValueOrDefault(especie) is not { Crescimento: > 0 } tipo) return null;
+        if (_catalogos?.Plantas.GetValueOrDefault(especie) is not { } tipo) return null;
+        if (tipo.Semente is not null) return PodeCultivar(lugar, especie) ? RegistrarObra(TipoTarefa.Plantar, lugar, "plantando " + tipo.Nome, especie) : null;
+        if (tipo.Crescimento <= 0f) return null;
         if (!PodePlantar(lugar) || ArvorePerto(lugar, tipo.Espaco)) return null;
         return RegistrarObra(TipoTarefa.Plantar, lugar, "plantando " + tipo.Nome, especie);
+    }
+
+    /// <summary>Terra livre, à distância da água que a espécie pede.</summary>
+    public bool PodeCultivar(Celula lugar, string especie) =>
+        _catalogos?.Plantas.GetValueOrDefault(especie) is { Semente: not null } tipo && PodePlantar(lugar) &&
+        (tipo.Agua == 0 || _navegacao.PertoDaAgua(lugar, tipo.Agua));
+
+    private string? SementeDe(Tarefa tarefa) => tarefa.Tipo == TipoTarefa.Plantar ? _catalogos?.Plantas[tarefa.Especie!].Semente : null;
+
+    /// <summary>Se a semente é comida, uma porção por Gelmo fica guardada: plantar não deixa ninguém com fome.</summary>
+    private Motivo EsperaDaSemente(string semente)
+    {
+        if (_sementes.TryGetValue(semente, out var espera)) return espera;
+        bool ha = false, livre = false;
+        foreach (var item in _itens)
+        {
+            if (item.Tipo != semente || item.Quantidade == 0 || item.Carregador is not null || EmEntrada(item.Celula)) continue;
+            ha = true;
+            livre |= Disponivel(item);
+        }
+        var guardada = false;
+        if (_tiposDeItem![semente].Alimento > 0f)
+        {
+            var jaSeparadas = 0;
+            foreach (var t in _tarefas)
+                if (t.Ativa && t.Item is not null && SementeDe(t) == semente) jaSeparadas++;
+            guardada = Comida - jaSeparadas <= _gelmos.Count;
+        }
+        return _sementes[semente] = !ha || guardada ? Motivo.FaltaSemente : livre ? Motivo.Nenhum : Motivo.ItemIndisponivel;
+    }
+
+    /// <summary>Marca a colheita do que amadureceu na plantação. A batata selvagem continua por conta do jogador.</summary>
+    private void CuidarDaPlantacao()
+    {
+        CancelarAutomaticas(t => t is { Tipo: TipoTarefa.Coletar, Ativa: false } && !_cultivos.Contains(t.Destino));
+        if (_cultivos.Count == 0 || Comida >= ComidaDeSobra * _gelmos.Count) return;
+        foreach (var c in _cultivos)
+            if (!_mudas.ContainsKey(c) && !_obras.ContainsKey(c)) RegistrarObra(TipoTarefa.Coletar, c, TipoDa(_plantas[c])!.Acao, automatica: true);
     }
 
     private bool PodePlantar(Celula c)
     {
         if (!_navegacao.PodeFicar(c) || _navegacao.TemEscada(c) || _lugares.ContainsKey(c) || _mudas.ContainsKey(c)) return false;
-        // Uma árvore não toma o lugar de um pé de batata.
+        // Nada toma o lugar de um pé de batata.
         if (_plantas.TryGetValue(c, out var atual) && TipoDa(atual) is { Rebrota: > 0 }) return false;
         return TipoEm(c with { Y = c.Y - 1 })?.Id is "base:grama" or "base:terra";
     }
@@ -43,7 +89,7 @@ public sealed partial class Colonia
             for (var dy = -3; dy <= 3; dy++)
             {
                 var outra = new Celula(c.X + dx, c.Y + dy, c.Z + dz);
-                if (_obras.GetValueOrDefault(outra)?.Tipo == TipoTarefa.Plantar) return true;
+                if (_obras.GetValueOrDefault(outra) is { Tipo: TipoTarefa.Plantar } obra && SementeDe(obra) is null) return true;
                 if (_plantas.TryGetValue(outra, out var planta) && TipoDa(planta) is { Crescimento: > 0 }) return true;
             }
         }
@@ -56,7 +102,7 @@ public sealed partial class Colonia
         TirarPlanta(c);
         // Giro e tamanho variam com o lugar, sem sorteio: a mesma partida dá sempre o mesmo resultado.
         var variacao = (uint)(c.X * 73856093 ^ c.Z * 19349663) % 1000 / 1000f;
-        _mudas[c] = (Agora, 1, 0.9f + 0.2f * variacao);
+        _mudas[c] = (Agora, 1, SementeDe(tarefa) is null ? 0.9f + 0.2f * variacao : 1f);
         PorPlanta(c, new Planta(tarefa.Especie!, c.X + 0.5f, c.Y, c.Z + 0.5f, variacao * MathF.Tau, 1f / EtapasDoCrescimento));
     }
 
@@ -72,6 +118,7 @@ public sealed partial class Colonia
     private void PorPlanta(Celula c, Planta planta)
     {
         _plantas[c] = planta;
+        if (TipoDa(planta)?.Semente is not null) _cultivos.Add(c);
         PlantaCriada?.Invoke(planta);
     }
 

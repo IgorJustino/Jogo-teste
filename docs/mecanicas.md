@@ -47,7 +47,7 @@ Decisão: a função do Gelmo vem do equipamento que ele usa, não de uma profis
 **F. Colônia**
 - Necessidades: comida, sono, abrigo e ânimo (0 a 100).
 - Abaixo de 25, trabalha 30% mais devagar e avisa o jogador.
-- Comida: batata-geodo, primeiro selvagem e depois plantada (3 dias, perto da água). Pesca fica para depois.
+- Comida: batata-geodo, selvagem ou plantada perto da água. Pesca fica para depois.
 - Fome só deixa mais lento; ninguém morre. Comem na fogueira com mesa, ou no estoque.
 - Gestão: profissões, turnos, prioridades e metas de estoque.
 
@@ -80,6 +80,9 @@ Decisão: a função do Gelmo vem do equipamento que ele usa, não de uma profis
 
 - Batata selvagem: cerca de 70 pés no mapa, a até 6 blocos da água. Rende 2 batatas em 3 s e rebrota em 8 min.
   Cada colheita é uma ordem do jogador.
+- Batata plantada: terra livre a até 6 blocos da água. Gasta 1 batata por pé, uma vez só; cada pé rende 3 a cada 8 min.
+  Uma batata por Gelmo fica guardada: abaixo disso o plantio espera e mostra o motivo.
+  A colônia colhe a plantação sozinha até ter 10 batatas por Gelmo; depois elas esperam no pé. A selvagem é sempre manual.
 - Saciedade de 0 a 100, cai 6 por minuto. Uma batata devolve 60: cada Gelmo come 1 a cada 10 min.
 - Em 40 ou menos, o Gelmo termina a tarefa atual e vai comer a batata livre mais próxima (3 s). Ordem direta vem antes.
 - Abaixo de 25 fica com fome: anda e trabalha 30% mais devagar, avisa, e o cristal do peito enfraquece. Zero não mata.
@@ -111,7 +114,7 @@ Decisão: a função do Gelmo vem do equipamento que ele usa, não de uma profis
 ## Madeira, fibra e ferro (valores iniciais, a ajustar)
 
 - Pinheiro: 4 lenhas, 5 s. Carvalho: 6 lenhas, 7 s. Variam com o tamanho.
-- Plantar não pede semente: o jogador marca a área, em grama ou terra, e os Gelmos plantam (3 s por árvore).
+- Plantar árvore não pede semente: o jogador marca a área, em grama ou terra, e os Gelmos plantam (3 s por árvore).
   Pinheiro cresce em 10 min, a 3 blocos de outra árvore; carvalho em 15 min, a 5 blocos.
   A muda não barra o caminho nem pode ser cortada; sob um teto, ela espera para crescer.
 - Arbusto: 3 fibras. Tufo de capim: 1 fibra.

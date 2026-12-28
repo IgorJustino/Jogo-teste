@@ -14,6 +14,7 @@ public partial class VisualPlantas : Node3D
     private const int LadoDaRegiao = 32;
     // Tem folhas finas, que precisam aparecer dos dois lados.
     private const string Batateira = "base:batateira";
+    private const string Plantada = "base:batateira_plantada";
 
     private readonly Dictionary<Planta, (MultiMesh[] Lotes, int Indice)> _lotes = [];
 
@@ -57,13 +58,17 @@ public partial class VisualPlantas : Node3D
         }
     }
 
+    // A terra arada tem sempre o mesmo tamanho, por mais nova que seja a planta.
+    private static Planta Terra(Planta planta) => planta with { Tipo = ModelosPlantas.Canteiro, Escala = 1f, Giro = 0f };
+
     public void Criar(Planta planta)
     {
+        if (planta.Tipo == Plantada) Criar(Terra(planta));
         if (!_novas.TryGetValue(planta.Tipo, out var lote))
         {
             var malha = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, Mesh = ModelosPlantas.Criar(planta.Tipo, 1) };
             _novas.Add(planta.Tipo, lote = new LoteNovo { Malha = malha });
-            AddChild(new MultiMeshInstance3D { Multimesh = malha, MaterialOverride = planta.Tipo == Batateira ? _folhas : _material });
+            AddChild(new MultiMeshInstance3D { Multimesh = malha, MaterialOverride = planta.Tipo is Batateira or Plantada ? _folhas : _material });
         }
         lote.Plantas.Add(planta);
         lote.Mudou = true;
@@ -88,6 +93,7 @@ public partial class VisualPlantas : Node3D
     /// <summary>Esconde uma planta colhida, minerada ou coberta por construção.</summary>
     public void Remover(Planta planta)
     {
+        if (planta.Tipo == Plantada) Remover(Terra(planta));
         if (_novas.TryGetValue(planta.Tipo, out var novo) && novo.Plantas.Remove(planta))
         {
             novo.Mudou = true;

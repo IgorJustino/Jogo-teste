@@ -12,6 +12,9 @@ public static class ModelosPlantas
     private static readonly Color Casca = new("6b4a32");
     private static readonly Color CascaEscura = new("523724");
 
+    /// <summary>A terra revolvida embaixo do que foi plantado. Não é uma planta: só aparece junto com uma.</summary>
+    public const string Canteiro = "canteiro";
+
     public static ArrayMesh Criar(string tipo, int detalhe)
     {
         var m = new ConstrutorMalha();
@@ -24,7 +27,8 @@ public static class ModelosPlantas
             case "base:flor_amarela": Flor(m, new Color("d9a441"), detalhe); break;
             case "base:flor_rosa": Flor(m, new Color("b5546a"), detalhe); break;
             case "base:tufo": Tufo(m, detalhe); break;
-            case "base:batateira": Batateira(m, detalhe); break;
+            case "base:batateira" or "base:batateira_plantada": Batateira(m, detalhe); break;
+            case Canteiro: TerraArada(m); break;
             default: throw new ArgumentException($"Planta sem modelo: '{tipo}'.");
         }
         return m.Terminar();
@@ -111,6 +115,15 @@ public static class ModelosPlantas
             var ang = i * Mathf.Tau / petalas;
             m.Folha(centro, centro + new Vector3(Mathf.Cos(ang) * 0.17f, 0.06f, Mathf.Sin(ang) * 0.17f), 0.13f, petala.Darkened(0.15f), petala.Lightened(0.12f));
         }
+    }
+
+    // Três leiras de terra escura.
+    private static void TerraArada(ConstrutorMalha m)
+    {
+        var terra = new Color("5a3f2b");
+        m.Caixa(new Vector3(0, 0.015f, 0), new Vector3(0.98f, 0.03f, 0.98f), terra.Darkened(0.3f), terra.Darkened(0.2f));
+        for (var i = -1; i <= 1; i++)
+            m.Caixa(new Vector3(0, 0.05f, i * 0.32f), new Vector3(0.94f, 0.1f, 0.2f), terra.Darkened(0.15f), terra.Lightened(0.08f));
     }
 
     // Folhas largas e azuladas em volta de duas batatas que despontam da terra, com o miolo de cristal à mostra.
