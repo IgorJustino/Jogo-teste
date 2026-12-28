@@ -41,6 +41,13 @@ ferro.Pinceladas(900, ["#7A7C80", "#A65F38", "#C27A48"], 5, 18, 0.5f, 0.9f, 0.4f
 ferro.Pedrinhas(160, "#CF8450", "#5E3220");
 ferro.Salvar(pasta, "pedra_ferro");
 
+var cobre = new Tela(Lado, 6, "#85878A");
+// Malaquita: verde na pedra, com pontos de metal alaranjado, para não confundir com o ferro.
+cobre.Facetas(["#6A7370", "#3F8C6B", "#85878A", "#57A582"], 12);
+cobre.Pinceladas(900, ["#7A7C80", "#3F8C6B", "#6DBB97"], 5, 18, 0.5f, 0.9f, 0.4f);
+cobre.Pedrinhas(130, "#D98A5C", "#6E3B22");
+cobre.Salvar(pasta, "pedra_cobre");
+
 var neve = new Tela(Lado, 4, "#E8EEF2");
 neve.Manchas(["#DFE7ED", "#E8EEF2", "#F0F4F6"], 3);
 neve.Salvar(pasta, "neve");

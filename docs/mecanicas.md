@@ -17,14 +17,26 @@ Decisão: a função do Gelmo vem do equipamento que ele usa, não de uma profis
 **C. Construção**
 - Jogador desenha a planta; Gelmos trazem o material e montam de baixo para cima.
 - Blocos: inteiro, duplo, escada, arco, coluna, tábua, viga.
+- Portas (decisão; a lenha é valor inicial). Gelmos passam sozinhos, inimigos precisam derrubar:
+  - Madeira: 4 lenhas.
+  - Média: 4 lenhas, 1 barra de ferro e 1 de cobre.
+  - Reforçada: 4 lenhas e 4 barras de ferro.
 
 **D. Produção (valores iniciais)**
 - 3 fibras -> 1 corda (bancada)
-- 2 minérios de ferro + 1 lenha -> 1 barra (fornalha, 20 s)
+- 2 minérios de cobre + 1 lenha -> 1 barra de cobre (fornalha, 15 s)
+- 2 minérios de ferro + 1 lenha -> 1 barra de ferro (fornalha, 20 s)
+- Depois: 1 barra de cobre + 1 cristal ciano -> 1 liga de cristal (fornalha; nome a decidir), para canhões, sentinelas e estágios do Coração
 - 2 cristais + 1 barra -> 1 núcleo de cristal (oficina)
 
 **E. Equipamento define a função**
+- Uma bancada por função (decisão); os custos entram junto com os primeiros Ocos:
+  - Armeiro: espada, escudo, armadura e capacete. Principalmente ferro.
+  - Lanceiro: lança e roupa de fibra. Lenha, fibra e pouco metal.
+  - Arqueiro: arco. Lenha e corda.
+  - Besteiro: besta. Lenha, corda e ferro.
 - Cavaleiro: espada + escudo, segura a linha.
+- Lanceiro: lança e roupa de fibra, a defesa barata do começo.
 - Arqueiro: arco, alcance 18, tiro rápido.
 - Besteiro: besta, alcance 24, lento, fura armadura.
 - Artilheiro: canhão de cristal com núcleo, dano em área, alcance 14.
@@ -80,7 +92,7 @@ Decisão: a função do Gelmo vem do equipamento que ele usa, não de uma profis
 - O Coração já está no mapa no começo, com uma lasca. Solta outra a cada 4 min e guarda até 2.
   Não se desmonta nem se cava embaixo dele; se o chão ceder, ele se assenta no lugar firme mais próximo.
 - Cama (1x2): 2 lenhas e 3 fibras. Por enquanto só conta quantos Gelmos cabem na colônia; ninguém dorme ainda.
-- Forja (3x2): 4 blocos de pedra e 2 barras de ferro. Com 4 batatas, 4 cascalhos e 1 lasca, um Gelmo molda outro em 20 s.
+- Forja (3x2): 4 blocos de pedra e 2 barras de cobre. Com 4 batatas, 4 cascalhos e 1 lasca, um Gelmo molda outro em 20 s.
 - Só nasce alguém com cama livre e se sobrar ao menos 1 batata para cada um, já contando o novo.
   Enquanto não dá, a forja mostra o motivo, não recebe material, e a batata que está nela pode ser comida.
 
@@ -101,9 +113,11 @@ Decisão: a função do Gelmo vem do equipamento que ele usa, não de uma profis
   Pinheiro cresce em 10 min, a 3 blocos de outra árvore; carvalho em 15 min, a 5 blocos.
   A muda não barra o caminho nem pode ser cortada; sob um teto, ela espera para crescer.
 - Arbusto: 3 fibras. Tufo de capim: 1 fibra.
-- Ferro: veios na pedra, metade à vista nos paredões. 2 minérios por bloco.
+- Cobre: veios comuns e rasos, metade à vista nos paredões, em verde. 2 minérios por bloco.
+- Ferro: mais fundo, só um veio em cada quatro à vista. 2 minérios por bloco.
 - Bancada: custa 3 lenhas. 3 fibras viram 1 corda em 8 s.
-- Fornalha: custa 4 blocos de pedra e 2 lenhas. 2 minérios e 1 lenha viram 1 barra em 20 s.
+- Fornalha: custa 4 blocos de pedra e 2 lenhas. 2 minérios e 1 lenha viram 1 barra: cobre em 15 s, ferro em 20 s.
+  O jogador escolhe o metal com um clique na fornalha; trocar devolve ao chão o material que não serve mais.
 - Carga por viagem: 2 lenhas ou barras; 4 fibras, cordas ou minérios.
 - Desmontar um posto devolve o custo inteiro.
 

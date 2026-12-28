@@ -97,10 +97,42 @@ public class ProducaoTestes(ITestOutputHelper saida)
         colonia.CriarItem(Lenha, Em(7, 8), 4);
         colonia.CriarItem(Lenha, Em(9, 8), 1);
         var fornalha = colonia.CriarPosto("base:fornalha", Em(14, 14))!;
+        // Escolhida antes de montar: já começa certa.
+        colonia.EscolherReceita(fornalha, 1);
         Passar(colonia, 200);
         Assert.True(fornalha.Pronto);
         Assert.Equal(3, Total(colonia, Barra));
         Assert.Equal(0, Total(colonia, Minerio) + Total(colonia, Lenha) + Total(colonia, Bloco));
+        Assert.Empty(colonia.Tarefas);
+    }
+
+    [Fact]
+    public void Trocar_a_receita_para_o_trabalho_e_devolve_o_material()
+    {
+        const string minerioDeCobre = "base:minerio_cobre", barraDeCobre = "base:barra_cobre";
+        var colonia = Criar(3);
+        colonia.CriarItem(Bloco, Em(5, 8), 4);
+        colonia.CriarItem(Lenha, Em(7, 8), 4);
+        colonia.CriarItem(Lenha, Em(9, 8), 2);
+        colonia.CriarItem(minerioDeCobre, Em(5, 12), 4);
+        colonia.CriarItem(Minerio, Em(7, 12), 4);
+        var fornalha = colonia.CriarPosto("base:fornalha", Em(14, 14))!;
+        for (var i = 0; i < 200 * 20 && Total(colonia, barraDeCobre) == 0; i++) colonia.Tick();
+        Assert.Equal((1, 0), (Total(colonia, barraDeCobre), Total(colonia, Barra)));
+
+        // No meio da segunda barra de cobre.
+        for (var i = 0; i < 400 && !colonia.Gelmos.Any(g => g.Trabalhando && g.Tarefa!.Posto == fornalha); i++) colonia.Tick();
+        colonia.EscolherReceita(fornalha, 1);
+        Passar(colonia, 120);
+        Assert.Equal((1, 2), (Total(colonia, barraDeCobre), Total(colonia, Barra)));
+        Assert.Equal((2, 0), (Total(colonia, minerioDeCobre), Total(colonia, Minerio)));
+        Assert.DoesNotContain(colonia.Itens, i => i.Tipo is minerioDeCobre or barraDeCobre && fornalha.Entradas.Concat(fornalha.Saidas).Contains(i.Celula));
+        Assert.Equal((Minerio, 2), fornalha.Falta);
+
+        // De volta ao cobre, usa o que tinha sido devolvido.
+        colonia.EscolherReceita(fornalha, 0);
+        Passar(colonia, 60);
+        Assert.Equal(2, Total(colonia, barraDeCobre));
         Assert.Empty(colonia.Tarefas);
     }
 
@@ -150,6 +182,9 @@ public class ProducaoTestes(ITestOutputHelper saida)
     [InlineData("""[{ "id": "outro:x", "nome": "x", "lugares": [["base:lenha", "base:corda"]], "receita": { "entra": { "base:lenha": 1 }, "sai": "base:corda", "acao": "x" } }]""")]
     [InlineData("""[{ "id": "base:x", "nome": "x", "lugares": [["base:lenha", "#"]], "refeicao": 1.5 }]""")]
     [InlineData("""[{ "id": "base:x", "nome": "x", "lugares": [["base:lenha", "base:corda", "@"]], "receita": { "entra": { "base:lenha": 1 }, "sai": "base:corda", "acao": "x" } }]""")]
+    [InlineData("""[{ "id": "base:x", "nome": "x", "lugares": [["1", ">"]], "receitas": [{ "entra": { "base:lenha": 1, "base:fibra": 1 }, "sai": "base:corda", "acao": "x" }] }]""")]
+    [InlineData("""[{ "id": "base:x", "nome": "x", "lugares": [["1", "="]] }]""")]
+    [InlineData("""[{ "id": "base:x", "nome": "x", "lugares": [["1", ">"]], "receitas": [] }]""")]
     public void Posto_impossivel_e_recusado_na_carga(string json)
     {
         var catalogos = Catalogos.Carregar(Path.Combine(AppContext.BaseDirectory, "mods"), "base");
@@ -161,7 +196,7 @@ public class ProducaoTestes(ITestOutputHelper saida)
     [InlineData(1)]
     [InlineData(7)]
     [InlineData(42)]
-    public void Colonia_sai_do_zero_ate_o_ferro(int semente)
+    public void Colonia_sai_do_zero_ate_o_cobre_e_o_ferro(int semente)
     {
         var mapa = GeradorTerreno.Gerar(Base.Blocos, semente);
         var mundo = mapa.Mundo;
@@ -171,32 +206,39 @@ public class ProducaoTestes(ITestOutputHelper saida)
 
         Assert.NotNull(colonia.CriarPosto("base:estrado", NoChao(124, 124)));
         Assert.NotNull(colonia.CriarPosto("base:bancada", NoChao(130, 124)));
-        Assert.NotNull(colonia.CriarPosto("base:fornalha", NoChao(136, 124)));
+        var fornalha = colonia.CriarPosto("base:fornalha", NoChao(136, 124))!;
         void Marcar(string tipo, int quantos)
         {
             foreach (var p in mapa.Plantas.Where(p => p.Tipo == tipo).OrderBy(p => Longe(new((int)p.X, p.Y, (int)p.Z))).Take(quantos))
                 Assert.NotNull(colonia.PedirColeta(new((int)p.X, p.Y, (int)p.Z)));
         }
-        Marcar("base:carvalho", 3);
+        Marcar("base:carvalho", 4);
         Marcar("base:tufo", 12);
 
-        var ferro = Base.Blocos.IndiceDe("base:pedra_ferro");
-        var expostos = new List<Celula>();
-        for (var y = 1; y < 60; y++)
-        for (var z = 1; z < 255; z++)
-        for (var x = 1; x < 255; x++)
-            if (mundo.Obter(x, y, z) == ferro && mundo.Obter(x, y + 1, z) == CatalogoBlocos.Ar) expostos.Add(new(x, y, z));
         // Só a margem leste, a da área inicial: o rio não tem ponte.
-        var perto = expostos.Where(c => c.X > 128).OrderBy(Longe).ToList();
-        foreach (var c in perto.Take(4)) colonia.PedirCavar(c);
+        List<Celula> Expostos(string bloco)
+        {
+            var minerio = Base.Blocos.IndiceDe(bloco);
+            var expostos = new List<Celula>();
+            for (var y = 1; y < 60; y++)
+            for (var z = 1; z < 255; z++)
+            for (var x = 129; x < 255; x++)
+                if (mundo.Obter(x, y, z) == minerio && mundo.Obter(x, y + 1, z) == CatalogoBlocos.Ar) expostos.Add(new(x, y, z));
+            return [.. expostos.OrderBy(Longe)];
+        }
+        var ferro = Expostos("base:pedra_ferro");
+        var cobre = Expostos("base:pedra_cobre");
+        foreach (var c in ferro.Take(4).Concat(cobre.Take(4))) colonia.PedirCavar(c);
 
         var quando = 0.0;
         for (var i = 0; i < 900 * 20 && quando == 0; i++)
         {
             colonia.Tick();
-            if (Total(colonia, Corda) >= 3 && Total(colonia, Barra) >= 2) quando = colonia.Agora;
+            // Uma fornalha só: primeiro o cobre, depois o ferro.
+            if (Total(colonia, "base:barra_cobre") >= 2) colonia.EscolherReceita(fornalha, 1);
+            if (Total(colonia, Corda) >= 3 && Total(colonia, Barra) >= 2 && Total(colonia, "base:barra_cobre") >= 2) quando = colonia.Agora;
         }
-        saida.WriteLine($"FERRO semente {semente}: {expostos.Count} blocos expostos, o mais perto a {Longe(perto[0]):0} m; corda {Total(colonia, Corda)}, barras {Total(colonia, Barra)} em {quando:0} s; " +
+        saida.WriteLine($"FERRO semente {semente}: {ferro.Count} blocos de ferro e {cobre.Count} de cobre expostos, os mais perto a {Longe(ferro[0]):0} m e {Longe(cobre[0]):0} m; corda {Total(colonia, Corda)}, barras {Total(colonia, Barra)} e {Total(colonia, "base:barra_cobre")} em {quando:0} s; " +
             string.Join(", ", colonia.Tarefas.CountBy(t => (t.Tipo, t.Estado, t.Motivo))));
         Assert.True(quando > 0);
     }

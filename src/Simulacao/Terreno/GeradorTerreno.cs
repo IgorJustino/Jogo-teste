@@ -23,6 +23,8 @@ public static class GeradorTerreno
     private const int ChaoInicial = 9;
     private const int CamadaDeTerra = 3;
     private const int VeiosDeFerro = 420;
+    private const int VeiosDeCobre = 520;
+    private const int FunduraDoCobre = 10;
     private const int BlocosPorVeio = 14;
     private const float InclinacaoDaRocha = 1.19f; // tangente de 50°
 
@@ -65,28 +67,32 @@ public static class GeradorTerreno
             }
         }
 
-        EspalharFerro(mundo, chao, pedra, catalogo.IndiceDe("base:pedra_ferro"), semente);
+        // O cobre é comum e raso; o ferro aparece menos nos paredões e vai até o fundo.
+        EspalharVeios(mundo, chao, pedra, catalogo.IndiceDe("base:pedra_ferro"), new Random(semente + 31), VeiosDeFerro, 4, Altura);
+        EspalharVeios(mundo, chao, pedra, catalogo.IndiceDe("base:pedra_cobre"), new Random(semente + 57), VeiosDeCobre, 2, FunduraDoCobre);
         mundo.MarcarTudo();
         return new Mapa(mundo, GeradorPlantas.Gerar(chao, gramado, semente), NivelAgua);
     }
 
-    /// <summary>Veios de ferro dentro da pedra. Metade começa num paredão, para dar para ver de fora.</summary>
-    private static void EspalharFerro(Mundo mundo, int[,] chao, byte pedra, byte ferro, int semente)
+    /// <summary>
+    /// Veios de minério dentro da pedra. Um a cada tantos começa num paredão, para dar para ver de fora;
+    /// os outros ficam até a fundura dada abaixo do chão.
+    /// </summary>
+    private static void EspalharVeios(Mundo mundo, int[,] chao, byte pedra, byte minerio, Random sorteio, int veios, int umExpostoACada, int fundura)
     {
-        var sorteio = new Random(semente + 31);
         var paredes = new List<(int X, int Z)>();
         for (var z = 1; z < Lado - 1; z++)
         for (var x = 1; x < Lado - 1; x++)
             if (mundo.Obter(x, chao[x, z] - 1, z) == pedra) paredes.Add((x, z));
 
-        for (var veio = 0; veio < VeiosDeFerro; veio++)
+        for (var veio = 0; veio < veios; veio++)
         {
-            var exposto = veio % 2 == 0 && paredes.Count > 0;
+            var exposto = veio % umExpostoACada == 0 && paredes.Count > 0;
             var (x, z) = exposto ? paredes[sorteio.Next(paredes.Count)] : (sorteio.Next(Lado), sorteio.Next(Lado));
-            var y = exposto ? chao[x, z] - 1 : sorteio.Next(1, chao[x, z]);
+            var y = exposto ? chao[x, z] - 1 : sorteio.Next(Math.Max(1, chao[x, z] - fundura), chao[x, z]);
             for (var i = 0; i < BlocosPorVeio; i++)
             {
-                if (mundo.Obter(x, y, z) == pedra) mundo.PreencherColuna(x, z, y, y + 1, ferro);
+                if (mundo.Obter(x, y, z) == pedra) mundo.PreencherColuna(x, z, y, y + 1, minerio);
                 var passo = sorteio.Next(2) * 2 - 1;
                 switch (sorteio.Next(3))
                 {

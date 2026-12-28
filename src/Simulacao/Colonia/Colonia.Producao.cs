@@ -55,6 +55,18 @@ public sealed partial class Colonia
         foreach (var (tipo, quantos) in posto.Tipo.Custo ?? []) CriarItem(tipo, posto.Canto, quantos);
     }
 
+    /// <summary>Troca o que o posto produz. O trabalho em andamento para, e o material que não serve mais sai do posto.</summary>
+    public void EscolherReceita(Posto posto, int qual)
+    {
+        ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual((uint)qual, (uint)posto.Tipo.Opcoes.Count);
+        if (posto.Escolhida == qual || !_postos.Contains(posto)) return;
+        posto.Escolhida = qual;
+        if (!posto.Pronto) return;
+        CancelarAutomaticas(t => t.Posto == posto);
+        DefinirLugares(posto);
+        ReverTarefasDeItens();
+    }
+
     private void DesfazerPostoSobre(int x, int y, int z)
     {
         var lugar = new Celula(x, y + 1, z);
@@ -89,10 +101,13 @@ public sealed partial class Colonia
             }
             else if (posto.Pronto)
             {
-                var entra = posto.Receita.Entra.TryGetValue(tipo, out var pede);
-                // A forja guarda só o que vai usar: o resto da batata fica para comer.
-                lugar = new Lugar(tipo, entra, posto.Receita.Nasce && entra ? pede : Pilha(tipo), posto);
-                (lugar.Entrada ? entradas : saidas).Add(c);
+                if (TipoPosto.ItemDoLugar(tipo, posto.Receita) is { } aceito)
+                {
+                    var entra = posto.Receita.Entra.TryGetValue(aceito, out var pede);
+                    // A forja guarda só o que vai usar: o resto da batata fica para comer.
+                    lugar = new Lugar(aceito, entra, posto.Receita.Nasce && entra ? pede : Pilha(aceito), posto);
+                    (lugar.Entrada ? entradas : saidas).Add(c);
+                }
             }
             else if (custo.TryDequeue(out var parte))
             {

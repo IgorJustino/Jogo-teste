@@ -12,9 +12,12 @@
   },
   {
     "id": "base:fornalha", "nome": "fornalha",
-    "lugares": [["#", "base:barra_ferro"], ["base:minerio_ferro", "base:lenha"]],
+    "lugares": [["#", ">"], ["1", "2"]],
     "custo": { "base:bloco_pedra": 4, "base:lenha": 2 }, "montagem": 8,
-    "receita": { "entra": { "base:minerio_ferro": 2, "base:lenha": 1 }, "sai": "base:barra_ferro", "segundos": 20, "acao": "fundindo ferro" }
+    "receitas": [
+      { "entra": { "base:minerio_cobre": 2, "base:lenha": 1 }, "sai": "base:barra_cobre", "segundos": 15, "acao": "fundindo cobre" },
+      { "entra": { "base:minerio_ferro": 2, "base:lenha": 1 }, "sai": "base:barra_ferro", "segundos": 20, "acao": "fundindo ferro" }
+    ]
   },
   {
     "id": "base:fogueira", "nome": "fogueira com mesa", "refeicao": 1.25,
@@ -34,7 +37,7 @@
   {
     "id": "base:forja", "nome": "forja",
     "lugares": [["#", "#", "#"], ["base:batata_geodo", "base:cascalho", "base:lasca_coracao"]],
-    "custo": { "base:bloco_pedra": 4, "base:barra_ferro": 2 }, "montagem": 10,
+    "custo": { "base:bloco_pedra": 4, "base:barra_cobre": 2 }, "montagem": 10,
     "receita": { "entra": { "base:batata_geodo": 4, "base:cascalho": 4, "base:lasca_coracao": 1 }, "nasce": true, "segundos": 20, "acao": "moldando Gelmo" }
   }
 ]

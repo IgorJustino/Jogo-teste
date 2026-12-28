@@ -23,7 +23,7 @@ public partial class Controles : Node
         "Item selecionado + direito no chão: pedir que alguém leve\n" +
         "Obras (arraste com o botão esquerdo):   C: cavar ou minerar rocha   B: muro   V: cortar árvores   G: colher fibra   H: plantar árvores   R/F: altura\n" +
         "J: colher batata-geodo, que nasce perto da água      K: ponte de corda (arraste de um ponto ao outro, ou clique nos dois)\n" +
-        "Postos (clique):   P: estrado   N: bancada   M: fornalha   L: fogueira com mesa   Y: cama   I: forja de Gelmos      Z: desmarcar obras, ou desmontar o posto ou a ponte clicada\n" +
+        "Postos (clique):   P: estrado   N: bancada   M: fornalha (clique nela para escolher o metal)   L: fogueira com mesa   Y: cama   I: forja de Gelmos      Z: desmarcar obras, ou desmontar o posto ou a ponte clicada\n" +
         "U: urgente, arraste sobre obras ou postos para passarem na frente      F1: esconder esta ajuda";
 
     // Dali para cima o mapa é de pinheiros; no vale, de carvalhos.
@@ -55,6 +55,8 @@ public partial class Controles : Node
     private readonly StandardMaterial3D _corBoa = VisualColonia.MaterialFantasma(new Color(0.5f, 1f, 0.55f, 0.45f));
     private readonly StandardMaterial3D _corRuim = VisualColonia.MaterialFantasma(new Color(1f, 0.35f, 0.3f, 0.45f));
     private Label _aviso = null!;
+    private readonly PopupMenu _receitas = new() { Name = "Receitas" };
+    private Posto? _postoDasReceitas;
 
     // Setas sobre os pés de batata prontos, visíveis até através das árvores.
     private readonly MultiMesh _destaques = new()
@@ -98,6 +100,15 @@ public partial class Controles : Node
         _aviso.AddThemeConstantOverride("outline_size", 8);
         interfaceDoJogo.AddChild(_aviso);
         _aviso.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.TopWide, Control.LayoutPresetMode.Minsize, 16);
+
+        interfaceDoJogo.AddChild(_receitas);
+        _receitas.IdPressed += id =>
+        {
+            // O posto pode ter sido desmontado com o menu aberto.
+            if (_postoDasReceitas is not { } posto || !colonia.Postos.Contains(posto)) return;
+            colonia.EscolherReceita(posto, (int)id);
+            _aviso.Text = $"{posto.Tipo.Nome}: {_itens[posto.Tipo.Opcoes[(int)id].Sai!].Nome}";
+        };
 
         var prioridades = new PainelPrioridades { Name = "Prioridades", Position = new Vector2(16, 96) };
         interfaceDoJogo.AddChild(prioridades);
@@ -249,6 +260,37 @@ public partial class Controles : Node
 
         if (!clique.ShiftPressed) _visual.Selecionados.Clear();
         _visual.ItemSelecionado = item;
+        if (item is null && PostoSobOCursor(colonia, clique.Position) is { Tipo.Opcoes.Count: > 1 } posto) MostrarReceitas(posto, clique.Position);
+    }
+
+    private Posto? PostoSobOCursor(Colonia colonia, Vector2 tela)
+    {
+        var (origem, direcao) = (_camera.ProjectRayOrigin(tela), _camera.ProjectRayNormal(tela));
+        Posto? melhor = null;
+        var menor = Alcance;
+        foreach (var posto in colonia.Postos)
+        {
+            var caixa = new Aabb(new Vector3(posto.Canto.X, posto.Canto.Y, posto.Canto.Z), new Vector3(posto.Tipo.Largura, 1.2f, posto.Tipo.Profundidade));
+            var distancia = origem.DistanceTo(caixa.GetCenter());
+            if (distancia >= menor || !caixa.IntersectsSegment(origem, origem + direcao * Alcance)) continue;
+            (melhor, menor) = (posto, distancia);
+        }
+        return melhor;
+    }
+
+    private void MostrarReceitas(Posto posto, Vector2 tela)
+    {
+        _postoDasReceitas = posto;
+        _receitas.Clear();
+        for (var i = 0; i < posto.Tipo.Opcoes.Count; i++)
+        {
+            var receita = posto.Tipo.Opcoes[i];
+            var entra = string.Join(" + ", receita.Entra.Select(e => $"{e.Value} {_itens[e.Key].Nome}"));
+            _receitas.AddRadioCheckItem($"{_itens[receita.Sai!].Nome}   ({entra}, {receita.Segundos:0} s)", i);
+            _receitas.SetItemChecked(i, i == posto.Escolhida);
+        }
+        _receitas.ResetSize();
+        _receitas.Popup(new Rect2I((Vector2I)tela, Vector2I.Zero));
     }
 
     private void Escolher(Gelmo gelmo, bool somar)

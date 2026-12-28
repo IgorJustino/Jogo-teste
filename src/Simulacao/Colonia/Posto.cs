@@ -15,7 +15,10 @@ public sealed class Posto
     /// <summary>Canto de menor X e Z.</summary>
     public Celula Canto { get; }
     public bool Pronto { get; internal set; }
-    public Receita Receita => Pronto ? Tipo.Receita ?? SemReceita : _montagem;
+    public Receita Receita => !Pronto ? _montagem : Tipo.Opcoes.Count > 0 ? Tipo.Opcoes[Escolhida] : SemReceita;
+
+    /// <summary>Qual das opções do tipo o jogador escolheu. Pode ser decidida antes de o posto ficar pronto.</summary>
+    public int Escolhida { get; internal set; }
 
     /// <summary>Mesa: não produz, mas quem come sentado aproveita melhor a comida.</summary>
     public bool Mesa => Tipo.Refeicao > 0f;

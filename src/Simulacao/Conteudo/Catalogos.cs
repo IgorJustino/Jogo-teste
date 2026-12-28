@@ -18,14 +18,30 @@ public sealed record Geracao(string Item, float Segundos);
 /// <summary>
 /// Lugar de trabalho que transforma itens, como estrado, bancada e fornalha. Lugares é a planta vista
 /// de cima: cada célula diz o item que aceita, "#" é o corpo do posto, onde ninguém pisa, "@" é um assento e "=" é uma cama.
+/// Com várias Receitas, o jogador escolhe uma, e os lugares se adaptam: "1" é o primeiro ingrediente
+/// da receita escolhida, "2" o segundo, e ">" é o que sai.
 /// Uma mesa não tem receita, e sim Refeicao: quanto a comida rende ali em relação a comer em pé.
 /// Posto Fixo não pode ser desmontado e, se perder o chão, se assenta em outro lugar.
 /// </summary>
-public sealed record TipoPosto(string Id, string Nome, string[][] Lugares, Receita? Receita, Dictionary<string, int>? Custo = null, float Montagem = 0f, int Vagas = 1, float Refeicao = 0f, Geracao? Gera = null, bool Fixo = false)
+public sealed record TipoPosto(string Id, string Nome, string[][] Lugares, Receita? Receita, Dictionary<string, int>? Custo = null, float Montagem = 0f, int Vagas = 1, float Refeicao = 0f, Geracao? Gera = null, bool Fixo = false, Receita[]? Receitas = null)
 {
     public const string Corpo = "#";
     public const string Assento = "@";
     public const string Leito = "=";
+    public const string Saida = ">";
+
+    /// <summary>As receitas entre as quais o jogador escolhe. Vazia nos postos que não produzem.</summary>
+    public IReadOnlyList<Receita> Opcoes { get; } = Receitas ?? (Receita is null ? [] : [Receita]);
+
+    /// <summary>O item que vai num lugar com esta receita, ou null se ela não usa o lugar.</summary>
+    public static string? ItemDoLugar(string lugar, Receita? receita)
+    {
+        if (lugar == Saida) return receita?.Sai;
+        if (Ingrediente(lugar) is not { } n) return lugar;
+        return receita is not null && n <= receita.Entra.Count ? receita.Entra.ElementAt(n - 1).Key : null;
+    }
+
+    internal static int? Ingrediente(string lugar) => lugar is [>= '1' and <= '9'] ? lugar[0] - '0' : null;
 
     public bool Cama => Lugares.Any(l => l.Contains(Leito));
 
@@ -71,8 +87,10 @@ public sealed class Catalogos
 
     public void CarregarPostos(string mod, string json)
     {
-        foreach (var posto in JsonSerializer.Deserialize<List<TipoPosto>>(json, Opcoes) ?? [])
+        foreach (var lido in JsonSerializer.Deserialize<List<TipoPosto>>(json, Opcoes) ?? [])
         {
+            if (lido is { Receitas: not null, Receita: not null } or { Receitas.Length: 0 }) throw new FormatException($"Posto '{lido.Id}': use receita ou receitas, com pelo menos uma.");
+            var posto = lido.Receitas is null ? lido : lido with { Receita = lido.Receitas[0] };
             ConferirId(mod, posto.Id, _postos.ContainsKey(posto.Id ?? ""));
             Conferir(posto);
             _postos.Add(posto.Id!, posto);
@@ -91,18 +109,23 @@ public sealed class Catalogos
         Exigir(posto.Lugares is { Length: > 0 } && posto.Lugares[0].Length > 0 && posto.Lugares.All(l => l.Length == posto.Largura), "lugares deve ser um retângulo.");
         var papeis = (posto.Receita is null ? 0 : 1) + (posto.Refeicao > 0f ? 1 : 0) + (posto.Gera is null ? 0 : 1) + (posto.Cama ? 1 : 0);
         Exigir(papeis == 1, "precisa de uma coisa só: receita, refeicao, gera ou cama.");
-        Exigir(posto.Receita is null || (posto.Receita is { Entra.Count: > 0, Acao: not null } && posto.Receita.Sai is null == posto.Receita.Nasce), "a receita precisa de entra, acao e de sai ou nasce.");
-        Exigir(posto.Vagas > 0 && posto.Receita is not { Quantidade: <= 0 }, "vagas e quantidade devem ser pelo menos 1.");
+        Exigir(posto.Opcoes.All(r => r is { Entra.Count: > 0, Acao: not null, Quantidade: > 0 } && r.Sai is null == r.Nasce), "a receita precisa de entra, acao e de sai ou nasce.");
+        Exigir(posto.Vagas > 0, "vagas deve ser pelo menos 1.");
         var lugares = posto.Lugares!.SelectMany(l => l).Where(l => l != TipoPosto.Corpo).ToList();
         Exigir(lugares.Contains(TipoPosto.Assento) == posto.Refeicao > 0f, "assentos e refeicao andam juntos.");
         foreach (var id in lugares)
-            if (id is not (TipoPosto.Assento or TipoPosto.Leito)) _ = Itens[id];
-        Exigir(posto.Gera is null || (posto.Gera.Segundos > 0f && lugares.Contains(posto.Gera.Item)), "gera precisa de segundos e de um lugar para o item.");
-        if (posto.Receita is { } receita)
         {
-            Exigir(receita.Nasce || lugares.Contains(receita.Sai!), "não há lugar para o que sai.");
+            var livre = id == TipoPosto.Saida || TipoPosto.Ingrediente(id) is not null;
+            Exigir(!livre || posto.Receita is not null, $"o lugar '{id}' só vale em posto com receita.");
+            if (!livre && id is not (TipoPosto.Assento or TipoPosto.Leito)) _ = Itens[id];
+        }
+        Exigir(posto.Gera is null || (posto.Gera.Segundos > 0f && lugares.Contains(posto.Gera.Item)), "gera precisa de segundos e de um lugar para o item.");
+        foreach (var receita in posto.Opcoes)
+        {
+            if (receita.Sai is not null) _ = Itens[receita.Sai];
+            Exigir(receita.Nasce || lugares.Any(l => TipoPosto.ItemDoLugar(l, receita) == receita.Sai), "não há lugar para o que sai.");
             foreach (var (id, quantos) in receita.Entra)
-                Exigir(quantos > 0 && quantos <= lugares.Count(l => l == id) * Itens[id].Pilha, $"não cabe '{id}' suficiente para a receita.");
+                Exigir(quantos > 0 && quantos <= lugares.Count(l => TipoPosto.ItemDoLugar(l, receita) == id) * Itens[id].Pilha, $"não cabe '{id}' suficiente para a receita.");
         }
         Exigir((posto.Custo?.Count ?? 0) <= lugares.Count, "o custo tem mais itens diferentes do que lugares.");
         foreach (var (id, quantos) in posto.Custo ?? [])
