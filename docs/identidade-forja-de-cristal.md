@@ -1,0 +1,107 @@
+# Identidade: Forja de Cristal
+
+Direção aprovada em 28/12/2026. Todos os nomes são provisórios e a disponibilidade deles não foi checada.
+
+## Em uma frase
+Um povo de gelatina reacende uma forja antiga e precisa manter o Coração de cristal vivo
+enquanto a noite tenta levá-lo embora.
+
+## História
+Havia uma civilização de forjas movidas a Corações de cristal. Um dia eles se apagaram, e os
+ferreiros sumiram, deixando as armaduras. Séculos depois, a gelatina das cavernas encontra um
+Coração ainda morno e ganha forma em volta de lascas dele: surgem os primeiros Gelmos, que aprendem o
+ofício vestindo o que os antigos deixaram. Desde então, cada novo Gelmo é moldado na forja.
+
+Mistério para revelar aos poucos: os inimigos são as armaduras dos antigos ferreiros.
+
+## Os Gelmos
+- 1,5 bloco de altura, 0,8 de largura. Largos, baixos, pernas curtas, mãos grandes.
+- Corpo de gelatina translúcida com um cristal no peito. Não são humanos.
+- Casca de pedra em placas na cabeça e nos ombros, como um elmo e ombreiras naturais. O resto
+  do corpo fica de gelatina, com o peito aberto para o cristal aparecer.
+- Barba e sobrancelhas de gelatina que escorrem e balançam.
+- Avental de couro e luvas. A cor de uma faixa na casca da cabeça e a ferramenta mostram a função.
+- O cristal do peito mostra o estado: brilho forte (bem), fraco (com fome ou cansado),
+  piscando (ferido).
+- Jeito: teimosos, orgulhosos do trabalho, um pouco desastrados. Ao tropeçar, achatam e voltam.
+
+## O Coração
+- Cristal grande preso numa caldeira de bronze e pedra, no centro da colônia.
+- Cede uma lasca para cada Gelmo novo, mas não o cria: o nascimento acontece na forja.
+- Distribui energia por condutores.
+- Cresce em estágios, e cada estágio libera construções novas. Nada do que já existe fica bloqueado.
+- Os Ocos não o quebram: arrancam da caldeira e o carregam embora. Dá para persegui-los e trazê-lo de volta.
+  A partida só acaba se saírem do mapa com ele.
+
+## Nascimento
+Os Gelmos levam batata-geodo, pedra e uma lasca do Coração até a forja e moldam o novo. Precisa haver
+batata sobrando e cama livre. Não chegam viajantes.
+
+## Batata-geodo
+Tubérculo com casca de pedra e miolo cristalino. Cresce em terra úmida e brilha quando madura.
+No começo é colhida de uma planta selvagem própria, perto da água; os arbustos continuam dando só fibra.
+Uma mesma batata tem quatro usos, e o jogador escolhe:
+
+| Uso | Ganho |
+|---|---|
+| Plantar | Mais batatas depois |
+| Comer | Gelmos trabalhando no ritmo normal |
+| Levar à forja | Um Gelmo novo, com pedra e uma lasca do Coração |
+| Queimar na caldeira | Energia para sentinelas e oficinas |
+
+## Fome
+Os Gelmos comem batata-geodo, pouco. Com fome, trabalham 30% mais devagar, avisam o jogador e o
+cristal do peito enfraquece. Não morrem de fome. Entra na etapa de fome e plantação de `mecanicas.md`.
+
+Cada Gelmo novo é mais uma boca: crescer a colônia custa batatas agora e todos os dias.
+
+Cada um come quando precisa, na fogueira com mesa. Sem mesa ou sem caminho, come no estoque.
+
+## Água
+Continua como diferencial: a mesma água irriga as batatas e enche o fosso que defende o castelo.
+
+## Energia e sentinelas
+No começo, o Coração energiza tudo num raio fixo ao redor dele, sem canos. Mais tarde,
+condutores de cobre levam a energia para fora do raio. Aí o traçado importa, porque os inimigos
+podem cortá-lo.
+- Lanterna: ilumina e afasta os inimigos fracos.
+- Fonte: cura quem está perto.
+- Vigia: dispara luz.
+- Fole: acelera as oficinas.
+
+## Combate
+Não há magia: tudo é cristal e máquina. O equipamento define a função.
+- Cavaleiro: espada e escudo, segura a linha.
+- Arqueiro: arco, alcance 18, tiro rápido.
+- Besteiro: besta, alcance 24, lento, fura armadura.
+- Artilheiro (substitui o mago): canhão de cristal, dano em área, alcance 14.
+
+## Inimigos: os Ocos
+Armaduras vazias movidas por névoa, que querem um cristal para preencher o peito. Vêm à noite,
+atrás do Coração e, pelo caminho, dos Gelmos.
+- Catador: rápido, rouba batatas.
+- Marreta: lento, derruba muros.
+- Sifão: se prende aos condutores e drena energia.
+
+Quem é ferido desmaia e é levado para a cama; o prejuízo fica no castelo e no Coração.
+
+## Visual
+- Gelmos: verde-azulado #5FC9B8, cristal âmbar #FFC65C.
+- Coração e energia: ciano #7FE3FF.
+- Metal: bronze #A8733D, cobre #C9764A.
+- Casca dos Gelmos: pedra clara #A9A59B, para se destacar do chão.
+- Pedra #85878A, madeira escura #4B3424.
+- Ocos: ferro escuro #3B3F4A, névoa roxa #7A5FA8.
+
+Regra de leitura: luz quente é aliada, roxo frio é ameaça.
+
+## O que muda no projeto atual
+- Musgos viram Gelmos (docs e código).
+- Cristais viram o centro do jogo. Em `mecanicas.md`, o mago vira artilheiro e o "núcleo mágico"
+  vira "núcleo de cristal" (2 cristais + 1 barra, na oficina), usado no canhão.
+- O ferro e as barras passam a ter papel maior, por causa da forja.
+- Pesca fica de fora por enquanto. A primeira comida é a batata-geodo selvagem; a plantação vem depois.
+- Gelatina, cristal e bronze são exceção à regra de "sem brilho e sem metal" de `visao.md`.
+
+## A decidir
+1. Nome do jogo. Opções: Coração de Forja, Brasaveio, Geodo.

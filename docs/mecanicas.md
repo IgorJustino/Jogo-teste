@@ -21,20 +21,20 @@ Decisão: a função do Musgo vem do equipamento que ele usa, não de uma profis
 **D. Produção (valores iniciais)**
 - 3 fibras -> 1 corda (bancada)
 - 2 minérios de ferro + 1 lenha -> 1 barra (fornalha, 20 s)
-- 2 cristais + 1 barra -> 1 núcleo mágico (oficina)
+- 2 cristais + 1 barra -> 1 núcleo de cristal (oficina)
 
 **E. Equipamento define a função**
 - Cavaleiro: espada + escudo, segura a linha.
 - Arqueiro: arco, alcance 18, tiro rápido.
 - Besteiro: besta, alcance 24, lento, fura armadura.
-- Mago: cajado com núcleo, dano em área, alcance 14.
+- Artilheiro: canhão de cristal com núcleo, dano em área, alcance 14.
 - Armadilhas: estacas, rede e fosso com tampa. Rearmadas por Musgos.
 
 **F. Colônia**
 - Necessidades: comida, sono, abrigo e ânimo (0 a 100).
 - Abaixo de 25, trabalha 30% mais devagar e avisa o jogador.
-- Comida: pesca (cais), plantação (3 dias, perto da água), coleta.
-- Peixe é limitado por lago e se repõe com o tempo.
+- Comida: batata-geodo, primeiro selvagem e depois plantada (3 dias, perto da água). Pesca fica para depois.
+- Fome só deixa mais lento; ninguém morre. Comem na fogueira com mesa, ou no estoque.
 - Gestão: profissões, turnos, prioridades e metas de estoque.
 
 **G. Água**
@@ -126,6 +126,7 @@ defende o castelo.
 1. Terreno, 5 Musgos e as ordens ir, pegar e largar.
 2. Cavar, estrado e construir, já com o teste de travamento.
 3. Bancada, fornalha e corda.
-4. Fome, pesca e plantação.
+4. Batata-geodo selvagem, fome e comer no estoque; fogueira com mesa; Coração, camas e nascimento na forja;
+   plantação. Detalhes em `identidade-forja-de-cristal.md`.
 5. Água dinâmica.
-6. Equipamentos, armadilhas e invasões.
+6. Equipamentos, armadilhas e invasões, com o roubo do Coração.

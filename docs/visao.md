@@ -8,7 +8,7 @@ Escala: 1 bloco = 1 m = 1 unidade Godot.
    Céu #6FA3C7 no topo e #F2C9A0 no horizonte. Luz ambiente #8FA3B8.
    Névoa exponencial #E3C7A8, densidade 0.002 (cerca de 33% a 200 m).
 3. **Estilo:** textura pintada à mão, simples, sem contorno. 128 px por bloco, rugosidade 0.8 a 1.0,
-   sem metal exceto ferramentas. 3 a 4 tons por material.
+   sem metal exceto ferramentas. Exceção: gelatina, cristal e bronze. 3 a 4 tons por material.
 4. **Chão:** vale de rio com encostas em degraus, 256x256, desnível de 48 blocos.
    - Grama #7A8B3C, limpa, com tufos em 10% da área.
    - Terra #6B4A2F, com pedrinhas. Camada de 3 blocos sob a grama.
@@ -21,11 +21,11 @@ Escala: 1 bloco = 1 m = 1 unidade Godot.
 6. **Pedras e plantas:** rochas de 1 a 2 blocos, cerca de 150, junto às encostas.
    Arbustos de 0,8 bloco, cerca de 400, na borda dos bosques.
    Flores #D9A441 e #B5546A, em grupos de 5 a 8, só perto da água.
-7. **Quem são:** "Musgos", pequeno povo da floresta, criaturas originais. Pele cor de casca #9C7B5A,
-   orelhas em forma de folha, nariz redondo, barba ou tranças de musgo #6F8F4E.
+7. **Quem são:** Gelmos, povo de gelatina com casca de pedra e um cristal no peito.
+   Aparência, cores e história em `identidade-forja-de-cristal.md`.
 8. **Corpo:** 1,5 bloco de altura, 0,8 de largura. Robusto e caricato. Cabeça = 1/3 da altura,
    mãos grandes, pernas curtas. Até 4.000 triângulos, cerca de 30 ossos, textura de 1024 px.
-9. **Roupa:** túnica de linho #CDBB98, avental de couro e capuz. Cor do capuz + ferramenta nas costas = profissão:
+9. **Roupa:** avental de couro e luvas. Cor da faixa na casca da cabeça + ferramenta nas costas = função:
    lenhador verde #4F7A4A, pedreiro azul #4A6C8C, construtor ocre #C98A2E, guarda vinho #8C3B3B.
 10. **Jeito:** animados, um pouco atrapalhados. Andam a 2,5 blocos/s, 1,8 com carga.
     Animações: parado, andar, carregar, cortar, minerar, construir, tropeçar (2% das viagens) e comemorar.
@@ -35,7 +35,7 @@ Escala: 1 bloco = 1 m = 1 unidade Godot.
 12. **Construir:** blocos de 1x1x1 e 2x1x1; peças prontas: porta 2x3, escada, janela, telhado e ameia.
     O jogador faz a planta, os Musgos executam.
     Bloco sem apoio até 3 blocos de distância não pode ser colocado.
-13. **Inimigos (a definir):** sugestão "Ocos", armaduras vazias movidas por névoa.
+13. **Inimigos:** os Ocos, armaduras vazias movidas por névoa, que vêm roubar o Coração.
     Primeiro ataque na noite 3, depois a cada 2 noites, com aviso de 60 s.
 14. **O que gosto (hipótese, confirmar):** Castle Story: ver o castelo subir bloco a bloco pelas mãos dos
     trabalhadores. Timberborn: água e relevo que mudam o jeito de construir.
