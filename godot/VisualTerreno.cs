@@ -18,13 +18,17 @@ public partial class VisualTerreno : Node3D
     private readonly ShaderMaterial _material = new();
 
     private Mundo? _mundo;
+
+    /// <summary>Todas as texturas de blocos, na ordem do catálogo.</summary>
+    public Texture2DArray Texturas { get; private set; } = null!;
     private CatalogoBlocos? _catalogo;
 
     public void Iniciar(Mundo mundo, CatalogoBlocos catalogo, string pastaDeMods)
     {
         (_mundo, _catalogo) = (mundo, catalogo);
         _material.Shader = GD.Load<Shader>("res://terreno.gdshader");
-        _material.SetShaderParameter("texturas", CarregarTexturas(catalogo, pastaDeMods));
+        Texturas = CarregarTexturas(catalogo, pastaDeMods);
+        _material.SetShaderParameter("texturas", Texturas);
         AtualizarAlterados();
     }
 

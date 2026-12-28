@@ -26,6 +26,9 @@ public sealed class Musgo
 
     public bool Trabalhando => Trabalho > 0f;
 
+    public bool Caindo { get; internal set; }
+    internal float VelocidadeDeQueda { get; set; }
+
     internal List<Celula> Caminho { get; } = [];
     /// <summary>Resultado da última busca, antes de ser adotado como caminho.</summary>
     internal List<Celula> Rota { get; } = [];

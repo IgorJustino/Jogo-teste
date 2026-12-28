@@ -42,6 +42,16 @@ Decisão: a função do Musgo vem do equipamento que ele usa, não de uma profis
 - Serve para fosso, represa, irrigação e pesca.
 - Profundidade 1 atrasa inimigos; 2 ou mais bloqueia os sem barco.
 
+## Apoio e desabamento
+
+- Um bloco sobre outro bloco apoiado também está apoiado, em qualquer altura.
+- Em balanço, avança até 3 blocos na horizontal além de uma coluna firme. Pendurado por cima não vale.
+- Mais longe que isso, a obra espera com o motivo "sem apoio"; o que já existe e perde o apoio cai.
+- Vale para o terreno também: um túnel largo demais desaba.
+- O bloco que cai vira material no chão: o talhado volta inteiro, a pedra vira 4 cascalhos.
+- Árvore sobre o que caiu se perde; rocha vira cascalho. Estrado sem chão se desfaz e solta o conteúdo.
+- Quem estava em cima cai junto. Ainda não há dano.
+
 ## Economia da pedra
 
 - 1 bloco talhado = 4 cascalhos. Um Musgo talha no estrado em 4 s.

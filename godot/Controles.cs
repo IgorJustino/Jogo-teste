@@ -40,6 +40,7 @@ public partial class Controles : Node
     private int _altura = 1;
     private Vector3I? _inicio;
     private Vector3I _fim;
+    private bool _naLateral;
     private MeshInstance3D _previa = null!;
     private Label _aviso = null!;
 
@@ -276,10 +277,10 @@ public partial class Controles : Node
                 Empunhar(Ferramenta.Nenhuma, 1);
                 return true;
             case InputEventMouseButton { ButtonIndex: MouseButton.Left } clique:
-                if (Apontar(colonia, clique.Position).Celula is { } c)
+                if (Mirar(colonia, clique.Position) is var (c, lateral))
                 {
-                    _fim = new Vector3I(c.X, c.Y, c.Z);
-                    if (clique.Pressed) _inicio = _fim;
+                    _fim = c;
+                    if (clique.Pressed) (_inicio, _naLateral) = (_fim, lateral);
                 }
                 MostrarPrevia();
                 if (!clique.Pressed && _inicio is not null)
@@ -290,15 +291,28 @@ public partial class Controles : Node
                 }
                 return true;
             case InputEventMouseMotion movimento when (movimento.ButtonMask & MouseButtonMask.Middle) == 0:
-                if (Apontar(colonia, movimento.Position).Celula is { } sob)
+                if (Mirar(colonia, movimento.Position) is var (sob, _))
                 {
-                    _fim = new Vector3I(sob.X, sob.Y, sob.Z);
+                    _fim = sob;
                     MostrarPrevia();
                 }
                 return true;
             default:
                 return false;
         }
+    }
+
+    /// <summary>Onde a ferramenta age. A de cavar pega o próprio bloco apontado, também pela lateral.</summary>
+    private (Vector3I Celula, bool Lateral)? Mirar(Colonia colonia, Vector2 tela)
+    {
+        if (_ferramenta != Ferramenta.Cavar)
+            return Apontar(colonia, tela).Celula is { } c ? (new Vector3I(c.X, c.Y, c.Z), false) : null;
+
+        var origem = _camera.ProjectRayOrigin(tela);
+        var direcao = _camera.ProjectRayNormal(tela);
+        return Raio.Lancar(_mundo, new(origem.X, origem.Y, origem.Z), new(direcao.X, direcao.Y, direcao.Z), Alcance) is { } b
+            ? (new Vector3I(b.X, b.Y + 1, b.Z), b.NormalY == 0)
+            : null;
     }
 
     /// <summary>Caixa desenhada pelo jogador. O muro é uma linha no eixo em que o arrasto foi maior.</summary>
@@ -367,8 +381,9 @@ public partial class Controles : Node
             {
                 if (_ferramenta == Ferramenta.Cavar)
                 {
-                    // Pega também o que está um pouco acima, para terreno em degraus e rochas soltas.
-                    for (var y = maior.Y + 3; y >= menor.Y; y--)
+                    // No chão, pega também o que está um pouco acima: terreno em degraus e rochas soltas.
+                    // Na lateral de um muro, só os blocos apontados.
+                    for (var y = maior.Y + (_naLateral ? 0 : 3); y >= menor.Y; y--)
                     {
                         colonia.PedirCavar(new Celula(x, y, z));
                         colonia.PedirMinerar(new Celula(x, y, z));

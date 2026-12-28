@@ -179,6 +179,13 @@ public partial class VisualColonia : Node3D
         foreach (var c in _colonia.Escadas) _escadas.SetInstanceTransform(degrau++, new Transform3D(Basis.Identity, ParaGodot(c.Centro)));
         _escadas.VisibleInstanceCount = degrau;
 
+        foreach (var (estrado, visual) in _estrados)
+        {
+            if (System.Linq.Enumerable.Contains(_colonia.Estrados, estrado)) continue;
+            visual.QueueFree();
+            _estrados.Remove(estrado);
+        }
+
         foreach (var estrado in _colonia.Estrados)
         {
             if (_estrados.ContainsKey(estrado)) continue;

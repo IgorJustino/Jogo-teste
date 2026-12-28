@@ -6,7 +6,7 @@ public enum EstadoTarefa { Livre, Reservada, EmExecucao, Bloqueada, Concluida, C
 
 /// <summary>Por que uma tarefa ou um Musgo está parado.</summary>
 public enum Motivo { Nenhum, SemCaminho, SemEspaco, ItemIndisponivel, MaosCheias, MaosVazias, DestinoOcupado, DestinoInvalido, SemProgresso,
-    AguardaCamada, FaltaBloco, EstradoCheio, PlantaEmCima }
+    AguardaCamada, FaltaBloco, EstradoCheio, PlantaEmCima, SemApoio }
 
 public static class Motivos
 {
@@ -24,6 +24,7 @@ public static class Motivos
         Motivo.FaltaBloco => "falta bloco de pedra",
         Motivo.EstradoCheio => "estrado cheio",
         Motivo.PlantaEmCima => "há uma planta grande em cima",
+        Motivo.SemApoio => "sem apoio: longe demais de uma coluna firme",
         _ => "",
     };
 }

@@ -52,6 +52,8 @@ public sealed partial class Colonia
         (_blocos, _tiposDeItem) = (blocos, itens);
         foreach (var planta in plantas ?? []) _plantas[CelulaDa(planta)] = planta;
         _buscador = new BuscadorDeCaminhos(navegacao);
+        // Antes da colônia, para ela já encontrar as distâncias atualizadas.
+        _estabilidade = new Estabilidade(navegacao.Mundo);
         navegacao.Mundo.BlocoMudou += AoMudarBloco;
     }
 
@@ -142,6 +144,7 @@ public sealed partial class Colonia
                 Bloquear(tarefa, tarefa.Motivo == Motivo.Nenhum ? Motivo.SemProgresso : tarefa.Motivo);
         }
 
+        Desabar();
         if (_tick % TicksEntreOrganizacoes == 0) Organizar();
         _haBloco = _itens.Exists(i => i.Tipo == BlocoDePedra && Disponivel(i));
         _buscador.Processar(CelulasDeBuscaPorTick);
@@ -156,6 +159,7 @@ public sealed partial class Colonia
     {
         musgo.PosicaoAnterior = musgo.Posicao;
         if (!_navegacao.PodeFicar(musgo.Celula)) Reposicionar(musgo);
+        if (CairMusgo(musgo)) return;
         UsarEscada(musgo);
         // Quem está à toa olha o quadro 5 vezes por segundo, cada um na sua vez.
         if (musgo.Tarefa is null && (_tick + musgo.Id) % 4 == 0) Escolher(musgo);
@@ -274,7 +278,7 @@ public sealed partial class Colonia
         Procurar(musgo, tarefa, musgo.Celula, AlvoAtual(musgo, tarefa));
     }
 
-    private void Procurar(Musgo musgo, Tarefa tarefa, Celula origem, Celula alvo)
+    private void Procurar(Musgo musgo, Tarefa tarefa, Celula origem, Celula alvo, bool podeMontar = true)
     {
         var livres = new List<Celula>();
         var haviaLugar = false;
@@ -298,6 +302,11 @@ public sealed partial class Colonia
         // Pilar isolado: o único jeito é subir nele e cavar para baixo.
         var emCima = alvo with { Y = alvo.Y + 1 };
         if (obra && !haviaLugar && tarefa.Tipo == TipoTarefa.Cavar && _navegacao.PodeFicar(emCima)) livres.Add(emCima);
+        if (obra && !haviaLugar && livres.Count == 0 && podeMontar && MontarAndaime(alvo))
+        {
+            Procurar(musgo, tarefa, origem, alvo, false);
+            return;
+        }
         musgo.Candidatas.AddRange(livres);
 
         if (livres.Count == 0) Bloquear(tarefa, haviaLugar ? Motivo.SemEspaco : Motivo.SemCaminho);
@@ -487,6 +496,7 @@ public sealed partial class Colonia
     private void AoMudarBloco(int x, int y, int z)
     {
         _buscador.AoMudarBloco(x, y, z);
+        DesfazerEstradoSobre(x, y, z);
 
         foreach (var musgo in _musgos)
             if (musgo.Tarefa is not null && musgo.Busca != EstadoBusca.Pendente && CaminhoPassaPor(musgo, x, y, z))
@@ -500,7 +510,7 @@ public sealed partial class Colonia
             if (_reservas.DonoDoItem(item)?.Executor is { } musgo) BuscarCaminho(musgo);
         }
 
-        TestarDeNovo(m => m is Motivo.SemCaminho or Motivo.SemEspaco or Motivo.SemProgresso or Motivo.DestinoInvalido or Motivo.PlantaEmCima);
+        TestarDeNovo(m => m is Motivo.SemCaminho or Motivo.SemEspaco or Motivo.SemProgresso or Motivo.DestinoInvalido or Motivo.PlantaEmCima or Motivo.SemApoio);
     }
 
     private static bool CaminhoPassaPor(Musgo musgo, int x, int y, int z)
@@ -525,8 +535,11 @@ public sealed partial class Colonia
 
     private void Reposicionar(Musgo musgo)
     {
+        var altura = musgo.Posicao.Y;
         musgo.Celula = _navegacao.Assentar(musgo.Celula);
-        musgo.Posicao = musgo.Celula.Centro;
+        if (!musgo.Caindo) musgo.VelocidadeDeQueda = 0f;
+        musgo.Caindo = altura > musgo.Celula.Y;
+        musgo.Posicao = musgo.Celula.Centro with { Y = Math.Max(altura, musgo.Celula.Y) };
         if (musgo.Tarefa is not null) BuscarCaminho(musgo);
     }
 }

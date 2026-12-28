@@ -16,6 +16,7 @@ public partial class Principal : Node3D
 
     private Colonia? _colonia;
     private VisualColonia? _visual;
+    private readonly VisualQuedas _quedas = new() { Name = "Quedas" };
     private double _acumulado;
 
     public override void _Ready()
@@ -38,6 +39,8 @@ public partial class Principal : Node3D
         _visual.Iniciar(_colonia, itens);
         GetNode<Controles>("Controles").Iniciar(mapa.Mundo, _colonia, itens, _visual, camera);
 
+        AddChild(_quedas);
+        _quedas.Iniciar(_colonia, catalogo, GetNode<VisualTerreno>("Terreno").Texturas);
         CriarAgua(mapa);
     }
 
@@ -51,6 +54,7 @@ public partial class Principal : Node3D
             _colonia.Tick();
         }
         _visual.Atualizar((float)(_acumulado / Colonia.DuracaoDoTick), (float)delta);
+        _quedas.Atualizar((float)(_acumulado / Colonia.DuracaoDoTick));
     }
 
     // Só visual por enquanto, e só onde o rio está: a água ainda não corre nem inunda.

@@ -14,6 +14,7 @@ public sealed partial class Colonia
     private const int CascalhosPorVolumeDeRocha = 6;
 
     private const int AlturaMaximaDaEscada = 8;
+    private const int AlturaMaximaDoAndaime = 24;
     private const int TamanhoDeRegiaoPresa = 150;
     private const double DuracaoDaEscadaSemUso = 30;
 
@@ -71,22 +72,21 @@ public sealed partial class Colonia
         }
         else if (tarefa.Tipo == TipoTarefa.Construir)
         {
-            if (_obras.GetValueOrDefault(c with { Y = c.Y - 1 })?.Tipo == TipoTarefa.Construir || !TemVizinhoCheio(c)) espera = Motivo.AguardaCamada;
+            if (_obras.GetValueOrDefault(c with { Y = c.Y - 1 })?.Tipo == TipoTarefa.Construir) espera = Motivo.AguardaCamada;
+            else if (!Sustenta(c)) espera = TeraApoio(c) ? Motivo.AguardaCamada : Motivo.SemApoio;
             else if (!_haBloco) espera = Motivo.FaltaBloco;
         }
 
         if (espera != Motivo.Nenhum) tarefa.Motivo = espera;
-        else if (tarefa.Motivo is Motivo.AguardaCamada or Motivo.FaltaBloco) tarefa.Motivo = Motivo.Nenhum;
+        else if (tarefa.Motivo is Motivo.AguardaCamada or Motivo.FaltaBloco or Motivo.SemApoio) tarefa.Motivo = Motivo.Nenhum;
         return espera == Motivo.Nenhum;
     }
+
+    private bool Sustenta(Celula c) => _estabilidade.DistanciaSe(c.X, c.Y, c.Z) <= Estabilidade.Alcance;
 
     private bool Exposto(Celula c) =>
         !_navegacao.Cheio(c.X, c.Y + 1, c.Z) || !_navegacao.Cheio(c.X + 1, c.Y, c.Z) || !_navegacao.Cheio(c.X - 1, c.Y, c.Z) ||
         !_navegacao.Cheio(c.X, c.Y, c.Z + 1) || !_navegacao.Cheio(c.X, c.Y, c.Z - 1);
-
-    private bool TemVizinhoCheio(Celula c) =>
-        _navegacao.Cheio(c.X, c.Y - 1, c.Z) || _navegacao.Cheio(c.X + 1, c.Y, c.Z) || _navegacao.Cheio(c.X - 1, c.Y, c.Z) ||
-        _navegacao.Cheio(c.X, c.Y, c.Z + 1) || _navegacao.Cheio(c.X, c.Y, c.Z - 1);
 
     private Motivo ImpedimentoDeObra(Musgo musgo, Tarefa tarefa)
     {
@@ -198,23 +198,18 @@ public sealed partial class Colonia
         switch (tarefa.Tipo)
         {
             case TipoTarefa.Cavar:
-                var tipo = TipoEm(c);
+                var bloco = mundo.Obter(c.X, c.Y, c.Z);
                 Encerrar(tarefa);
                 TirarPlanta(c with { Y = c.Y + 1 });
                 mundo.Definir(c.X, c.Y, c.Z, CatalogoBlocos.Ar);
-                if (tipo?.Solta is { } solto)
-                {
-                    var total = _sobraDaQueda.GetValueOrDefault(tipo.Id) + tipo.Quantidade;
-                    _sobraDaQueda[tipo.Id] = total - MathF.Floor(total);
-                    if (total >= 1f) CriarItem(solto, c, (int)total, true);
-                }
+                SoltarMaterial(bloco, c);
                 break;
 
             case TipoTarefa.Minerar:
-                var volume = _plantas[c].Escala;
+                var rocha = _plantas[c];
                 Encerrar(tarefa);
                 TirarPlanta(c);
-                CriarItem(Cascalho, c, (int)MathF.Round(volume * CascalhosPorVolumeDeRocha), true);
+                CriarItem(Cascalho, c, CascalhosDaRocha(rocha), true);
                 break;
 
             case TipoTarefa.Talhar:
@@ -236,6 +231,11 @@ public sealed partial class Colonia
                     Bloquear(tarefa, Motivo.DestinoOcupado);
                     return;
                 }
+                if (!Sustenta(c))
+                {
+                    Bloquear(tarefa, Motivo.SemApoio);
+                    return;
+                }
                 var usado = musgo.Item!;
                 musgo.Item = null;
                 Encerrar(tarefa);
@@ -247,6 +247,8 @@ public sealed partial class Colonia
                 break;
         }
     }
+
+    private static int CascalhosDaRocha(Planta rocha) => (int)MathF.Round(rocha.Escala * CascalhosPorVolumeDeRocha);
 
     private void Encerrar(Tarefa tarefa)
     {
@@ -291,6 +293,20 @@ public sealed partial class Colonia
                     if (LigarPorEscada(c, _buscador.Alcancavel)) return true;
             foreach (var c in musgo.Candidatas)
                 if (LigarPorEscada(c, _buscador.Alcancavel)) return true;
+        }
+        return false;
+    }
+
+    /// <summary>Obra alta sem nenhum lugar para ficar de pé ao lado: encosta uma escada nela.</summary>
+    private bool MontarAndaime(Celula obra)
+    {
+        foreach (var (dx, dz) in (ReadOnlySpan<(int, int)>)[(1, 0), (-1, 0), (0, 1), (0, -1)])
+        {
+            var topo = new Celula(obra.X + dx, obra.Y - 1, obra.Z + dz);
+            var pe = topo;
+            // Não atravessa outra obra: o bloco dela tiraria a escada.
+            while (pe.Y > 0 && topo.Y - pe.Y < AlturaMaximaDoAndaime && !_navegacao.Cheio(pe.X, pe.Y - 1, pe.Z) && !_obras.ContainsKey(pe)) pe = pe with { Y = pe.Y - 1 };
+            if (_navegacao.Cheio(pe.X, pe.Y - 1, pe.Z) && _navegacao.PodeFicar(pe) && !_obras.ContainsKey(pe) && Montar(pe, topo.Y)) return true;
         }
         return false;
     }

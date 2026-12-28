@@ -210,6 +210,36 @@ public class ObrasTestes
         Assert.Equal(Chao, _mundo.AlturaDoChao(15, 15));
     }
 
+    [Theory]
+    [InlineData(5)]
+    [InlineData(14)]
+    public void Coluna_isolada_e_erguida_com_escada_ao_lado(int altura)
+    {
+        for (var i = 0; i < 3; i++) _colonia.CriarMusgo("M" + i, Em(5 + i, 5));
+        for (var i = 0; i < 4; i++) _colonia.CriarItem(Colonia.Colonia.BlocoDePedra, Em(5 + i, 8), 4);
+        for (var y = 0; y < altura; y++) _colonia.PedirConstruir(Em(15, 15, Chao + y));
+        for (var i = 0; i < 400 * 20 && _colonia.Tarefas.Count > 0; i++) _colonia.Tick();
+        Assert.Empty(_colonia.Tarefas);
+        Assert.Equal(Chao + altura, _mundo.AlturaDoChao(15, 15));
+
+        _colonia.OrdenarIr(_colonia.Musgos, Em(25, 25));
+        Passar(_colonia, 60);
+        Assert.All(_colonia.Musgos, m => Assert.Equal(Chao, m.Celula.Y));
+        Assert.Empty(_colonia.Escadas);
+    }
+
+    [Fact]
+    public void Tirar_a_base_de_uma_coluna_alta_derruba_o_resto()
+    {
+        _colonia.CriarMusgo("A", Em(5, 5));
+        for (var y = 0; y < 8; y++) _mundo.Definir(15, Chao + y, 15, Base.Blocos.IndiceDe("base:pedra_talhada"));
+        _colonia.PedirCavar(Em(15, 15, Chao + 4));
+        Passar(_colonia, 40);
+        Assert.Empty(_colonia.Tarefas);
+        Assert.Equal(Chao + 4, _mundo.AlturaDoChao(15, 15));
+        Assert.Equal(4, Total(_colonia, Colonia.Colonia.BlocoDePedra));
+    }
+
     [Fact]
     public void Arvore_em_cima_impede_cavar_com_motivo()
     {
