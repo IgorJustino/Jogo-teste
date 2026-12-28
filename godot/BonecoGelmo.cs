@@ -5,14 +5,16 @@ namespace Jogo;
 
 /// <summary>
 /// O corpo animado de um Gelmo. O arquivo gelmo.glb é gerado por ferramentas/gelmo.py; aqui se escolhem
-/// os materiais e a animação de cada momento: parado, andar, carregar ou talhar.
+/// os materiais e a animação de cada momento, e se fazem os olhos piscarem.
 /// </summary>
 public partial class BonecoGelmo : Node3D
 {
-    // Velocidade para a qual a animação de andar foi desenhada, em blocos por segundo.
+    // Velocidades para as quais as passadas foram desenhadas, em blocos por segundo (PASSOS, em gelmo.py).
     private const float PassoNormal = 2.5f;
     private const float PassoComCarga = 1.8f;
-    private const float Transicao = 0.18f;
+    private const float Transicao = 0.15f;
+    // Entre uma tarefa e outra há um ou dois ticks parado: não vale trocar de pose por isso.
+    private const float EsperaParaParar = 0.12f;
 
     private static readonly Color CorDoCristal = new("ffc65c");
     private static readonly PackedScene Modelo = GD.Load<PackedScene>("res://modelos/gelmo.glb");
@@ -42,7 +44,13 @@ public partial class BonecoGelmo : Node3D
     private AnimationPlayer _animacao = null!;
     private MeshInstance3D _martelo = null!;
     private BoneAttachment3D _carga = null!;
+    private readonly PesFirmes _pes = new() { Name = "PesFirmes" };
     private float _tontura;
+    private MeshInstance3D _olhos = null!;
+    private int _piscar;
+    private float _ateOPisco = 1f;
+    private float _pisco = 1f;
+    private float _semAndar = 1f;
 
     /// <summary>Onde fica o que o Gelmo leva nas mãos.</summary>
     public Vector3 LugarDaCarga => _carga.GlobalPosition;
@@ -57,18 +65,27 @@ public partial class BonecoGelmo : Node3D
         _animacao.Play("parado");
         _animacao.Seek(GD.Randf() * _animacao.CurrentAnimationLength, true);
 
-        foreach (var (nome, material) in ((string, Material)[])[("Gelatina", Gelatina), ("Solido", Solido), ("Faixa", Solido), ("Cristal", _cristal), ("Martelo", Solido)])
+        foreach (var (nome, material) in ((string, Material)[])[("Gelatina", Gelatina), ("Solido", Solido), ("Olhos", Solido), ("Faixa", Solido), ("Cristal", _cristal), ("Martelo", Solido)])
             ((MeshInstance3D)modelo.FindChild(nome, true, false)).MaterialOverride = material;
         _martelo = (MeshInstance3D)modelo.FindChild("Martelo", true, false);
         _martelo.Visible = false;
 
+        _olhos = (MeshInstance3D)modelo.FindChild("Olhos", true, false);
+        _piscar = _olhos.FindBlendShapeByName("piscar");
+        _ateOPisco = (float)GD.RandRange(0.5, 6.0);
+
         _carga = new BoneAttachment3D { BoneName = "carga" };
-        ((Skeleton3D)modelo.FindChild("Skeleton3D", true, false)).AddChild(_carga);
+        var esqueleto = (Skeleton3D)modelo.FindChild("Skeleton3D", true, false);
+        // Antes da carga na árvore, para ela já seguir a pose corrigida.
+        esqueleto.AddChild(_pes);
+        _pes.Iniciar(esqueleto);
+        esqueleto.AddChild(_carga);
     }
 
     public void Atualizar(Gelmo gelmo, float delta)
     {
-        Animar(gelmo);
+        Animar(gelmo, delta);
+        Piscar(delta);
 
         // O cristal enfraquece com a fome e pisca na tontura.
         var brilho = Mathf.Clamp(gelmo.Saciedade / 45f, 0.12f, 1f);
@@ -92,26 +109,50 @@ public partial class BonecoGelmo : Node3D
         _cristal.AlbedoColor = CorDoCristal.Darkened(0.65f * (1f - brilho));
     }
 
-    private void Animar(Gelmo gelmo)
+    /// <summary>Pisca a cada 3 a 6 segundos, em tempo aleatório.</summary>
+    private void Piscar(float delta)
+    {
+        const float duracao = 0.16f;
+        _ateOPisco -= delta;
+        if (_ateOPisco <= 0f)
+        {
+            _pisco = 0f;
+            _ateOPisco = (float)GD.RandRange(3.0, 6.0);
+        }
+        if (_pisco >= 1f) return;
+        _pisco = Mathf.Min(_pisco + delta / duracao, 1f);
+        // Fecha mais rápido do que abre.
+        _olhos.SetBlendShapeValue(_piscar, _pisco < 0.35f ? _pisco / 0.35f : (1f - _pisco) / 0.65f);
+    }
+
+    private void Animar(Gelmo gelmo, float delta)
     {
         var deslocamento = gelmo.Posicao - gelmo.PosicaoAnterior;
         var velocidade = new Vector2(deslocamento.X, deslocamento.Z).Length() * Colonia.TicksPorSegundo;
-        var anda = velocidade > 0.1f;
+        // Numa escada quase não há avanço na horizontal: vale a subida.
+        if (velocidade < 0.5f) velocidade = deslocamento.Length() * Colonia.TicksPorSegundo;
+        _semAndar = velocidade > 0.1f ? 0f : _semAndar + delta;
+        var anda = _semAndar < EsperaParaParar;
         var trabalha = gelmo.Trabalhando && gelmo.Tarefa?.Tipo >= TipoTarefa.Cavar;
 
         var (nome, ritmo) = (anda, gelmo.Item is not null, trabalha) switch
         {
-            // Escadas e degraus deixam o passo lento na horizontal; o mínimo evita pernas paradas.
-            (true, true, _) => ("carregar", Mathf.Max(velocidade / PassoComCarga, 0.4f)),
-            (true, false, _) => ("andar", Mathf.Max(velocidade / PassoNormal, 0.4f)),
+            // O pé recua na mesma velocidade em que o corpo avança, para não escorregar.
+            (true, true, _) => ("carregar", velocidade / PassoComCarga),
+            (true, false, _) => ("andar", velocidade / PassoNormal),
             (false, false, true) => ("talhar", gelmo.ComFome ? 0.7f : 1f),
-            // Parado com algo nas mãos: segura a pose de carregar.
-            (false, true, _) => ("carregar", 0f),
+            (false, true, _) => ("parado_carga", 1f),
             _ => ("parado", 1f),
         };
         if (gelmo.Tonto) (nome, ritmo) = ("parado", 1.5f);
 
-        if (_animacao.CurrentAnimation != nome) _animacao.Play(nome, Transicao);
+        _pes.Andando = nome is "andar" or "carregar";
+        if (_animacao.CurrentAnimation != nome)
+        {
+            _animacao.Play(nome, Transicao);
+            // Cada um começa num ponto do ciclo, para a colônia não marchar em coro. O golpe começa do início.
+            if (nome != "talhar") _animacao.Seek(GD.Randf() * _animacao.CurrentAnimationLength);
+        }
         _animacao.SpeedScale = ritmo;
         // Colher e plantar são com as mãos.
         _martelo.Visible = nome == "talhar" && gelmo.Tarefa is { Tipo: TipoTarefa.Cavar or TipoTarefa.Produzir or TipoTarefa.Construir or TipoTarefa.Coletar } tarefa &&

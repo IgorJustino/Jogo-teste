@@ -16,7 +16,7 @@ import bpy
 import numpy as np
 from mathutils import Matrix, Vector
 
-QUADROS_POR_SEGUNDO = 30
+QUADROS_POR_SEGUNDO = 60
 GELATINA, CRISTAL, CASCA = "5fc9b8", "ffc65c", "a9a59b"
 COURO, OLHO, MADEIRA = "6e4a30", "16302e", "7a5638"
 
@@ -161,7 +161,7 @@ def espelhar(p, lado):
 
 def modelar():
     random.seed(7)
-    corpo, solido, faixa, cristal, martelo = (Parte(n) for n in ("Gelatina", "Solido", "Faixa", "Cristal", "Martelo"))
+    corpo, solido, olhos, faixa, cristal, martelo = (Parte(n) for n in ("Gelatina", "Solido", "Olhos", "Faixa", "Cristal", "Martelo"))
     lados = ((1, "_d"), (-1, "_e"))
 
     # Gelatina: tronco em forma de gota, cabeça e pernas numa pele só.
@@ -192,9 +192,9 @@ def modelar():
         solido.juntar(bola((0.16 * lado, -0.04, 1.37), (0.1, 0.17, 0.07), 1, 0.06), CASCA, ["cabeca"], False)
         solido.juntar(bola((0.265 * lado, 0, 0.875), (0.125, 0.15, 0.085), 2, 0.05), CASCA, ["ombro" + s, "braco" + s], False)
         solido.juntar(bola((0.29 * lado, 0, 0.815), (0.1, 0.12, 0.05), 1, 0.05), CASCA, ["braco" + s], False)
-        # Olhos, com um ponto de luz.
-        solido.juntar(bola((0.1 * lado, 0.222, 1.14), (0.038, 0.026, 0.05)), OLHO, ["cabeca"], contraste=0)
-        solido.juntar(bola((0.1 * lado + 0.012, 0.244, 1.16), 0.011, 1), "ffffff", ["cabeca"], contraste=0)
+        # Olhos, com um ponto de luz. Malha separada, porque piscam.
+        olhos.juntar(bola((0.1 * lado, 0.222, 1.14), (0.038, 0.026, 0.05)), OLHO, ["cabeca"], contraste=0)
+        olhos.juntar(bola((0.1 * lado + 0.012, 0.244, 1.16), 0.011, 1), "ffffff", ["cabeca"], contraste=0)
         # Luvas grandes: punho, palma, três dedos e polegar.
         solido.juntar(tubo([espelhar(p, lado) for p in ((0.31, 0.012, 0.565), (0.31, 0.02, 0.51))], [0.086, 0.074]), COURO, ["mao" + s])
         solido.juntar(bola((0.312 * lado, 0.028, 0.465), (0.072, 0.09, 0.075)), COURO, ["mao" + s])
@@ -232,7 +232,7 @@ def modelar():
     # Martelo na mão direita; o jogo só o mostra em trabalhos de bater.
     martelo.juntar(tubo([(0.31, -0.1, 0.41), (0.31, 0.36, 0.41)], [0.02, 0.024], 6), MADEIRA, ["mao_d"])
     martelo.juntar(caixa((0.31, 0.36, 0.41), (0.105, 0.12, 0.24)), "8f969e", ["mao_d"], False)
-    return corpo, solido, faixa, cristal, martelo
+    return corpo, solido, olhos, faixa, cristal, martelo
 
 
 def distancia_ao_osso(p, osso):
@@ -283,6 +283,17 @@ def criar_material(nome, alfa=1.0, emissao=None):
     return material
 
 
+def ensinar_a_piscar(olhos):
+    """Forma "piscar": o olho se fecha numa linha curva. O jogo mistura de 0 a 1, em qualquer animação."""
+    olhos.shape_key_add(name="Base")
+    fechado = olhos.shape_key_add(name="piscar")
+    for ponto in fechado.data:
+        x, y, z = ponto.co
+        lado = abs(x) - 0.1
+        ponto.co = (x * 1.04, y - 0.002, 1.128 + (z - 1.14) * 0.1 + 5 * lado * lado)
+    fechado.value = 0
+
+
 # ---- Esqueleto e animação ----
 
 def criar_esqueleto():
@@ -309,7 +320,7 @@ class Pose:
     """Giros em graus nos eixos do modelo: X positivo leva para a frente o que pende e para trás o que está em pé."""
 
     def __init__(self, armadura):
-        self.armadura, self.mudancas = armadura, {}
+        self.armadura, self.mudancas, self.giros = armadura, {}, {}
 
     def girar(self, osso, x=0, y=0, z=0):
         atual = self.mudancas.setdefault(osso, [[0, 0, 0], [0, 0, 0], [1, 1, 1]])
@@ -323,13 +334,56 @@ class Pose:
         largura = 1 / math.sqrt(altura)
         self.mudancas.setdefault(osso, [[0, 0, 0], [0, 0, 0], [1, 1, 1]])[2] = [largura, altura, largura]
 
+    def matriz(self, osso):
+        if osso in self.giros:
+            return self.giros[osso]
+        x, y, z = (math.radians(g) for g in self.mudancas.get(osso, [[0, 0, 0]])[0])
+        return Matrix.Rotation(z, 3, "Z") @ Matrix.Rotation(y, 3, "Y") @ Matrix.Rotation(x, 3, "X")
+
+    def apoiar(self, pes):
+        """Dobra as pernas para cada pé chegar ao seu lugar. Se um pé de apoio não alcança o chão, o corpo desce.
+        Cada pé: (lado, abertura, frente, altura, inclinação, no chão). Inclinação positiva levanta a ponta."""
+        ossos = self.armadura.data.bones
+        quadril = self.matriz("quadril")
+        centro = ossos["quadril"].head_local
+        self.mover("quadril", *self.mudancas.get("quadril", [0, [0, 0, 0]])[1])
+        lugar = self.mudancas["quadril"][1]
+        alvos = []
+        for lado, abertura, frente, altura, inclina, no_chao in pes:
+            s = "_d" if lado > 0 else "_e"
+            coxa, canela = ossos["coxa" + s], ossos["canela" + s]
+            # Com a ponta para baixo gira sobre a ponta; com ela para cima, sobre o calcanhar.
+            eixo = Vector((0, 0.15 if inclina < 0 else -0.07, 0))
+            giro_pe = Matrix.Rotation(math.radians(inclina), 3, "X")
+            tornozelo = Vector((lado * abertura, frente, altura)) + eixo + giro_pe @ (Vector((0, 0, canela.tail_local.z)) - eixo)
+            alvos.append((s, coxa, canela, tornozelo, giro_pe, no_chao))
+        alcance = 0.996
+
+        def articulacao(coxa):
+            return centro + Vector(lugar) + quadril @ (coxa.head_local - centro)
+
+        for _, coxa, canela, tornozelo, _, no_chao in alvos:
+            while no_chao and (articulacao(coxa) - tornozelo).length > (coxa.length + canela.length) * alcance:
+                lugar[2] -= 0.0005
+        for s, coxa, canela, tornozelo, giro_pe, _ in alvos:
+            h = articulacao(coxa)
+            linha = tornozelo - h
+            d = min(linha.length, (coxa.length + canela.length) * alcance)
+            rumo = linha.normalized()
+            frente = (Vector((0, 1, 0)) - rumo * rumo.y).normalized()
+            a = (coxa.length ** 2 - canela.length ** 2 + d * d) / (2 * d)
+            joelho = h + rumo * a + frente * math.sqrt(max(0, coxa.length ** 2 - a * a))
+            giro_coxa = (coxa.tail_local - coxa.head_local).rotation_difference(joelho - h).to_matrix()
+            giro_canela = (canela.tail_local - canela.head_local).rotation_difference(h + rumo * d - joelho).to_matrix()
+            self.giros["coxa" + s] = quadril.inverted() @ giro_coxa
+            self.giros["canela" + s] = giro_coxa.inverted() @ giro_canela
+            self.giros["pe" + s] = giro_canela.inverted() @ giro_pe
+
     def gravar(self, quadro):
         for osso in self.armadura.pose.bones:
-            giro, lugar, escala = self.mudancas.get(osso.name, ([0, 0, 0], [0, 0, 0], [1, 1, 1]))
+            _, lugar, escala = self.mudancas.get(osso.name, ([0, 0, 0], [0, 0, 0], [1, 1, 1]))
             repouso = osso.bone.matrix_local.to_3x3()
-            x, y, z = (math.radians(g) for g in giro)
-            mundo = Matrix.Rotation(z, 3, "Z") @ Matrix.Rotation(y, 3, "Y") @ Matrix.Rotation(x, 3, "X")
-            osso.rotation_quaternion = (repouso.inverted() @ mundo @ repouso).to_quaternion()
+            osso.rotation_quaternion = (repouso.inverted() @ self.matriz(osso.name) @ repouso).to_quaternion()
             osso.location = repouso.inverted() @ Vector(lugar)
             osso.scale = escala
             for canal in ("rotation_quaternion", "location", "scale"):
@@ -356,72 +410,155 @@ def balancar_barba(p, frente, lado):
         p.girar("barba" + s, x=frente * 1.2, y=lado * 1.2)
 
 
+def ciclo(t, *pontos):
+    """Curva suave que passa pelos pontos (tempo, valor) e se repete a cada 1. Não para em cada ponto, como o trilho."""
+    t %= 1
+    n = len(pontos)
+
+    def ponto(i):
+        return pontos[i % n][0] + i // n, pontos[i % n][1]
+
+    i = max((k for k in range(-1, n) if ponto(k)[0] <= t))
+    (t0, a), (t1, b), (t2, c), (t3, d) = (ponto(i + k) for k in (-1, 0, 1, 2))
+    largura = t2 - t1
+    f = (t - t1) / largura
+    mb, mc = (c - a) / (t2 - t0) * largura, (d - b) / (t3 - t1) * largura
+    return (2 * f ** 3 - 3 * f * f + 1) * b + (f ** 3 - 2 * f * f + f) * mb + (3 * f * f - 2 * f ** 3) * c + (f ** 3 - f * f) * mc
+
+
+# Passo: velocidade no jogo (blocos/s), duração do ciclo, parte do ciclo com o pé no chão, onde o pé toca e quanto sobe.
+PASSOS = {"andar": (2.5, 0.5, 0.35, 0.18, 0.12), "carregar": (1.8, 0.5, 0.5, 0.19, 0.06)}
+
+
+def pe_no_passo(t, passo):
+    """Posição do pé à frente do quadril, altura e inclinação. No apoio, recua na velocidade exata do jogo."""
+    velocidade, duracao, apoio, toque, altura = passo
+    fim = toque - velocidade * duracao * apoio
+    t %= 1
+    if t <= apoio:
+        # Toca de calcanhar, assenta, e empurra com a ponta.
+        s = t / apoio
+        return toque + (fim - toque) * s, 0, trilho(s, (0, 14), (0.22, 0), (0.5, 0), (1, -46)), True
+    s = (t - apoio) / (1 - apoio)
+    m = -velocidade * duracao * (1 - apoio)
+    y = (2 * s ** 3 - 3 * s * s + 1) * fim + (s ** 3 - 2 * s * s + s) * m + (3 * s * s - 2 * s ** 3) * toque + (s ** 3 - s * s) * m
+    return y, altura * math.sin(math.pi * s) ** 1.3, trilho(s, (0, -46), (0.25, -58), (0.85, 18), (1, 14)), False
+
+
+def passada(p, t, passo, abertura):
+    pes = [(lado, abertura, *pe_no_passo(t + fase, passo)) for lado, fase in ((1, 0.0), (-1, 0.5))]
+    p.apoiar(pes)
+
+
+def em_pe(p, abertura=0.14, recuo=0.0):
+    """Os dois pés firmes no chão; o corpo pode balançar à vontade por cima deles."""
+    p.apoiar([(1, abertura, -recuo, 0, 0, True), (-1, abertura, recuo, 0, 0, True)])
+
+
 def parado(p, t):
-    respira = onda(t)
-    p.esticar("barriga", 1 + 0.025 * respira)
-    p.girar("peito", x=1.5 * respira)
-    p.girar("cabeca", x=-1.5 * onda(t, -0.1), y=2 * onda(t, 0.2), z=5 * onda(t, 0.35))
-    balancar_barba(p, 3 * onda(t, -0.2), 3 * onda(t, 0.05))
+    respira = onda(t, 0, 2)
+    # Passa o peso de uma perna para a outra e olha em volta sem pressa.
+    peso = ciclo(t, (0, -0.4), (0.12, 1), (0.42, 0.9), (0.58, -1), (0.88, -0.9))
+    olhar = ciclo(t, (0, 0), (0.18, 0), (0.26, 1), (0.42, 0.9), (0.5, -0.1), (0.68, -0.15), (0.76, -0.9), (0.9, -0.8))
+    p.mover("quadril", x=0.02 * peso, z=-0.014 + 0.003 * respira)
+    p.girar("quadril", y=-2.5 * peso, z=2 * peso)
+    p.esticar("barriga", 1 + 0.022 * respira)
+    p.girar("peito", x=1.5 * respira, y=3 * peso)
+    p.girar("cabeca", x=-1.5 * onda(t, -0.05, 2) - 2 * abs(olhar), y=-2 * peso, z=20 * olhar)
+    balancar_barba(p, 2.5 * onda(t, -0.1, 2), 2 * peso - 4 * olhar)
     for lado, s in ((1, "_d"), (-1, "_e")):
-        p.girar("braco" + s, x=4 + 2 * onda(t, -0.15), y=-lado * (5 + 2 * respira))
-        p.girar("antebraco" + s, x=14 + 2 * respira)
-        p.girar("dedos" + s, y=lado * 12)
-        p.girar("sobrancelha" + s, y=lado * 3 * onda(t, 0.4))
+        p.girar("braco" + s, x=5 + 2 * onda(t, -0.08, 2), y=-lado * 6 + 2 * peso)
+        p.girar("antebraco" + s, x=16 + 3 * onda(t, -0.12, 2))
+        p.girar("dedos" + s, y=lado * 14)
+        p.girar("sobrancelha" + s, y=lado * 4 * abs(olhar))
+    em_pe(p)
 
 
-def pernas(p, t, passo, dobra):
-    for lado, s, fase in ((1, "_d", 0.0), (-1, "_e", 0.5)):
-        vai = onda(t, fase)
-        levanta = max(0, onda(t, fase + 0.25))
-        p.girar("coxa" + s, x=passo * vai + 8 * levanta)
-        p.girar("canela" + s, x=-dobra * levanta)
-        p.girar("pe" + s, x=-passo * 0.35 * vai + dobra * 0.45 * levanta)
+# Atrasos em relação ao corpo, em segundos: 2 e 4 quadros de 30 por segundo.
+ATRASO_CABECA, ATRASO_BARBA = 2 / 30, 4 / 30
+
+
+def baque(t, passo, atraso=0.0):
+    """Peso do corpo a cada pisada: 1 no ponto mais baixo, -1 no mais alto. Desce rápido e sobe devagar."""
+    u = (t - atraso / passo[1]) * 2 % 1
+    return ciclo(u, (0, 0.1), (0.18, 1), (0.5, 0.1), (0.84, -1))
 
 
 def andar(p, t):
-    pernas(p, t, 38, 55)
-    # Dois passos por ciclo: o corpo desce na pisada e balança para o pé de apoio.
-    p.mover("quadril", x=0.018 * onda(t, 0.25), z=0.022 * math.cos(t * 2 * math.tau + math.pi))
-    p.esticar("barriga", 1 + 0.045 * math.cos(t * 2 * math.tau + math.pi))
-    p.girar("quadril", x=-4, y=4 * onda(t, 0.25), z=7 * onda(t))
-    p.girar("peito", x=-3, z=-13 * onda(t))
-    p.girar("cabeca", x=4 + 2 * onda(t, 0.1, 2), y=-3 * onda(t, 0.25), z=5 * onda(t))
-    p.girar("avental", x=7 + 7 * onda(t, 0, 2))
-    balancar_barba(p, -5 + 7 * onda(t, -0.15, 2), 5 * onda(t, 0.1))
+    passo = PASSOS["andar"]
+    corpo, cabeca, barba = (baque(t, passo, a) for a in (0, ATRASO_CABECA, ATRASO_BARBA))
+    lateral = math.cos((t - 0.17) * math.tau)
+    giro = math.cos(t * math.tau)
+    giro_cabeca, giro_barba = (math.cos((t - a / passo[1]) * math.tau) for a in (ATRASO_CABECA, ATRASO_BARBA))
+    p.mover("quadril", x=0.016 * lateral, y=0.012, z=0.002 - 0.038 * corpo)
+    p.girar("quadril", x=-6 - 3 * corpo, y=-4 * lateral, z=9 * giro)
+    p.esticar("barriga", 0.98 - 0.085 * corpo)
+    p.girar("peito", x=-5 - 4 * corpo, y=5 * lateral, z=-20 * giro)
+    p.girar("cabeca", x=9 - 5 * cabeca, y=-3 * lateral, z=11 * giro_cabeca)
+    p.girar("avental", x=9 + 7 * barba)
+    balancar_barba(p, -2 + 11 * barba, 5 * giro_barba)
     for lado, s, fase in ((1, "_d", 0.5), (-1, "_e", 0.0)):
-        p.girar("braco" + s, x=34 * onda(t, fase), y=-lado * 8)
-        p.girar("antebraco" + s, x=28 + 14 * onda(t, fase))
-        p.girar("dedos" + s, y=lado * 25)
+        vai = ciclo(t + fase, (0.03, 1), (0.28, 0.1), (0.53, -1), (0.78, -0.1))
+        atrasado = ciclo(t + fase - ATRASO_CABECA / passo[1], (0.03, 1), (0.28, 0.1), (0.53, -1), (0.78, -0.1))
+        p.girar("ombro" + s, y=-lado * 5 * cabeca)
+        p.girar("braco" + s, x=6 + 44 * vai, y=-lado * 13)
+        p.girar("antebraco" + s, x=48 + 26 * atrasado, z=lado * 10)
+        p.girar("mao" + s, x=-10 * atrasado)
+        p.girar("dedos" + s, y=lado * 42)
+    passada(p, t, passo, 0.115)
 
 
-def carregar(p, t):
-    pernas(p, t, 27, 42)
-    p.mover("quadril", x=0.026 * onda(t, 0.25), z=-0.012 + 0.014 * math.cos(t * 2 * math.tau + math.pi))
-    p.esticar("barriga", 0.97 + 0.03 * math.cos(t * 2 * math.tau + math.pi))
-    # Inclina para trás, para equilibrar o peso na frente.
-    p.girar("quadril", x=3, y=5 * onda(t, 0.25), z=4 * onda(t))
-    p.girar("peito", x=5, z=-4 * onda(t))
-    p.girar("cabeca", x=-4 + 2 * onda(t, 0.1, 2), y=-4 * onda(t, 0.25))
-    p.girar("avental", x=3 + 5 * onda(t, 0, 2))
-    balancar_barba(p, 4 * onda(t, -0.15, 2), 4 * onda(t, 0.1))
+def bracos_com_carga(p, pesa):
     for lado, s in ((1, "_d"), (-1, "_e")):
-        p.girar("braco" + s, x=26 + 2 * onda(t, 0.05, 2), y=-lado * 10)
-        p.girar("antebraco" + s, x=62, z=lado * 12)
+        p.girar("braco" + s, x=26 - 5 * pesa, y=-lado * 10)
+        p.girar("antebraco" + s, x=62 + 2 * pesa, z=lado * 12)
         p.girar("mao" + s, x=-8)
         p.girar("dedos" + s, y=lado * 10, x=12)
 
 
+def parado_carga(p, t):
+    """Parado com algo nas mãos: pés no chão, joelhos soltos e uma ajeitada na carga."""
+    respira = onda(t, 0, 2)
+    ajeita = ciclo(t, (0, 0), (0.5, 0), (0.56, -0.8), (0.62, 1), (0.7, -0.25), (0.78, 0))
+    p.mover("quadril", y=-0.012, z=-0.026 + 0.003 * respira + 0.012 * ajeita)
+    p.girar("quadril", x=4)
+    p.esticar("barriga", 0.985 + 0.018 * respira + 0.03 * ajeita)
+    p.girar("peito", x=6 + 1.2 * respira + 3 * ajeita)
+    p.girar("cabeca", x=-6 - 1.2 * onda(t, -0.05, 2), z=7 * onda(t, 0.1))
+    balancar_barba(p, 2 * onda(t, -0.1, 2) + 5 * ajeita, 2 * onda(t, 0.05))
+    bracos_com_carga(p, -0.8 * ajeita - 0.2 * respira)
+    em_pe(p, 0.155, 0.02)
+
+
+def carregar(p, t):
+    passo = PASSOS["carregar"]
+    corpo, cabeca, barba = (baque(t, passo, a) for a in (0, ATRASO_CABECA, ATRASO_BARBA))
+    lateral = math.cos((t - 0.22) * math.tau)
+    giro = math.cos(t * math.tau)
+    p.mover("quadril", x=0.026 * lateral, y=-0.012, z=-0.045 - 0.02 * corpo)
+    # Inclina para trás, para equilibrar o peso na frente, e ginga largo.
+    p.girar("quadril", x=2 - 2 * corpo, y=-6 * lateral, z=5 * giro)
+    p.esticar("barriga", 0.965 - 0.055 * corpo)
+    p.girar("peito", x=5 - 4 * corpo, y=6 * lateral, z=-6 * giro)
+    p.girar("cabeca", x=-3 - 5 * cabeca, y=-2 * lateral)
+    p.girar("avental", x=4 + 6 * barba)
+    balancar_barba(p, 8 * barba, 5 * math.cos((t - ATRASO_BARBA / passo[1]) * math.tau))
+    bracos_com_carga(p, cabeca)
+    passada(p, t, passo, 0.13)
+
+
 def talhar(p, t):
-    # Arma o golpe, desce rápido, treme na batida e volta.
-    golpe = trilho(t, (0, 0), (0.45, 1), (0.58, -0.08), (0.68, 0.0), (1, 0))
-    batida = trilho(t, (0, 0), (0.54, 0), (0.6, 1), (0.8, 0), (1, 0))
-    p.mover("quadril", y=0.02 * batida, z=0.012 * golpe - 0.03 * batida)
-    p.esticar("barriga", 1 + 0.05 * golpe - 0.09 * batida)
-    p.girar("quadril", x=-5 + 5 * golpe - 6 * batida)
+    # Em quadros de 30 por segundo, num total de 27: arma até o 11, segura 3 no alto, desce em 3, para 2 na batida e volta.
+    q = t * 27
+    golpe = trilho(q, (0, 0), (11, 1), (14, 1), (17, -0.06), (19, -0.06), (24, 0), (27, 0))
+    batida = trilho(q, (0, 0), (15, 0), (17, 1), (19, 1), (24, 0), (27, 0))
+    p.mover("quadril", y=0.03 * batida - 0.02 * golpe, z=-0.022 + 0.014 * golpe - 0.04 * batida)
+    p.esticar("barriga", 1 + 0.06 * golpe - 0.1 * batida)
+    p.girar("quadril", x=-5 + 5 * golpe - 6 * batida, z=-6 * golpe)
     p.girar("peito", x=-8 + 13 * golpe - 9 * batida, z=6 - 18 * golpe)
-    p.girar("cabeca", x=2 - 8 * golpe + 3 * batida, z=-4 + 12 * golpe)
-    p.girar("avental", x=5 + 8 * batida)
-    balancar_barba(p, 6 * golpe + 12 * batida, 0)
+    p.girar("cabeca", x=2 - 8 * golpe + 3 * batida, z=-4 + 16 * golpe)
+    p.girar("avental", x=5 + 8 * trilho(q, (0, 0), (17, 0), (21, 1), (25, -0.2), (27, 0)))
+    balancar_barba(p, 6 * golpe + 14 * trilho(q, (0, 0), (17, 0), (20, 1), (23, -0.4), (27, 0)), 0)
     p.girar("ombro_d", y=-10 * golpe)
     p.girar("braco_d", x=48 + 82 * golpe, y=-8)
     p.girar("antebraco_d", x=38 + 34 * golpe)
@@ -435,12 +572,36 @@ def talhar(p, t):
     p.girar("dedos_e", y=-20)
     for lado, s in ((1, "_d"), (-1, "_e")):
         p.girar("sobrancelha" + s, y=lado * (10 + 6 * batida))
-        p.girar("coxa" + s, x=10 + 10 * batida, y=-lado * 7)
-        p.girar("canela" + s, x=-14 - 12 * batida)
-        p.girar("pe" + s, x=9 + 8 * batida, y=lado * 7)
+    em_pe(p, 0.165, 0.05)
 
 
-ANIMACOES = {"parado": (parado, 2.4), "andar": (andar, 0.6), "carregar": (carregar, 0.7), "talhar": (talhar, 0.9)}
+ANIMACOES = {"parado": (parado, 5.0), "andar": (andar, PASSOS["andar"][1]), "parado_carga": (parado_carga, 3.6), "carregar": (carregar, PASSOS["carregar"][1]), "talhar": (talhar, 0.9)}
+
+
+def conferir(armadura, acoes):
+    """O primeiro e o último quadro têm de ser iguais. E quanto o ponto de apoio escorrega no chão durante a pisada, em blocos, já descontado o avanço do corpo."""
+    def pose(quadro):
+        bpy.context.scene.frame_set(quadro)
+        return [osso.matrix.copy() for osso in armadura.pose.bones]
+
+    for nome, (acao, encaixe, total) in acoes.items():
+        armadura.animation_data.action, armadura.animation_data.action_slot = acao, encaixe
+        diferenca = max(abs(a[i][k] - b[i][k]) for a, b in zip(pose(0), pose(total)) for i in range(4) for k in range(4))
+        print(f"CICLO {nome}: {total} quadros, diferença entre o primeiro e o último {diferenca:.6f}")
+    for nome, (velocidade, duracao, apoio, _, _) in PASSOS.items():
+        acao, encaixe, total = acoes[nome]
+        armadura.animation_data.action, armadura.animation_data.action_slot = acao, encaixe
+        contato = {}
+        for quadro in range(int(apoio * total) + 1):
+            bpy.context.scene.frame_set(quadro)
+            pe = armadura.pose.bones["pe_d"]
+            sola = pe.matrix @ pe.bone.matrix_local.inverted()
+            for ponta, y in (("calcanhar", -0.07), ("ponta", 0.15)):
+                p = sola @ Vector((0.14, y, 0))
+                if p.z < 0.004:
+                    contato.setdefault(ponta, []).append(p.y + velocidade * quadro / QUADROS_POR_SEGUNDO)
+        print(f"DESLIZE {nome}: " + ", ".join(f"{k} {max(v) - min(v):.4f} em {len(v)} quadros" for k, v in contato.items()))
+    armadura.animation_data.action = None
 
 
 def animar(armadura):
@@ -482,11 +643,11 @@ def exportar(caminho, objetos):
 
 
 def fotografar(caminho, armadura, acoes, martelo):
-    """Uma folha com uma linha por animação e quatro momentos em cada linha."""
+    """Uma folha com seis momentos por linha. O andar aparece também de lado, para conferir os pés."""
     cena = bpy.context.scene
     motores = [m.identifier for m in cena.render.bl_rna.properties["engine"].enum_items]
     cena.render.engine = next(m for m in ("BLENDER_EEVEE", "BLENDER_EEVEE_NEXT", "CYCLES") if m in motores or m == "CYCLES")
-    cena.render.resolution_x, cena.render.resolution_y = 440, 480
+    cena.render.resolution_x, cena.render.resolution_y = 300, 340
     cena.view_settings.view_transform = "Standard"
     mundo = bpy.data.worlds.new("Ceu")
     cena.world = mundo
@@ -505,18 +666,21 @@ def fotografar(caminho, armadura, acoes, martelo):
     sol.data.energy, sol.data.color, sol.data.angle = 3.2, linear("ffd2a1"), 0.05
     sol.rotation_euler = (math.radians(-48), math.radians(28), 0)
     camera = bpy.data.objects.new("Camera", bpy.data.cameras.new("Camera"))
-    camera.location = (1.75, 2.75, 1.45)
-    camera.rotation_euler = (Vector((0, 0.05, 0.74)) - camera.location).to_track_quat("-Z", "Y").to_euler()
     camera.data.lens = 58
     for o in (chao, sol, camera):
         bpy.context.collection.objects.link(o)
     cena.camera = camera
     linhas = []
-    for nome, (acao, encaixe, total) in acoes.items():
+    vistas = {"frente": (1.75, 2.75, 1.45), "lado": (3.4, 0.05, 0.75)}
+    linhas_da_folha = (("parado", "frente"), ("andar", "frente"), ("andar", "lado"), ("parado_carga", "frente"), ("carregar", "lado"), ("talhar", "frente"))
+    for nome, vista in linhas_da_folha:
+        acao, encaixe, total = acoes[nome]
+        camera.location = vistas[vista]
+        camera.rotation_euler = (Vector((0, 0.05, 0.74)) - camera.location).to_track_quat("-Z", "Y").to_euler()
         armadura.animation_data.action = acao
         armadura.animation_data.action_slot = encaixe
         martelo.hide_render = nome != "talhar"
-        momentos = (0, 0.45, 0.59, 0.8) if nome == "talhar" else (0, 0.25, 0.5, 0.75)
+        momentos = (0, 0.25, 0.45, 0.54, 0.61, 0.8) if nome == "talhar" else (0, 0.09, 0.19, 0.3, 0.38, 0.45) if nome in PASSOS else (0, 0.16, 0.32, 0.5, 0.66, 0.82)
         fotos = []
         for parte in momentos:
             cena.frame_set(round(parte * total))
@@ -540,18 +704,20 @@ def principal():
     bpy.context.scene.render.fps = QUADROS_POR_SEGUNDO
     armadura = criar_esqueleto()
     partes = modelar()
-    materiais = [criar_material("Gelatina", 0.82), criar_material("Solido"), criar_material("Faixa"), criar_material("Cristal", 1, CRISTAL), criar_material("Martelo")]
+    materiais = [criar_material("Gelatina", 0.82), criar_material("Solido"), criar_material("Olhos"), criar_material("Faixa"), criar_material("Cristal", 1, CRISTAL), criar_material("Martelo")]
     objetos = [criar_objeto(p, armadura, m) for p, m in zip(partes, materiais)]
-    pontos = np.array([p for parte in partes[:4] for p in parte.pontos])
+    pontos = np.array([p for parte in partes[:5] for p in parte.pontos])
     tamanho = pontos.max(axis=0) - pontos.min(axis=0)
     print(f"GELMO {sum(p.triangulos() for p in partes)} triângulos {[(p.nome, p.triangulos()) for p in partes]}; {len(armadura.data.bones)} ossos; "
           f"largura {tamanho[0]:.2f}, fundo {tamanho[1]:.2f}, altura {pontos.max(axis=0)[2]:.2f}, pé em {pontos.min(axis=0)[2]:.3f}")
+    ensinar_a_piscar(objetos[2])
     acoes = animar(armadura)
+    conferir(armadura, acoes)
     exportar(argumentos[0], [armadura] + objetos)
     if len(argumentos) > 2:
         bpy.ops.wm.save_as_mainfile(filepath=argumentos[2])
     if len(argumentos) > 1:
-        fotografar(argumentos[1], armadura, acoes, objetos[4])
+        fotografar(argumentos[1], armadura, acoes, objetos[5])
 
 
 principal()
