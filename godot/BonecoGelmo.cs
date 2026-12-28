@@ -1,0 +1,120 @@
+using Godot;
+using Simulacao.Colonia;
+
+namespace Jogo;
+
+/// <summary>
+/// O corpo animado de um Gelmo. O arquivo gelmo.glb é gerado por ferramentas/gelmo.py; aqui se escolhem
+/// os materiais e a animação de cada momento: parado, andar, carregar ou talhar.
+/// </summary>
+public partial class BonecoGelmo : Node3D
+{
+    // Velocidade para a qual a animação de andar foi desenhada, em blocos por segundo.
+    private const float PassoNormal = 2.5f;
+    private const float PassoComCarga = 1.8f;
+    private const float Transicao = 0.18f;
+
+    private static readonly Color CorDoCristal = new("ffc65c");
+    private static readonly PackedScene Modelo = GD.Load<PackedScene>("res://modelos/gelmo.glb");
+
+    private static readonly StandardMaterial3D Solido = new() { VertexColorUseAsAlbedo = true, Roughness = 0.9f, CullMode = BaseMaterial3D.CullModeEnum.Disabled };
+    private static readonly StandardMaterial3D Gelatina = new()
+    {
+        AlbedoColor = new Color(1f, 1f, 1f, 0.82f),
+        VertexColorUseAsAlbedo = true,
+        // Grava a profundidade antes, para um braço não aparecer através do outro.
+        Transparency = BaseMaterial3D.TransparencyEnum.AlphaDepthPrePass,
+        Roughness = 0.25f,
+        RimEnabled = true,
+        Rim = 0.6f,
+        RimTint = 0.6f,
+    };
+
+    private readonly StandardMaterial3D _cristal = new()
+    {
+        AlbedoColor = CorDoCristal,
+        VertexColorUseAsAlbedo = true,
+        EmissionEnabled = true,
+        Emission = CorDoCristal,
+        Roughness = 0.2f,
+    };
+
+    private AnimationPlayer _animacao = null!;
+    private MeshInstance3D _martelo = null!;
+    private BoneAttachment3D _carga = null!;
+    private float _tontura;
+
+    /// <summary>Onde fica o que o Gelmo leva nas mãos.</summary>
+    public Vector3 LugarDaCarga => _carga.GlobalPosition;
+
+    public override void _Ready()
+    {
+        var modelo = Modelo.Instantiate<Node3D>();
+        AddChild(modelo);
+        _animacao = (AnimationPlayer)modelo.FindChild("AnimationPlayer", true, false);
+        foreach (var nome in _animacao.GetAnimationList()) _animacao.GetAnimation(nome).LoopMode = Animation.LoopModeEnum.Linear;
+        // Cada um começa num ponto diferente, para a colônia não respirar em coro.
+        _animacao.Play("parado");
+        _animacao.Seek(GD.Randf() * _animacao.CurrentAnimationLength, true);
+
+        foreach (var (nome, material) in ((string, Material)[])[("Gelatina", Gelatina), ("Solido", Solido), ("Faixa", Solido), ("Cristal", _cristal), ("Martelo", Solido)])
+            ((MeshInstance3D)modelo.FindChild(nome, true, false)).MaterialOverride = material;
+        _martelo = (MeshInstance3D)modelo.FindChild("Martelo", true, false);
+        _martelo.Visible = false;
+
+        _carga = new BoneAttachment3D { BoneName = "carga" };
+        ((Skeleton3D)modelo.FindChild("Skeleton3D", true, false)).AddChild(_carga);
+    }
+
+    public void Atualizar(Gelmo gelmo, float delta)
+    {
+        Animar(gelmo);
+
+        // O cristal enfraquece com a fome e pisca na tontura.
+        var brilho = Mathf.Clamp(gelmo.Saciedade / 45f, 0.12f, 1f);
+        if (gelmo.Tonto)
+        {
+            // Tombo é só um susto: achata, volta e cambaleia.
+            _tontura += delta;
+            var altura = 1f - 0.4f * Mathf.Exp(-3f * _tontura) * Mathf.Cos(_tontura * 14f);
+            var largura = 1f / Mathf.Sqrt(altura);
+            Scale = new Vector3(largura, altura, largura);
+            Rotation = Rotation with { Z = Mathf.Sin(_tontura * 6f) * 0.22f };
+            if (Mathf.Sin(_tontura * 16f) < 0f) brilho = 0f;
+        }
+        else if (_tontura > 0f)
+        {
+            _tontura = 0f;
+            Scale = Vector3.One;
+            Rotation = Rotation with { Z = 0f };
+        }
+        _cristal.EmissionEnergyMultiplier = 0.9f * brilho;
+        _cristal.AlbedoColor = CorDoCristal.Darkened(0.65f * (1f - brilho));
+    }
+
+    private void Animar(Gelmo gelmo)
+    {
+        var deslocamento = gelmo.Posicao - gelmo.PosicaoAnterior;
+        var velocidade = new Vector2(deslocamento.X, deslocamento.Z).Length() * Colonia.TicksPorSegundo;
+        var anda = velocidade > 0.1f;
+        var trabalha = gelmo.Trabalhando && gelmo.Tarefa?.Tipo >= TipoTarefa.Cavar;
+
+        var (nome, ritmo) = (anda, gelmo.Item is not null, trabalha) switch
+        {
+            // Escadas e degraus deixam o passo lento na horizontal; o mínimo evita pernas paradas.
+            (true, true, _) => ("carregar", Mathf.Max(velocidade / PassoComCarga, 0.4f)),
+            (true, false, _) => ("andar", Mathf.Max(velocidade / PassoNormal, 0.4f)),
+            (false, false, true) => ("talhar", gelmo.ComFome ? 0.7f : 1f),
+            // Parado com algo nas mãos: segura a pose de carregar.
+            (false, true, _) => ("carregar", 0f),
+            _ => ("parado", 1f),
+        };
+        if (gelmo.Tonto) (nome, ritmo) = ("parado", 1.5f);
+
+        if (_animacao.CurrentAnimation != nome) _animacao.Play(nome, Transicao);
+        _animacao.SpeedScale = ritmo;
+        // Colher e plantar são com as mãos.
+        _martelo.Visible = nome == "talhar" && gelmo.Tarefa is { Tipo: TipoTarefa.Cavar or TipoTarefa.Produzir or TipoTarefa.Construir or TipoTarefa.Coletar } tarefa &&
+            tarefa.Categoria is not (Categoria.Colher or Categoria.Alimento);
+    }
+}

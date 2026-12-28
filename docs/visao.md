@@ -24,7 +24,8 @@ Escala: 1 bloco = 1 m = 1 unidade Godot.
 7. **Quem são:** Gelmos, povo de gelatina com casca de pedra e um cristal no peito.
    Aparência, cores e história em `identidade-forja-de-cristal.md`.
 8. **Corpo:** 1,5 bloco de altura, 0,8 de largura. Robusto e caricato. Cabeça = 1/3 da altura,
-   mãos grandes, pernas curtas. Até 4.000 triângulos, cerca de 30 ossos, textura de 1024 px.
+   mãos grandes, pernas curtas. Até 4.000 triângulos, cerca de 30 ossos, cor nos vértices.
+   Modelo próprio, gerado por `ferramentas/gelmo.py`; animações em `imagens/gelmo-animacoes.png`.
 9. **Roupa:** avental de couro e luvas. Cor da faixa na casca da cabeça + ferramenta nas costas = função:
    lenhador verde #4F7A4A, pedreiro azul #4A6C8C, construtor ocre #C98A2E, guarda vinho #8C3B3B.
 10. **Jeito:** animados, um pouco atrapalhados. Andam a 2,5 blocos/s, 1,8 com carga.

@@ -3,73 +3,9 @@ using Simulacao.Conteudo;
 
 namespace Jogo;
 
-/// <summary>
-/// Modelos provisórios do Gelmo e dos itens, até existirem os do Blender. O Gelmo segue
-/// docs/identidade-forja-de-cristal.md: 1,5 bloco de altura, largo, mãos grandes. Olha para -Z.
-/// Vem em três partes porque cada uma tem um material: gelatina, partes sólidas e cristal.
-/// </summary>
+/// <summary>Modelos provisórios dos itens e postos, feitos por código. O Gelmo vem de ferramentas/gelmo.py.</summary>
 public static class ModelosColonia
 {
-    /// <summary>Corpo translúcido, com barba e sobrancelhas que escorrem.</summary>
-    public static ArrayMesh GelmoGelatina()
-    {
-        var gelatina = new Color("5fc9b8");
-        var funda = gelatina.Darkened(0.22f);
-        var clara = gelatina.Lightened(0.12f);
-        var barba = gelatina.Darkened(0.38f);
-        var m = new ConstrutorMalha();
-        m.Bola(new Vector3(0, 0.6f, 0), new Vector3(0.33f, 0.37f, 0.28f), 2, 0f, 1, funda, clara);
-        m.Bola(new Vector3(0, 1.13f, -0.01f), new Vector3(0.27f, 0.25f, 0.25f), 2, 0f, 2, funda, clara);
-        m.Bola(new Vector3(0, 1.08f, -0.27f), new Vector3(0.075f, 0.06f, 0.06f), 1, 0f, 3, gelatina, clara);
-        m.Bola(new Vector3(0, 0.97f, -0.2f), new Vector3(0.19f, 0.09f, 0.1f), 2, 0f, 4, barba, funda);
-        foreach (var (x, fim) in ((float, float)[])[(-0.15f, 0.8f), (-0.07f, 0.86f), (0.02f, 0.88f), (0.09f, 0.84f), (0.16f, 0.78f)])
-        {
-            m.Tronco(new Vector3(x, 0.97f, -0.23f), new Vector3(x * 1.1f, fim, -0.29f), 0.05f, 0.025f, 6, barba, funda);
-            m.Bola(new Vector3(x * 1.1f, fim, -0.29f), Vector3.One * 0.032f, 1, 0f, 5, barba, funda);
-        }
-        foreach (var lado in (float[])[-1f, 1f])
-        {
-            m.Tronco(new Vector3(lado * 0.16f, 0.06f, 0), new Vector3(lado * 0.15f, 0.36f, 0), 0.14f, 0.13f, 8, gelatina, funda);
-            m.Bola(new Vector3(lado * 0.17f, 0.075f, -0.04f), new Vector3(0.145f, 0.085f, 0.18f), 1, 0f, 6, funda, gelatina);
-            m.Tronco(new Vector3(lado * 0.28f, 0.84f, 0), new Vector3(lado * 0.35f, 0.52f, -0.05f), 0.1f, 0.085f, 8, gelatina, funda);
-            m.Bola(new Vector3(lado * 0.11f, 1.215f, -0.245f), new Vector3(0.085f, 0.03f, 0.045f), 1, 0f, 7, barba, funda);
-        }
-        return m.Terminar();
-    }
-
-    /// <summary>Casca de pedra na cabeça e nos ombros, avental, luvas e olhos.</summary>
-    public static ArrayMesh GelmoSolido()
-    {
-        var casca = new Color("a9a59b");
-        var couro = new Color("6e4a30");
-        var olho = new Color("16302e");
-        var m = new ConstrutorMalha();
-        m.Bola(new Vector3(0, 1.31f, 0.05f), new Vector3(0.29f, 0.18f, 0.265f), 1, 0.06f, 1, casca.Darkened(0.3f), casca.Lightened(0.1f), true);
-        m.Bola(new Vector3(0, 1.17f, 0.17f), new Vector3(0.24f, 0.18f, 0.14f), 1, 0.06f, 2, casca.Darkened(0.35f), casca, true);
-        // Faixa da função: sem tinta, até existirem os equipamentos.
-        m.Bola(new Vector3(0, 1.27f, 0.045f), new Vector3(0.302f, 0.05f, 0.278f), 2, 0f, 3, couro.Darkened(0.2f), couro);
-        foreach (var lado in (float[])[-1f, 1f])
-        {
-            m.Bola(new Vector3(lado * 0.3f, 0.87f, 0.01f), new Vector3(0.14f, 0.1f, 0.17f), 1, 0.08f, 4, casca.Darkened(0.3f), casca.Lightened(0.1f), true);
-            m.Bola(new Vector3(lado * 0.35f, 0.47f, -0.07f), new Vector3(0.115f, 0.125f, 0.125f), 1, 0f, 5, couro.Darkened(0.3f), couro.Lightened(0.1f));
-            m.Bola(new Vector3(lado * 0.105f, 1.135f, -0.235f), new Vector3(0.042f, 0.052f, 0.03f), 1, 0f, 6, olho, olho);
-            m.Bola(new Vector3(lado * 0.105f + 0.012f, 1.155f, -0.262f), Vector3.One * 0.012f, 1, 0f, 7, Colors.White, Colors.White);
-            m.Tronco(new Vector3(lado * 0.15f, 0.56f, -0.27f), new Vector3(lado * 0.24f, 0.85f, -0.16f), 0.028f, 0.028f, 5, couro, couro.Darkened(0.2f));
-        }
-        m.Bola(new Vector3(0, 0.43f, -0.13f), new Vector3(0.25f, 0.21f, 0.2f), 2, 0f, 8, couro.Darkened(0.25f), couro.Lightened(0.05f));
-        return m.Terminar();
-    }
-
-    /// <summary>Cristal do peito. O brilho mostra o estado do Gelmo.</summary>
-    public static ArrayMesh GelmoCristal()
-    {
-        var m = new ConstrutorMalha();
-        m.Tronco(new Vector3(0, 0.7f, -0.285f), new Vector3(0, 0.79f, -0.285f), 0.075f, 0.06f, 6, Colors.White, new Color(0.82f, 0.82f, 0.82f));
-        m.Tronco(new Vector3(0, 0.79f, -0.285f), new Vector3(0, 0.84f, -0.285f), 0.06f, 0.001f, 6, Colors.White, new Color(0.9f, 0.9f, 0.9f));
-        m.Tronco(new Vector3(0, 0.7f, -0.285f), new Vector3(0, 0.63f, -0.285f), 0.075f, 0.001f, 6, new Color(0.8f, 0.8f, 0.8f), new Color(0.7f, 0.7f, 0.7f));
-        return m.Terminar();
-    }
-
     /// <summary>Plataforma de tábuas de 2x2, com a origem no canto.</summary>
     public static ArrayMesh Estrado()
     {

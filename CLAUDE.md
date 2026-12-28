@@ -66,4 +66,5 @@ e o que vier depois da etapa atual em `docs/mecanicas.md`.
 - `src/Simulacao`: regras do jogo. `tests/Simulacao.Testes`: testes. `godot`: visual.
 - Compilar: `dotnet build Jogo.sln`. Testar: `dotnet test tests/Simulacao.Testes`.
 - Texturas do mod base: `dotnet run ferramentas/GerarTexturas.cs -- mods/base/texturas`.
+- Modelo do Gelmo (Blender 5.3): `blender --background --factory-startup --python ferramentas/gelmo.py -- godot/modelos/gelmo.glb docs/imagens/gelmo-animacoes.png`.
 - Rodar: compilar e depois `godot --path godot`.

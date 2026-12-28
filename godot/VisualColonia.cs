@@ -10,19 +10,15 @@ public partial class VisualColonia : Node3D
 {
     private static readonly Color CorDaAtividade = new("f4ead6");
     private static readonly Color CorDoProblema = new("ffb347");
-    private static readonly Color CorDoCristal = new("ffc65c");
 
     private sealed class Boneco
     {
         public required Node3D Raiz { get; init; }
-        public required Node3D Corpo { get; init; }
+        public required BonecoGelmo Corpo { get; init; }
         public required Label3D Texto { get; init; }
         public required MeshInstance3D Anel { get; init; }
         public required Node3D Estrelas { get; init; }
-        public required StandardMaterial3D Cristal { get; init; }
         public (TipoTarefa? Tarefa, string? Descricao, Item? Item, Motivo Motivo, bool Tonto, bool ComFome, bool Comendo) Mostrado { get; set; } = (null, null, null, (Motivo)(-1), false, false, false);
-        public float Passada { get; set; }
-        public float Tontura { get; set; }
     }
 
     private readonly Dictionary<Gelmo, Boneco> _bonecos = [];
@@ -34,19 +30,6 @@ public partial class VisualColonia : Node3D
         VertexColorIsSrgb = true,
         Roughness = 0.9f,
         CullMode = BaseMaterial3D.CullModeEnum.Disabled,
-    };
-
-    private readonly StandardMaterial3D _gelatina = new()
-    {
-        AlbedoColor = new Color(1f, 1f, 1f, 0.8f),
-        VertexColorUseAsAlbedo = true,
-        VertexColorIsSrgb = true,
-        // Grava a profundidade antes, para um braço não aparecer através do outro.
-        Transparency = BaseMaterial3D.TransparencyEnum.AlphaDepthPrePass,
-        Roughness = 0.25f,
-        RimEnabled = true,
-        Rim = 0.6f,
-        RimTint = 0.6f,
     };
 
     private Colonia _colonia = null!;
@@ -90,21 +73,10 @@ public partial class VisualColonia : Node3D
         AddChild(new MultiMeshInstance3D { Multimesh = _urgentes, MaterialOverride = MaterialFantasma(new Color(1f, 0.8f, 0.2f, 0.9f)), CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
         AddChild(new MultiMeshInstance3D { Multimesh = _escadas, MaterialOverride = _material });
 
-        var (gelatina, solido, cristal) = (ModelosColonia.GelmoGelatina(), ModelosColonia.GelmoSolido(), ModelosColonia.GelmoCristal());
         foreach (var gelmo in colonia.Gelmos)
         {
             var raiz = new Node3D { Name = gelmo.Nome };
-            var corpo = new MeshInstance3D { Mesh = gelatina, MaterialOverride = _gelatina };
-            corpo.AddChild(new MeshInstance3D { Mesh = solido, MaterialOverride = _material });
-            var brilho = new StandardMaterial3D
-            {
-                AlbedoColor = CorDoCristal,
-                VertexColorUseAsAlbedo = true,
-                EmissionEnabled = true,
-                Emission = CorDoCristal,
-                Roughness = 0.2f,
-            };
-            corpo.AddChild(new MeshInstance3D { Mesh = cristal, MaterialOverride = brilho });
+            var corpo = new BonecoGelmo();
             var anel = CriarAnel(0.55f, new Color("fff3c4"));
             var texto = CriarTexto(new Vector3(0, 1.95f, 0));
             raiz.AddChild(corpo);
@@ -113,7 +85,7 @@ public partial class VisualColonia : Node3D
             var estrelas = CriarEstrelas();
             raiz.AddChild(estrelas);
             AddChild(raiz);
-            _bonecos.Add(gelmo, new Boneco { Raiz = raiz, Corpo = corpo, Texto = texto, Anel = anel, Estrelas = estrelas, Cristal = brilho });
+            _bonecos.Add(gelmo, new Boneco { Raiz = raiz, Corpo = corpo, Texto = texto, Anel = anel, Estrelas = estrelas });
         }
     }
 
@@ -139,29 +111,9 @@ public partial class VisualColonia : Node3D
                 boneco.Corpo.Rotation = new Vector3(0, Mathf.LerpAngle(boneco.Corpo.Rotation.Y, giro, 1f - Mathf.Exp(-12f * delta)), 0);
             }
 
-            // Balanço provisório no lugar da animação de andar.
-            boneco.Passada = gelmo.Andando || gelmo.Trabalhando ? boneco.Passada + delta * 9f : 0f;
-            boneco.Corpo.Position = new Vector3(0, Mathf.Abs(Mathf.Sin(boneco.Passada)) * 0.07f, 0);
-            boneco.Corpo.Rotation = boneco.Corpo.Rotation with { Z = Mathf.Sin(boneco.Passada) * 0.07f };
-            // Corpo de gelatina: estica no alto do passo e achata na pisada, sem mudar de volume.
-            var altura = 0.96f + Mathf.Abs(Mathf.Sin(boneco.Passada)) * 0.08f;
-            // Tombo é só um susto: achata, cambaleia com estrelas em volta da cabeça, e o cristal pisca.
+            boneco.Corpo.Atualizar(gelmo, delta);
             boneco.Estrelas.Visible = gelmo.Tonto;
-            if (!gelmo.Tonto) boneco.Tontura = 0f;
-            else altura = 1f - 0.4f * Mathf.Exp(-3f * boneco.Tontura) * Mathf.Cos(boneco.Tontura * 14f);
-            var largura = 1f / Mathf.Sqrt(altura);
-            boneco.Corpo.Scale = new Vector3(largura, altura, largura);
-            // O cristal enfraquece com a fome e pisca na tontura.
-            var brilho = Mathf.Clamp(gelmo.Saciedade / 45f, 0.12f, 1f);
-            if (gelmo.Tonto && Mathf.Sin(boneco.Tontura * 16f) < 0f) brilho = 0f;
-            boneco.Cristal.EmissionEnergyMultiplier = 0.9f * brilho;
-            boneco.Cristal.AlbedoColor = CorDoCristal.Darkened(0.65f * (1f - brilho));
-            if (gelmo.Tonto)
-            {
-                boneco.Tontura += delta;
-                boneco.Estrelas.Rotation = new Vector3(0, boneco.Tontura * 5f, 0);
-                boneco.Corpo.Rotation = boneco.Corpo.Rotation with { Z = Mathf.Sin(boneco.Tontura * 6f) * 0.22f };
-            }
+            if (gelmo.Tonto) boneco.Estrelas.RotateY(delta * 5f);
             AtualizarTexto(gelmo, boneco);
         }
 
@@ -197,7 +149,7 @@ public partial class VisualColonia : Node3D
             if (item.Carregador is { } gelmo)
             {
                 var boneco = _bonecos[gelmo];
-                visual.GlobalTransform = boneco.Corpo.GlobalTransform.TranslatedLocal(new Vector3(0, 0.55f, -0.42f));
+                visual.GlobalTransform = new Transform3D(new Basis(Vector3.Up, boneco.Corpo.Rotation.Y), boneco.Corpo.LugarDaCarga);
             }
             else
             {
