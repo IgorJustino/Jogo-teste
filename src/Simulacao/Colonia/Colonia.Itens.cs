@@ -14,7 +14,7 @@ public sealed partial class Colonia
 
     private int Pilha(string tipo) => _tiposDeItem?[tipo].Pilha ?? 1;
 
-    private bool Disponivel(Item item) => item.Carregador is null && item.Quantidade > 0 && _reservas.DonoDoItem(item) is null;
+    private bool Disponivel(Item item) => item.Carregador is null && item.VestidoPor is null && item.Quantidade > 0 && _reservas.DonoDoItem(item) is null;
 
     private bool Cabe(Celula c, string tipo) =>
         (!_lugares.TryGetValue(c, out var aceito) || aceito.Tipo == tipo) &&
@@ -27,6 +27,13 @@ public sealed partial class Colonia
     {
         var monte = tarefa.Item!;
         var carga = tarefa.Tipo is TipoTarefa.Comer or TipoTarefa.Plantar ? 1 : _tiposDeItem?[monte.Tipo].Carga ?? 1;
+        if (tarefa.Tipo == TipoTarefa.Levar && _lugares.TryGetValue(tarefa.Destino, out var lugar) && lugar is { Entrada: true, Posto.Tipo.SobEncomenda: true })
+            carga = Math.Min(carga, lugar.Meta - (ItemEm(tarefa.Destino)?.Quantidade ?? 0));
+        if (carga <= 0)
+        {
+            Bloquear(tarefa, Motivo.EstradoCheio);
+            return;
+        }
         var levado = monte;
         if (monte.Quantidade > carga)
         {

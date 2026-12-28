@@ -284,11 +284,13 @@ public sealed partial class Colonia
 
     private Motivo Impedimento(Gelmo gelmo, Tarefa tarefa)
     {
+        if (gelmo.Desmaiado) return Motivo.Desmaiado;
         if (tarefa.Tipo >= TipoTarefa.Cavar) return ImpedimentoDeObra(gelmo, tarefa);
-        if (tarefa.Tipo is TipoTarefa.Pegar or TipoTarefa.Levar or TipoTarefa.Comer)
+        if (tarefa.Tipo == TipoTarefa.Vestir && _tiposDeItem?[tarefa.Item!.Tipo].Equipamento is null) return Motivo.NaoEVestivel;
+        if (tarefa.Tipo is TipoTarefa.Pegar or TipoTarefa.Levar or TipoTarefa.Comer or TipoTarefa.Vestir)
         {
             if (gelmo.Item is not null) return Motivo.MaosCheias;
-            if (tarefa.Item!.Carregador is not null || tarefa.Item.Quantidade == 0 || _reservas.DonoDoItem(tarefa.Item) is not null) return Motivo.ItemIndisponivel;
+            if (tarefa.Item!.Carregador is not null || tarefa.Item.VestidoPor is not null || tarefa.Item.Quantidade == 0 || !_itens.Contains(tarefa.Item) || _reservas.DonoDoItem(tarefa.Item) is not null) return Motivo.ItemIndisponivel;
         }
         if (tarefa.Tipo == TipoTarefa.Largar && gelmo.Item is null) return Motivo.MaosVazias;
         if (tarefa.Tipo is TipoTarefa.Largar or TipoTarefa.Levar)
@@ -422,6 +424,16 @@ public sealed partial class Colonia
 
     private void Trabalhar(Gelmo gelmo, Tarefa tarefa)
     {
+        if (tarefa.Tipo == TipoTarefa.Tirar)
+        {
+            if (tarefa.LugarDoCorpo is not { } lugar || !gelmo.Equipamentos.ContainsKey(lugar)) Bloquear(tarefa, Motivo.SemEquipamento);
+            else
+            {
+                Tirar(gelmo, lugar);
+                Concluir(tarefa);
+            }
+            return;
+        }
         if (tarefa.Tipo == TipoTarefa.Ir)
         {
             Concluir(tarefa);
@@ -444,6 +456,11 @@ public sealed partial class Colonia
 
         if (pegando)
         {
+            if (tarefa.Tipo == TipoTarefa.Vestir)
+            {
+                Vestir(gelmo, tarefa);
+                return;
+            }
             // O posto pode ter gasto o monte enquanto alguém vinha buscá-lo.
             if (tarefa.Item!.Quantidade == 0)
             {
@@ -451,6 +468,7 @@ public sealed partial class Colonia
                 return;
             }
             Pegar(gelmo, tarefa);
+            if (gelmo.Tarefa != tarefa) return;
             ReverTarefasDeItens();
             if (tarefa.Tipo == TipoTarefa.Pegar) Concluir(tarefa);
             // Sem mesa por perto, come ali mesmo.

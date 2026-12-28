@@ -1,5 +1,7 @@
+using System.Collections.Generic;
 using Godot;
 using Simulacao.Colonia;
+using Simulacao.Conteudo;
 
 namespace Jogo;
 
@@ -44,6 +46,11 @@ public partial class BonecoGelmo : Node3D
     private AnimationPlayer _animacao = null!;
     private MeshInstance3D _martelo = null!;
     private BoneAttachment3D _carga = null!;
+    private Skeleton3D _esqueleto = null!;
+    private CatalogoItens _catalogo = null!;
+    private sealed record Peca(Item Item, BoneAttachment3D Presilha, MeshInstance3D Modelo, BoneAttachment3D? Guarda, MeshInstance3D? Guardado);
+    private readonly Dictionary<string, Peca> _pecas = [];
+    private readonly List<string> _tiradas = [];
     private readonly PesFirmes _pes = new() { Name = "PesFirmes" };
     private float _tontura;
     private float _deitado;
@@ -57,6 +64,8 @@ public partial class BonecoGelmo : Node3D
 
     /// <summary>Onde fica o que o Gelmo leva nas mãos.</summary>
     public Vector3 LugarDaCarga => _carga.GlobalPosition;
+
+    public void Iniciar(CatalogoItens catalogo) => _catalogo = catalogo;
 
     public override void _Ready()
     {
@@ -79,6 +88,7 @@ public partial class BonecoGelmo : Node3D
 
         _carga = new BoneAttachment3D { BoneName = "carga" };
         var esqueleto = (Skeleton3D)modelo.FindChild("Skeleton3D", true, false);
+        _esqueleto = esqueleto;
         // Antes da carga na árvore, para ela já seguir a pose corrigida.
         esqueleto.AddChild(_pes);
         _pes.Iniciar(esqueleto);
@@ -90,6 +100,7 @@ public partial class BonecoGelmo : Node3D
 
     public void Atualizar(Gelmo gelmo, float delta)
     {
+        MostrarEquipamento(gelmo);
         Animar(gelmo, delta);
         Piscar(delta);
 
@@ -127,6 +138,58 @@ public partial class BonecoGelmo : Node3D
         }
         _cristal.EmissionEnergyMultiplier = 0.9f * brilho;
         _cristal.AlbedoColor = CorDoCristal.Darkened(0.65f * (1f - brilho));
+    }
+
+    private void MostrarEquipamento(Gelmo gelmo)
+    {
+        _tiradas.Clear();
+        foreach (var (lugar, peca) in _pecas)
+            if (!gelmo.Equipamentos.TryGetValue(lugar, out var item) || item != peca.Item) _tiradas.Add(lugar);
+        foreach (var lugar in _tiradas)
+        {
+            _pecas[lugar].Presilha.QueueFree();
+            _pecas[lugar].Guarda?.QueueFree();
+            _pecas.Remove(lugar);
+        }
+        foreach (var (lugar, item) in gelmo.Equipamentos)
+        {
+            if (_pecas.ContainsKey(lugar)) continue;
+            var osso = _esqueleto.FindBone(lugar);
+            if (osso < 0) continue;
+            var tipo = _catalogo[item.Tipo];
+            var arma = tipo.Equipamento!.Golpe > 0f;
+            var presilha = new BoneAttachment3D { BoneName = lugar };
+            _esqueleto.AddChild(presilha);
+            var malha = ModelosColonia.Equipamento(tipo);
+            var repouso = _esqueleto.GetBoneGlobalRest(osso);
+            // Corrige os eixos do osso uma vez: depois a peça acompanha a mão ou o antebraço em todas as poses.
+            var posicao = repouso.Origin + (arma ? new Vector3(0, -0.075f, -0.025f) : new Vector3(-0.13f, -0.06f, -0.07f));
+            var giro = arma ? new Basis(Vector3.Right, -Mathf.Pi / 2f) : Basis.Identity;
+            var modelo = new MeshInstance3D { Mesh = malha, MaterialOverride = Solido, Transform = repouso.AffineInverse() * new Transform3D(giro, posicao) };
+            presilha.AddChild(modelo);
+            BoneAttachment3D? guarda = null;
+            MeshInstance3D? guardado = null;
+            if (arma)
+            {
+                guarda = new BoneAttachment3D { BoneName = "quadril" };
+                _esqueleto.AddChild(guarda);
+                var quadril = _esqueleto.GetBoneGlobalRest(_esqueleto.FindBone("quadril"));
+                // No trabalho e ao carregar, a lâmina fica voltada para baixo ao lado do avental.
+                guardado = new MeshInstance3D
+                {
+                    Mesh = malha, MaterialOverride = Solido,
+                    Transform = quadril.AffineInverse() * new Transform3D(new Basis(Vector3.Forward, Mathf.Pi - 0.18f), quadril.Origin + new Vector3(0.32f, 0.28f, 0.14f)),
+                };
+                guarda.AddChild(guardado);
+            }
+            _pecas.Add(lugar, new Peca(item, presilha, modelo, guarda, guardado));
+        }
+        foreach (var peca in _pecas.Values)
+        {
+            if (peca.Guardado is null) continue;
+            peca.Modelo.Visible = gelmo.Inimigo is not null;
+            peca.Guardado.Visible = gelmo.Inimigo is null;
+        }
     }
 
     /// <summary>Pisca a cada 3 a 6 segundos, em tempo aleatório.</summary>
@@ -176,7 +239,9 @@ public partial class BonecoGelmo : Node3D
         }
         _animacao.SpeedScale = ritmo;
         // Colher e plantar são com as mãos.
-        _martelo.Visible = gelmo.Inimigo is not null || nome == "talhar" && gelmo.Tarefa is { Tipo: TipoTarefa.Cavar or TipoTarefa.Produzir or TipoTarefa.Construir or TipoTarefa.Coletar } tarefa &&
+        var armado = false;
+        foreach (var peca in _pecas.Values) armado |= peca.Guardado is not null;
+        _martelo.Visible = (gelmo.Inimigo is not null && !armado) || nome == "talhar" && gelmo.Inimigo is null && gelmo.Tarefa is { Tipo: TipoTarefa.Cavar or TipoTarefa.Produzir or TipoTarefa.Construir or TipoTarefa.Coletar } tarefa &&
             tarefa.Categoria is not (Categoria.Colher or Categoria.Alimento);
     }
 }

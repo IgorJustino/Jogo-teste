@@ -44,6 +44,32 @@ Decisão: a função do Gelmo vem do equipamento que ele usa, não de uma profis
 - Artilheiro: canhão de cristal com núcleo, dano em área, alcance 14.
 - Armadilhas: estacas, rede e fosso com tampa. Rearmadas por Gelmos.
 
+### Bancada do armeiro: espada e escudo
+
+- Bancada do armeiro (3x2): 4 lenhas, 2 blocos de pedra e 1 barra de ferro. Marca-se com F2, como os outros postos.
+- Espada: 2 barras de ferro + 1 lenha, 20 s. Golpe 16, no lugar `mao_d`.
+- Escudo: 1 barra de ferro + 2 lenhas, 15 s. Evita 30% do dano recebido, no lugar `antebraco_e`.
+- Cada peça ocupa uma pilha e uma carga de 1. Custos, tempos, golpe, defesa e lugar no corpo vêm dos JSONs do mod.
+  O martelo habitual continua disponível para trabalhar e tem golpe 8; sua definição está em `itens.json`, sem receita ou entrega própria.
+- Clicar na bancada abre o painel com o custo de cada peça, mais e menos, quantidades pendentes e a fila em ordem de produção.
+  Mais acrescenta uma peça ao fim; menos cancela uma peça do último pedido pendente daquele tipo. Também se pode encomendar antes de a montagem acabar.
+- A bancada só recebe material e trabalha para o primeiro pedido da fila. Guarda apenas os ingredientes da próxima peça, inclusive
+  quando a carga normal da viagem seria maior. Sem pedido, não puxa barras nem lenha. Os demais postos continuam com produção contínua.
+- Cancelar devolve ao chão o material entregue e larga a carga em trânsito, liberando as reservas. O tempo de trabalho parcial se perde,
+  mas os ingredientes só são gastos quando a peça fica pronta. O próximo pedido assume a bancada; cancelar não afeta peças já produzidas.
+- Uma peça cabe na saída. Cheia, a bancada espera com "saída cheia"; sem ingredientes, mostra o item e a quantidade que faltam.
+  Os avisos aparecem na bancada, no painel e na lista de problemas. Ao mudar o tipo produzido, a peça anterior fica no chão ao lado.
+- Com Gelmos selecionados, botão direito na peça do chão ou da saída manda o mais perto buscá-la e vesti-la. Usa a reserva de item
+  das outras tarefas; se já estiver reservada, a ordem espera com "item já em uso". Peça desaparecida e caminho impossível também
+  deixam a ordem visível com motivo, para tentar de novo ou cancelar com X.
+- Uma peça por lugar do corpo: vestir outra no mesmo lugar deixa a antiga no chão. F3 abre a lista de peças dos Gelmos selecionados;
+  escolher uma manda tirá-la e largá-la. Equipamento vestido mantém sua identidade, sai dos itens soltos e não ocupa a carga.
+- O golpe vem da arma equipada (o maior golpe, se um mod permitir armas em lugares diferentes); sem arma, usa o martelo.
+  As frações de defesa de todos os lugares se somam, limitadas a 100%, e multiplicam o dano recebido por `1 − defesa`.
+  Capacete e armadura ficam para outra etapa; o catálogo aceita outros nomes de lugar sem mudar a simulação.
+- Equipado, o Gelmo continua cavando, produzindo e carregando. Desmaiar mantém as peças no corpo. Na luta, a espada acompanha
+  o osso da mão e substitui o martelo; no trabalho, fica guardada junto ao quadril e o martelo trabalha como antes. O escudo acompanha o antebraço.
+
 **F. Colônia**
 - Necessidades: comida, sono, abrigo e ânimo (0 a 100).
 - Abaixo de 25, trabalha 30% mais devagar e avisa o jogador.
@@ -118,7 +144,7 @@ Decisão: a função do Gelmo vem do equipamento que ele usa, não de uma profis
   o Coração, o alarme chega a 40 blocos. Ordem direta do jogador vem antes da luta; botão direito no Oco manda atacar.
 - Gelmo tem 100 de vida; o Oco tira 10 a cada 1,2 s. Em zero, desmaia por 15 s e vai para uma cama livre, onde se recupera
   em 40 s. Sem cama, descansa no chão e volta com 60 de vida. Ninguém morre.
-- Um Gelmo sozinho perde; três vencem.
+- Com martelo, um Gelmo sozinho perde e três vencem. Sozinho com espada ainda perde; com espada e escudo vence.
 
 ## Economia da pedra
 
@@ -154,8 +180,10 @@ Decisão: a função do Gelmo vem do equipamento que ele usa, não de uma profis
 
 ## Postos
 
-Estrado, bancada, fornalha, fogueira, cama, forja, portas e Coração são o mesmo sistema ("posto"), descrito em `mods/base/postos.json`.
+Estrado, bancada, bancada do armeiro, fornalha, fogueira, cama, forja, portas e Coração são o mesmo sistema ("posto"), descrito em `mods/base/postos.json`.
 Os demais números ficam em `blocos.json`, `itens.json` e `plantas.json`.
+`sobEncomenda: true` ativa a fila do jogador; ausente, conserva a produção contínua. Equipamentos usam
+`equipamento: { "lugar": "mao_d", "golpe": 16, "defesa": 0 }` em `itens.json`; defesa é uma fração de 0 a 1.
 
 ## Problema nº 1: trabalhador que trava ou ignora ordem
 

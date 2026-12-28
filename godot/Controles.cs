@@ -19,12 +19,13 @@ public partial class Controles : Node
     private const int MaximoDeProblemas = 6;
     private const string Ajuda =
         "Clique: selecionar Gelmo ou item (Shift soma)   1 a 5: escolher Gelmo   T: todos   Esc: soltar seleção\n" +
-        "Botão direito: ir ou pegar   Ctrl + direito: largar   X: cancelar ordens\n" +
+        "Botão direito: ir, pegar ou vestir equipamento (Gelmo selecionado mais perto)   Ctrl + direito: largar   X: cancelar ordens\n" +
         "Item selecionado + direito no chão: pedir que alguém leve\n" +
         "Obras (arraste com o botão esquerdo):   C: cavar ou minerar rocha   B: muro   V: cortar árvores   G: colher fibra   H: plantar árvores; de novo, batatas perto da água   R/F: altura\n" +
         "J: colher batata-geodo selvagem (a plantada é colhida sozinha)      K: ponte de corda (arraste de um ponto ao outro, ou clique nos dois)\n" +
         "Postos (clique):   P: estrado   N: bancada   M: fornalha (clique nela para escolher o metal)   L: fogueira com mesa   Y: cama   I: forja de Gelmos      Z: desmarcar obras, ou desmontar o posto ou a ponte clicada\n" +
         "O: porta (de novo troca o tipo, R gira; depois de pronta, clique nela para trancar)\n" +
+        "F2: bancada do armeiro (clique nela: encomendar com +/−)   F3: tirar equipamento dos Gelmos selecionados\n" +
         "U: urgente, arraste sobre obras ou postos para passarem na frente      F1: esconder esta ajuda\n" +
         "F9 (teste): chamar um Oco. Botão direito nele: atacar";
 
@@ -65,6 +66,9 @@ public partial class Controles : Node
     private Label _aviso = null!;
     private readonly PopupMenu _receitas = new() { Name = "Receitas" };
     private Posto? _postoDasReceitas;
+    private readonly PainelArmeiro _armeiro = new() { Name = "Encomendas" };
+    private readonly PopupMenu _equipamento = new() { Name = "TirarEquipamento" };
+    private readonly List<(Gelmo Gelmo, string Lugar)> _pecasParaTirar = [];
 
     // Setas sobre os pés de batata prontos, visíveis até através das árvores.
     private readonly MultiMesh _destaques = new()
@@ -110,6 +114,15 @@ public partial class Controles : Node
         _aviso.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.TopWide, Control.LayoutPresetMode.Minsize, 16);
 
         interfaceDoJogo.AddChild(_receitas);
+        interfaceDoJogo.AddChild(_armeiro);
+        _armeiro.Iniciar(colonia, _itens);
+        interfaceDoJogo.AddChild(_equipamento);
+        _equipamento.IdPressed += id =>
+        {
+            var (gelmo, lugar) = _pecasParaTirar[(int)id];
+            colonia.OrdenarTirar(gelmo, lugar);
+            Confirmar(VisualColonia.ParaGodot(gelmo.Posicao));
+        };
         _receitas.IdPressed += id =>
         {
             // O posto pode ter sido desmontado com o menu aberto.
@@ -226,6 +239,12 @@ public partial class Controles : Node
             case Key.F9:
                 _aviso.Text = colonia.ChamarOco() is null ? "Nenhum Oco achou por onde entrar" : "";
                 break;
+            case Key.F2:
+                EmpunharPosto("base:armeiro");
+                break;
+            case Key.F3:
+                MostrarEquipamento();
+                break;
             case Key.F1:
                 _ajuda.Visible = !_ajuda.Visible;
                 break;
@@ -293,6 +312,10 @@ public partial class Controles : Node
             _aviso.Text = $"{posto.Tipo.Nome}: {(posto.Trancada ? "trancada, ninguém passa" : "destrancada")}";
             _som.Play();
         }
+        else if (posto.Tipo.SobEncomenda)
+        {
+            _armeiro.Mostrar(posto, clique.Position);
+        }
         else if (posto.Tipo.Opcoes.Count > 1)
         {
             MostrarReceitas(posto, clique.Position);
@@ -349,9 +372,35 @@ public partial class Controles : Node
         if (!_visual.Selecionados.Add(gelmo)) _visual.Selecionados.Remove(gelmo);
     }
 
+    private void MostrarEquipamento()
+    {
+        _equipamento.Clear();
+        _pecasParaTirar.Clear();
+        foreach (var gelmo in _visual.Selecionados.OrderBy(g => g.Id))
+        foreach (var (lugar, item) in gelmo.Equipamentos)
+        {
+            _equipamento.AddItem($"{gelmo.Nome}: tirar {_itens[item.Tipo].Nome}", _pecasParaTirar.Count);
+            _pecasParaTirar.Add((gelmo, lugar));
+        }
+        if (_pecasParaTirar.Count == 0)
+        {
+            _aviso.Text = "Selecione um Gelmo com equipamento para tirar uma peça";
+            return;
+        }
+        _equipamento.ResetSize();
+        _equipamento.Popup(new Rect2I((Vector2I)GetViewport().GetMousePosition(), Vector2I.Zero));
+    }
+
     private void Mandar(Colonia colonia, InputEventMouseButton clique)
     {
         var (_, item, celula) = Apontar(colonia, clique.Position);
+        if (!clique.CtrlPressed && item is not null && _itens[item.Tipo].Equipamento is not null && _visual.Selecionados.Count > 0)
+        {
+            var perto = _visual.Selecionados.MinBy(g => Navegacao.Distancia(g.Celula, item.Celula))!;
+            colonia.OrdenarVestir(perto, item);
+            Confirmar(VisualColonia.ParaGodot(item.Celula.Centro));
+            return;
+        }
         if (_visual.Selecionados.Count > 0 && OcoSobOCursor(colonia, clique.Position) is { } oco)
         {
             colonia.OrdenarAtacar(_visual.Selecionados.ToList(), oco);
@@ -408,7 +457,7 @@ public partial class Controles : Node
         var limite = (impacto?.Distancia ?? Alcance) + 1f;
 
         var gelmo = MaisPertoDoRaio(colonia.Gelmos, m => VisualColonia.ParaGodot(m.Posicao) + Vector3.Up * 0.75f, 0.75f);
-        var item = MaisPertoDoRaio(colonia.Itens.Where(i => i.Carregador is null), i => VisualColonia.ParaGodot(i.Celula.Centro) + Vector3.Up * 0.2f, 0.5f);
+        var item = MaisPertoDoRaio(colonia.Itens.Where(i => i.Carregador is null && i.VestidoPor is null && i.Quantidade > 0), i => VisualColonia.ParaGodot(i.Celula.Centro) + Vector3.Up * 0.2f, 0.5f);
 
         Celula? celula = null;
         if (impacto is { } b)
@@ -776,6 +825,12 @@ public partial class Controles : Node
                 Juntar(Descrever(tarefa), tarefa.Local);
         foreach (var gelmo in colonia.Gelmos)
             if (gelmo.MotivoDaFome != Motivo.Nenhum) Juntar($"Comer: {gelmo.MotivoDaFome.Texto()}", gelmo.Celula);
+        foreach (var posto in colonia.Postos)
+            if (posto is { Pronto: true, Tipo.SobEncomenda: true } && posto.Encomendas.Count > 0)
+            {
+                if (posto.Impedimento != Motivo.Nenhum) Juntar($"{posto.Tipo.Nome}: {posto.Impedimento.Texto()}", posto.Canto);
+                else if (posto.Falta is { } falta) Juntar($"{posto.Tipo.Nome}: falta {_itens[falta.Tipo].Nome} ({falta.Quantidade})", posto.Canto);
+            }
 
         for (var i = 0; i < MaximoDeProblemas; i++)
         {
@@ -794,7 +849,7 @@ public partial class Controles : Node
     private string Descrever(Tarefa tarefa)
     {
         var item = tarefa.Item is null ? "" : " " + _itens[tarefa.Item.Tipo].Nome;
-        var acao = tarefa.Tipo switch { TipoTarefa.Ir => "ir", TipoTarefa.Pegar => "pegar", TipoTarefa.Largar => "largar", TipoTarefa.Cavar => "cavar",
+        var acao = tarefa.Tipo switch { TipoTarefa.Ir => "ir", TipoTarefa.Pegar => "pegar", TipoTarefa.Vestir => "vestir", TipoTarefa.Tirar => "tirar equipamento", TipoTarefa.Largar => "largar", TipoTarefa.Cavar => "cavar",
             TipoTarefa.Coletar or TipoTarefa.Produzir or TipoTarefa.Plantar => tarefa.Descricao, TipoTarefa.Construir => "construir", _ => "levar" };
         return $"{tarefa.Dono?.Nome ?? "Colônia"}, {acao}{item}: {tarefa.Motivo.Texto()}";
     }

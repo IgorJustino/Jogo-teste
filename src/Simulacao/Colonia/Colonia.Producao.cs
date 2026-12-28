@@ -65,6 +65,7 @@ public sealed partial class Colonia
     public void EscolherReceita(Posto posto, int qual)
     {
         ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual((uint)qual, (uint)posto.Tipo.Opcoes.Count);
+        if (posto.Tipo.SobEncomenda) throw new ArgumentException("Este posto usa a fila de encomendas.", nameof(posto));
         if (posto.Escolhida == qual || !_postos.Contains(posto)) return;
         posto.Escolhida = qual;
         if (!posto.Pronto) return;
@@ -107,11 +108,12 @@ public sealed partial class Colonia
             }
             else if (posto.Pronto)
             {
-                if (TipoPosto.ItemDoLugar(tipo, posto.Receita) is { } aceito)
+                var receitaDoLugar = posto.Tipo.SobEncomenda && tipo == TipoPosto.Saida ? posto.Tipo.Opcoes[posto.Escolhida] : posto.Receita;
+                if (TipoPosto.ItemDoLugar(tipo, receitaDoLugar) is { } aceito)
                 {
                     var entra = posto.Receita.Entra.TryGetValue(aceito, out var pede);
-                    // A forja guarda só o que vai usar: o resto da batata fica para comer.
-                    lugar = new Lugar(aceito, entra, posto.Receita.Nasce && entra ? pede : Pilha(aceito), posto);
+                    // Forja e encomendas guardam só uma rodada: o restante continua disponível à colônia.
+                    lugar = new Lugar(aceito, entra, (posto.Receita.Nasce || posto.Tipo.SobEncomenda) && entra ? pede : Pilha(aceito), posto);
                     (lugar.Entrada ? entradas : saidas).Add(c);
                 }
             }
@@ -166,6 +168,7 @@ public sealed partial class Colonia
 
     private Motivo ImpedimentoDeProducao(Posto posto)
     {
+        if (posto.Pronto && posto.Tipo.SobEncomenda && posto.Encomendas.Count == 0) return Motivo.ItemIndisponivel;
         if (posto.Ponte is { } ponte && Tracar(ponte.A, ponte.B, []) != ProblemaDePonte.Nenhum) return Motivo.PonteObstruida;
         var emAndamento = 0;
         foreach (var t in _tarefas)
@@ -219,6 +222,16 @@ public sealed partial class Colonia
         if (posto.Pronto)
         {
             CriarItem(receita.Sai!, saida.Value, receita.Quantidade);
+            if (posto.Tipo.SobEncomenda)
+            {
+                var pedido = posto._encomendas[0];
+                if (--pedido.Restante == 0)
+                {
+                    posto._encomendas.RemoveAt(0);
+                    AtualizarEncomenda(posto);
+                }
+                else Escalar(posto);
+            }
             return;
         }
         if (posto.Ponte is { } ponte)
@@ -245,7 +258,7 @@ public sealed partial class Colonia
         CancelarAutomaticas(t => !t.Ativa && t.Tipo switch
         {
             TipoTarefa.Produzir => Rodadas(t.Posto!) == 0 || t.Posto!.Impedimento != Motivo.Nenhum,
-            TipoTarefa.Levar => t.Item is not { Carregador: null, Quantidade: > 0 } item || EmEntrada(item.Celula) || !Recebe(t.Destino, item) || EmForjaParada(t.Destino),
+            TipoTarefa.Levar => t.Item is not { Carregador: null, VestidoPor: null, Quantidade: > 0 } item || EmEntrada(item.Celula) || !Recebe(t.Destino, item) || EmForjaParada(t.Destino),
             _ => false,
         });
 
@@ -281,6 +294,8 @@ public sealed partial class Colonia
         var menor = float.MaxValue;
         foreach (var (c, lugar) in _lugares)
         {
+            // Saída sob encomenda guarda apenas o que a própria bancada produziu, sem recolher peças do chão.
+            if (lugar is { Entrada: false, Posto.Tipo.SobEncomenda: true }) continue;
             if (lugar.Tipo != item.Tipo || (guardado && !lugar.Entrada) || lugar is { Entrada: true, Posto.Impedimento: not Motivo.Nenhum }) continue;
             var previsto = (ItemEm(c)?.Quantidade ?? 0) + _aCaminho.GetValueOrDefault(c);
             if (previsto >= lugar.Meta || previsto + Viagem(item) > Pilha(item.Tipo)) continue;
@@ -292,6 +307,13 @@ public sealed partial class Colonia
 
     private void Escalar(Posto posto)
     {
+        if (posto is { Pronto: true, Tipo.SobEncomenda: true } && posto.Encomendas.Count == 0)
+        {
+            posto.Falta = null;
+            posto.Impedimento = Motivo.Nenhum;
+            posto.EmUso = false;
+            return;
+        }
         posto.Falta = null;
         foreach (var (tipo, quantos) in posto.Receita.Entra)
             if (Estoque(posto, tipo) is var ha && ha < quantos)
@@ -310,6 +332,7 @@ public sealed partial class Colonia
         }
         if (posto is { Pronto: true, Tipo.Receita: null }) return;
         posto.Impedimento = posto.Receita.Nasce ? ImpedimentoDoNascimento(posto) : Motivo.Nenhum;
+        if (posto is { Pronto: true, Tipo.SobEncomenda: true } && SaidaLivre(posto) is null) posto.Impedimento = Motivo.EstradoCheio;
         if (posto.Impedimento != Motivo.Nenhum) return;
         for (var vagas = Math.Min(posto.Pronto ? posto.Tipo.Vagas : 1, Rodadas(posto)); tarefas < vagas; tarefas++)
             Registrar(TipoTarefa.Produzir, posto.Entradas[tarefas % posto.Entradas.Count], null, null, true, posto.Receita.Acao, posto);

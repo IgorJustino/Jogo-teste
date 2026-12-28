@@ -27,6 +27,23 @@ public static class ModelosColonia
         var m = new ConstrutorMalha();
         switch (tipo.Id)
         {
+            case "base:armeiro":
+                // Mesa larga sobre pés de pedra, com bigorna baixa e um suporte vazado para as peças.
+                foreach (var x in (float[])[0.2f, 1.8f])
+                    foreach (var z in (float[])[0.2f, 0.8f])
+                        m.Caixa(new Vector3(x, 0.34f, z), new Vector3(0.22f, 0.68f, 0.22f), pedra.Darkened(0.2f), pedra);
+                for (var i = 0; i < 4; i++)
+                    m.Caixa(new Vector3(1f, 0.74f, 0.16f + i * 0.23f), new Vector3(2f, 0.14f, 0.21f), madeira.Darkened(0.2f), madeira.Lightened(0.04f * i));
+                var ferro = new Color("646f7b");
+                m.Caixa(new Vector3(0.6f, 0.88f, 0.5f), new Vector3(0.48f, 0.14f, 0.42f), ferro.Darkened(0.25f), ferro);
+                m.Caixa(new Vector3(0.6f, 1.01f, 0.5f), new Vector3(0.24f, 0.18f, 0.26f), ferro.Darkened(0.2f), ferro);
+                m.Caixa(new Vector3(0.64f, 1.14f, 0.5f), new Vector3(0.78f, 0.1f, 0.32f), ferro, ferro.Lightened(0.35f));
+                m.Tronco(new Vector3(0.98f, 1.14f, 0.5f), new Vector3(1.24f, 1.17f, 0.5f), 0.13f, 0.005f, 4, ferro, ferro.Lightened(0.2f));
+                foreach (var x in (float[])[1.45f, 1.85f])
+                    m.Caixa(new Vector3(x, 1.08f, 0.2f), new Vector3(0.055f, 0.62f, 0.055f), madeira.Darkened(0.3f), madeira);
+                m.Caixa(new Vector3(1.65f, 1.3f, 0.2f), new Vector3(0.5f, 0.07f, 0.08f), madeira.Darkened(0.2f), madeira);
+                foreach (var centro in (Vector3[])[new(0.5f, 0, 1.5f), new(1.5f, 0, 1.5f), new(2.5f, 0, 0.5f)]) Piso(centro);
+                break;
             case "base:bancada":
                 foreach (var x in (float[])[0.2f, 1.8f])
                     foreach (var z in (float[])[0.25f, 0.8f])
@@ -177,6 +194,25 @@ public static class ModelosColonia
 
     public static ArrayMesh Item(TipoItem tipo)
     {
+        if (tipo.Forma is "espada" or "escudo")
+        {
+            var equipamento = Equipamento(tipo);
+            // Deitado no chão. A mesma malha vai para a mão ou o braço, sem esta transformação.
+            var dados = equipamento.SurfaceGetArrays(0);
+            var vertices = dados[(int)Mesh.ArrayType.Vertex].AsVector3Array();
+            var normais = dados[(int)Mesh.ArrayType.Normal].AsVector3Array();
+            var giro = new Basis(Vector3.Right, -Mathf.Pi / 2f);
+            for (var i = 0; i < vertices.Length; i++)
+            {
+                vertices[i] = giro * vertices[i] + Vector3.Up * 0.08f;
+                normais[i] = giro * normais[i];
+            }
+            dados[(int)Mesh.ArrayType.Vertex] = vertices;
+            dados[(int)Mesh.ArrayType.Normal] = normais;
+            var deitado = new ArrayMesh();
+            deitado.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, dados);
+            return deitado;
+        }
         var cor = new Color(tipo.Cor);
         var m = new ConstrutorMalha();
         if (tipo.Forma == "tora")
@@ -242,6 +278,35 @@ public static class ModelosColonia
                 m.Bola(centro, Vector3.One * (0.12f + 0.02f * (i % 3)), 1, 0.25f, i, cor.Darkened(0.25f), cor.Lightened(0.12f), true);
             }
         }
+        return m.Terminar();
+    }
+
+    /// <summary>Origem na empunhadura da espada ou no centro do escudo. Modelos originais de lâminas facetadas e madeira rebitada.</summary>
+    public static ArrayMesh Equipamento(TipoItem tipo)
+    {
+        var m = new ConstrutorMalha();
+        var ferro = new Color(tipo.Cor);
+        var madeira = new Color("76563e");
+        if (tipo.Forma == "espada")
+        {
+            m.Caixa(new Vector3(0, -0.1f, 0), new Vector3(0.055f, 0.21f, 0.055f), madeira.Darkened(0.25f), madeira);
+            m.Caixa(new Vector3(0, -0.22f, 0), new Vector3(0.085f, 0.055f, 0.075f), ferro.Darkened(0.25f), ferro);
+            m.Caixa(new Vector3(0, 0.025f, 0), new Vector3(0.28f, 0.055f, 0.07f), ferro.Darkened(0.2f), ferro.Lightened(0.1f));
+            m.Placa(new Vector3(0, 0.4f, 0), [new(-0.055f, -0.34f), new(-0.055f, 0.21f), new(0, 0.42f), new(0.055f, 0.21f), new(0.055f, -0.34f)], 0.025f, ferro, ferro.Darkened(0.25f));
+            // Nervura central: a lâmina fica legível mesmo vista de longe.
+            m.Caixa(new Vector3(0, 0.33f, -0.025f), new Vector3(0.018f, 0.5f, 0.012f), ferro.Lightened(0.2f), ferro.Lightened(0.35f));
+        }
+        else if (tipo.Forma == "escudo")
+        {
+            m.Placa(Vector3.Zero, [new(-0.25f, 0.2f), new(-0.2f, 0.32f), new(0.2f, 0.32f), new(0.25f, 0.2f), new(0.19f, -0.16f), new(0, -0.38f), new(-0.19f, -0.16f)], 0.045f, ferro, ferro.Darkened(0.3f));
+            m.Placa(new Vector3(0, 0, -0.05f), [new(-0.21f, 0.18f), new(-0.17f, 0.28f), new(0.17f, 0.28f), new(0.21f, 0.18f), new(0.15f, -0.14f), new(0, -0.32f), new(-0.15f, -0.14f)], 0.02f, madeira, madeira.Darkened(0.3f));
+            m.Caixa(new Vector3(0, 0.02f, -0.08f), new Vector3(0.04f, 0.49f, 0.025f), ferro.Darkened(0.1f), ferro);
+            foreach (var x in (float[])[-0.16f, 0.16f])
+                foreach (var y in (float[])[0.21f, -0.09f])
+                    m.Bola(new Vector3(x, y, -0.08f), new Vector3(0.024f, 0.024f, 0.02f), 0, 0, 0, ferro, ferro.Lightened(0.3f), true);
+            m.Caixa(new Vector3(0, 0.02f, 0.07f), new Vector3(0.2f, 0.06f, 0.06f), madeira.Darkened(0.4f), madeira);
+        }
+        else return Item(tipo);
         return m.Terminar();
     }
 }

@@ -103,6 +103,7 @@ public partial class VisualColonia : Node3D
     {
         var raiz = new Node3D { Name = gelmo.Nome };
         var corpo = new BonecoGelmo();
+        corpo.Iniciar(_catalogo);
         var anel = CriarAnel(0.55f, new Color("fff3c4"));
         var texto = CriarTexto(new Vector3(0, 1.95f, 0));
         raiz.AddChild(corpo);
@@ -205,13 +206,13 @@ public partial class VisualColonia : Node3D
 
         _sumiram.Clear();
         foreach (var item in _itens.Keys)
-            if (item.Quantidade == 0) _sumiram.Add(item);
+            if (item.Quantidade == 0 || item.VestidoPor is not null) _sumiram.Add(item);
         foreach (var item in _sumiram)
         {
             _itens[item].QueueFree();
             _itens.Remove(item);
         }
-        if (ItemSelecionado is { Quantidade: 0 }) ItemSelecionado = null;
+        if (ItemSelecionado is { Quantidade: 0 } or { VestidoPor: not null }) ItemSelecionado = null;
 
         foreach (var item in _colonia.Itens)
         {
@@ -429,6 +430,8 @@ public partial class VisualColonia : Node3D
             TipoTarefa.Descansar => "indo para a cama",
             TipoTarefa.Comer => Comendo(gelmo) ? "comendo" : gelmo.Item is null ? "indo comer" : "indo para a mesa",
             TipoTarefa.Pegar => $"buscando {nome}",
+            TipoTarefa.Vestir => $"buscando para vestir: {nome}",
+            TipoTarefa.Tirar => "tirando equipamento",
             TipoTarefa.Largar => $"largando {nome}",
             TipoTarefa.Cavar => "cavando",
             TipoTarefa.Plantar when tarefa.Item is not null && gelmo.Item is null => $"buscando {nome}",

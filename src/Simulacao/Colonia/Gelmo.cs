@@ -17,6 +17,9 @@ public sealed class Gelmo
     public Vector3 PosicaoAnterior { get; internal set; }
 
     public Item? Item { get; internal set; }
+    internal readonly Dictionary<string, Item> _equipamentos = [];
+    /// <summary>Uma peça por lugar do corpo. Não ocupa as mãos de carga nem entra nos itens soltos da colônia.</summary>
+    public IReadOnlyDictionary<string, Item> Equipamentos => _equipamentos;
     public Tarefa? Tarefa { get; internal set; }
 
     /// <summary>Por que está parado, mesmo sem tarefa atual.</summary>

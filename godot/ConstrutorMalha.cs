@@ -138,6 +138,25 @@ internal sealed class ConstrutorMalha
         }
     }
 
+    /// <summary>Placa recortada no plano XY, fechada atrás e com a frente facetada voltada para -Z.</summary>
+    public void Placa(Vector3 centro, ReadOnlySpan<Vector2> contorno, float espessura, Color frente, Color lateral)
+    {
+        var miolo = centro + Vector3.Forward * espessura;
+        var fundo = centro + Vector3.Back * espessura * 0.5f;
+        for (var i = 0; i < contorno.Length; i++)
+        {
+            var a = centro + new Vector3(contorno[i].X, contorno[i].Y, 0);
+            var b = centro + new Vector3(contorno[(i + 1) % contorno.Length].X, contorno[(i + 1) % contorno.Length].Y, 0);
+            var atrasA = a + Vector3.Back * espessura * 0.5f;
+            var atrasB = b + Vector3.Back * espessura * 0.5f;
+            var n = new Vector3((a + b).X / 2f - centro.X, (a + b).Y / 2f - centro.Y, 0).Normalized();
+            Triangulo(a, b, miolo, Vector3.Forward, Vector3.Forward, Vector3.Forward, frente.Darkened(0.08f * (i % 2)), frente, frente.Lightened(0.1f));
+            Triangulo(atrasA, atrasB, fundo, Vector3.Back, Vector3.Back, Vector3.Back, lateral, lateral, lateral);
+            Triangulo(a, b, atrasB, n, n, n, lateral, lateral, lateral);
+            Triangulo(a, atrasB, atrasA, n, n, n, lateral, lateral, lateral);
+        }
+    }
+
     /// <summary>Folha triangular. A normal aponta para cima para receber a mesma luz do chão.</summary>
     public void Folha(Vector3 pe, Vector3 ponta, float largura, Color corPe, Color corPonta)
     {

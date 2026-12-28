@@ -28,8 +28,9 @@ public sealed record Porta(int Altura, float Resistencia = 100f);
 /// Uma mesa não tem receita, e sim Refeicao: quanto a comida rende ali em relação a comer em pé.
 /// Na porta, "|" é o vão e "." guarda material só durante a obra; depois fica livre.
 /// Posto Fixo não pode ser desmontado e, se perder o chão, se assenta em outro lugar.
+/// SobEncomenda só trabalha para a fila do jogador e só recebe os ingredientes da próxima peça.
 /// </summary>
-public sealed record TipoPosto(string Id, string Nome, string[][] Lugares, Receita? Receita, Dictionary<string, int>? Custo = null, float Montagem = 0f, int Vagas = 1, float Refeicao = 0f, Geracao? Gera = null, bool Fixo = false, Receita[]? Receitas = null, Porta? Porta = null)
+public sealed record TipoPosto(string Id, string Nome, string[][] Lugares, Receita? Receita, Dictionary<string, int>? Custo = null, float Montagem = 0f, int Vagas = 1, float Refeicao = 0f, Geracao? Gera = null, bool Fixo = false, Receita[]? Receitas = null, Porta? Porta = null, bool SobEncomenda = false)
 {
     public const string Corpo = "#";
     public const string Assento = "@";
@@ -122,6 +123,7 @@ public sealed class Catalogos
         Exigir(posto.Porta is null or { Altura: >= 2 and <= 4 }, "a altura da porta vai de 2 a 4.");
         Exigir(posto.Opcoes.All(r => r is { Entra.Count: > 0, Acao: not null, Quantidade: > 0 } && r.Sai is null == r.Nasce), "a receita precisa de entra, acao e de sai ou nasce.");
         Exigir(posto.Vagas > 0, "vagas deve ser pelo menos 1.");
+        Exigir(!posto.SobEncomenda || (posto.Vagas == 1 && posto.Opcoes.Count > 0 && posto.Opcoes.All(r => r.Sai is not null && r.Quantidade == 1 && r.Segundos > 0f)), "sob encomenda precisa de uma vaga e receitas de uma peça com tempo positivo.");
         var lugares = posto.Lugares!.SelectMany(l => l).Where(l => l != TipoPosto.Corpo).ToList();
         Exigir(lugares.Contains(TipoPosto.Assento) == posto.Refeicao > 0f, "assentos e refeicao andam juntos.");
         Exigir(lugares.Contains(TipoPosto.Vao) == posto.Porta is not null, "o vão e porta andam juntos.");

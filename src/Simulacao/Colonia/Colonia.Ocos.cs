@@ -333,7 +333,7 @@ public sealed partial class Colonia
 
     /// <summary>A caldeira vazia só aceita o cristal; o resto segue a regra comum.</summary>
     private bool Recebe(Celula c, Item item) =>
-        item.Tipo == CristalDoCoracao && CaldeiraVazia(c) is not null || Cabe(c, item.Tipo);
+        (item.Tipo == CristalDoCoracao && CaldeiraVazia(c) is not null || Cabe(c, item.Tipo)) && RecebeEncomenda(c, item);
 
     private Posto? CaldeiraVazia(Celula c) => _postos.Find(p => p.SemCristal && p.Saidas.Contains(c));
 

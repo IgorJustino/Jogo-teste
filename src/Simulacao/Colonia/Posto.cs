@@ -29,7 +29,11 @@ public sealed class Posto
 
     /// <summary>Caldeira sem o cristal: um Oco o arrancou.</summary>
     public bool SemCristal { get; internal set; }
-    public Receita Receita => !Pronto ? _montagem : Tipo.Opcoes.Count > 0 ? Tipo.Opcoes[Escolhida] : SemReceita;
+    public Receita Receita => !Pronto ? _montagem : Tipo.SobEncomenda && _encomendas.Count == 0 ? SemReceita : Tipo.Opcoes.Count > 0 ? Tipo.Opcoes[Escolhida] : SemReceita;
+
+    internal readonly List<Encomenda> _encomendas = [];
+    /// <summary>Pedidos ainda pendentes, na ordem em que o jogador os acrescentou.</summary>
+    public IReadOnlyList<Encomenda> Encomendas => _encomendas;
 
     /// <summary>Qual das opções do tipo o jogador escolheu. Pode ser decidida antes de o posto ficar pronto.</summary>
     public int Escolhida { get; internal set; }

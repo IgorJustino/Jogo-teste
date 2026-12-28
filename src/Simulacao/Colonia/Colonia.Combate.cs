@@ -3,7 +3,6 @@ namespace Simulacao.Colonia;
 // Os Gelmos na luta: quem está perto larga o trabalho e enfrenta o Oco; quem perde desmaia e vai para a cama.
 public sealed partial class Colonia
 {
-    private const float DanoDoMartelo = 8f;
     private const float IntervaloDoMartelo = 0.9f;
     private const float AlcanceDoAlarme = 12f;
     private const float AlcanceDaPerseguicao = 40f;
@@ -57,7 +56,7 @@ public sealed partial class Colonia
             gelmo.Trabalho = DuracaoDoTick;
             if (gelmo.Golpe < IntervaloDoMartelo) return true;
             gelmo.Golpe = 0f;
-            Ferir(oco, DanoDoMartelo);
+            Ferir(oco, GolpeDe(gelmo));
             return true;
         }
 
@@ -146,7 +145,7 @@ public sealed partial class Colonia
 
     private void Ferir(Gelmo gelmo, float dano)
     {
-        gelmo.Vida -= dano;
+        gelmo.Vida -= dano * (1f - DefesaDe(gelmo));
         if (gelmo.Vida > 0f) return;
         PararDeLutar(gelmo);
         LargarTudo(gelmo);

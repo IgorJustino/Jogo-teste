@@ -10,5 +10,8 @@
   { "id": "base:barra_ferro", "nome": "barra de ferro", "cor": "#8f969e", "forma": "barra", "pilha": 4, "carga": 2 },
   { "id": "base:batata_geodo", "nome": "batata-geodo", "cor": "#8a8378", "forma": "geodo", "pilha": 8, "carga": 4, "alimento": 60 },
   { "id": "base:lasca_coracao", "nome": "lasca do Coração", "cor": "#7fe3ff", "forma": "lasca", "pilha": 2, "carga": 1 },
-  { "id": "base:cristal_coracao", "nome": "Coração", "cor": "#7fe3ff", "forma": "coracao", "pilha": 1, "carga": 1 }
+  { "id": "base:cristal_coracao", "nome": "Coração", "cor": "#7fe3ff", "forma": "coracao", "pilha": 1, "carga": 1 },
+  { "id": "base:martelo", "nome": "martelo", "cor": "#8f969e", "forma": "martelo", "pilha": 1, "carga": 1, "equipamento": { "lugar": "mao_d", "golpe": 8, "defesa": 0 } },
+  { "id": "base:espada", "nome": "espada", "cor": "#c2cbd4", "forma": "espada", "pilha": 1, "carga": 1, "equipamento": { "lugar": "mao_d", "golpe": 16, "defesa": 0 } },
+  { "id": "base:escudo", "nome": "escudo", "cor": "#8f969e", "forma": "escudo", "pilha": 1, "carga": 1, "equipamento": { "lugar": "antebraco_e", "golpe": 0, "defesa": 0.3 } }
 ]

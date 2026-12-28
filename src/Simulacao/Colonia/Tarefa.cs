@@ -1,12 +1,12 @@
 namespace Simulacao.Colonia;
 
-public enum TipoTarefa { Ir, Pegar, Largar, Levar, Comer, Descansar, Cavar, Coletar, Produzir, Plantar, Construir }
+public enum TipoTarefa { Ir, Pegar, Largar, Levar, Comer, Descansar, Vestir, Tirar, Cavar, Coletar, Produzir, Plantar, Construir }
 
 public enum EstadoTarefa { Livre, Reservada, EmExecucao, Bloqueada, Concluida, Cancelada }
 
 /// <summary>Por que uma tarefa ou um Gelmo está parado.</summary>
 public enum Motivo { Nenhum, SemCaminho, SemEspaco, ItemIndisponivel, MaosCheias, MaosVazias, DestinoOcupado, DestinoInvalido, SemProgresso,
-    AguardaCamada, FaltaBloco, EstradoCheio, PlantaEmCima, SemApoio, PonteObstruida, Pausada, FaltaComida, FaltaCama, PoucaComida, PortaTrancada, FaltaSemente, Desmaiado }
+    AguardaCamada, FaltaBloco, EstradoCheio, PlantaEmCima, SemApoio, PonteObstruida, Pausada, FaltaComida, FaltaCama, PoucaComida, PortaTrancada, FaltaSemente, Desmaiado, NaoEVestivel, SemEquipamento }
 
 public static class Motivos
 {
@@ -28,6 +28,8 @@ public static class Motivos
         Motivo.PortaTrancada => "porta trancada no caminho",
         Motivo.FaltaSemente => "falta batata para plantar (uma por Gelmo fica guardada)",
         Motivo.Desmaiado => "desmaiado",
+        Motivo.NaoEVestivel => "esta peça não é equipamento",
+        Motivo.SemEquipamento => "nenhuma peça neste lugar do corpo",
         Motivo.FaltaCama => "falta cama livre",
         Motivo.PoucaComida => "pouca comida para mais um",
         Motivo.Pausada => "parado pelo jogador",
@@ -37,7 +39,7 @@ public static class Motivos
     };
 }
 
-/// <summary>Algo que se pode carregar. Está no chão (Celula) ou nas mãos de alguém (Carregador).</summary>
+/// <summary>Algo que se pode carregar ou vestir. Está no chão (Celula), nas mãos (Carregador) ou no corpo (VestidoPor).</summary>
 public sealed class Item
 {
     public required int Id { get; init; }
@@ -48,6 +50,8 @@ public sealed class Item
 
     public Celula Celula { get; internal set; }
     public Gelmo? Carregador { get; internal set; }
+    /// <summary>Vestido: fica fora da lista de itens soltos e do índice do chão; mantém a identidade ao trocar ou tirar.</summary>
+    public Gelmo? VestidoPor { get; internal set; }
 }
 
 /// <summary>Uma ordem no quadro. Com Dono é ordem direta; sem Dono, qualquer Gelmo pode assumir.</summary>
@@ -60,6 +64,7 @@ public sealed class Tarefa
     /// <summary>Assento reservado numa mesa, para quem vai comer sentado.</summary>
     public Celula? Assento { get; internal set; }
     public Item? Item { get; internal set; }
+    public string? LugarDoCorpo { get; internal set; }
     public Gelmo? Dono { get; init; }
 
     /// <summary>Criada pela própria colônia, como abastecer um estrado. É refeita sozinha se deixar de valer.</summary>
