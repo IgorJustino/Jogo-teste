@@ -8,15 +8,8 @@ namespace Simulacao.Testes;
 
 internal static class Base
 {
-    public static readonly CatalogoBlocos Blocos = Criar<CatalogoBlocos>("blocos.json", (c, j) => c.CarregarJson("base", j));
-    public static readonly CatalogoItens Itens = Criar<CatalogoItens>("itens.json", (c, j) => c.CarregarJson("base", j));
-
-    private static T Criar<T>(string arquivo, Action<T, string> carregar) where T : new()
-    {
-        var catalogo = new T();
-        carregar(catalogo, File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "mods", "base", arquivo)));
-        return catalogo;
-    }
+    public static readonly Catalogos Tudo = Catalogos.Carregar(Path.Combine(AppContext.BaseDirectory, "mods"), "base");
+    public static CatalogoBlocos Blocos => Tudo.Blocos;
 }
 
 public class ObrasTestes
@@ -33,7 +26,7 @@ public class ObrasTestes
         for (var z = 0; z < 32; z++)
         for (var x = 0; x < 32; x++)
             _mundo.PreencherColuna(x, z, 0, Chao, Base.Blocos.IndiceDe("base:pedra"));
-        return new Colonia.Colonia(new Navegacao(_mundo, 0, plantas), Base.Blocos, Base.Itens, plantas);
+        return new Colonia.Colonia(new Navegacao(_mundo, 0, plantas), Base.Tudo, plantas);
     }
 
     private static Celula Em(int x, int z, int y = Chao) => new(x, y, z);
@@ -81,11 +74,11 @@ public class ObrasTestes
         Planta? removida = null;
         colonia.PlantaRemovida += p => removida = p;
         colonia.CriarMusgo("A", Em(5, 5));
-        Assert.NotNull(colonia.PedirMinerar(Em(10, 10)));
+        Assert.NotNull(colonia.PedirColeta(Em(10, 10)));
         Passar(colonia, 15);
         Assert.Equal(12, Total(colonia, Colonia.Colonia.Cascalho));
         Assert.NotNull(removida);
-        Assert.Null(colonia.PedirMinerar(Em(10, 10)));
+        Assert.Null(colonia.PedirColeta(Em(10, 10)));
     }
 
     [Fact]
@@ -105,12 +98,12 @@ public class ObrasTestes
         _colonia.CriarMusgo("A", Em(5, 5));
         _colonia.CriarItem(Colonia.Colonia.Cascalho, Em(12, 5), 8);
         _colonia.CriarItem(Colonia.Colonia.Cascalho, Em(12, 8), 3);
-        var estrado = _colonia.CriarEstrado(Em(5, 8))!;
-        Assert.Null(_colonia.CriarEstrado(Em(6, 8)));
+        var estrado = _colonia.CriarPosto("base:estrado", Em(5, 8))!;
+        Assert.Null(_colonia.CriarPosto("base:estrado", Em(6, 8)));
         Passar(_colonia, 90);
         Assert.Equal(2, Total(_colonia, Colonia.Colonia.BlocoDePedra));
         Assert.Equal(3, Total(_colonia, Colonia.Colonia.Cascalho));
-        Assert.All(_colonia.Itens, i => Assert.Contains(i.Celula, i.Tipo == Colonia.Colonia.Cascalho ? estrado.LugaresDeCascalho : estrado.LugaresDeBloco));
+        Assert.All(_colonia.Itens, i => Assert.Contains(i.Celula, i.Tipo == Colonia.Colonia.Cascalho ? estrado.Entradas : estrado.Saidas));
     }
 
     [Fact]
@@ -118,7 +111,7 @@ public class ObrasTestes
     {
         _colonia.CriarMusgo("A", Em(5, 5));
         for (var i = 0; i < 6; i++) _colonia.CriarItem(Colonia.Colonia.Cascalho, Em(10 + i, 5), 8);
-        _colonia.CriarEstrado(Em(5, 8));
+        _colonia.CriarPosto("base:estrado", Em(5, 8));
         Passar(_colonia, 300);
         Assert.Equal(8, Total(_colonia, Colonia.Colonia.BlocoDePedra));
         Assert.Equal(16, Total(_colonia, Colonia.Colonia.Cascalho));
@@ -262,13 +255,13 @@ public class AceitacaoObrasTestes(ITestOutputHelper saida)
     {
         var mapa = GeradorTerreno.Gerar(Base.Blocos, semente);
         var mundo = mapa.Mundo;
-        var colonia = new Colonia.Colonia(new Navegacao(mundo, mapa.NivelAgua, mapa.Plantas), Base.Blocos, Base.Itens, mapa.Plantas);
+        var colonia = new Colonia.Colonia(new Navegacao(mundo, mapa.NivelAgua, mapa.Plantas), Base.Tudo, mapa.Plantas);
         var sorteio = new Random(semente);
         Celula NoChao(int x, int z) => new(x, mundo.AlturaDoChao(x, z), z);
         Celula Sortear(int raio) => NoChao(128 + sorteio.Next(-raio, raio), 128 + sorteio.Next(-raio, raio));
 
         for (var i = 0; i < 50; i++) colonia.CriarMusgo("M" + i, Sortear(18));
-        for (var i = 0; i < 6; i++) Assert.NotNull(colonia.CriarEstrado(NoChao(120 + i * 3, 128)));
+        for (var i = 0; i < 6; i++) Assert.NotNull(colonia.CriarPosto("base:estrado", NoChao(120 + i * 3, 128)));
         // O castelo pede 132 blocos, ou 528 cascalhos; a pedreira só atravessa terra e rende 64.
         // Sobram até 3 em cada lugar dos estrados, por isso a folga.
         for (var i = 0; i < 75; i++) colonia.CriarItem(Colonia.Colonia.Cascalho, NoChao(118 + i % 15, 119 + i / 15), 8);
@@ -283,7 +276,12 @@ public class AceitacaoObrasTestes(ITestOutputHelper saida)
         for (var z = 0; z < 12; z++)
         for (var x = 0; x < 12; x++)
             if (x is 0 or 11 || z is 0 or 11) tarefas.Add(colonia.PedirConstruir(new Celula(132 + x, 9 + y, 132 + z))!);
-        while (tarefas.Count < 500) tarefas.Add(colonia.PedirTransporte(colonia.CriarItem("base:lenha", Sortear(30)), Sortear(30)));
+        while (tarefas.Count < 500) 
+        {
+            // Se cair sobre outro monte, junta-se a ele e deixa de existir: sorteia de novo.
+            var lenha = colonia.CriarItem("base:lenha", Sortear(30));
+            if (lenha.Quantidade > 0) tarefas.Add(colonia.PedirTransporte(lenha, Sortear(30)));
+        }
         Assert.DoesNotContain(null, tarefas);
 
         var parados = colonia.Musgos.ToDictionary(m => m, _ => (Posicao: Vector3.Zero, Trabalho: 0f, Desde: 0.0));

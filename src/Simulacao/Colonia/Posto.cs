@@ -1,0 +1,42 @@
+using Simulacao.Conteudo;
+
+namespace Simulacao.Colonia;
+
+/// <summary>Um posto no mapa. Enquanto não fica pronto, a "receita" dele é a própria montagem.</summary>
+public sealed class Posto
+{
+    private readonly Receita _montagem;
+
+    public int Id { get; }
+    public TipoPosto Tipo { get; }
+
+    /// <summary>Canto de menor X e Z.</summary>
+    public Celula Canto { get; }
+    public bool Pronto { get; internal set; }
+    public Receita Receita => Pronto ? Tipo.Receita : _montagem;
+
+    /// <summary>A ponte que esta obra vai abrir; null nos postos comuns.</summary>
+    public Ponte? Ponte { get; init; }
+
+    /// <summary>O primeiro item que falta para trabalhar e quantos, ou null se há material.</summary>
+    public (string Tipo, int Quantidade)? Falta { get; internal set; }
+    public bool EmUso { get; internal set; }
+
+    /// <summary>Lugares onde entra material, na etapa atual.</summary>
+    public IReadOnlyList<Celula> Entradas { get; internal set; } = [];
+    public IReadOnlyList<Celula> Saidas { get; internal set; } = [];
+
+    internal Posto(int id, TipoPosto tipo, Celula canto)
+    {
+        (Id, Tipo, Canto) = (id, tipo, canto);
+        _montagem = new Receita(tipo.Custo ?? [], null, tipo.Montagem, "montando " + tipo.Nome);
+        Pronto = _montagem.Entra.Count == 0;
+    }
+
+    internal IEnumerable<(Celula Celula, string Lugar)> Celulas()
+    {
+        for (var z = 0; z < Tipo.Profundidade; z++)
+        for (var x = 0; x < Tipo.Largura; x++)
+            yield return (new Celula(Canto.X + x, Canto.Y, Canto.Z + z), Tipo.Lugares[z][x]);
+    }
+}

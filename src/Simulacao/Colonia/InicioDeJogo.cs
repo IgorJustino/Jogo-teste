@@ -8,10 +8,10 @@ public static class InicioDeJogo
 {
     private static readonly string[] Nomes = ["Brejo", "Avenca", "Liquen", "Turfa", "Samambaia"];
 
-    public static Colonia Criar(Mapa mapa, CatalogoBlocos blocos, CatalogoItens itens)
+    public static Colonia Criar(Mapa mapa, Catalogos catalogos)
     {
         var mundo = mapa.Mundo;
-        var colonia = new Colonia(new Navegacao(mundo, mapa.NivelAgua, mapa.Plantas), blocos, itens, mapa.Plantas);
+        var colonia = new Colonia(new Navegacao(mundo, mapa.NivelAgua, mapa.Plantas), catalogos, mapa.Plantas);
         int centroX = mundo.Largura / 2, centroZ = mundo.Profundidade / 2;
         Celula NoChao(int x, int z) => new(x, mundo.AlturaDoChao(x, z), z);
 

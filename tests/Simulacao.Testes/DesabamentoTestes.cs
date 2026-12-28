@@ -20,7 +20,7 @@ public class DesabamentoTestes(ITestOutputHelper saida)
         return mundo;
     }
 
-    private static Colonia.Colonia Criar(Mundo mundo) => new(new Navegacao(mundo), Base.Blocos, Base.Itens);
+    private static Colonia.Colonia Criar(Mundo mundo) => new(new Navegacao(mundo), Base.Tudo);
 
     private static void Passar(Colonia.Colonia colonia, double segundos)
     {
@@ -130,12 +130,12 @@ public class DesabamentoTestes(ITestOutputHelper saida)
         var mundo = Plano();
         var colonia = Criar(mundo);
         colonia.CriarMusgo("A", new Celula(5, Chao, 5));
-        colonia.CriarEstrado(new Celula(10, Chao, 10));
+        colonia.CriarPosto("base:estrado", new Celula(10, Chao, 10));
         colonia.CriarItem(Colonia.Colonia.Cascalho, new Celula(8, Chao, 8), 3);
         Passar(colonia, 20);
         mundo.Definir(10, Chao - 1, 10, CatalogoBlocos.Ar);
         Passar(colonia, 5);
-        Assert.Empty(colonia.Estrados);
+        Assert.Empty(colonia.Postos);
         Assert.Empty(colonia.Tarefas);
         Assert.Equal(3, Total(colonia, Colonia.Colonia.Cascalho));
     }

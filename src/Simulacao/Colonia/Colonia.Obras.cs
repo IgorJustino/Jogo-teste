@@ -3,15 +3,12 @@ using Simulacao.Terreno;
 
 namespace Simulacao.Colonia;
 
-// Cavar, minerar, talhar, construir e as escadas provisórias.
+// Cavar, coletar, construir e as escadas provisórias.
 public sealed partial class Colonia
 {
     private const string PedraTalhada = "base:pedra_talhada";
     private const int AlcanceVertical = 2;
-    private const float DuracaoDaTalha = 4f;
     private const float DuracaoDaMontagem = 1f;
-    private const float DuracaoDaRochaPorVolume = 3f;
-    private const int CascalhosPorVolumeDeRocha = 6;
 
     private const int AlturaMaximaDaEscada = 8;
     private const int AlturaMaximaDoAndaime = 24;
@@ -39,18 +36,23 @@ public sealed partial class Colonia
     /// <summary>Marca um lugar para receber um bloco de pedra talhada.</summary>
     public Tarefa? PedirConstruir(Celula lugar)
     {
-        if (!_navegacao.Mundo.Contem(lugar.X, lugar.Y, lugar.Z) || _navegacao.Cheio(lugar.X, lugar.Y, lugar.Z) || _lugares.ContainsKey(lugar)) return null;
+        if (!_navegacao.Mundo.Contem(lugar.X, lugar.Y, lugar.Z) || _navegacao.Cheio(lugar.X, lugar.Y, lugar.Z) || _lugares.ContainsKey(lugar) ||
+            _navegacao.TemPonte(lugar) || _navegacao.TemPonte(lugar with { Y = lugar.Y - 1 })) return null;
         return RegistrarObra(TipoTarefa.Construir, lugar);
     }
 
-    /// <summary>Marca uma rocha externa para mineração.</summary>
-    public Tarefa? PedirMinerar(Celula rocha) =>
-        _plantas.TryGetValue(rocha, out var planta) && planta.Tipo == "base:rocha" ? RegistrarObra(TipoTarefa.Minerar, rocha) : null;
+    /// <summary>Marca uma planta ou rocha para coleta. Com <paramref name="coleta"/>, só se for desse jeito: "cortar", "colher" ou "minerar".</summary>
+    public Tarefa? PedirColeta(Celula celula, string? coleta = null) =>
+        !_mudas.ContainsKey(celula) && _plantas.TryGetValue(celula, out var planta) && TipoDa(planta) is { } tipo && (coleta is null || tipo.Coleta == coleta)
+            ? RegistrarObra(TipoTarefa.Coletar, celula, tipo.Acao)
+            : null;
 
-    private Tarefa? RegistrarObra(TipoTarefa tipo, Celula celula)
+    private TipoPlanta? TipoDa(Planta planta) => _catalogos?.Plantas.GetValueOrDefault(planta.Tipo);
+
+    private Tarefa? RegistrarObra(TipoTarefa tipo, Celula celula, string? descricao = null, string? especie = null)
     {
         if (_obras.ContainsKey(celula)) return null;
-        var tarefa = Registrar(tipo, celula, null, null);
+        var tarefa = Registrar(tipo, celula, null, null, descricao: descricao, especie: especie);
         _obras.Add(celula, tarefa);
         return tarefa;
     }
@@ -67,7 +69,7 @@ public sealed partial class Colonia
         var c = tarefa.Destino;
         if (tarefa.Tipo == TipoTarefa.Cavar)
         {
-            var acimaMarcado = _obras.GetValueOrDefault(c with { Y = c.Y + 1 })?.Tipo is TipoTarefa.Cavar or TipoTarefa.Minerar;
+            var acimaMarcado = _obras.GetValueOrDefault(c with { Y = c.Y + 1 })?.Tipo is TipoTarefa.Cavar or TipoTarefa.Coletar;
             if (acimaMarcado || !Exposto(c)) espera = Motivo.AguardaCamada;
         }
         else if (tarefa.Tipo == TipoTarefa.Construir)
@@ -97,11 +99,12 @@ public sealed partial class Colonia
             case TipoTarefa.Cavar:
                 if (!_navegacao.Cheio(c.X, c.Y, c.Z)) return Motivo.DestinoInvalido;
                 return _navegacao.TemObstaculo(c with { Y = c.Y + 1 }) ? Motivo.PlantaEmCima : Motivo.Nenhum;
-            case TipoTarefa.Minerar:
+            case TipoTarefa.Coletar:
                 return _plantas.ContainsKey(c) ? Motivo.Nenhum : Motivo.DestinoInvalido;
-            case TipoTarefa.Talhar:
-                if (!Disponivel(tarefa.Item!) || tarefa.Item!.Quantidade < CascalhosPorBloco) return Motivo.ItemIndisponivel;
-                return LugarParaBloco(c) is null ? Motivo.EstradoCheio : Motivo.Nenhum;
+            case TipoTarefa.Plantar:
+                return PodePlantar(c) ? Motivo.Nenhum : Motivo.DestinoInvalido;
+            case TipoTarefa.Produzir:
+                return ImpedimentoDeProducao(tarefa.Posto!);
             default:
                 if (_navegacao.Cheio(c.X, c.Y, c.Z)) return Motivo.DestinoOcupado;
                 if (_navegacao.TemObstaculo(c)) return Motivo.PlantaEmCima;
@@ -117,27 +120,19 @@ public sealed partial class Colonia
         var menor = float.MaxValue;
         foreach (var item in _itens)
         {
-            if (item.Tipo != BlocoDePedra || !Disponivel(item)) continue;
+            if (item.Tipo != BlocoDePedra || !Disponivel(item) || EmEntrada(item.Celula)) continue;
             var distancia = Navegacao.Distancia(musgo.Celula, item.Celula);
             if (distancia < menor) (melhor, menor) = (item, distancia);
         }
         return melhor;
     }
 
-    private Celula? LugarParaBloco(Celula lugarDoCascalho)
-    {
-        foreach (var estrado in _estrados)
-            if (Array.IndexOf(estrado.LugaresDeCascalho, lugarDoCascalho) >= 0)
-                foreach (var c in estrado.LugaresDeBloco)
-                    if (Cabe(c, BlocoDePedra)) return c;
-        return null;
-    }
-
     private float Duracao(Tarefa tarefa) => tarefa.Tipo switch
     {
         TipoTarefa.Cavar => TipoEm(tarefa.Destino)?.Dureza ?? 1f,
-        TipoTarefa.Minerar => DuracaoDaRochaPorVolume * (_plantas.TryGetValue(tarefa.Destino, out var rocha) ? rocha.Escala : 1f),
-        TipoTarefa.Talhar => DuracaoDaTalha,
+        TipoTarefa.Coletar => _plantas.TryGetValue(tarefa.Destino, out var planta) && TipoDa(planta) is { } tipo ? tipo.Segundos * planta.Escala : 1f,
+        TipoTarefa.Produzir => tarefa.Posto!.Receita.Segundos,
+        TipoTarefa.Plantar => DuracaoDoPlantio,
         TipoTarefa.Construir => DuracaoDaMontagem,
         _ => DuracaoDoManuseio,
     };
@@ -205,24 +200,18 @@ public sealed partial class Colonia
                 SoltarMaterial(bloco, c);
                 break;
 
-            case TipoTarefa.Minerar:
-                var rocha = _plantas[c];
+            case TipoTarefa.Coletar:
                 Encerrar(tarefa);
-                TirarPlanta(c);
-                CriarItem(Cascalho, c, CascalhosDaRocha(rocha), true);
+                ColherPlanta(c);
                 break;
 
-            case TipoTarefa.Talhar:
-                var monte = tarefa.Item!;
-                if (monte.Quantidade < CascalhosPorBloco || LugarParaBloco(c) is not { } lugar)
-                {
-                    Bloquear(tarefa, Motivo.EstradoCheio);
-                    return;
-                }
+            case TipoTarefa.Plantar:
                 Encerrar(tarefa);
-                monte.Quantidade -= CascalhosPorBloco;
-                if (monte.Quantidade == 0) Remover(monte);
-                CriarItem(BlocoDePedra, lugar);
+                if (PodePlantar(c)) TerminarPlantio(tarefa);
+                break;
+
+            case TipoTarefa.Produzir:
+                TerminarProducao(tarefa);
                 break;
 
             default:
@@ -248,7 +237,17 @@ public sealed partial class Colonia
         }
     }
 
-    private static int CascalhosDaRocha(Planta rocha) => (int)MathF.Round(rocha.Escala * CascalhosPorVolumeDeRocha);
+    /// <summary>Tira a planta do mapa e solta o que ela rende.</summary>
+    private void ColherPlanta(Celula c)
+    {
+        if (!_plantas.TryGetValue(c, out var planta)) return;
+        var nova = _mudas.ContainsKey(c);
+        TirarPlanta(c);
+        if (TipoDa(planta) is not { } tipo) return;
+        var rende = tipo.Quantidade * planta.Escala;
+        var total = (int)(nova ? MathF.Floor(rende) : MathF.Round(rende));
+        if (total > 0) CriarItem(tipo.Solta, c, total, true);
+    }
 
     private void Encerrar(Tarefa tarefa)
     {
@@ -261,10 +260,12 @@ public sealed partial class Colonia
     private void TirarPlanta(Celula c)
     {
         if (!_plantas.Remove(c, out var planta)) return;
+        _mudas.Remove(c);
         if (_navegacao.TemObstaculo(c))
         {
             _navegacao.TirarObstaculo(c);
             _buscador.AoMudarBloco(c.X, c.Y, c.Z);
+            TestarDeNovo(m => m is Motivo.PlantaEmCima or Motivo.SemCaminho or Motivo.SemEspaco);
         }
         PlantaRemovida?.Invoke(planta);
     }
@@ -352,6 +353,13 @@ public sealed partial class Colonia
     private void UsarEscada(Musgo musgo)
     {
         if (_usoDaEscada.Count == 0) return;
+        // Quem ficou sem tarefa desce, para a escada poder ser recolhida.
+        if (musgo.Tarefa is null && musgo.Motivo == Motivo.Nenhum && (_tick + musgo.Id) % 40 == 0 && _navegacao.TemEscada(musgo.Celula))
+        {
+            var pe = musgo.Celula;
+            while (_navegacao.TemEscada(pe with { Y = pe.Y - 1 })) pe = pe with { Y = pe.Y - 1 };
+            Registrar(TipoTarefa.Ir, _navegacao.Assentar(pe, l => !_navegacao.TemEscada(l) && !_obras.ContainsKey(l)), null, musgo);
+        }
         for (var c = musgo.Celula; _usoDaEscada.ContainsKey(c); c = c with { Y = c.Y - 1 }) _usoDaEscada[c] = Agora;
         for (var c = musgo.Celula with { Y = musgo.Celula.Y + 1 }; _usoDaEscada.ContainsKey(c); c = c with { Y = c.Y + 1 }) _usoDaEscada[c] = Agora;
 

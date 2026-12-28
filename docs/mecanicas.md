@@ -49,7 +49,7 @@ Decisão: a função do Musgo vem do equipamento que ele usa, não de uma profis
 - Mais longe que isso, a obra espera com o motivo "sem apoio"; o que já existe e perde o apoio cai.
 - Vale para o terreno também: um túnel largo demais desaba.
 - O bloco que cai vira material no chão: o talhado volta inteiro, a pedra vira 4 cascalhos.
-- Árvore sobre o que caiu se perde; rocha vira cascalho. Estrado sem chão se desfaz e solta o conteúdo.
+- Árvore ou rocha sobre o que caiu vira o material dela. Posto sem chão se desfaz e solta o conteúdo.
 - Quem estava em cima cai junto. Ainda não há dano.
 
 ## Economia da pedra
@@ -62,9 +62,30 @@ Decisão: a função do Musgo vem do equipamento que ele usa, não de uma profis
 - Cavar terra: 1 cascalho a cada 4 blocos, em média.
 - Cascalhos caídos juntos viram um monte só, de até 8.
 
-Rendimento, pilha, carga e dureza ficam em `mods/base/blocos.json` e `itens.json`.
-Ainda estão no código (`Colonia.Itens.cs` e `Colonia.Obras.cs`): 4 cascalhos por bloco, 6 por volume de rocha
-e a duração do talhe.
+## Madeira, fibra e ferro (valores iniciais, a ajustar)
+
+- Pinheiro: 4 lenhas, 5 s. Carvalho: 6 lenhas, 7 s. Variam com o tamanho.
+- Plantar não pede semente: o jogador marca a área, em grama ou terra, e os Musgos plantam (3 s por árvore).
+  Pinheiro cresce em 10 min, a 3 blocos de outra árvore; carvalho em 15 min, a 5 blocos.
+  A muda não barra o caminho nem pode ser cortada; sob um teto, ela espera para crescer.
+- Arbusto: 3 fibras. Tufo de capim: 1 fibra.
+- Ferro: veios na pedra, metade à vista nos paredões. 2 minérios por bloco.
+- Bancada: custa 3 lenhas. 3 fibras viram 1 corda em 8 s.
+- Fornalha: custa 4 blocos de pedra e 2 lenhas. 2 minérios e 1 lenha viram 1 barra em 20 s.
+- Carga por viagem: 2 lenhas ou barras; 4 fibras, cordas ou minérios.
+- Desmontar um posto devolve o custo inteiro.
+
+## Ponte de corda
+
+- Liga dois pontos de chão firme, em qualquer direção, com até 32 blocos. Subida de no máximo 1 a cada 3 blocos.
+- Custa 1 corda a cada 4 blocos, entregue na ponta que a colônia alcança. Montagem: 0,6 s por bloco.
+- Precisa de caminho livre: sem terreno, árvore ou água na altura dela.
+- Se uma ponta perde o chão, ou um bloco corta o caminho, a ponte cai e devolve as cordas.
+
+## Postos
+
+Estrado, bancada e fornalha são o mesmo sistema ("posto"), descrito em `mods/base/postos.json`.
+Os demais números ficam em `blocos.json`, `itens.json` e `plantas.json`.
 
 ## Problema nº 1: trabalhador que trava ou ignora ordem
 

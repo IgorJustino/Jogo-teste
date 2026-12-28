@@ -1,0 +1,263 @@
+using Simulacao.Conteudo;
+
+namespace Simulacao.Colonia;
+
+// Postos de trabalho: montagem, abastecimento e produção.
+public sealed partial class Colonia
+{
+    private const int TicksEntreOrganizacoes = 10;
+
+    /// <summary>O que uma célula de posto aceita. Meta é quantos a colônia tenta manter ali.</summary>
+    private readonly record struct Lugar(string Tipo, bool Entrada, int Meta);
+
+    private readonly List<Posto> _postos = [];
+    private readonly Dictionary<Celula, Lugar> _lugares = [];
+
+    // Reaproveitados a cada organização.
+    private readonly HashSet<Item> _comTarefa = [];
+    private readonly Dictionary<Celula, int> _aCaminho = [];
+
+    public IReadOnlyList<Posto> Postos => _postos;
+
+    /// <summary>Marca um posto com o canto na célula. Devolve null se o lugar não for plano e livre.</summary>
+    public Posto? CriarPosto(string tipo, Celula canto) => Colocar(new Posto(_proximoId++, _catalogos!.Postos[tipo], canto));
+
+    private Posto? Colocar(Posto posto)
+    {
+        foreach (var (c, _) in posto.Celulas())
+            if (!_navegacao.PodeFicar(c) || !_navegacao.Cheio(c.X, c.Y - 1, c.Z) || _lugares.ContainsKey(c) || _obras.ContainsKey(c)) return null;
+
+        foreach (var (c, _) in posto.Celulas()) TirarPlanta(c);
+        _postos.Add(posto);
+        DefinirLugares(posto);
+        return posto;
+    }
+
+    /// <summary>Desfaz o posto e devolve o material da montagem. O que estava nele fica no chão.</summary>
+    public void RemoverPosto(Posto posto)
+    {
+        if (!_postos.Remove(posto)) return;
+        foreach (var (c, _) in posto.Celulas())
+        {
+            _lugares.Remove(c);
+            if (!_navegacao.TemObstaculo(c)) continue;
+            _navegacao.TirarObstaculo(c);
+            _buscador.AoMudarBloco(c.X, c.Y, c.Z);
+        }
+        CancelarAutomaticas(t => t.Posto == posto || posto.Celulas().Any(p => p.Celula == t.Destino));
+        TestarDeNovo(m => m is Motivo.PlantaEmCima or Motivo.SemCaminho or Motivo.SemEspaco);
+        if (!posto.Pronto) return;
+        foreach (var (tipo, quantos) in posto.Tipo.Custo ?? []) CriarItem(tipo, posto.Canto, quantos);
+    }
+
+    private void DesfazerPostoSobre(int x, int y, int z)
+    {
+        var lugar = new Celula(x, y + 1, z);
+        if (!_lugares.ContainsKey(lugar) || _navegacao.Cheio(x, y, z)) return;
+        RemoverPosto(_postos.Find(p => p.Celulas().Any(c => c.Celula == lugar))!);
+    }
+
+    private bool EmEntrada(Celula c) => _lugares.TryGetValue(c, out var lugar) && lugar.Entrada;
+
+    /// <summary>
+    /// Diz o que cada célula aceita na etapa atual. Na montagem, os itens do custo ocupam os lugares
+    /// em ordem; depois vale a planta do posto, e o corpo vira obstáculo.
+    /// </summary>
+    private void DefinirLugares(Posto posto)
+    {
+        var custo = new Queue<KeyValuePair<string, int>>(posto.Pronto ? [] : posto.Receita.Entra);
+        var entradas = new List<Celula>();
+        var saidas = new List<Celula>();
+        foreach (var (c, tipo) in posto.Celulas())
+        {
+            var lugar = new Lugar("", false, 0);
+            if (tipo == TipoPosto.Corpo)
+            {
+                if (posto.Pronto) _navegacao.PorObstaculo(c);
+            }
+            else if (posto.Pronto)
+            {
+                lugar = new Lugar(tipo, posto.Receita.Entra.ContainsKey(tipo), Pilha(tipo));
+                (lugar.Entrada ? entradas : saidas).Add(c);
+            }
+            else if (custo.TryDequeue(out var parte))
+            {
+                lugar = new Lugar(parte.Key, true, parte.Value);
+                entradas.Add(c);
+            }
+            _lugares[c] = lugar;
+        }
+        (posto.Entradas, posto.Saidas) = (entradas, saidas);
+
+        CancelarAutomaticas(t => t.Item is not null && _lugares.TryGetValue(t.Destino, out var l) && l.Tipo != t.Item.Tipo);
+        foreach (var (c, _) in posto.Celulas())
+        {
+            _buscador.AoMudarBloco(c.X, c.Y, c.Z);
+            if (!_itensNoChao.TryGetValue(c, out var item) || item.Tipo == _lugares[c].Tipo) continue;
+            _itensNoChao.Remove(c);
+            PorNoChao(item, c);
+            if (_reservas.DonoDoItem(item)?.Executor is { } musgo) BuscarCaminho(musgo);
+        }
+    }
+
+    private void CancelarAutomaticas(Func<Tarefa, bool> quais)
+    {
+        for (var i = _tarefas.Count - 1; i >= 0; i--)
+            if (_tarefas[i] is { Automatica: true, Estado: not EstadoTarefa.Concluida } t && quais(t)) Cancelar(t);
+    }
+
+    private int Estoque(Posto posto, string tipo)
+    {
+        var total = 0;
+        foreach (var c in posto.Entradas)
+            if (ItemEm(c) is { } monte && monte.Tipo == tipo) total += monte.Quantidade;
+        return total;
+    }
+
+    /// <summary>Quantas vezes dá para fazer a receita com o que já está no posto.</summary>
+    private int Rodadas(Posto posto)
+    {
+        var rodadas = int.MaxValue;
+        foreach (var (tipo, quantos) in posto.Receita.Entra) rodadas = Math.Min(rodadas, Estoque(posto, tipo) / quantos);
+        return rodadas;
+    }
+
+    private Celula? SaidaLivre(Posto posto)
+    {
+        foreach (var c in posto.Saidas)
+            if (Cabe(c, posto.Receita.Sai!)) return c;
+        return null;
+    }
+
+    private Motivo ImpedimentoDeProducao(Posto posto)
+    {
+        if (posto.Ponte is { } ponte && Tracar(ponte.A, ponte.B, []) != ProblemaDePonte.Nenhum) return Motivo.PonteObstruida;
+        var emAndamento = 0;
+        foreach (var t in _tarefas)
+            if (t.Posto == posto && t.Ativa) emAndamento++;
+        if (Rodadas(posto) <= emAndamento) return Motivo.ItemIndisponivel;
+        return posto.Pronto && SaidaLivre(posto) is null ? Motivo.EstradoCheio : Motivo.Nenhum;
+    }
+
+    private void TerminarProducao(Tarefa tarefa)
+    {
+        var posto = tarefa.Posto!;
+        var receita = posto.Receita;
+        var saida = posto.Pronto ? SaidaLivre(posto) : posto.Canto;
+        if (posto.Ponte is { } plano && Tracar(plano.A, plano.B, []) != ProblemaDePonte.Nenhum)
+        {
+            Bloquear(tarefa, Motivo.PonteObstruida);
+            return;
+        }
+        if (Rodadas(posto) == 0 || saida is null)
+        {
+            Bloquear(tarefa, saida is null ? Motivo.EstradoCheio : Motivo.ItemIndisponivel);
+            return;
+        }
+
+        Concluir(tarefa);
+        foreach (var (tipo, quantos) in receita.Entra)
+        {
+            var falta = quantos;
+            foreach (var c in posto.Entradas)
+            {
+                if (falta == 0) break;
+                if (ItemEm(c) is not { } monte || monte.Tipo != tipo) continue;
+                var gasto = Math.Min(falta, monte.Quantidade);
+                monte.Quantidade -= gasto;
+                falta -= gasto;
+                if (monte.Quantidade == 0) Remover(monte);
+            }
+        }
+
+        if (posto.Pronto)
+        {
+            CriarItem(receita.Sai!, saida.Value, receita.Quantidade);
+            return;
+        }
+        if (posto.Ponte is { } ponte)
+        {
+            RemoverPosto(posto);
+            AbrirPonte(ponte);
+            return;
+        }
+        posto.Pronto = true;
+        DefinirLugares(posto);
+        ReverTarefasDeItens();
+    }
+
+    /// <summary>Cria as tarefas automáticas: abastecer os postos e trabalhar neles.</summary>
+    private void Organizar()
+    {
+        if (_postos.Count == 0) return;
+
+        CancelarAutomaticas(t => !t.Ativa && t.Tipo switch
+        {
+            TipoTarefa.Produzir => Rodadas(t.Posto!) == 0,
+            TipoTarefa.Levar => t.Item is not { Carregador: null, Quantidade: > 0 } item || EmEntrada(item.Celula) || !Cabe(t.Destino, item.Tipo),
+            _ => false,
+        });
+
+        _comTarefa.Clear();
+        _aCaminho.Clear();
+        foreach (var t in _tarefas)
+        {
+            if (t.Item is null || t.Estado == EstadoTarefa.Concluida) continue;
+            _comTarefa.Add(t.Item);
+            if (t.Tipo == TipoTarefa.Levar) _aCaminho[t.Destino] = _aCaminho.GetValueOrDefault(t.Destino) + Viagem(t.Item);
+        }
+
+        foreach (var posto in _postos) Escalar(posto);
+
+        // Abastecer cria tarefas, mas não muda a lista de itens.
+        foreach (var item in _itens)
+        {
+            if (!Disponivel(item) || _comTarefa.Contains(item)) continue;
+            var guardado = _lugares.TryGetValue(item.Celula, out var atual) && atual.Tipo == item.Tipo;
+            if (guardado && atual.Entrada) continue;
+            if (LugarQuePrecisa(item, guardado) is not { } destino) continue;
+            _aCaminho[destino] = _aCaminho.GetValueOrDefault(destino) + Viagem(item);
+            Registrar(TipoTarefa.Levar, destino, item, null, true);
+        }
+    }
+
+    private int Viagem(Item item) => Math.Min(item.Quantidade, _tiposDeItem?[item.Tipo].Carga ?? 1);
+
+    /// <summary>Quem produz tem preferência; saída de posto só recebe o que está solto pelo chão.</summary>
+    private Celula? LugarQuePrecisa(Item item, bool guardado)
+    {
+        Celula? melhor = null;
+        var menor = float.MaxValue;
+        foreach (var (c, lugar) in _lugares)
+        {
+            if (lugar.Tipo != item.Tipo || (guardado && !lugar.Entrada)) continue;
+            var previsto = (ItemEm(c)?.Quantidade ?? 0) + _aCaminho.GetValueOrDefault(c);
+            if (previsto >= lugar.Meta || previsto + Viagem(item) > Pilha(item.Tipo)) continue;
+            var distancia = Navegacao.Distancia(item.Celula, c) + (lugar.Entrada ? 0f : 10000f);
+            if (distancia < menor) (melhor, menor) = (c, distancia);
+        }
+        return melhor;
+    }
+
+    private void Escalar(Posto posto)
+    {
+        posto.Falta = null;
+        foreach (var (tipo, quantos) in posto.Receita.Entra)
+            if (Estoque(posto, tipo) is var ha && ha < quantos)
+            {
+                posto.Falta = (tipo, quantos - ha);
+                break;
+            }
+
+        var tarefas = 0;
+        posto.EmUso = false;
+        foreach (var t in _tarefas)
+        {
+            if (t.Posto != posto || t.Estado == EstadoTarefa.Concluida) continue;
+            tarefas++;
+            posto.EmUso |= t.Ativa;
+        }
+        for (var vagas = Math.Min(posto.Pronto ? posto.Tipo.Vagas : 1, Rodadas(posto)); tarefas < vagas; tarefas++)
+            Registrar(TipoTarefa.Produzir, posto.Entradas[tarefas % posto.Entradas.Count], null, null, true, posto.Receita.Acao, posto);
+    }
+}

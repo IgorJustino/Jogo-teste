@@ -11,7 +11,7 @@ namespace Jogo;
 /// <summary>Transforma cliques e teclas em ordens, com resposta imediata: som e marcador no chão.</summary>
 public partial class Controles : Node
 {
-    private enum Ferramenta { Nenhuma, Cavar, Construir, Estrado, Desmarcar }
+    private enum Ferramenta { Nenhuma, Cavar, Construir, Posto, Cortar, Colher, Plantar, Ponte, Desmarcar }
 
     private const int AlturaMaxima = 12;
     private const int LadoMaximo = 40;
@@ -21,14 +21,21 @@ public partial class Controles : Node
         "Clique: selecionar Musgo ou item (Shift soma)   1 a 5: escolher Musgo   T: todos   Esc: soltar seleção\n" +
         "Botão direito: ir ou pegar   Ctrl + direito: largar   X: cancelar ordens\n" +
         "Item selecionado + direito no chão: pedir que alguém leve\n" +
-        "Obras (arraste com o botão esquerdo):   C: cavar ou minerar rocha   B: muro   P: estrado   Z: desmarcar   R/F: altura";
+        "Obras (arraste com o botão esquerdo):   C: cavar ou minerar rocha   B: muro   V: cortar árvores   G: colher fibra   H: plantar árvores   R/F: altura\n" +
+        "K: ponte de corda (arraste de um ponto ao outro, ou clique nos dois)\n" +
+        "Postos (clique):   P: estrado   N: bancada   M: fornalha      Z: desmarcar obras, ou desmontar o posto ou a ponte clicada";
+
+    // Dali para cima o mapa é de pinheiros; no vale, de carvalhos.
+    private const int AlturaDosPinheiros = 12;
 
     private readonly List<(string Texto, Tarefa Primeira, int Total)> _problemas = [];
     private readonly Button[] _botoes = new Button[MaximoDeProblemas];
 
     private Mundo _mundo = null!;
     private Colonia? _colonia;
+    private Catalogos _catalogos = null!;
     private CatalogoItens _itens = null!;
+    private TipoPosto _posto = null!;
     private VisualColonia _visual = null!;
     private CameraEstrategia _camera = null!;
     private AudioStreamPlayer _som = null!;
@@ -42,11 +49,15 @@ public partial class Controles : Node
     private Vector3I _fim;
     private bool _naLateral;
     private MeshInstance3D _previa = null!;
+    private MeshInstance3D _previaDaPonte = null!;
+    private (Celula, Celula)? _pontasDaPrevia;
+    private readonly StandardMaterial3D _corBoa = VisualColonia.MaterialFantasma(new Color(0.5f, 1f, 0.55f, 0.45f));
+    private readonly StandardMaterial3D _corRuim = VisualColonia.MaterialFantasma(new Color(1f, 0.35f, 0.3f, 0.45f));
     private Label _aviso = null!;
 
-    public void Iniciar(Mundo mundo, Colonia colonia, CatalogoItens itens, VisualColonia visual, CameraEstrategia camera)
+    public void Iniciar(Mundo mundo, Colonia colonia, Catalogos catalogos, VisualColonia visual, CameraEstrategia camera)
     {
-        (_mundo, _colonia, _itens, _visual, _camera) = (mundo, colonia, itens, visual, camera);
+        (_mundo, _colonia, _catalogos, _itens, _visual, _camera) = (mundo, colonia, catalogos, catalogos.Itens, visual, camera);
 
         _som = new AudioStreamPlayer { Stream = CriarBipe(), VolumeDb = -14f };
         AddChild(_som);
@@ -55,6 +66,8 @@ public partial class Controles : Node
 
         _previa = new MeshInstance3D { Mesh = new BoxMesh(), Visible = false, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
         AddChild(_previa);
+        _previaDaPonte = new MeshInstance3D { Visible = false, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
+        AddChild(_previaDaPonte);
 
         var interfaceDoJogo = GetNode<CanvasLayer>("../Interface");
         var ajuda = new Label { Text = Ajuda, MouseFilter = Control.MouseFilterEnum.Ignore };
@@ -130,7 +143,25 @@ public partial class Controles : Node
                 Empunhar(Ferramenta.Construir, 3);
                 break;
             case Key.P:
-                Empunhar(Ferramenta.Estrado, 1);
+                EmpunharPosto("base:estrado");
+                break;
+            case Key.N:
+                EmpunharPosto("base:bancada");
+                break;
+            case Key.M:
+                EmpunharPosto("base:fornalha");
+                break;
+            case Key.V:
+                Empunhar(Ferramenta.Cortar, 1);
+                break;
+            case Key.H:
+                Empunhar(Ferramenta.Plantar, 1);
+                break;
+            case Key.K:
+                Empunhar(Ferramenta.Ponte, 1);
+                break;
+            case Key.G:
+                Empunhar(Ferramenta.Colher, 1);
                 break;
             case Key.Z:
                 Empunhar(Ferramenta.Desmarcar, AlturaMaxima);
@@ -247,6 +278,20 @@ public partial class Controles : Node
 
     // ---- Ferramentas de área ----
 
+    private void EmpunharPosto(string id)
+    {
+        var trocar = _ferramenta == Ferramenta.Posto && _posto.Id != id;
+        _posto = _catalogos.Postos[id];
+        if (trocar) MudarAltura(0);
+        else Empunhar(Ferramenta.Posto, 1);
+    }
+
+    private string DescreverPosto()
+    {
+        var custo = string.Join(" e ", (_posto.Custo ?? []).Select(c => $"{c.Value} {_itens[c.Key].Nome}"));
+        return $"{char.ToUpper(_posto.Nome[0])}{_posto.Nome[1..]}: clique num lugar plano" + (custo == "" ? "" : $" (custa {custo})");
+    }
+
     private void Empunhar(Ferramenta ferramenta, int altura)
     {
         _ferramenta = _ferramenta == ferramenta ? Ferramenta.Nenhuma : ferramenta;
@@ -261,8 +306,12 @@ public partial class Controles : Node
         {
             Ferramenta.Cavar => $"Cavar: {_altura} de profundidade",
             Ferramenta.Construir => $"Muro: {_altura} de altura",
-            Ferramenta.Estrado => "Estrado: clique num lugar plano",
-            Ferramenta.Desmarcar => "Desmarcar obras",
+            Ferramenta.Posto => DescreverPosto(),
+            Ferramenta.Cortar => "Cortar árvores",
+            Ferramenta.Plantar => "Plantar árvores: carvalho no vale, pinheiro no alto",
+            Ferramenta.Ponte => "Ponte: escolha o primeiro ponto",
+            Ferramenta.Colher => "Colher fibra de capim e arbustos",
+            Ferramenta.Desmarcar => "Desmarcar obras, ou desmontar o posto ou a ponte clicada",
             _ => "",
         };
         MostrarPrevia();
@@ -280,9 +329,23 @@ public partial class Controles : Node
                 if (Mirar(colonia, clique.Position) is var (c, lateral))
                 {
                     _fim = c;
-                    if (clique.Pressed) (_inicio, _naLateral) = (_fim, lateral);
+                    // Na ponte, o segundo clique marca a outra ponta em vez de recomeçar.
+                    if (clique.Pressed && (_ferramenta != Ferramenta.Ponte || _inicio is null)) (_inicio, _naLateral) = (_fim, lateral);
                 }
                 MostrarPrevia();
+                if (!clique.Pressed && _ferramenta == Ferramenta.Ponte)
+                {
+                    if (_inicio is { } ponta && ponta != _fim) LigarPonte(colonia, ParaCelula(ponta), ParaCelula(_fim));
+                    return true;
+                }
+                if (!clique.Pressed && _ferramenta == Ferramenta.Desmarcar && _inicio == _fim &&
+                    VisualPontes.NaTela(colonia, _camera, clique.Position) is { } ponte)
+                {
+                    colonia.RemoverPonte(ponte);
+                    Confirmar(VisualColonia.ParaGodot(ponte.A.Centro));
+                    _inicio = null;
+                    return true;
+                }
                 if (!clique.Pressed && _inicio is not null)
                 {
                     Aplicar(colonia);
@@ -300,6 +363,48 @@ public partial class Controles : Node
             default:
                 return false;
         }
+    }
+
+    private static Celula ParaCelula(Vector3I v) => new(v.X, v.Y, v.Z);
+
+    private void LigarPonte(Colonia colonia, Celula a, Celula b)
+    {
+        var problema = colonia.ConferirPonte(a, b);
+        if (problema == ProblemaDePonte.Nenhum)
+        {
+            colonia.PedirPonte(a, b);
+            Confirmar(VisualColonia.ParaGodot(b.Centro));
+            _inicio = null;
+            MudarAltura(0);
+            return;
+        }
+        // Mantém a primeira ponta, para tentar outro lugar do lado de lá.
+        _aviso.Text = "Ponte: " + Explicar(problema);
+    }
+
+    private static string Explicar(ProblemaDePonte problema) => problema switch
+    {
+        ProblemaDePonte.PontaSemChao => "as duas pontas precisam de chão firme e livre",
+        ProblemaDePonte.CurtaDemais => "escolha o segundo ponto",
+        ProblemaDePonte.LongaDemais => $"longe demais, o máximo é {Colonia.ComprimentoMaximoDaPonte} blocos",
+        ProblemaDePonte.IngremeDemais => "íngreme demais, aproxime a altura das pontas",
+        ProblemaDePonte.Obstruida => "há terreno, árvore ou água no caminho",
+        ProblemaDePonte.LugarOcupado => "uma das pontas já está em uso",
+        _ => "",
+    };
+
+    private void MostrarPreviaDaPonte(Colonia colonia)
+    {
+        Celula a = ParaCelula(_inicio!.Value), b = ParaCelula(_fim);
+        if (_pontasDaPrevia == (a, b)) return;
+        _pontasDaPrevia = (a, b);
+        var problema = colonia.ConferirPonte(a, b);
+        _previaDaPonte.Visible = problema is not (ProblemaDePonte.CurtaDemais or ProblemaDePonte.LongaDemais);
+        if (_previaDaPonte.Visible) VisualPontes.Encaixar(_previaDaPonte, a, b);
+        _previaDaPonte.MaterialOverride = problema == ProblemaDePonte.Nenhum ? _corBoa : _corRuim;
+        _aviso.Text = problema == ProblemaDePonte.Nenhum
+            ? $"Ponte: {Colonia.Comprimento(a, b):0} blocos, custa {Colonia.CordasPara(a, b)} corda(s)"
+            : "Ponte: " + Explicar(problema);
     }
 
     /// <summary>Onde a ferramenta age. A de cavar pega o próprio bloco apontado, também pela lateral.</summary>
@@ -338,8 +443,12 @@ public partial class Controles : Node
             case Ferramenta.Construir:
                 maior.Y = inicio.Y + _altura - 1;
                 break;
-            case Ferramenta.Estrado:
-                (menor, maior) = (_fim, _fim + new Vector3I(1, 0, 1));
+            case Ferramenta.Posto:
+                (menor, maior) = (_fim, _fim + new Vector3I(_posto.Largura - 1, 0, _posto.Profundidade - 1));
+                break;
+            // Um clique só pega também em volta: acertar o pé de uma árvore é difícil.
+            case Ferramenta.Cortar or Ferramenta.Colher when inicio.X == fim.X && inicio.Z == fim.Z:
+                (menor, maior) = (menor - new Vector3I(1, 0, 1), maior + new Vector3I(1, 0, 1));
                 break;
             case Ferramenta.Desmarcar:
                 (menor.Y, maior.Y) = (inicio.Y - _altura, inicio.Y + _altura);
@@ -351,6 +460,13 @@ public partial class Controles : Node
     private void MostrarPrevia()
     {
         _previa.Visible = _ferramenta != Ferramenta.Nenhuma && _fim != Vector3I.Zero;
+        if (_ferramenta == Ferramenta.Ponte && _inicio is not null && _colonia is not null)
+        {
+            _previa.Visible = false;
+            MostrarPreviaDaPonte(_colonia);
+            return;
+        }
+        (_previaDaPonte.Visible, _pontasDaPrevia) = (false, null);
         if (!_previa.Visible) return;
         var (menor, maior) = Area();
         var tamanho = (Vector3)(maior - menor + Vector3I.One);
@@ -362,16 +478,42 @@ public partial class Controles : Node
     private void Aplicar(Colonia colonia)
     {
         var (menor, maior) = Area();
-        if (_ferramenta == Ferramenta.Estrado)
+        if (_ferramenta == Ferramenta.Posto)
         {
-            if (colonia.CriarEstrado(new Celula(menor.X, menor.Y, menor.Z)) is null)
+            if (colonia.CriarPosto(_posto.Id, new Celula(menor.X, menor.Y, menor.Z)) is null)
             {
-                _aviso.Text = "Aqui não cabe: o estrado precisa de 2x2 plano e livre";
+                _aviso.Text = $"Aqui não cabe: precisa de {_posto.Largura}x{_posto.Profundidade} plano e livre";
                 return;
             }
         }
+        else if (_ferramenta is Ferramenta.Cortar or Ferramenta.Colher)
+        {
+            var coleta = _ferramenta == Ferramenta.Cortar ? "cortar" : "colher";
+            var total = 0;
+            for (var z = menor.Z; z <= maior.Z; z++)
+            for (var x = menor.X; x <= maior.X; x++)
+                if (colonia.PedirColeta(new Celula(x, _mundo.AlturaDoChao(x, z), z), coleta) is not null) total++;
+            _aviso.Text = total == 0 ? $"Nada para {coleta} aqui" : $"Marcadas para {coleta}: {total}";
+            if (total == 0) return;
+        }
+        else if (_ferramenta == Ferramenta.Plantar)
+        {
+            var total = 0;
+            for (var z = menor.Z; z <= maior.Z; z++)
+            for (var x = menor.X; x <= maior.X; x++)
+            {
+                var y = _mundo.AlturaDoChao(x, z);
+                if (colonia.PedirPlantio(new Celula(x, y, z), y >= AlturaDosPinheiros ? "base:pinheiro" : "base:carvalho") is not null) total++;
+            }
+            _aviso.Text = total == 0 ? "Aqui não dá para plantar: precisa de grama ou terra, longe de outras árvores" : $"Árvores a plantar: {total}";
+            if (total == 0) return;
+        }
         else if (_ferramenta == Ferramenta.Desmarcar)
         {
+            // Só com um clique, para uma área grande não levar os postos junto sem querer.
+            if (menor.X == maior.X && menor.Z == maior.Z)
+                foreach (var posto in colonia.Postos.Where(p => menor.X >= p.Canto.X && menor.X < p.Canto.X + p.Tipo.Largura &&
+                    menor.Z >= p.Canto.Z && menor.Z < p.Canto.Z + p.Tipo.Profundidade).ToList()) colonia.RemoverPosto(posto);
             foreach (var t in colonia.Tarefas.Where(t => t.Dono is null && !t.Automatica && Dentro(t.Destino)).ToList()) colonia.Cancelar(t);
         }
         else
@@ -386,7 +528,7 @@ public partial class Controles : Node
                     for (var y = maior.Y + (_naLateral ? 0 : 3); y >= menor.Y; y--)
                     {
                         colonia.PedirCavar(new Celula(x, y, z));
-                        colonia.PedirMinerar(new Celula(x, y, z));
+                        colonia.PedirColeta(new Celula(x, y, z), "minerar");
                     }
                 }
                 else
@@ -442,7 +584,7 @@ public partial class Controles : Node
     {
         var item = tarefa.Item is null ? "" : " " + _itens[tarefa.Item.Tipo].Nome;
         var acao = tarefa.Tipo switch { TipoTarefa.Ir => "ir", TipoTarefa.Pegar => "pegar", TipoTarefa.Largar => "largar", TipoTarefa.Cavar => "cavar",
-            TipoTarefa.Minerar => "minerar", TipoTarefa.Talhar => "talhar", TipoTarefa.Construir => "construir", _ => "levar" };
+            TipoTarefa.Coletar or TipoTarefa.Produzir or TipoTarefa.Plantar => tarefa.Descricao, TipoTarefa.Construir => "construir", _ => "levar" };
         return $"{tarefa.Dono?.Nome ?? "Colônia"}, {acao}{item}: {tarefa.Motivo.Texto()}";
     }
 

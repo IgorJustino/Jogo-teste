@@ -1,0 +1,19 @@
+[
+  {
+    "id": "base:estrado", "nome": "estrado", "vagas": 2,
+    "lugares": [["base:cascalho", "base:cascalho"], ["base:bloco_pedra", "base:bloco_pedra"]],
+    "receita": { "entra": { "base:cascalho": 4 }, "sai": "base:bloco_pedra", "segundos": 4, "acao": "talhando bloco" }
+  },
+  {
+    "id": "base:bancada", "nome": "bancada",
+    "lugares": [["#", "#"], ["base:fibra", "base:corda"]],
+    "custo": { "base:lenha": 3 }, "montagem": 5,
+    "receita": { "entra": { "base:fibra": 3 }, "sai": "base:corda", "segundos": 8, "acao": "trançando corda" }
+  },
+  {
+    "id": "base:fornalha", "nome": "fornalha",
+    "lugares": [["#", "base:barra_ferro"], ["base:minerio_ferro", "base:lenha"]],
+    "custo": { "base:bloco_pedra": 4, "base:lenha": 2 }, "montagem": 8,
+    "receita": { "entra": { "base:minerio_ferro": 2, "base:lenha": 1 }, "sai": "base:barra_ferro", "segundos": 20, "acao": "fundindo ferro" }
+  }
+]

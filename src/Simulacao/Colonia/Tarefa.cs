@@ -1,12 +1,12 @@
 namespace Simulacao.Colonia;
 
-public enum TipoTarefa { Ir, Pegar, Largar, Levar, Cavar, Minerar, Talhar, Construir }
+public enum TipoTarefa { Ir, Pegar, Largar, Levar, Cavar, Coletar, Produzir, Plantar, Construir }
 
 public enum EstadoTarefa { Livre, Reservada, EmExecucao, Bloqueada, Concluida, Cancelada }
 
 /// <summary>Por que uma tarefa ou um Musgo está parado.</summary>
 public enum Motivo { Nenhum, SemCaminho, SemEspaco, ItemIndisponivel, MaosCheias, MaosVazias, DestinoOcupado, DestinoInvalido, SemProgresso,
-    AguardaCamada, FaltaBloco, EstradoCheio, PlantaEmCima, SemApoio }
+    AguardaCamada, FaltaBloco, EstradoCheio, PlantaEmCima, SemApoio, PonteObstruida }
 
 public static class Motivos
 {
@@ -22,8 +22,9 @@ public static class Motivos
         Motivo.SemProgresso => "não consegue avançar",
         Motivo.AguardaCamada => "aguardando outra camada",
         Motivo.FaltaBloco => "falta bloco de pedra",
-        Motivo.EstradoCheio => "estrado cheio",
-        Motivo.PlantaEmCima => "há uma planta grande em cima",
+        Motivo.EstradoCheio => "saída cheia",
+        Motivo.PlantaEmCima => "há uma árvore, rocha ou posto em cima",
+        Motivo.PonteObstruida => "há algo no caminho da ponte",
         Motivo.SemApoio => "sem apoio: longe demais de uma coluna firme",
         _ => "",
     };
@@ -64,6 +65,15 @@ public sealed class Tarefa
     public bool Ativa => Estado is EstadoTarefa.Reservada or EstadoTarefa.EmExecucao;
 
     /// <summary>Onde está o problema ou o trabalho, para a câmera.</summary>
+    /// <summary>Posto em que se trabalha, nas tarefas de produzir.</summary>
+    public Posto? Posto { get; init; }
+
+    /// <summary>O que o Musgo faz, nas tarefas em que isso vem do conteúdo: "cortando pinheiro".</summary>
+    public string? Descricao { get; init; }
+
+    /// <summary>O que será plantado.</summary>
+    public string? Especie { get; init; }
+
     public Celula Local => Item is { Carregador: null } ? Item.Celula : Destino;
 
     internal double UltimoTeste { get; set; } = double.NegativeInfinity;

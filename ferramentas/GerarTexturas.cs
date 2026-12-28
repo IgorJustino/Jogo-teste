@@ -34,6 +34,13 @@ pedra.Pinceladas(1500, ["#7A7C80", "#85878A", "#939597"], 5, 20, 0.5f, 0.9f, 0.3
 pedra.Veios("#A9A59B", 9);
 pedra.Salvar(pasta, "pedra");
 
+var ferro = new Tela(Lado, 3, "#85878A");
+// Ferrugem em boa parte da pedra, para o veio se destacar de longe no paredão.
+ferro.Facetas(["#6F6A68", "#A65F38", "#85878A", "#B8683A"], 12);
+ferro.Pinceladas(900, ["#7A7C80", "#A65F38", "#C27A48"], 5, 18, 0.5f, 0.9f, 0.4f);
+ferro.Pedrinhas(160, "#CF8450", "#5E3220");
+ferro.Salvar(pasta, "pedra_ferro");
+
 var neve = new Tela(Lado, 4, "#E8EEF2");
 neve.Manchas(["#DFE7ED", "#E8EEF2", "#F0F4F6"], 3);
 neve.Salvar(pasta, "neve");

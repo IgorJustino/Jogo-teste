@@ -22,6 +22,8 @@ public static class GeradorTerreno
     private const int ChaoMaximo = 51;
     private const int ChaoInicial = 9;
     private const int CamadaDeTerra = 3;
+    private const int VeiosDeFerro = 420;
+    private const int BlocosPorVeio = 14;
     private const float InclinacaoDaRocha = 1.19f; // tangente de 50°
 
     public static Mapa Gerar(CatalogoBlocos catalogo, int semente)
@@ -63,8 +65,37 @@ public static class GeradorTerreno
             }
         }
 
+        EspalharFerro(mundo, chao, pedra, catalogo.IndiceDe("base:pedra_ferro"), semente);
         mundo.MarcarTudo();
         return new Mapa(mundo, GeradorPlantas.Gerar(chao, gramado, semente), NivelAgua);
+    }
+
+    /// <summary>Veios de ferro dentro da pedra. Metade começa num paredão, para dar para ver de fora.</summary>
+    private static void EspalharFerro(Mundo mundo, int[,] chao, byte pedra, byte ferro, int semente)
+    {
+        var sorteio = new Random(semente + 31);
+        var paredes = new List<(int X, int Z)>();
+        for (var z = 1; z < Lado - 1; z++)
+        for (var x = 1; x < Lado - 1; x++)
+            if (mundo.Obter(x, chao[x, z] - 1, z) == pedra) paredes.Add((x, z));
+
+        for (var veio = 0; veio < VeiosDeFerro; veio++)
+        {
+            var exposto = veio % 2 == 0 && paredes.Count > 0;
+            var (x, z) = exposto ? paredes[sorteio.Next(paredes.Count)] : (sorteio.Next(Lado), sorteio.Next(Lado));
+            var y = exposto ? chao[x, z] - 1 : sorteio.Next(1, chao[x, z]);
+            for (var i = 0; i < BlocosPorVeio; i++)
+            {
+                if (mundo.Obter(x, y, z) == pedra) mundo.PreencherColuna(x, z, y, y + 1, ferro);
+                var passo = sorteio.Next(2) * 2 - 1;
+                switch (sorteio.Next(3))
+                {
+                    case 0: x = Math.Clamp(x + passo, 0, Lado - 1); break;
+                    case 1: y = Math.Clamp(y + passo, 1, Altura - 1); break;
+                    default: z = Math.Clamp(z + passo, 0, Lado - 1); break;
+                }
+            }
+        }
     }
 
     /// <summary>Quadrado plano no centro do mapa, reservado para o começo do jogo.</summary>

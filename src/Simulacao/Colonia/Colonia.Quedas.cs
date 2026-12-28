@@ -65,13 +65,11 @@ public sealed partial class Colonia
         // O bloco marcado para cavar já saiu do lugar: a ordem está cumprida.
         if (_obras.GetValueOrDefault(c) is { Tipo: TipoTarefa.Cavar } cavar) Encerrar(cavar);
         var acima = c with { Y = c.Y + 1 };
-        if (_obras.GetValueOrDefault(acima) is { Tipo: TipoTarefa.Minerar } minerar) Encerrar(minerar);
-        var rocha = _plantas.TryGetValue(acima, out var planta) && planta.Tipo == "base:rocha" ? planta : (Planta?)null;
-        TirarPlanta(acima);
+        if (_obras.GetValueOrDefault(acima) is { Tipo: TipoTarefa.Coletar } coletar) Encerrar(coletar);
+        ColherPlanta(acima);
 
         _navegacao.Mundo.Definir(c.X, c.Y, c.Z, Conteudo.CatalogoBlocos.Ar);
         _quedas.Add(new Queda { Id = _proximoId++, Bloco = bloco, X = c.X, Z = c.Z, Altura = c.Y, AlturaAnterior = c.Y });
-        if (rocha is { } r) CriarItem(Cascalho, c, CascalhosDaRocha(r), true);
     }
 
     /// <summary>Avança a queda um tick. Devolve true quando bate no chão.</summary>
@@ -109,21 +107,6 @@ public sealed partial class Colonia
         musgo.Posicao = musgo.Celula.Centro with { Y = Math.Max(altura, musgo.Celula.Y) };
         if (musgo.Tarefa is not null) RegistrarProgresso(musgo);
         return true;
-    }
-
-    /// <summary>O estrado que perde o chão se desfaz; o que estava nele fica solto por perto.</summary>
-    private void DesfazerEstradoSobre(int x, int y, int z)
-    {
-        var lugar = new Celula(x, y + 1, z);
-        if (!_lugares.ContainsKey(lugar) || _navegacao.Cheio(x, y, z)) return;
-        var estrado = _estrados.Find(e => e.LugaresDeCascalho.Contains(lugar) || e.LugaresDeBloco.Contains(lugar))!;
-        _estrados.Remove(estrado);
-        foreach (var c in (Celula[])[.. estrado.LugaresDeCascalho, .. estrado.LugaresDeBloco])
-        {
-            _lugares.Remove(c);
-            for (var i = _tarefas.Count - 1; i >= 0; i--)
-                if (_tarefas[i] is { Automatica: true, Estado: not EstadoTarefa.Concluida } t && t.Destino == c) Cancelar(t);
-        }
     }
 
     /// <summary>A obra ainda sem apoio passará a ter quando os blocos marcados em volta ficarem prontos?</summary>

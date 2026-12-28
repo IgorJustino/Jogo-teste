@@ -23,6 +23,7 @@ public sealed class Navegacao
     // Quase nenhuma célula tem obstáculo: consultar a altura da coluna é mais rápido que um conjunto.
     private readonly byte[] _alturaDoObstaculo;
     private readonly HashSet<Celula> _escadas = [];
+    private readonly HashSet<Celula> _pontes = [];
     private readonly float _nivelAgua;
 
     // Só as colunas do rio têm água: um buraco seco abaixo do nível dele continua seco.
@@ -50,12 +51,26 @@ public sealed class Navegacao
     internal void PorEscada(Celula c) => _escadas.Add(c);
     internal void TirarEscada(Celula c) => _escadas.Remove(c);
 
+    public bool TemPonte(Celula c) => _pontes.Contains(c);
+    internal void PorPonte(Celula c) => _pontes.Add(c);
+    internal void TirarPonte(Celula c) => _pontes.Remove(c);
+
+    /// <summary>Espaço para alguém passar em pé, acima da água e sem árvore atravessando.</summary>
+    internal bool LivreParaPonte(Celula c, int alturaDaArvore)
+    {
+        var coluna = c.X + Mundo.Largura * c.Z;
+        var arvore = _alturaDoObstaculo[coluna];
+        return !Cheio(c.X, c.Y, c.Z) && !Cheio(c.X, c.Y + 1, c.Z) && !Cheio(c.X, c.Y + 2, c.Z) &&
+            (c.Y >= _nivelAgua || !_temAgua[coluna]) && (arvore == 0 || c.Y < arvore || c.Y >= arvore + alturaDaArvore);
+    }
+
     internal bool TemObstaculo(Celula c) => _alturaDoObstaculo[c.X + Mundo.Largura * c.Z] == c.Y && c.Y > 0;
+    internal void PorObstaculo(Celula c) => _alturaDoObstaculo[c.X + Mundo.Largura * c.Z] = (byte)c.Y;
     internal void TirarObstaculo(Celula c) => _alturaDoObstaculo[c.X + Mundo.Largura * c.Z] = 0;
 
-    /// <summary>Precisa de chão (ou escada), dois blocos livres de altura e água no máximo pela cintura.</summary>
+    /// <summary>Precisa de chão (ou escada, ou ponte), dois blocos livres de altura e água no máximo pela cintura.</summary>
     public bool PodeFicar(Celula c) =>
-        (Cheio(c.X, c.Y - 1, c.Z) || (_escadas.Count > 0 && _escadas.Contains(c))) && !Cheio(c.X, c.Y, c.Z) && !Cheio(c.X, c.Y + 1, c.Z) &&
+        (Cheio(c.X, c.Y - 1, c.Z) || (_escadas.Count > 0 && _escadas.Contains(c)) || (_pontes.Count > 0 && _pontes.Contains(c))) && !Cheio(c.X, c.Y, c.Z) && !Cheio(c.X, c.Y + 1, c.Z) &&
         (c.Y >= _nivelAgua - 1f || !_temAgua[c.X + Mundo.Largura * c.Z]) && _alturaDoObstaculo[c.X + Mundo.Largura * c.Z] != c.Y;
 
     /// <summary>Preenche os passos possíveis, com o custo de cada um, e devolve quantos são.</summary>

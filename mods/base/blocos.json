@@ -3,5 +3,6 @@
   { "id": "base:terra", "nome": "Terra", "textura": "terra", "dureza": 1.2, "solta": "base:cascalho", "quantidade": 0.25 },
   { "id": "base:grama", "nome": "Grama", "textura": "terra", "topo": "grama_topo", "lado": "grama_lado", "dureza": 1.2, "solta": "base:cascalho", "quantidade": 0.25 },
   { "id": "base:neve", "nome": "Neve", "textura": "neve", "dureza": 0.8 },
+  { "id": "base:pedra_ferro", "nome": "Pedra com ferro", "textura": "pedra_ferro", "dureza": 4, "solta": "base:minerio_ferro", "quantidade": 2 },
   { "id": "base:pedra_talhada", "nome": "Pedra talhada", "textura": "pedra_talhada", "dureza": 3, "solta": "base:bloco_pedra", "quantidade": 1 }
 ]

@@ -46,10 +46,10 @@ public sealed partial class Colonia
     internal Reservas Reservas => _reservas;
 
     /// <remarks>Sem catálogos, cavar não solta nada e cada item ocupa um lugar.</remarks>
-    public Colonia(Navegacao navegacao, CatalogoBlocos? blocos = null, CatalogoItens? itens = null, IEnumerable<Planta>? plantas = null)
+    public Colonia(Navegacao navegacao, Catalogos? catalogos = null, IEnumerable<Planta>? plantas = null)
     {
         _navegacao = navegacao;
-        (_blocos, _tiposDeItem) = (blocos, itens);
+        (_catalogos, _blocos, _tiposDeItem) = (catalogos, catalogos?.Blocos, catalogos?.Itens);
         foreach (var planta in plantas ?? []) _plantas[CelulaDa(planta)] = planta;
         _buscador = new BuscadorDeCaminhos(navegacao);
         // Antes da colônia, para ela já encontrar as distâncias atualizadas.
@@ -123,9 +123,9 @@ public sealed partial class Colonia
         return tarefa;
     }
 
-    private Tarefa Registrar(TipoTarefa tipo, Celula destino, Item? item, Musgo? dono, bool automatica = false)
+    private Tarefa Registrar(TipoTarefa tipo, Celula destino, Item? item, Musgo? dono, bool automatica = false, string? descricao = null, Posto? posto = null, string? especie = null)
     {
-        var tarefa = new Tarefa { Id = _proximoId++, Tipo = tipo, Destino = destino, Item = item, Dono = dono, Automatica = automatica };
+        var tarefa = new Tarefa { Id = _proximoId++, Tipo = tipo, Destino = destino, Item = item, Dono = dono, Automatica = automatica, Descricao = descricao, Posto = posto, Especie = especie };
         _tarefas.Add(tarefa);
         return tarefa;
     }
@@ -145,8 +145,9 @@ public sealed partial class Colonia
         }
 
         Desabar();
+        if (_mudas.Count > 0 && _tick % TicksPorSegundo == 0) Crescer();
         if (_tick % TicksEntreOrganizacoes == 0) Organizar();
-        _haBloco = _itens.Exists(i => i.Tipo == BlocoDePedra && Disponivel(i));
+        _haBloco = _itens.Exists(i => i.Tipo == BlocoDePedra && Disponivel(i) && !EmEntrada(i.Celula));
         _buscador.Processar(CelulasDeBuscaPorTick);
         foreach (var musgo in _musgos) Atualizar(musgo);
 
@@ -318,7 +319,7 @@ public sealed partial class Colonia
 
     /// <summary>Durante a conferência da entrega, vale como se o item já estivesse nas mãos.</summary>
     private static bool BuscandoItem(Musgo musgo, Tarefa tarefa) =>
-        tarefa.Item is not null && tarefa.Item != musgo.Item && !musgo.ConferindoEntrega && tarefa.Tipo != TipoTarefa.Talhar;
+        tarefa.Item is not null && tarefa.Item != musgo.Item && !musgo.ConferindoEntrega;
 
     private void AdotarCaminho(Musgo musgo, Tarefa tarefa)
     {
@@ -397,6 +398,12 @@ public sealed partial class Colonia
 
         if (pegando)
         {
+            // O posto pode ter gasto o monte enquanto alguém vinha buscá-lo.
+            if (tarefa.Item!.Quantidade == 0)
+            {
+                Bloquear(tarefa, Motivo.ItemIndisponivel);
+                return;
+            }
             Pegar(musgo, tarefa);
             ReverTarefasDeItens();
             if (tarefa.Tipo == TipoTarefa.Pegar) Concluir(tarefa);
@@ -496,7 +503,8 @@ public sealed partial class Colonia
     private void AoMudarBloco(int x, int y, int z)
     {
         _buscador.AoMudarBloco(x, y, z);
-        DesfazerEstradoSobre(x, y, z);
+        DesfazerPostoSobre(x, y, z);
+        if (_pontes.Count > 0) ConferirPontes(x, y, z);
 
         foreach (var musgo in _musgos)
             if (musgo.Tarefa is not null && musgo.Busca != EstadoBusca.Pendente && CaminhoPassaPor(musgo, x, y, z))

@@ -17,7 +17,7 @@ public partial class VisualColonia : Node3D
         public required Node3D Corpo { get; init; }
         public required Label3D Texto { get; init; }
         public required MeshInstance3D Anel { get; init; }
-        public (TipoTarefa? Tarefa, Item? Item, Motivo Motivo) Mostrado { get; set; } = (null, null, (Motivo)(-1));
+        public (TipoTarefa? Tarefa, string? Descricao, Item? Item, Motivo Motivo) Mostrado { get; set; } = (null, null, null, (Motivo)(-1));
         public float Passada { get; set; }
     }
 
@@ -35,7 +35,15 @@ public partial class VisualColonia : Node3D
     private Colonia _colonia = null!;
     private CatalogoItens _catalogo = null!;
     private MeshInstance3D _anelDoItem = null!;
-    private readonly Dictionary<Estrado, MeshInstance3D> _estrados = [];
+    private sealed class VisualDePosto
+    {
+        public required MeshInstance3D Modelo { get; init; }
+        public required Label3D Texto { get; init; }
+        public OmniLight3D? Luz { get; set; }
+        public bool Pronto { get; set; }
+    }
+
+    private readonly Dictionary<Posto, VisualDePosto> _postos = [];
     private readonly Dictionary<TipoTarefa, MultiMesh> _obras = [];
     private readonly MultiMesh _escadas = new() { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D };
     private readonly List<Item> _sumiram = [];
@@ -50,7 +58,8 @@ public partial class VisualColonia : Node3D
         _anelDoItem = CriarAnel(0.5f, new Color("ffe08a"));
         AddChild(_anelDoItem);
         CriarFantasmas(TipoTarefa.Cavar, new Color(0.95f, 0.55f, 0.25f, 0.35f), 1.03f);
-        CriarFantasmas(TipoTarefa.Minerar, new Color(0.95f, 0.55f, 0.25f, 0.35f), 1.3f);
+        CriarFantasmas(TipoTarefa.Coletar, new Color(0.95f, 0.55f, 0.25f, 0.35f), 1.3f);
+        CriarFantasmas(TipoTarefa.Plantar, new Color(0.5f, 0.9f, 0.4f, 0.4f), 0.5f);
         CriarFantasmas(TipoTarefa.Construir, new Color(0.55f, 0.8f, 1f, 0.3f), 0.96f);
         _escadas.Mesh = ModelosColonia.Escada();
         AddChild(new MultiMeshInstance3D { Multimesh = _escadas, MaterialOverride = _material });
@@ -61,16 +70,7 @@ public partial class VisualColonia : Node3D
             var raiz = new Node3D { Name = musgo.Nome };
             var corpo = new MeshInstance3D { Mesh = modelo, MaterialOverride = _material };
             var anel = CriarAnel(0.55f, new Color("fff3c4"));
-            var texto = new Label3D
-            {
-                Position = new Vector3(0, 1.95f, 0),
-                Billboard = BaseMaterial3D.BillboardModeEnum.Enabled,
-                FixedSize = true,
-                PixelSize = 0.0007f,
-                FontSize = 36,
-                OutlineSize = 12,
-                NoDepthTest = true,
-            };
+            var texto = CriarTexto(new Vector3(0, 1.95f, 0));
             raiz.AddChild(corpo);
             raiz.AddChild(anel);
             raiz.AddChild(texto);
@@ -84,7 +84,7 @@ public partial class VisualColonia : Node3D
     {
         foreach (var (musgo, boneco) in _bonecos)
         {
-            boneco.Raiz.Position = ParaGodot(musgo.PosicaoAnterior).Lerp(ParaGodot(musgo.Posicao), mistura);
+            boneco.Raiz.Position = VisualPontes.Ajustar(_colonia, ParaGodot(musgo.PosicaoAnterior).Lerp(ParaGodot(musgo.Posicao), mistura));
             boneco.Anel.Visible = Selecionados.Contains(musgo);
 
             var direcao = musgo.Posicao - musgo.PosicaoAnterior;
@@ -179,35 +179,74 @@ public partial class VisualColonia : Node3D
         foreach (var c in _colonia.Escadas) _escadas.SetInstanceTransform(degrau++, new Transform3D(Basis.Identity, ParaGodot(c.Centro)));
         _escadas.VisibleInstanceCount = degrau;
 
-        foreach (var (estrado, visual) in _estrados)
+        AtualizarPostos();
+    }
+
+    private static Label3D CriarTexto(Vector3 posicao) => new()
+    {
+        Position = posicao,
+        Billboard = BaseMaterial3D.BillboardModeEnum.Enabled,
+        FixedSize = true,
+        PixelSize = 0.0007f,
+        FontSize = 36,
+        OutlineSize = 12,
+        NoDepthTest = true,
+    };
+
+    private void AtualizarPostos()
+    {
+        foreach (var (posto, visual) in _postos)
         {
-            if (System.Linq.Enumerable.Contains(_colonia.Estrados, estrado)) continue;
-            visual.QueueFree();
-            _estrados.Remove(estrado);
+            if (System.Linq.Enumerable.Contains(_colonia.Postos, posto)) continue;
+            visual.Modelo.QueueFree();
+            _postos.Remove(posto);
         }
 
-        foreach (var estrado in _colonia.Estrados)
+        foreach (var posto in _colonia.Postos)
         {
-            if (_estrados.ContainsKey(estrado)) continue;
-            var visual = new MeshInstance3D
+            if (!_postos.TryGetValue(posto, out var visual))
             {
-                Mesh = ModelosColonia.Estrado(),
-                MaterialOverride = _material,
-                Position = new Vector3(estrado.Canto.X, estrado.Canto.Y, estrado.Canto.Z),
-            };
-            AddChild(visual);
-            _estrados.Add(estrado, visual);
+                // Até ficar pronto, o posto é só uma plataforma recebendo material.
+                var modelo = new MeshInstance3D
+                {
+                    Mesh = posto.Ponte is null ? ModelosColonia.Estrado() : null,
+                    MaterialOverride = _material,
+                    Position = new Vector3(posto.Canto.X, posto.Canto.Y, posto.Canto.Z),
+                };
+                var texto = CriarTexto(new Vector3(posto.Tipo.Largura / 2f, 2.3f, posto.Tipo.Profundidade / 2f));
+                modelo.AddChild(texto);
+                AddChild(modelo);
+                _postos.Add(posto, visual = new VisualDePosto { Modelo = modelo, Texto = texto });
+            }
+
+            if (posto.Pronto && !visual.Pronto)
+            {
+                visual.Pronto = true;
+                visual.Modelo.Mesh = ModelosColonia.Posto(posto.Tipo);
+                if (posto.Tipo.Id == "base:fornalha")
+                {
+                    visual.Luz = new OmniLight3D { Position = new Vector3(0.5f, 0.6f, 1.4f), LightColor = new Color("ff9a45"), OmniRange = 4f, LightEnergy = 1.5f };
+                    visual.Modelo.AddChild(visual.Luz);
+                }
+            }
+            if (visual.Luz is not null) visual.Luz.Visible = posto.EmUso;
+
+            var aviso = posto.Falta is not { } falta || posto.EmUso ? ""
+                : (posto.Pronto ? "falta " : $"{posto.Tipo.Nome}: falta ") + $"{_catalogo[falta.Tipo].Nome} ({falta.Quantidade})";
+            if (visual.Texto.Text == aviso) continue;
+            visual.Texto.Text = aviso;
+            visual.Texto.Modulate = CorDoProblema;
         }
     }
 
     private void AtualizarTexto(Musgo musgo, Boneco boneco)
     {
-        var estado = (musgo.Tarefa?.Tipo, musgo.Item, musgo.Tarefa?.Motivo ?? musgo.Motivo);
+        var estado = (musgo.Tarefa?.Tipo, musgo.Tarefa?.Descricao, musgo.Item, musgo.Tarefa?.Motivo ?? musgo.Motivo);
         if (estado == boneco.Mostrado) return;
         boneco.Mostrado = estado;
 
-        var problema = estado.Item3 != Motivo.Nenhum;
-        boneco.Texto.Text = problema ? $"! {estado.Item3.Texto()}" : Atividade(musgo);
+        var problema = estado.Item4 != Motivo.Nenhum;
+        boneco.Texto.Text = problema ? $"! {estado.Item4.Texto()}" : Atividade(musgo);
         boneco.Texto.Modulate = problema ? CorDoProblema : CorDaAtividade;
     }
 
@@ -221,8 +260,7 @@ public partial class VisualColonia : Node3D
             TipoTarefa.Pegar => $"buscando {nome}",
             TipoTarefa.Largar => $"largando {nome}",
             TipoTarefa.Cavar => "cavando",
-            TipoTarefa.Minerar => "minerando rocha",
-            TipoTarefa.Talhar => "talhando bloco",
+            TipoTarefa.Coletar or TipoTarefa.Produzir or TipoTarefa.Plantar => tarefa.Descricao ?? "",
             TipoTarefa.Construir => musgo.Item is null ? "buscando bloco" : "construindo",
             _ => musgo.Item is null ? $"buscando {nome}" : $"levando {nome}",
         };

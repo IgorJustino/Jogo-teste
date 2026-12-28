@@ -22,8 +22,8 @@ public partial class Principal : Node3D
     public override void _Ready()
     {
         var pastaDeMods = PastaDeMods();
-        var catalogo = new CatalogoBlocos();
-        catalogo.CarregarJson("base", File.ReadAllText(Path.Combine(pastaDeMods, "base", "blocos.json")));
+        var catalogos = Catalogos.Carregar(pastaDeMods, "base");
+        var catalogo = catalogos.Blocos;
 
         var mapa = GeradorTerreno.Gerar(catalogo, Semente);
         GetNode<VisualTerreno>("Terreno").Iniciar(mapa.Mundo, catalogo, pastaDeMods);
@@ -31,15 +31,17 @@ public partial class Principal : Node3D
         var camera = GetNode<CameraEstrategia>("Camera");
         camera.Iniciar(mapa.Mundo);
 
-        var itens = new CatalogoItens();
-        itens.CarregarJson("base", File.ReadAllText(Path.Combine(pastaDeMods, "base", "itens.json")));
-        _colonia = InicioDeJogo.Criar(mapa, catalogo, itens);
+        _colonia = InicioDeJogo.Criar(mapa, catalogos);
+        _colonia.PlantaCriada += GetNode<VisualPlantas>("Plantas").Criar;
         _colonia.PlantaRemovida += GetNode<VisualPlantas>("Plantas").Remover;
         _visual = GetNode<VisualColonia>("Colonia");
-        _visual.Iniciar(_colonia, itens);
-        GetNode<Controles>("Controles").Iniciar(mapa.Mundo, _colonia, itens, _visual, camera);
+        _visual.Iniciar(_colonia, catalogos.Itens);
+        GetNode<Controles>("Controles").Iniciar(mapa.Mundo, _colonia, catalogos, _visual, camera);
 
         AddChild(_quedas);
+        var pontes = new VisualPontes { Name = "Pontes" };
+        AddChild(pontes);
+        pontes.Iniciar(_colonia);
         _quedas.Iniciar(_colonia, catalogo, GetNode<VisualTerreno>("Terreno").Texturas);
         CriarAgua(mapa);
     }
