@@ -17,6 +17,7 @@ internal sealed class Reservas
     public Tarefa? DonoDaPosicao(Celula c) => _donos.GetValueOrDefault(new Chave(TipoReserva.Posicao, c, 0));
 
     public void ReservarItem(Item item, Tarefa tarefa) => _donos.Add(new Chave(TipoReserva.Item, default, item.Id), tarefa);
+    public void SoltarItem(Item item) => _donos.Remove(new Chave(TipoReserva.Item, default, item.Id));
     public void ReservarDestino(Celula c, Tarefa tarefa) => _donos.Add(new Chave(TipoReserva.Destino, c, 0), tarefa);
 
     public bool TentarPosicao(Celula c, Tarefa tarefa) =>

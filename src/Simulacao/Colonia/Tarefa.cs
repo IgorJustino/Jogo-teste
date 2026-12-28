@@ -1,11 +1,12 @@
 namespace Simulacao.Colonia;
 
-public enum TipoTarefa { Ir, Pegar, Largar, Levar }
+public enum TipoTarefa { Ir, Pegar, Largar, Levar, Cavar, Minerar, Talhar, Construir }
 
 public enum EstadoTarefa { Livre, Reservada, EmExecucao, Bloqueada, Concluida, Cancelada }
 
 /// <summary>Por que uma tarefa ou um Musgo está parado.</summary>
-public enum Motivo { Nenhum, SemCaminho, SemEspaco, ItemIndisponivel, MaosCheias, MaosVazias, DestinoOcupado, DestinoInvalido, SemProgresso }
+public enum Motivo { Nenhum, SemCaminho, SemEspaco, ItemIndisponivel, MaosCheias, MaosVazias, DestinoOcupado, DestinoInvalido, SemProgresso,
+    AguardaCamada, FaltaBloco, EstradoCheio, PlantaEmCima }
 
 public static class Motivos
 {
@@ -19,6 +20,10 @@ public static class Motivos
         Motivo.DestinoOcupado => "lugar ocupado",
         Motivo.DestinoInvalido => "lugar inválido",
         Motivo.SemProgresso => "não consegue avançar",
+        Motivo.AguardaCamada => "aguardando outra camada",
+        Motivo.FaltaBloco => "falta bloco de pedra",
+        Motivo.EstradoCheio => "estrado cheio",
+        Motivo.PlantaEmCima => "há uma planta grande em cima",
         _ => "",
     };
 }
@@ -28,6 +33,10 @@ public sealed class Item
 {
     public required int Id { get; init; }
     public required string Tipo { get; init; }
+
+    /// <summary>Quantos há neste monte. Zero: o monte acabou ou se juntou a outro.</summary>
+    public int Quantidade { get; internal set; } = 1;
+
     public Celula Celula { get; internal set; }
     public Musgo? Carregador { get; internal set; }
 }
@@ -38,8 +47,11 @@ public sealed class Tarefa
     public required int Id { get; init; }
     public required TipoTarefa Tipo { get; init; }
     public required Celula Destino { get; init; }
-    public Item? Item { get; init; }
+    public Item? Item { get; internal set; }
     public Musgo? Dono { get; init; }
+
+    /// <summary>Criada pela própria colônia, como abastecer um estrado. É refeita sozinha se deixar de valer.</summary>
+    public bool Automatica { get; init; }
 
     public EstadoTarefa Estado { get; internal set; }
 

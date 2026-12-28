@@ -13,7 +13,7 @@ public readonly record struct Celula(int X, int Y, int Z)
 /// <summary>Diz onde um Musgo pode ficar e para onde pode dar o próximo passo.</summary>
 public sealed class Navegacao
 {
-    public const int MaximoDeVizinhos = 8;
+    public const int MaximoDeVizinhos = 10;
 
     private const float CustoDoDegrau = 0.4f;
     private const float Diagonal = 1.41421356f;
@@ -22,7 +22,11 @@ public sealed class Navegacao
 
     // Quase nenhuma célula tem obstáculo: consultar a altura da coluna é mais rápido que um conjunto.
     private readonly byte[] _alturaDoObstaculo;
+    private readonly HashSet<Celula> _escadas = [];
     private readonly float _nivelAgua;
+
+    // Só as colunas do rio têm água: um buraco seco abaixo do nível dele continua seco.
+    private readonly bool[] _temAgua;
 
     public Mundo Mundo { get; }
 
@@ -30,15 +34,29 @@ public sealed class Navegacao
     {
         (Mundo, _nivelAgua) = (mundo, nivelAgua);
         _alturaDoObstaculo = new byte[mundo.Largura * mundo.Profundidade];
+        _temAgua = new bool[mundo.Largura * mundo.Profundidade];
+        for (var z = 0; z < mundo.Profundidade; z++)
+        for (var x = 0; x < mundo.Largura; x++)
+            _temAgua[x + mundo.Largura * z] = mundo.AlturaDoChao(x, z) < nivelAgua;
+
         foreach (var p in plantas ?? [])
             if (p.Tipo is "base:pinheiro" or "base:carvalho" or "base:rocha")
                 _alturaDoObstaculo[(int)p.X + mundo.Largura * (int)p.Z] = (byte)p.Y;
     }
 
-    /// <summary>Precisa de chão, dois blocos livres de altura e água no máximo pela cintura.</summary>
+    public bool TemEscada(Celula c) => _escadas.Contains(c);
+
+    internal IReadOnlyCollection<Celula> Escadas => _escadas;
+    internal void PorEscada(Celula c) => _escadas.Add(c);
+    internal void TirarEscada(Celula c) => _escadas.Remove(c);
+
+    internal bool TemObstaculo(Celula c) => _alturaDoObstaculo[c.X + Mundo.Largura * c.Z] == c.Y && c.Y > 0;
+    internal void TirarObstaculo(Celula c) => _alturaDoObstaculo[c.X + Mundo.Largura * c.Z] = 0;
+
+    /// <summary>Precisa de chão (ou escada), dois blocos livres de altura e água no máximo pela cintura.</summary>
     public bool PodeFicar(Celula c) =>
-        Cheio(c.X, c.Y - 1, c.Z) && !Cheio(c.X, c.Y, c.Z) && !Cheio(c.X, c.Y + 1, c.Z) &&
-        c.Y >= _nivelAgua - 1f && _alturaDoObstaculo[c.X + Mundo.Largura * c.Z] != c.Y;
+        (Cheio(c.X, c.Y - 1, c.Z) || (_escadas.Count > 0 && _escadas.Contains(c))) && !Cheio(c.X, c.Y, c.Z) && !Cheio(c.X, c.Y + 1, c.Z) &&
+        (c.Y >= _nivelAgua - 1f || !_temAgua[c.X + Mundo.Largura * c.Z]) && _alturaDoObstaculo[c.X + Mundo.Largura * c.Z] != c.Y;
 
     /// <summary>Preenche os passos possíveis, com o custo de cada um, e devolve quantos são.</summary>
     public int Vizinhos(Celula c, Span<(Celula Celula, float Custo)> saida)
@@ -57,6 +75,14 @@ public sealed class Navegacao
         for (var dz = -1; dz <= 1; dz += 2)
             if (PodeFicar(new Celula(c.X + dx, c.Y, c.Z + dz)) && PodeFicar(c with { X = c.X + dx }) && PodeFicar(c with { Z = c.Z + dz }))
                 saida[total++] = (new Celula(c.X + dx, c.Y, c.Z + dz), Diagonal);
+
+        if (_escadas.Count > 0 && _escadas.Contains(c))
+        {
+            var acima = c with { Y = c.Y + 1 };
+            var abaixo = c with { Y = c.Y - 1 };
+            if (_escadas.Contains(acima) && PodeFicar(acima)) saida[total++] = (acima, Diagonal);
+            if (_escadas.Contains(abaixo) && PodeFicar(abaixo)) saida[total++] = (abaixo, Diagonal);
+        }
 
         return total;
     }
@@ -100,5 +126,5 @@ public sealed class Navegacao
         return c;
     }
 
-    private bool Cheio(int x, int y, int z) => Mundo.Obter(x, y, z) != CatalogoBlocos.Ar;
+    internal bool Cheio(int x, int y, int z) => Mundo.Obter(x, y, z) != CatalogoBlocos.Ar;
 }

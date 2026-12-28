@@ -3,7 +3,8 @@ using System.Text.Json;
 namespace Simulacao.Conteudo;
 
 /// <summary>Tipo de item definido por um mod. Cor no formato #rrggbb; Forma escolhe o modelo provisório.</summary>
-public sealed record TipoItem(string Id, string Nome, string Cor, string Forma);
+/// <remarks>Pilha é quantos cabem num lugar do chão; Carga é quantos um Musgo leva por viagem.</remarks>
+public sealed record TipoItem(string Id, string Nome, string Cor, string Forma, int Pilha = 1, int Carga = 1);
 
 public sealed class CatalogoItens
 {
@@ -22,6 +23,8 @@ public sealed class CatalogoItens
                 throw new FormatException($"Item '{item.Id}' do mod '{mod}' deve começar com '{mod}:'.");
             if (item.Nome is null || item.Cor is null || item.Forma is null)
                 throw new FormatException($"Item '{item.Id}' precisa de nome, cor e forma.");
+            if (item.Pilha < 1 || item.Carga < 1)
+                throw new FormatException($"Item '{item.Id}': pilha e carga devem ser pelo menos 1.");
             if (!_tipos.TryAdd(item.Id, item))
                 throw new FormatException($"Item repetido: '{item.Id}'.");
         }

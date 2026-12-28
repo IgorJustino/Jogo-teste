@@ -40,6 +40,30 @@ public static class ModelosColonia
         return m.Terminar();
     }
 
+    /// <summary>Plataforma de tábuas de 2x2, com a origem no canto.</summary>
+    public static ArrayMesh Estrado()
+    {
+        var madeira = new Color("4b3424").Lightened(0.15f);
+        var m = new ConstrutorMalha();
+        foreach (var z in (float[])[0.25f, 1.75f])
+            m.Caixa(new Vector3(1f, 0.03f, z), new Vector3(1.9f, 0.06f, 0.16f), madeira.Darkened(0.35f), madeira.Darkened(0.2f));
+        for (var i = 0; i < 7; i++)
+            m.Caixa(new Vector3(0.18f + i * 0.273f, 0.085f, 1f), new Vector3(0.24f, 0.05f, 1.92f), madeira.Darkened(0.2f), madeira.Lightened(0.05f * (i % 3)));
+        return m.Terminar();
+    }
+
+    /// <summary>Um bloco de altura de escada, de pé no centro da célula.</summary>
+    public static ArrayMesh Escada()
+    {
+        var madeira = new Color("8a6440");
+        var m = new ConstrutorMalha();
+        foreach (var x in (float[])[-0.24f, 0.24f])
+            m.Caixa(new Vector3(x, 0.5f, 0), new Vector3(0.07f, 1f, 0.07f), madeira.Darkened(0.25f), madeira);
+        for (var i = 0; i < 3; i++)
+            m.Caixa(new Vector3(0, 0.17f + i * 0.33f, 0), new Vector3(0.5f, 0.06f, 0.05f), madeira.Darkened(0.2f), madeira.Lightened(0.12f));
+        return m.Terminar();
+    }
+
     public static ArrayMesh Item(TipoItem tipo)
     {
         var cor = new Color(tipo.Cor);
@@ -52,6 +76,10 @@ public static class ModelosColonia
             foreach (var x in (float[])[-0.36f, 0.36f])
                 foreach (var (y, z) in ((float, float)[])[(0.1f, 0.1f), (0.1f, -0.11f), (0.27f, 0f)])
                     m.Bola(new Vector3(x, y, z), new Vector3(0.015f, 0.085f, 0.085f), 1, 0f, 1, cor.Lightened(0.35f), cor.Lightened(0.45f));
+        }
+        else if (tipo.Forma == "bloco")
+        {
+            m.Caixa(new Vector3(0, 0.22f, 0), new Vector3(0.44f, 0.44f, 0.44f), cor.Darkened(0.15f), cor.Lightened(0.12f));
         }
         else
         {

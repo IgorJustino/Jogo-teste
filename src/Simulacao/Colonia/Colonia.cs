@@ -1,10 +1,13 @@
+using Simulacao.Conteudo;
+using Simulacao.Terreno;
+
 namespace Simulacao.Colonia;
 
 /// <summary>
 /// Os Musgos, os itens e o quadro de tarefas. Avança em ticks fixos.
 /// Regra central: toda ordem é executada, espera com motivo visível ou é cancelada pelo jogador.
 /// </summary>
-public sealed class Colonia
+public sealed partial class Colonia
 {
     public const int TicksPorSegundo = 20;
     public const float DuracaoDoTick = 1f / TicksPorSegundo;
@@ -42,9 +45,12 @@ public sealed class Colonia
 
     internal Reservas Reservas => _reservas;
 
-    public Colonia(Navegacao navegacao)
+    /// <remarks>Sem catálogos, cavar não solta nada e cada item ocupa um lugar.</remarks>
+    public Colonia(Navegacao navegacao, CatalogoBlocos? blocos = null, CatalogoItens? itens = null, IEnumerable<Planta>? plantas = null)
     {
         _navegacao = navegacao;
+        (_blocos, _tiposDeItem) = (blocos, itens);
+        foreach (var planta in plantas ?? []) _plantas[CelulaDa(planta)] = planta;
         _buscador = new BuscadorDeCaminhos(navegacao);
         navegacao.Mundo.BlocoMudou += AoMudarBloco;
     }
@@ -57,11 +63,11 @@ public sealed class Colonia
         return musgo;
     }
 
-    public Item CriarItem(string tipo, Celula perto)
+    public Item CriarItem(string tipo, Celula perto, int quantidade = 1, bool juntar = false)
     {
-        var item = new Item { Id = _proximoId++, Tipo = tipo };
+        var item = new Item { Id = _proximoId++, Tipo = tipo, Quantidade = quantidade };
         _itens.Add(item);
-        PorNoChao(item, perto);
+        PorNoChao(item, perto, juntar);
         return item;
     }
 
@@ -95,7 +101,9 @@ public sealed class Colonia
 
     public void Cancelar(Tarefa tarefa)
     {
-        if (_tarefas.Remove(tarefa)) Soltar(tarefa, EstadoTarefa.Cancelada);
+        if (!_tarefas.Remove(tarefa)) return;
+        Soltar(tarefa, EstadoTarefa.Cancelada);
+        EsquecerObra(tarefa);
     }
 
     public void CancelarOrdens(Musgo musgo)
@@ -113,9 +121,9 @@ public sealed class Colonia
         return tarefa;
     }
 
-    private Tarefa Registrar(TipoTarefa tipo, Celula destino, Item? item, Musgo? dono)
+    private Tarefa Registrar(TipoTarefa tipo, Celula destino, Item? item, Musgo? dono, bool automatica = false)
     {
-        var tarefa = new Tarefa { Id = _proximoId++, Tipo = tipo, Destino = destino, Item = item, Dono = dono };
+        var tarefa = new Tarefa { Id = _proximoId++, Tipo = tipo, Destino = destino, Item = item, Dono = dono, Automatica = automatica };
         _tarefas.Add(tarefa);
         return tarefa;
     }
@@ -134,6 +142,8 @@ public sealed class Colonia
                 Bloquear(tarefa, tarefa.Motivo == Motivo.Nenhum ? Motivo.SemProgresso : tarefa.Motivo);
         }
 
+        if (_tick % TicksEntreOrganizacoes == 0) Organizar();
+        _haBloco = _itens.Exists(i => i.Tipo == BlocoDePedra && Disponivel(i));
         _buscador.Processar(CelulasDeBuscaPorTick);
         foreach (var musgo in _musgos) Atualizar(musgo);
 
@@ -146,13 +156,16 @@ public sealed class Colonia
     {
         musgo.PosicaoAnterior = musgo.Posicao;
         if (!_navegacao.PodeFicar(musgo.Celula)) Reposicionar(musgo);
-        if (musgo.Tarefa is null) Escolher(musgo);
+        UsarEscada(musgo);
+        // Quem está à toa olha o quadro 5 vezes por segundo, cada um na sua vez.
+        if (musgo.Tarefa is null && (_tick + musgo.Id) % 4 == 0) Escolher(musgo);
         if (musgo.Tarefa is not { } tarefa) return;
 
         switch (musgo.Busca)
         {
             case EstadoBusca.Falhou:
-                Bloquear(tarefa, Motivo.SemCaminho);
+                if (TentarEscada(musgo, tarefa)) BuscarCaminho(musgo);
+                else Bloquear(tarefa, Motivo.SemCaminho);
                 return;
             case EstadoBusca.Achou:
                 AdotarCaminho(musgo, tarefa);
@@ -199,7 +212,7 @@ public sealed class Colonia
         var menor = float.MaxValue;
         foreach (var tarefa in _tarefas)
         {
-            if (tarefa.Dono is not null || tarefa.Estado != EstadoTarefa.Livre) continue;
+            if (tarefa.Dono is not null || tarefa.Estado != EstadoTarefa.Livre || !Pronta(tarefa)) continue;
             var distancia = Navegacao.Distancia(musgo.Celula, tarefa.Local);
             if (distancia < menor) (melhor, menor) = (tarefa, distancia);
         }
@@ -215,11 +228,14 @@ public sealed class Colonia
             return false;
         }
 
+        if (tarefa.Tipo == TipoTarefa.Construir) tarefa.Item = AcharBloco(musgo);
         tarefa.Estado = EstadoTarefa.Reservada;
         tarefa.Executor = musgo;
         tarefa.UltimoTeste = Agora;
         if (tarefa.Item is not null) _reservas.ReservarItem(tarefa.Item, tarefa);
-        if (tarefa.Tipo is TipoTarefa.Largar or TipoTarefa.Levar) _reservas.ReservarDestino(tarefa.Destino, tarefa);
+        if (tarefa.Tipo is TipoTarefa.Largar or TipoTarefa.Levar && !_lugares.ContainsKey(tarefa.Destino))
+            _reservas.ReservarDestino(tarefa.Destino, tarefa);
+        musgo.JaTentouEscada = false;
 
         musgo.Tarefa = tarefa;
         musgo.Motivo = Motivo.Nenhum;
@@ -231,17 +247,18 @@ public sealed class Colonia
 
     private Motivo Impedimento(Musgo musgo, Tarefa tarefa)
     {
+        if (tarefa.Tipo >= TipoTarefa.Cavar) return ImpedimentoDeObra(musgo, tarefa);
         if (tarefa.Tipo is TipoTarefa.Pegar or TipoTarefa.Levar)
         {
             if (musgo.Item is not null) return Motivo.MaosCheias;
-            if (tarefa.Item!.Carregador is not null || _reservas.DonoDoItem(tarefa.Item) is not null) return Motivo.ItemIndisponivel;
+            if (tarefa.Item!.Carregador is not null || tarefa.Item.Quantidade == 0 || _reservas.DonoDoItem(tarefa.Item) is not null) return Motivo.ItemIndisponivel;
         }
         if (tarefa.Tipo == TipoTarefa.Largar && musgo.Item is null) return Motivo.MaosVazias;
         if (tarefa.Tipo is TipoTarefa.Largar or TipoTarefa.Levar)
         {
             if (!_navegacao.PodeFicar(tarefa.Destino)) return Motivo.DestinoInvalido;
             if (_reservas.DonoDoDestino(tarefa.Destino) is not null) return Motivo.DestinoOcupado;
-            if (ItemEm(tarefa.Destino) is { } item && item != tarefa.Item) return Motivo.DestinoOcupado;
+            if (ItemEm(tarefa.Destino) != tarefa.Item && !Cabe(tarefa.Destino, (musgo.Item ?? tarefa.Item)!.Tipo)) return Lotado(tarefa.Destino);
         }
         return Motivo.Nenhum;
     }
@@ -261,11 +278,16 @@ public sealed class Colonia
     {
         var livres = new List<Celula>();
         var haviaLugar = false;
+        var obra = alvo == tarefa.Destino && tarefa.Tipo is TipoTarefa.Cavar or TipoTarefa.Construir && !BuscandoItem(musgo, tarefa);
         var raio = tarefa.Tipo == TipoTarefa.Ir ? 0 : 1;
-        for (var dy = -raio; dy <= raio; dy++)
+        var alturas = obra ? AlcanceVertical : raio;
+        musgo.Candidatas.Clear();
+        for (var dy = -alturas; dy <= alturas; dy++)
         for (var dz = -raio; dz <= raio; dz++)
         for (var dx = -raio; dx <= raio; dx++)
         {
+            // Ninguém constrói onde está, e cavar o próprio chão fica para o último caso.
+            if (obra && dx == 0 && dz == 0) continue;
             var c = new Celula(alvo.X + dx, alvo.Y + dy, alvo.Z + dz);
             if (!_navegacao.PodeFicar(c)) continue;
             haviaLugar = true;
@@ -273,13 +295,21 @@ public sealed class Colonia
             if (_reservas.DonoDaPosicao(c) is { } dono && dono != tarefa) continue;
             livres.Add(c);
         }
+        // Pilar isolado: o único jeito é subir nele e cavar para baixo.
+        var emCima = alvo with { Y = alvo.Y + 1 };
+        if (obra && !haviaLugar && tarefa.Tipo == TipoTarefa.Cavar && _navegacao.PodeFicar(emCima)) livres.Add(emCima);
+        musgo.Candidatas.AddRange(livres);
 
         if (livres.Count == 0) Bloquear(tarefa, haviaLugar ? Motivo.SemEspaco : Motivo.SemCaminho);
         else _buscador.Pedir(musgo, origem, livres, tarefa.Dono is not null);
     }
 
     private static Celula AlvoAtual(Musgo musgo, Tarefa tarefa) =>
-        tarefa.Item is not null && tarefa.Item != musgo.Item ? tarefa.Item.Celula : tarefa.Destino;
+        BuscandoItem(musgo, tarefa) ? tarefa.Item!.Celula : tarefa.Destino;
+
+    /// <summary>Durante a conferência da entrega, vale como se o item já estivesse nas mãos.</summary>
+    private static bool BuscandoItem(Musgo musgo, Tarefa tarefa) =>
+        tarefa.Item is not null && tarefa.Item != musgo.Item && !musgo.ConferindoEntrega && tarefa.Tipo != TipoTarefa.Talhar;
 
     private void AdotarCaminho(Musgo musgo, Tarefa tarefa)
     {
@@ -297,7 +327,7 @@ public sealed class Colonia
             }
 
             // Antes de sair, confere se também dá para chegar do item até a entrega.
-            if (tarefa.Tipo == TipoTarefa.Levar && musgo.Item is null && tarefa.Estado == EstadoTarefa.Reservada)
+            if (tarefa.Tipo is TipoTarefa.Levar or TipoTarefa.Construir && musgo.Item is null && tarefa.Estado == EstadoTarefa.Reservada)
             {
                 musgo.ConferindoEntrega = true;
                 Procurar(musgo, tarefa, fim, tarefa.Destino);
@@ -348,25 +378,32 @@ public sealed class Colonia
             return;
         }
 
+        var pegando = BuscandoItem(musgo, tarefa);
+        if (!pegando && tarefa.Tipo == TipoTarefa.Construir && !PodeErguer(musgo, tarefa)) return;
+
         musgo.Trabalho += DuracaoDoTick;
-        if (musgo.Trabalho < DuracaoDoManuseio) return;
+        RegistrarProgresso(musgo);
+        if (musgo.Trabalho < (pegando ? DuracaoDoManuseio : Duracao(tarefa))) return;
         musgo.Trabalho = 0f;
 
-        if (tarefa.Item is { } item && musgo.Item != item)
+        if (pegando)
         {
-            _itensNoChao.Remove(item.Celula);
-            item.Carregador = musgo;
-            musgo.Item = item;
-            RegistrarProgresso(musgo);
+            Pegar(musgo, tarefa);
             ReverTarefasDeItens();
             if (tarefa.Tipo == TipoTarefa.Pegar) Concluir(tarefa);
             else BuscarCaminho(musgo);
             return;
         }
 
-        if (!_navegacao.PodeFicar(tarefa.Destino) || ItemEm(tarefa.Destino) is not null)
+        if (tarefa.Tipo >= TipoTarefa.Cavar)
         {
-            Bloquear(tarefa, ItemEm(tarefa.Destino) is null ? Motivo.DestinoInvalido : Motivo.DestinoOcupado);
+            TerminarObra(musgo, tarefa);
+            return;
+        }
+
+        if (!_navegacao.PodeFicar(tarefa.Destino) || !Cabe(tarefa.Destino, musgo.Item!.Tipo))
+        {
+            Bloquear(tarefa, _navegacao.PodeFicar(tarefa.Destino) ? Lotado(tarefa.Destino) : Motivo.DestinoInvalido);
             return;
         }
 
@@ -374,15 +411,6 @@ public sealed class Colonia
         musgo.Item = null;
         Concluir(tarefa);
         PorNoChao(carga, tarefa.Destino);
-    }
-
-    private void PorNoChao(Item item, Celula perto)
-    {
-        item.Carregador = null;
-        item.Celula = _navegacao.Assentar(perto, c => !_itensNoChao.ContainsKey(c));
-        // Sem lugar nenhum em volta, empilha: melhor do que perder o item.
-        _itensNoChao.TryAdd(item.Celula, item);
-        ReverTarefasDeItens();
     }
 
     // ---- Fim, bloqueio e socorro ----
@@ -412,11 +440,12 @@ public sealed class Colonia
         musgo.Tarefa = null;
         musgo.Motivo = tarefa.Dono == musgo ? tarefa.Motivo : Motivo.Nenhum;
         LimparCaminho(musgo);
-        if (tarefa.Tipo == TipoTarefa.Levar && musgo.Item is { } carga && carga == tarefa.Item)
+        if (tarefa.Tipo is TipoTarefa.Levar or TipoTarefa.Construir && musgo.Item is { } carga && carga == tarefa.Item)
         {
             musgo.Item = null;
-            PorNoChao(carga, musgo.Celula);
+            PorNoChao(carga, musgo.Celula, true);
         }
+        if (tarefa.Tipo == TipoTarefa.Construir) tarefa.Item = null;
     }
 
     private void LimparCaminho(Musgo musgo)
@@ -471,7 +500,7 @@ public sealed class Colonia
             if (_reservas.DonoDoItem(item)?.Executor is { } musgo) BuscarCaminho(musgo);
         }
 
-        TestarDeNovo(m => m is Motivo.SemCaminho or Motivo.SemEspaco or Motivo.SemProgresso or Motivo.DestinoInvalido);
+        TestarDeNovo(m => m is Motivo.SemCaminho or Motivo.SemEspaco or Motivo.SemProgresso or Motivo.DestinoInvalido or Motivo.PlantaEmCima);
     }
 
     private static bool CaminhoPassaPor(Musgo musgo, int x, int y, int z)
@@ -485,7 +514,7 @@ public sealed class Colonia
     }
 
     private void ReverTarefasDeItens() =>
-        TestarDeNovo(m => m is Motivo.ItemIndisponivel or Motivo.MaosCheias or Motivo.MaosVazias or Motivo.DestinoOcupado);
+        TestarDeNovo(m => m is Motivo.ItemIndisponivel or Motivo.MaosCheias or Motivo.MaosVazias or Motivo.DestinoOcupado or Motivo.EstradoCheio or Motivo.FaltaBloco);
 
     private void TestarDeNovo(Func<Motivo, bool> afeta)
     {

@@ -8,6 +8,8 @@ internal sealed class BuscadorDeCaminhos
 {
     private sealed record Pedido(Musgo Musgo, Celula Origem, List<Celula> Destinos);
 
+    private const int LimiteDaExtensao = 1500;
+
     private readonly LinkedList<Pedido> _fila = [];
     private readonly Dictionary<Musgo, Pedido> _pendentes = [];
     private readonly PriorityQueue<Celula, float> _abertos = new();
@@ -141,7 +143,16 @@ internal sealed class BuscadorDeCaminhos
             }
         }
 
+        var restantes = LimiteDaExtensao;
         while (_expandir.TryPop(out var celula))
+        {
+            if (--restantes < 0)
+            {
+                // Ligou-se a uma área grande: esquece a região em vez de travar o quadro percorrendo tudo.
+                _expandir.Clear();
+                _temAlcance = false;
+                return;
+            }
             foreach (var (vizinho, _) in vizinhos[.._navegacao.Vizinhos(celula, vizinhos)])
             {
                 ref var alcancada = ref _alcance[Indice(vizinho)];
@@ -149,7 +160,13 @@ internal sealed class BuscadorDeCaminhos
                 alcancada = true;
                 _expandir.Push(vizinho);
             }
+        }
     }
+
+    /// <summary>A última exploração completa partiu da mesma região desta célula e continua valendo.</summary>
+    public bool ConheceRegiao(Celula origem) => _temAlcance && _alcance[Indice(origem)];
+
+    public bool Alcancavel(Celula c) => _navegacao.Mundo.Contem(c.X, c.Y, c.Z) && _alcance[Indice(c)];
 
     private bool ForaDeAlcance(Pedido pedido)
     {

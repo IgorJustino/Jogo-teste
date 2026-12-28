@@ -12,7 +12,7 @@ Decisão: a função do Musgo vem do equipamento que ele usa, não de uma profis
 **B. Pedra e estoque**
 - Cavar o chão ou minerar rocha externa gera cascalho.
 - Estrado 2x2: 4 cascalhos viram 1 bloco de pedra posicionável.
-- Terra não vira pedra. Cada estrado aceita os itens que o jogador escolher.
+- Terra não vira bloco, mas solta um pouco de cascalho (ver economia da pedra). Cada estrado aceita os itens que o jogador escolher.
 
 **C. Construção**
 - Jogador desenha a planta; Musgos trazem o material e montam de baixo para cima.
@@ -41,6 +41,20 @@ Decisão: a função do Musgo vem do equipamento que ele usa, não de uma profis
 - Simulada por célula, com nível de 0 a 1, a 5 atualizações/s.
 - Serve para fosso, represa, irrigação e pesca.
 - Profundidade 1 atrasa inimigos; 2 ou mais bloqueia os sem barco.
+
+## Economia da pedra
+
+- 1 bloco talhado = 4 cascalhos. Um Musgo talha no estrado em 4 s.
+- O Musgo carrega 4 cascalhos; com cesto, 8 (o cesto depende dos equipamentos, etapa 6).
+- Cavar 1 bloco de pedra do chão: 4 cascalhos (rende 1 para 1).
+- Rocha externa: 6 cascalhos por bloco de volume (rende mais, mas acaba).
+  Por enquanto, volume = escala da rocha no mapa.
+- Cavar terra: 1 cascalho a cada 4 blocos, em média.
+- Cascalhos caídos juntos viram um monte só, de até 8.
+
+Rendimento, pilha, carga e dureza ficam em `mods/base/blocos.json` e `itens.json`.
+Ainda estão no código (`Colonia.Itens.cs` e `Colonia.Obras.cs`): 4 cascalhos por bloco, 6 por volume de rocha
+e a duração do talhe.
 
 ## Problema nº 1: trabalhador que trava ou ignora ordem
 

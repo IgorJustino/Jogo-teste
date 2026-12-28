@@ -1,4 +1,5 @@
 [
-  { "id": "base:cascalho", "nome": "cascalho", "cor": "#85878a", "forma": "monte" },
-  { "id": "base:lenha", "nome": "lenha", "cor": "#6b4a32", "forma": "tora" }
+  { "id": "base:cascalho", "nome": "cascalho", "cor": "#85878a", "forma": "monte", "pilha": 8, "carga": 4 },
+  { "id": "base:lenha", "nome": "lenha", "cor": "#6b4a32", "forma": "tora" },
+  { "id": "base:bloco_pedra", "nome": "bloco de pedra", "cor": "#9a968c", "forma": "bloco", "pilha": 4, "carga": 1 }
 ]

@@ -124,6 +124,20 @@ internal sealed class ConstrutorMalha
         }
     }
 
+    public void Caixa(Vector3 centro, Vector3 tamanho, Color lateral, Color topo)
+    {
+        foreach (var n in (ReadOnlySpan<Vector3>)[Vector3.Up, Vector3.Down, Vector3.Left, Vector3.Right, Vector3.Forward, Vector3.Back])
+        {
+            var u = new Vector3(n.Y, n.Z, n.X);
+            var v = n.Cross(u);
+            var cor = n.Y > 0 ? topo : lateral;
+            var meio = tamanho / 2f;
+            Vector3 a = centro + (n - u - v) * meio, b = centro + (n + u - v) * meio, c = centro + (n + u + v) * meio, d = centro + (n - u + v) * meio;
+            Triangulo(a, b, c, n, n, n, cor, cor, cor);
+            Triangulo(a, c, d, n, n, n, cor, cor, cor);
+        }
+    }
+
     /// <summary>Folha triangular. A normal aponta para cima para receber a mesma luz do chão.</summary>
     public void Folha(Vector3 pe, Vector3 ponta, float largura, Color corPe, Color corPonta)
     {

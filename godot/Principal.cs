@@ -32,15 +32,13 @@ public partial class Principal : Node3D
 
         var itens = new CatalogoItens();
         itens.CarregarJson("base", File.ReadAllText(Path.Combine(pastaDeMods, "base", "itens.json")));
-        _colonia = InicioDeJogo.Criar(mapa);
+        _colonia = InicioDeJogo.Criar(mapa, catalogo, itens);
+        _colonia.PlantaRemovida += GetNode<VisualPlantas>("Plantas").Remover;
         _visual = GetNode<VisualColonia>("Colonia");
         _visual.Iniciar(_colonia, itens);
         GetNode<Controles>("Controles").Iniciar(mapa.Mundo, _colonia, itens, _visual, camera);
 
-        // Só visual por enquanto: a água ainda não corre nem inunda.
-        var agua = GetNode<MeshInstance3D>("Agua");
-        agua.Position = new Vector3(mapa.Mundo.Largura / 2f, mapa.NivelAgua, mapa.Mundo.Profundidade / 2f);
-        ((PlaneMesh)agua.Mesh).Size = new Vector2(mapa.Mundo.Largura, mapa.Mundo.Profundidade);
+        CriarAgua(mapa);
     }
 
     public override void _Process(double delta)
@@ -53,6 +51,25 @@ public partial class Principal : Node3D
             _colonia.Tick();
         }
         _visual.Atualizar((float)(_acumulado / Colonia.DuracaoDoTick), (float)delta);
+    }
+
+    // Só visual por enquanto, e só onde o rio está: a água ainda não corre nem inunda.
+    private void CriarAgua(Mapa mapa)
+    {
+        var superficie = new SurfaceTool();
+        superficie.Begin(Mesh.PrimitiveType.Triangles);
+        superficie.SetNormal(Vector3.Up);
+        for (var z = 0; z < mapa.Mundo.Profundidade; z++)
+        for (var x = 0; x < mapa.Mundo.Largura; x++)
+        {
+            if (mapa.Mundo.AlturaDoChao(x, z) >= mapa.NivelAgua) continue;
+            foreach (var (dx, dz) in (System.ReadOnlySpan<(int, int)>)[(0, 0), (1, 0), (1, 1), (0, 0), (1, 1), (0, 1)])
+                superficie.AddVertex(new Vector3(x + dx, mapa.NivelAgua, z + dz));
+        }
+
+        var agua = GetNode<MeshInstance3D>("Agua");
+        agua.MaterialOverride = agua.GetActiveMaterial(0);
+        agua.Mesh = superficie.Commit();
     }
 
     // Os mods ficam fora do pacote da Godot para que qualquer pessoa possa editá-los.

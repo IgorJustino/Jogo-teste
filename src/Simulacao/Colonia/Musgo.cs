@@ -24,6 +24,8 @@ public sealed class Musgo
 
     public bool Andando => Tarefa is not null && Busca == EstadoBusca.Nenhuma && Passo < Caminho.Count;
 
+    public bool Trabalhando => Trabalho > 0f;
+
     internal List<Celula> Caminho { get; } = [];
     /// <summary>Resultado da última busca, antes de ser adotado como caminho.</summary>
     internal List<Celula> Rota { get; } = [];
@@ -33,6 +35,10 @@ public sealed class Musgo
 
     /// <summary>A busca atual confere o segundo trecho (item até destino) antes de aceitar a tarefa.</summary>
     internal bool ConferindoEntrega { get; set; }
+
+    /// <summary>Posições de trabalho da última busca, usadas para decidir onde pôr uma escada.</summary>
+    internal List<Celula> Candidatas { get; } = [];
+    internal bool JaTentouEscada { get; set; }
 
     internal HashSet<Celula> PosicoesRecusadas { get; } = [];
     internal double UltimoProgresso { get; set; }

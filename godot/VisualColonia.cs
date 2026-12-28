@@ -35,6 +35,11 @@ public partial class VisualColonia : Node3D
     private Colonia _colonia = null!;
     private CatalogoItens _catalogo = null!;
     private MeshInstance3D _anelDoItem = null!;
+    private readonly Dictionary<Estrado, MeshInstance3D> _estrados = [];
+    private readonly Dictionary<TipoTarefa, MultiMesh> _obras = [];
+    private readonly MultiMesh _escadas = new() { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D };
+    private readonly List<Item> _sumiram = [];
+    private double _esperaDasObras;
 
     public HashSet<Musgo> Selecionados { get; } = [];
     public Item? ItemSelecionado { get; set; }
@@ -44,6 +49,11 @@ public partial class VisualColonia : Node3D
         (_colonia, _catalogo) = (colonia, catalogo);
         _anelDoItem = CriarAnel(0.5f, new Color("ffe08a"));
         AddChild(_anelDoItem);
+        CriarFantasmas(TipoTarefa.Cavar, new Color(0.95f, 0.55f, 0.25f, 0.35f), 1.03f);
+        CriarFantasmas(TipoTarefa.Minerar, new Color(0.95f, 0.55f, 0.25f, 0.35f), 1.3f);
+        CriarFantasmas(TipoTarefa.Construir, new Color(0.55f, 0.8f, 1f, 0.3f), 0.96f);
+        _escadas.Mesh = ModelosColonia.Escada();
+        AddChild(new MultiMeshInstance3D { Multimesh = _escadas, MaterialOverride = _material });
 
         var modelo = ModelosColonia.Musgo();
         foreach (var musgo in colonia.Musgos)
@@ -85,11 +95,28 @@ public partial class VisualColonia : Node3D
             }
 
             // Balanço provisório no lugar da animação de andar.
-            boneco.Passada = musgo.Andando ? boneco.Passada + delta * 9f : 0f;
+            boneco.Passada = musgo.Andando || musgo.Trabalhando ? boneco.Passada + delta * 9f : 0f;
             boneco.Corpo.Position = new Vector3(0, Mathf.Abs(Mathf.Sin(boneco.Passada)) * 0.07f, 0);
             boneco.Corpo.Rotation = boneco.Corpo.Rotation with { Z = Mathf.Sin(boneco.Passada) * 0.07f };
             AtualizarTexto(musgo, boneco);
         }
+
+        _esperaDasObras -= delta;
+        if (_esperaDasObras <= 0)
+        {
+            _esperaDasObras = 0.2;
+            AtualizarObras();
+        }
+
+        _sumiram.Clear();
+        foreach (var item in _itens.Keys)
+            if (item.Quantidade == 0) _sumiram.Add(item);
+        foreach (var item in _sumiram)
+        {
+            _itens[item].QueueFree();
+            _itens.Remove(item);
+        }
+        if (ItemSelecionado is { Quantidade: 0 }) ItemSelecionado = null;
 
         foreach (var item in _colonia.Itens)
         {
@@ -103,6 +130,8 @@ public partial class VisualColonia : Node3D
             {
                 visual.GlobalTransform = new Transform3D(new Basis(Vector3.Up, item.Id * 1.7f), ParaGodot(item.Celula.Centro));
             }
+            // O monte cresce com a quantidade.
+            visual.Scale = Vector3.One * (0.75f + 0.09f * Mathf.Min(item.Quantidade, 8));
         }
 
         _anelDoItem.Visible = ItemSelecionado is { Carregador: null };
@@ -110,6 +139,59 @@ public partial class VisualColonia : Node3D
     }
 
     public static Vector3 ParaGodot(System.Numerics.Vector3 v) => new(v.X, v.Y, v.Z);
+
+    private void CriarFantasmas(TipoTarefa tipo, Color cor, float tamanho)
+    {
+        var lote = new MultiMesh
+        {
+            TransformFormat = MultiMesh.TransformFormatEnum.Transform3D,
+            Mesh = new BoxMesh { Size = Vector3.One * tamanho },
+        };
+        _obras.Add(tipo, lote);
+        AddChild(new MultiMeshInstance3D { Multimesh = lote, MaterialOverride = MaterialFantasma(cor), CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
+    }
+
+    public static StandardMaterial3D MaterialFantasma(Color cor) => new()
+    {
+        AlbedoColor = cor,
+        Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
+        ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
+    };
+
+    /// <summary>Redesenha as marcas de obra, as escadas e os estrados novos.</summary>
+    private void AtualizarObras()
+    {
+        foreach (var (tipo, lote) in _obras)
+        {
+            var total = 0;
+            foreach (var t in _colonia.Tarefas)
+                if (t.Tipo == tipo) total++;
+            // Aumentar a capacidade apaga o conteúdo, mas tudo é reescrito logo abaixo.
+            if (lote.InstanceCount < total) lote.InstanceCount = Mathf.Max(total, lote.InstanceCount * 2);
+            var i = 0;
+            foreach (var t in _colonia.Tarefas)
+                if (t.Tipo == tipo) lote.SetInstanceTransform(i++, new Transform3D(Basis.Identity, ParaGodot(t.Destino.Centro) + Vector3.Up * 0.5f));
+            lote.VisibleInstanceCount = total;
+        }
+
+        if (_escadas.InstanceCount < _colonia.Escadas.Count) _escadas.InstanceCount = _colonia.Escadas.Count * 2;
+        var degrau = 0;
+        foreach (var c in _colonia.Escadas) _escadas.SetInstanceTransform(degrau++, new Transform3D(Basis.Identity, ParaGodot(c.Centro)));
+        _escadas.VisibleInstanceCount = degrau;
+
+        foreach (var estrado in _colonia.Estrados)
+        {
+            if (_estrados.ContainsKey(estrado)) continue;
+            var visual = new MeshInstance3D
+            {
+                Mesh = ModelosColonia.Estrado(),
+                MaterialOverride = _material,
+                Position = new Vector3(estrado.Canto.X, estrado.Canto.Y, estrado.Canto.Z),
+            };
+            AddChild(visual);
+            _estrados.Add(estrado, visual);
+        }
+    }
 
     private void AtualizarTexto(Musgo musgo, Boneco boneco)
     {
@@ -131,6 +213,10 @@ public partial class VisualColonia : Node3D
             TipoTarefa.Ir => "indo",
             TipoTarefa.Pegar => $"buscando {nome}",
             TipoTarefa.Largar => $"largando {nome}",
+            TipoTarefa.Cavar => "cavando",
+            TipoTarefa.Minerar => "minerando rocha",
+            TipoTarefa.Talhar => "talhando bloco",
+            TipoTarefa.Construir => musgo.Item is null ? "buscando bloco" : "construindo",
             _ => musgo.Item is null ? $"buscando {nome}" : $"levando {nome}",
         };
     }

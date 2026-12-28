@@ -13,6 +13,8 @@ public partial class VisualPlantas : Node3D
 {
     private const int LadoDaRegiao = 32;
 
+    private readonly Dictionary<Planta, (MultiMesh[] Lotes, int Indice)> _lotes = [];
+
     private static readonly float[] LimitesDasGrandes = [70f, 150f, 0f];
     private static readonly float[] LimitesDasPequenas = [45f, 110f];
 
@@ -39,9 +41,19 @@ public partial class VisualPlantas : Node3D
         }
     }
 
+    /// <summary>Esconde uma planta colhida, minerada ou coberta por construção.</summary>
+    public void Remover(Planta planta)
+    {
+        if (!_lotes.Remove(planta, out var lugar)) return;
+        foreach (var lote in lugar.Lotes)
+            lote.SetInstanceTransform(lugar.Indice, new Transform3D(Basis.Identity.Scaled(Vector3.One * 0.0001f), Vector3.Down * 100f));
+    }
+
     private void CriarLotes(Planta[] plantas, (int X, int Z) regiao, ArrayMesh[] modelos, float[] limites, Material material, bool sombra)
     {
         var origem = new Vector3((regiao.X + 0.5f) * LadoDaRegiao, plantas.Average(p => (float)p.Y), (regiao.Z + 0.5f) * LadoDaRegiao);
+        var lotes = new MultiMesh[modelos.Length];
+        for (var i = 0; i < plantas.Length; i++) _lotes[plantas[i]] = (lotes, i);
         for (var detalhe = 0; detalhe < modelos.Length; detalhe++)
         {
             var lote = new MultiMesh
@@ -57,6 +69,7 @@ public partial class VisualPlantas : Node3D
                 lote.SetInstanceTransform(i, new Transform3D(basis, new Vector3(p.X, p.Y, p.Z) - origem));
             }
 
+            lotes[detalhe] = lote;
             AddChild(new MultiMeshInstance3D
             {
                 Multimesh = lote,

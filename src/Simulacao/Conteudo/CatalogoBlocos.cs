@@ -3,7 +3,10 @@ using System.Text.Json;
 namespace Simulacao.Conteudo;
 
 /// <summary>Tipo de bloco definido por um mod. Topo, Lado e Fundo são posições em <see cref="CatalogoBlocos.Texturas"/>.</summary>
-public sealed record TipoBloco(string Id, string Nome, int Topo, int Lado, int Fundo);
+/// <remarks>
+/// Dureza é o tempo de escavação em segundos. Quantidade pode ser fração: 0,25 solta um item a cada quatro blocos.
+/// </remarks>
+public sealed record TipoBloco(string Id, string Nome, int Topo, int Lado, int Fundo, float Dureza = 1f, string? Solta = null, float Quantidade = 0f);
 
 /// <summary>
 /// Traduz identificadores de texto ("base:pedra") para números pequenos, que é o que o
@@ -19,7 +22,8 @@ public sealed class CatalogoBlocos
     private readonly Dictionary<string, byte> _indices = [];
     private readonly List<string> _texturas = [];
 
-    private sealed record BlocoJson(string? Id, string? Nome, string? Textura, string? Topo, string? Lado, string? Fundo);
+    private sealed record BlocoJson(string? Id, string? Nome, string? Textura, string? Topo, string? Lado, string? Fundo,
+        float Dureza = 1f, string? Solta = null, float Quantidade = 0f);
 
     public TipoBloco this[byte indice] => _tipos[indice];
 
@@ -47,7 +51,8 @@ public sealed class CatalogoBlocos
             _tipos.Add(new TipoBloco(bloco.Id, bloco.Nome ?? bloco.Id,
                 Textura(mod, bloco.Id, bloco.Topo ?? bloco.Textura),
                 Textura(mod, bloco.Id, bloco.Lado ?? bloco.Textura),
-                Textura(mod, bloco.Id, bloco.Fundo ?? bloco.Textura)));
+                Textura(mod, bloco.Id, bloco.Fundo ?? bloco.Textura),
+                bloco.Dureza, bloco.Solta, bloco.Quantidade));
         }
     }
 

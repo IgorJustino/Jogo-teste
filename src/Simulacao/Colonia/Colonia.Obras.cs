@@ -1,0 +1,357 @@
+using Simulacao.Conteudo;
+using Simulacao.Terreno;
+
+namespace Simulacao.Colonia;
+
+// Cavar, minerar, talhar, construir e as escadas provisórias.
+public sealed partial class Colonia
+{
+    private const string PedraTalhada = "base:pedra_talhada";
+    private const int AlcanceVertical = 2;
+    private const float DuracaoDaTalha = 4f;
+    private const float DuracaoDaMontagem = 1f;
+    private const float DuracaoDaRochaPorVolume = 3f;
+    private const int CascalhosPorVolumeDeRocha = 6;
+
+    private const int AlturaMaximaDaEscada = 8;
+    private const int TamanhoDeRegiaoPresa = 150;
+    private const double DuracaoDaEscadaSemUso = 30;
+
+    private readonly CatalogoBlocos? _blocos;
+    private readonly Dictionary<Celula, Planta> _plantas = [];
+    private readonly Dictionary<Celula, Tarefa> _obras = [];
+    private readonly Dictionary<string, float> _sobraDaQueda = [];
+    private readonly Dictionary<Celula, double> _usoDaEscada = [];
+
+    public event Action<Planta>? PlantaRemovida;
+
+    public IReadOnlyCollection<Celula> Escadas => _navegacao.Escadas;
+
+    /// <summary>Marca um bloco para escavação. Devolve null se não houver bloco ou ele já tiver obra.</summary>
+    public Tarefa? PedirCavar(Celula bloco)
+    {
+        // O fundo do mapa não se cava: seria um buraco para fora do mundo.
+        if (bloco.Y < 1 || !_navegacao.Cheio(bloco.X, bloco.Y, bloco.Z)) return null;
+        return RegistrarObra(TipoTarefa.Cavar, bloco);
+    }
+
+    /// <summary>Marca um lugar para receber um bloco de pedra talhada.</summary>
+    public Tarefa? PedirConstruir(Celula lugar)
+    {
+        if (!_navegacao.Mundo.Contem(lugar.X, lugar.Y, lugar.Z) || _navegacao.Cheio(lugar.X, lugar.Y, lugar.Z) || _lugares.ContainsKey(lugar)) return null;
+        return RegistrarObra(TipoTarefa.Construir, lugar);
+    }
+
+    /// <summary>Marca uma rocha externa para mineração.</summary>
+    public Tarefa? PedirMinerar(Celula rocha) =>
+        _plantas.TryGetValue(rocha, out var planta) && planta.Tipo == "base:rocha" ? RegistrarObra(TipoTarefa.Minerar, rocha) : null;
+
+    private Tarefa? RegistrarObra(TipoTarefa tipo, Celula celula)
+    {
+        if (_obras.ContainsKey(celula)) return null;
+        var tarefa = Registrar(tipo, celula, null, null);
+        _obras.Add(celula, tarefa);
+        return tarefa;
+    }
+
+    private void EsquecerObra(Tarefa tarefa)
+    {
+        if (_obras.GetValueOrDefault(tarefa.Destino) == tarefa) _obras.Remove(tarefa.Destino);
+    }
+
+    /// <summary>Cava-se de cima para baixo e constrói-se de baixo para cima. O que espera a vez mostra o motivo.</summary>
+    private bool Pronta(Tarefa tarefa)
+    {
+        var espera = Motivo.Nenhum;
+        var c = tarefa.Destino;
+        if (tarefa.Tipo == TipoTarefa.Cavar)
+        {
+            var acimaMarcado = _obras.GetValueOrDefault(c with { Y = c.Y + 1 })?.Tipo is TipoTarefa.Cavar or TipoTarefa.Minerar;
+            if (acimaMarcado || !Exposto(c)) espera = Motivo.AguardaCamada;
+        }
+        else if (tarefa.Tipo == TipoTarefa.Construir)
+        {
+            if (_obras.GetValueOrDefault(c with { Y = c.Y - 1 })?.Tipo == TipoTarefa.Construir || !TemVizinhoCheio(c)) espera = Motivo.AguardaCamada;
+            else if (!_haBloco) espera = Motivo.FaltaBloco;
+        }
+
+        if (espera != Motivo.Nenhum) tarefa.Motivo = espera;
+        else if (tarefa.Motivo is Motivo.AguardaCamada or Motivo.FaltaBloco) tarefa.Motivo = Motivo.Nenhum;
+        return espera == Motivo.Nenhum;
+    }
+
+    private bool Exposto(Celula c) =>
+        !_navegacao.Cheio(c.X, c.Y + 1, c.Z) || !_navegacao.Cheio(c.X + 1, c.Y, c.Z) || !_navegacao.Cheio(c.X - 1, c.Y, c.Z) ||
+        !_navegacao.Cheio(c.X, c.Y, c.Z + 1) || !_navegacao.Cheio(c.X, c.Y, c.Z - 1);
+
+    private bool TemVizinhoCheio(Celula c) =>
+        _navegacao.Cheio(c.X, c.Y - 1, c.Z) || _navegacao.Cheio(c.X + 1, c.Y, c.Z) || _navegacao.Cheio(c.X - 1, c.Y, c.Z) ||
+        _navegacao.Cheio(c.X, c.Y, c.Z + 1) || _navegacao.Cheio(c.X, c.Y, c.Z - 1);
+
+    private Motivo ImpedimentoDeObra(Musgo musgo, Tarefa tarefa)
+    {
+        if (musgo.Item is not null) return Motivo.MaosCheias;
+        var c = tarefa.Destino;
+        switch (tarefa.Tipo)
+        {
+            case TipoTarefa.Cavar:
+                if (!_navegacao.Cheio(c.X, c.Y, c.Z)) return Motivo.DestinoInvalido;
+                return _navegacao.TemObstaculo(c with { Y = c.Y + 1 }) ? Motivo.PlantaEmCima : Motivo.Nenhum;
+            case TipoTarefa.Minerar:
+                return _plantas.ContainsKey(c) ? Motivo.Nenhum : Motivo.DestinoInvalido;
+            case TipoTarefa.Talhar:
+                if (!Disponivel(tarefa.Item!) || tarefa.Item!.Quantidade < CascalhosPorBloco) return Motivo.ItemIndisponivel;
+                return LugarParaBloco(c) is null ? Motivo.EstradoCheio : Motivo.Nenhum;
+            default:
+                if (_navegacao.Cheio(c.X, c.Y, c.Z)) return Motivo.DestinoOcupado;
+                if (_navegacao.TemObstaculo(c)) return Motivo.PlantaEmCima;
+                if (AcharBloco(musgo) is not null) return Motivo.Nenhum;
+                _haBloco = false;
+                return Motivo.FaltaBloco;
+        }
+    }
+
+    private Item? AcharBloco(Musgo musgo)
+    {
+        Item? melhor = null;
+        var menor = float.MaxValue;
+        foreach (var item in _itens)
+        {
+            if (item.Tipo != BlocoDePedra || !Disponivel(item)) continue;
+            var distancia = Navegacao.Distancia(musgo.Celula, item.Celula);
+            if (distancia < menor) (melhor, menor) = (item, distancia);
+        }
+        return melhor;
+    }
+
+    private Celula? LugarParaBloco(Celula lugarDoCascalho)
+    {
+        foreach (var estrado in _estrados)
+            if (Array.IndexOf(estrado.LugaresDeCascalho, lugarDoCascalho) >= 0)
+                foreach (var c in estrado.LugaresDeBloco)
+                    if (Cabe(c, BlocoDePedra)) return c;
+        return null;
+    }
+
+    private float Duracao(Tarefa tarefa) => tarefa.Tipo switch
+    {
+        TipoTarefa.Cavar => TipoEm(tarefa.Destino)?.Dureza ?? 1f,
+        TipoTarefa.Minerar => DuracaoDaRochaPorVolume * (_plantas.TryGetValue(tarefa.Destino, out var rocha) ? rocha.Escala : 1f),
+        TipoTarefa.Talhar => DuracaoDaTalha,
+        TipoTarefa.Construir => DuracaoDaMontagem,
+        _ => DuracaoDoManuseio,
+    };
+
+    private TipoBloco? TipoEm(Celula c)
+    {
+        var bloco = _navegacao.Mundo.Obter(c.X, c.Y, c.Z);
+        return bloco == CatalogoBlocos.Ar ? null : _blocos?[bloco];
+    }
+
+    /// <summary>Antes de erguer o bloco: ninguém no lugar, e quem constrói não pode ficar fechado.</summary>
+    private bool PodeErguer(Musgo musgo, Tarefa tarefa)
+    {
+        var c = tarefa.Destino;
+        foreach (var outro in _musgos)
+        {
+            if (outro.Celula.X != c.X || outro.Celula.Z != c.Z || outro.Celula.Y > c.Y || outro.Celula.Y < c.Y - 1) continue;
+            // Quem está à toa abre espaço. Se não abrir, a regra dos 10 s devolve a tarefa.
+            if (outro.Tarefa is null)
+            {
+                Registrar(TipoTarefa.Ir, _navegacao.Assentar(c, l => (l.X != c.X || l.Z != c.Z) && !_obras.ContainsKey(l)), null, outro);
+                Escolher(outro);
+            }
+            return false;
+        }
+
+        // Basta conferir ao começar: a montagem dura um segundo.
+        if (musgo.Trabalho > 0f || !FicariaPreso(musgo.Celula, c)) return true;
+        musgo.PosicoesRecusadas.Add(musgo.Celula);
+        BuscarCaminho(musgo);
+        return false;
+    }
+
+    private bool FicariaPreso(Celula posicao, Celula novoBloco) =>
+        RegiaoPequena(posicao, novoBloco) is not null && RegiaoPequena(posicao, null) is null;
+
+    /// <summary>Células ligadas à origem, se forem poucas; null se a região for grande o bastante para não ser uma prisão.</summary>
+    private HashSet<Celula>? RegiaoPequena(Celula origem, Celula? bloqueio)
+    {
+        var vistas = new HashSet<Celula> { origem };
+        var fila = new Queue<Celula>([origem]);
+        Span<(Celula Celula, float Custo)> vizinhos = stackalloc (Celula, float)[Navegacao.MaximoDeVizinhos];
+        while (fila.TryDequeue(out var c))
+            foreach (var (v, _) in vizinhos[.._navegacao.Vizinhos(c, vizinhos)])
+            {
+                if (bloqueio is { } b && v.X == b.X && v.Z == b.Z && (v.Y == b.Y || v.Y == b.Y - 1)) continue;
+                if (!vistas.Add(v)) continue;
+                if (vistas.Count >= TamanhoDeRegiaoPresa) return null;
+                fila.Enqueue(v);
+            }
+        return vistas;
+    }
+
+    private void TerminarObra(Musgo musgo, Tarefa tarefa)
+    {
+        var c = tarefa.Destino;
+        var mundo = _navegacao.Mundo;
+        switch (tarefa.Tipo)
+        {
+            case TipoTarefa.Cavar:
+                var tipo = TipoEm(c);
+                Encerrar(tarefa);
+                TirarPlanta(c with { Y = c.Y + 1 });
+                mundo.Definir(c.X, c.Y, c.Z, CatalogoBlocos.Ar);
+                if (tipo?.Solta is { } solto)
+                {
+                    var total = _sobraDaQueda.GetValueOrDefault(tipo.Id) + tipo.Quantidade;
+                    _sobraDaQueda[tipo.Id] = total - MathF.Floor(total);
+                    if (total >= 1f) CriarItem(solto, c, (int)total, true);
+                }
+                break;
+
+            case TipoTarefa.Minerar:
+                var volume = _plantas[c].Escala;
+                Encerrar(tarefa);
+                TirarPlanta(c);
+                CriarItem(Cascalho, c, (int)MathF.Round(volume * CascalhosPorVolumeDeRocha), true);
+                break;
+
+            case TipoTarefa.Talhar:
+                var monte = tarefa.Item!;
+                if (monte.Quantidade < CascalhosPorBloco || LugarParaBloco(c) is not { } lugar)
+                {
+                    Bloquear(tarefa, Motivo.EstradoCheio);
+                    return;
+                }
+                Encerrar(tarefa);
+                monte.Quantidade -= CascalhosPorBloco;
+                if (monte.Quantidade == 0) Remover(monte);
+                CriarItem(BlocoDePedra, lugar);
+                break;
+
+            default:
+                if (_navegacao.Cheio(c.X, c.Y, c.Z))
+                {
+                    Bloquear(tarefa, Motivo.DestinoOcupado);
+                    return;
+                }
+                var usado = musgo.Item!;
+                musgo.Item = null;
+                Encerrar(tarefa);
+                usado.Quantidade = 0;
+                _itens.Remove(usado);
+                TirarPlanta(c);
+                for (var y = c.Y - 1; y <= c.Y; y++) TirarEscada(c with { Y = y });
+                mundo.Definir(c.X, c.Y, c.Z, _blocos!.IndiceDe(PedraTalhada));
+                break;
+        }
+    }
+
+    private void Encerrar(Tarefa tarefa)
+    {
+        EsquecerObra(tarefa);
+        Concluir(tarefa);
+    }
+
+    private static Celula CelulaDa(Planta p) => new((int)p.X, p.Y, (int)p.Z);
+
+    private void TirarPlanta(Celula c)
+    {
+        if (!_plantas.Remove(c, out var planta)) return;
+        if (_navegacao.TemObstaculo(c))
+        {
+            _navegacao.TirarObstaculo(c);
+            _buscador.AoMudarBloco(c.X, c.Y, c.Z);
+        }
+        PlantaRemovida?.Invoke(planta);
+    }
+
+    // ---- Escadas ----
+
+    /// <summary>
+    /// Sem caminho, tenta uma escada provisória em dois casos: o Musgo está preso num buraco ou no
+    /// alto de um muro, ou a obra fica num nível que ele não alcança.
+    /// </summary>
+    private bool TentarEscada(Musgo musgo, Tarefa tarefa)
+    {
+        if (musgo.JaTentouEscada || !_buscador.ConheceRegiao(musgo.Celula)) return false;
+        musgo.JaTentouEscada = true;
+
+        if (RegiaoPequena(musgo.Celula, null) is { } prisao)
+        {
+            foreach (var c in prisao)
+                if (LigarPorEscada(c, outra => !prisao.Contains(outra))) return true;
+        }
+        else if (tarefa.Tipo is TipoTarefa.Cavar or TipoTarefa.Construir)
+        {
+            // Se a obra fica no fundo de um buraco, a escada pode sair de qualquer ponto dele.
+            if (musgo.Candidatas.Count > 0 && RegiaoPequena(musgo.Candidatas[0], null) is { } buraco)
+                foreach (var c in buraco)
+                    if (LigarPorEscada(c, _buscador.Alcancavel)) return true;
+            foreach (var c in musgo.Candidatas)
+                if (LigarPorEscada(c, _buscador.Alcancavel)) return true;
+        }
+        return false;
+    }
+
+    /// <summary>Liga a célula a outra mais alta ou mais baixa, ao lado, que atenda à condição.</summary>
+    private bool LigarPorEscada(Celula c, Func<Celula, bool> serve)
+    {
+        foreach (var (dx, dz) in (ReadOnlySpan<(int, int)>)[(1, 0), (-1, 0), (0, 1), (0, -1)])
+        {
+            // Para cima: a escada fica na coluna de c.
+            for (var alto = c.Y + 2; alto <= c.Y + AlturaMaximaDaEscada; alto++)
+            {
+                if (_navegacao.Cheio(c.X, alto, c.Z)) break;
+                var saida = new Celula(c.X + dx, alto, c.Z + dz);
+                if (_navegacao.PodeFicar(saida) && serve(saida) && Montar(c, alto - 1)) return true;
+            }
+
+            // Para baixo: a escada fica na coluna ao lado.
+            var pe = new Celula(c.X + dx, c.Y, c.Z + dz);
+            if (_navegacao.Cheio(pe.X, pe.Y, pe.Z) || _navegacao.Cheio(pe.X, pe.Y + 1, pe.Z)) continue;
+            while (pe.Y > c.Y - AlturaMaximaDaEscada && pe.Y > 0 && !_navegacao.Cheio(pe.X, pe.Y - 1, pe.Z)) pe = pe with { Y = pe.Y - 1 };
+            if (pe.Y <= c.Y - 2 && _navegacao.PodeFicar(pe) && serve(pe) && Montar(pe, c.Y - 1)) return true;
+        }
+        return false;
+    }
+
+    private bool Montar(Celula pe, int ateY)
+    {
+        for (var y = pe.Y; y <= ateY + 2; y++)
+            if (_navegacao.Cheio(pe.X, y, pe.Z)) return false;
+
+        for (var y = pe.Y; y <= ateY; y++)
+        {
+            var degrau = pe with { Y = y };
+            _navegacao.PorEscada(degrau);
+            _usoDaEscada[degrau] = Agora;
+        }
+        for (var y = pe.Y; y <= ateY; y++) _buscador.AoMudarBloco(pe.X, y, pe.Z);
+        TestarDeNovo(m => m is Motivo.SemCaminho);
+        return true;
+    }
+
+    private void UsarEscada(Musgo musgo)
+    {
+        if (_usoDaEscada.Count == 0) return;
+        for (var c = musgo.Celula; _usoDaEscada.ContainsKey(c); c = c with { Y = c.Y - 1 }) _usoDaEscada[c] = Agora;
+        for (var c = musgo.Celula with { Y = musgo.Celula.Y + 1 }; _usoDaEscada.ContainsKey(c); c = c with { Y = c.Y + 1 }) _usoDaEscada[c] = Agora;
+
+        // Uma verificação por tick basta para recolher as que ninguém usa.
+        if (musgo != _musgos[0]) return;
+        foreach (var (c, uso) in _usoDaEscada)
+        {
+            if (Agora - uso < DuracaoDaEscadaSemUso || _musgos.Exists(m => m.Caminho.Contains(c))) continue;
+            TirarEscada(c);
+            break;
+        }
+    }
+
+    private void TirarEscada(Celula c)
+    {
+        _navegacao.TirarEscada(c);
+        _usoDaEscada.Remove(c);
+    }
+}

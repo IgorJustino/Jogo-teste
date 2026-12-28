@@ -38,6 +38,13 @@ var neve = new Tela(Lado, 4, "#E8EEF2");
 neve.Manchas(["#DFE7ED", "#E8EEF2", "#F0F4F6"], 3);
 neve.Salvar(pasta, "neve");
 
+var talhada = new Tela(Lado, 5, "#9A968C");
+talhada.Manchas(["#928E84", "#9A968C", "#A29E94"], 6);
+talhada.Pinceladas(1300, ["#8E8A80", "#9A968C", "#A8A499"], 4, 16, 0.8f, 0.5f, 0.3f);
+// Uma peça por bloco, com bisel claro em cima e escuro embaixo.
+talhada.Biseis(Bloco, 7, "#B3AFA4", "#7B776E");
+talhada.Salvar(pasta, "pedra_talhada");
+
 static void Terra(Tela t)
 {
     t.Manchas(["#61422A", "#6B4A2F", "#755337"], 6);
@@ -125,6 +132,19 @@ sealed class Tela
         {
             var v = MathF.Abs(a(x, y) * 0.75f + b(x, y) * 0.25f - 0.5f);
             Pintar(x, y, Cor(cor), (1 - Suave(v / 0.013f)) * Suave((onde(x, y) - 0.35f) / 0.25f) * 0.85f);
+        }
+    }
+
+    public void Biseis(int peca, int largura, string clara, string escura)
+    {
+        for (var y = 0; y < _lado; y++)
+        for (var x = 0; x < _lado; x++)
+        {
+            int px = x % peca, py = y % peca;
+            var claro = Math.Min(px, py);
+            var escuro = Math.Min(peca - 1 - px, peca - 1 - py);
+            if (claro < escuro) Pintar(x, y, Cor(clara), 0.8f * (1 - Suave((float)claro / largura)));
+            else Pintar(x, y, Cor(escura), 0.9f * (1 - Suave((float)escuro / largura)));
         }
     }
 
