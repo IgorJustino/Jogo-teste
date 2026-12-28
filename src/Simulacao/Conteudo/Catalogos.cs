@@ -68,6 +68,7 @@ public sealed class Catalogos
 
     public CatalogoBlocos Blocos { get; } = new();
     public CatalogoItens Itens { get; } = new();
+    public TipoInvasoes? Invasoes { get; private set; }
     public IReadOnlyDictionary<string, TipoPlanta> Plantas => _plantas;
     public IReadOnlyDictionary<string, TipoPosto> Postos => _postos;
 
@@ -79,8 +80,11 @@ public sealed class Catalogos
         catalogos.Itens.CarregarJson(mod, Ler("itens.json"));
         catalogos.CarregarPlantas(mod, Ler("plantas.json"));
         catalogos.CarregarPostos(mod, Ler("postos.json"));
+        catalogos.CarregarInvasoes(Ler("invasoes.json"));
         return catalogos;
     }
+
+    public void CarregarInvasoes(string json) => Invasoes = TipoInvasoes.Ler(json);
 
     public void CarregarPlantas(string mod, string json)
     {

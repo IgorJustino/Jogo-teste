@@ -18,6 +18,7 @@ public partial class Principal : Node3D
     private VisualColonia? _visual;
     private readonly VisualQuedas _quedas = new() { Name = "Quedas" };
     private double _acumulado;
+    private LuzDoDia? _luz;
 
     public override void _Ready()
     {
@@ -32,6 +33,7 @@ public partial class Principal : Node3D
         camera.Iniciar(mapa.Mundo);
 
         _colonia = InicioDeJogo.Criar(mapa, catalogos);
+        _luz = new LuzDoDia(GetNode<DirectionalLight3D>("Sol"), GetNode<WorldEnvironment>("Ambiente"));
         _colonia.PlantaCriada += GetNode<VisualPlantas>("Plantas").Criar;
         _colonia.PlantaRemovida += GetNode<VisualPlantas>("Plantas").Remover;
         _visual = GetNode<VisualColonia>("Colonia");
@@ -64,6 +66,7 @@ public partial class Principal : Node3D
         }
         _visual.Atualizar((float)(_acumulado / Colonia.DuracaoDoTick), (float)delta);
         _quedas.Atualizar((float)(_acumulado / Colonia.DuracaoDoTick));
+        if (_colonia.Calendario is { } calendario) _luz?.Atualizar(calendario, (float)delta);
     }
 
     // Os mods ficam fora do pacote da Godot para que qualquer pessoa possa editá-los.

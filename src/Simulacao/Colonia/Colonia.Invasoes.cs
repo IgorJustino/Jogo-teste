@@ -1,0 +1,104 @@
+namespace Simulacao.Colonia;
+
+public sealed partial class Colonia
+{
+    public Calendario? Calendario { get; private set; }
+    public Onda? OndaAtual { get; private set; }
+    private int _ultimoDiaDoCalendario = 1;
+
+    // Só o montador da partida liga o calendário; colônias isoladas conservam seu comportamento.
+    internal void IniciarCalendario()
+    {
+        Calendario = new Calendario(_catalogos?.Invasoes ?? throw new InvalidOperationException("Falta invasoes.json no catálogo da partida."));
+        Calendario.Atualizar(_tick);
+    }
+
+    /// <summary>F10: só muda o calendário. Trabalho, fome e plantas continuam no mesmo tick.</summary>
+    public void PularParaProximoEntardecer()
+    {
+        if (Calendario is null || Acabou) return;
+        Calendario.PularParaEntardecer();
+        AtualizarInvasoes();
+    }
+
+    private void AtualizarInvasoes()
+    {
+        if (Calendario is not { } calendario) return;
+        calendario.Atualizar(_tick);
+        if (calendario.Dia != _ultimoDiaDoCalendario)
+        {
+            for (var i = _ocos.Count - 1; i >= 0; i--)
+                if (_ocos[i] is { DaOnda: true, ComCoracao: false }) Derrubar(_ocos[i]);
+            if (OndaAtual is { } antiga) antiga.Cancelada = true;
+            _ultimoDiaDoCalendario = calendario.Dia;
+        }
+
+        var noite = calendario.Fase == FaseDoDia.Noite && calendario.TemAtaque(calendario.Dia)
+            ? calendario.Dia : calendario.ProximaNoiteDeAtaque;
+        var falta = calendario.InicioDaNoite(noite) - calendario.Segundos;
+        if (falta > calendario.Regras.AvisoSegundos) return;
+        if (OndaAtual?.Noite != noite)
+        {
+            var quantidade = calendario.Quantidade(noite);
+            var lados = noite >= calendario.Regras.DoisLadosDesdeNoite ? 2 : 1;
+            var entradas = new List<EntradaDaOnda>(lados);
+            var ataque = (noite - calendario.Regras.PrimeiraNoite) / calendario.Regras.IntervaloNoites;
+            for (var i = 0; i < 4 && entradas.Count < lados; i++)
+            {
+                var borda = (BordaDoMapa)((ataque + i) % 4);
+                if (AcharEntrada(borda) is { } c) entradas.Add(new EntradaDaOnda(borda, c));
+            }
+            OndaAtual = new Onda(noite, quantidade, entradas.ToArray(), (long)calendario.InicioDaNoite(noite) * TicksPorSegundo);
+            if (entradas.Count < lados)
+                OndaAtual.Motivo = entradas.Count == 0 ? "Onda esperando: nenhuma borda permite a entrada"
+                    : "Onda esperando: falta uma segunda borda para entrar";
+        }
+
+        var onda = OndaAtual;
+        var ladosEsperados = noite >= calendario.Regras.DoisLadosDesdeNoite ? 2 : 1;
+        if (onda.Cancelada || onda.Entradas.Count < ladosEsperados || falta > 0 || onda.Entraram >= onda.Quantidade) return;
+        var tickCalendario = calendario.Tick + calendario.DeslocamentoTicks;
+        if (tickCalendario < onda.ProximaEntradaTick) return;
+        var entrada = onda.Entradas[onda.Entraram % onda.Entradas.Count];
+        // Tampar o ponto anunciado não segura a onda: entram pelo lugar livre mais perto, na mesma borda.
+        var celula = _navegacao.PodeFicar(entrada.Celula) && !OcoOcupa(entrada.Celula, null) ? entrada.Celula : AcharEntrada(entrada.Borda);
+        if (celula is not { } c0)
+        {
+            onda.Motivo = "Onda esperando: a borda anunciada está bloqueada";
+            return;
+        }
+        onda.Motivo = null;
+        CriarOco(c0, true);
+        onda.Entraram++;
+        onda.ProximaEntradaTick = tickCalendario + (long)calendario.Regras.IntervaloEntradasSegundos * TicksPorSegundo;
+    }
+
+    private Celula? AcharEntrada(BordaDoMapa borda)
+    {
+        var mundo = _navegacao.Mundo;
+        var meio = new Celula(mundo.Largura / 2, 0, mundo.Profundidade / 2);
+        foreach (var posto in _postos)
+            if (posto.Tipo.Id == Coracao) { meio = posto.Canto; break; }
+        var horizontal = borda is BordaDoMapa.Norte or BordaDoMapa.Sul;
+        var tamanho = horizontal ? mundo.Largura : mundo.Profundidade;
+        var centro = horizontal ? meio.X : meio.Z;
+        for (var i = 0; i < 2 * tamanho; i++)
+        {
+            var p = centro + (i % 2 == 0 ? i / 2 : -(i + 1) / 2);
+            if (p < 0 || p >= tamanho) continue;
+            var x = horizontal ? p : borda == BordaDoMapa.Oeste ? 0 : mundo.Largura - 1;
+            var z = !horizontal ? p : borda == BordaDoMapa.Norte ? 0 : mundo.Profundidade - 1;
+            var c = new Celula(x, mundo.AlturaDoChao(x, z), z);
+            if (_navegacao.PodeFicar(c) && c.Y <= meio.Y + 8 && !OcoOcupa(c, null)) return c;
+        }
+        return null;
+    }
+
+    private Oco CriarOco(Celula c, bool daOnda)
+    {
+        var oco = new Oco { Id = _proximoId++, Saida = c, Celula = c, Posicao = c.Centro, PosicaoAnterior = c.Centro, DaOnda = daOnda,
+            Pesquisa = new BuscaDoOco(PassosDoOco) };
+        _ocos.Add(oco);
+        return oco;
+    }
+}

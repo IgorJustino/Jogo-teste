@@ -27,6 +27,7 @@ public static class InicioDeJogo
         // Uma lasca já solta, para o primeiro nascimento não esperar.
         if (colonia.CriarPostoPerto("base:coracao", NoChao(centroX - 1, centroZ + 4)) is { } coracao)
             colonia.CriarItem("base:lasca_coracao", coracao.Saidas[0]);
+        colonia.IniciarCalendario();
         return colonia;
     }
 }

@@ -27,7 +27,7 @@ public partial class Controles : Node
         "O: porta (de novo troca o tipo, R gira; depois de pronta, clique nela para trancar)\n" +
         "F2: bancada do armeiro (clique nela: encomendar com +/−)   F3: tirar equipamento dos Gelmos selecionados\n" +
         "U: urgente, arraste sobre obras ou postos para passarem na frente      F1: esconder esta ajuda\n" +
-        "F9 (teste): chamar um Oco. Botão direito nele: atacar";
+        "F9 (teste): chamar um Oco. Botão direito nele: atacar   F10 (teste): próximo entardecer, sem adiantar o trabalho";
 
     // Dali para cima o mapa é de pinheiros; no vale, de carvalhos.
     private const int AlturaDosPinheiros = 12;
@@ -111,7 +111,7 @@ public partial class Controles : Node
         _aviso.AddThemeColorOverride("font_outline_color", Colors.Black);
         _aviso.AddThemeConstantOverride("outline_size", 8);
         interfaceDoJogo.AddChild(_aviso);
-        _aviso.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.TopWide, Control.LayoutPresetMode.Minsize, 16);
+        _aviso.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.TopWide, Control.LayoutPresetMode.Minsize, 116);
 
         interfaceDoJogo.AddChild(_receitas);
         interfaceDoJogo.AddChild(_armeiro);
@@ -238,6 +238,9 @@ public partial class Controles : Node
                 break;
             case Key.F9:
                 _aviso.Text = colonia.ChamarOco() is null ? "Nenhum Oco achou por onde entrar" : "";
+                break;
+            case Key.F10:
+                colonia.PularParaProximoEntardecer();
                 break;
             case Key.F2:
                 EmpunharPosto("base:armeiro");

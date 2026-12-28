@@ -17,6 +17,8 @@ public sealed class Oco
     public Vector3 PosicaoAnterior { get; internal set; }
     public float Vida { get; internal set; } = VidaCheia;
     public bool ComCoracao { get; internal set; }
+    public bool DaOnda { get; init; }
+    public bool Escoltando { get; internal set; }
 
     /// <summary>Para onde está batendo, ou null se não está.</summary>
     public Vector3? Golpe { get; internal set; }
@@ -28,10 +30,13 @@ public sealed class Oco
     public bool SemCaminho { get; internal set; }
 
     internal BuscaDoOco? Busca { get; set; }
+    internal BuscaDoOco Pesquisa { get; set; } = null!;
     internal List<Celula> Rota { get; } = [];
     internal int Passo { get; set; }
     internal Celula AlvoDaRota { get; set; }
     internal float Tempo { get; set; }
     internal float Perdido { get; set; }
     internal double ProximaBusca { get; set; }
+    internal float EsperaPorPassagem { get; set; }
+    internal Celula? Desvio { get; set; }
 }

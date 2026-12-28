@@ -54,7 +54,7 @@ Decisão: a função do Gelmo vem do equipamento que ele usa, não de uma profis
 - Cada peça ocupa uma pilha e uma carga de 1. Custos, tempos, golpe, defesa, lentidão e lugar no corpo vêm dos JSONs do mod.
   O martelo habitual continua disponível para trabalhar e tem golpe 8; sua definição está em `itens.json`, sem receita ou entrega própria.
 - Clicar na bancada abre o painel com o custo, tempo e efeitos de cada peça (golpe, defesa e lentidão), mais e menos, quantidades pendentes e a fila em ordem de produção.
-  O fundo é quase opaco; as quatro peças ficam juntas num painel de 610x580, posicionado dentro da tela mesmo ao clicar perto da borda. A fila tem rolagem própria.
+  O fundo é quase opaco; as quatro peças ficam juntas num painel do tamanho do conteúdo, posicionado dentro da tela mesmo ao clicar perto da borda. A fila tem rolagem própria.
   Mais acrescenta uma peça ao fim; menos cancela uma peça do último pedido pendente daquele tipo. Também se pode encomendar antes de a montagem acabar.
 - A bancada só recebe material e trabalha para o primeiro pedido da fila. Guarda apenas os ingredientes da próxima peça, inclusive
   quando a carga normal da viagem seria maior. As quatro receitas usam as mesmas duas entradas (`1` e `2`), adaptadas aos ingredientes do pedido atual.
@@ -146,12 +146,32 @@ Decisão: a função do Gelmo vem do equipamento que ele usa, não de uma profis
 
 ## O primeiro Oco (valores iniciais, a ajustar)
 
-- Por enquanto só vem quando chamado (F9). Entra pela borda norte ou sul, anda a 2 blocos/s e tem 250 de vida.
+- A partida começa no início do dia 1. O calendário deriva dos ticks: 13 minutos de dia, 2 de entardecer e 5 de noite.
+  O relógio no alto mostra o dia, a fase e o tempo até o próximo ataque. A luz passa suavemente do dia conhecido para o laranja e o azul da noite;
+  enquanto não há tochas, a iluminação ambiente permite jogar. O Environment é duplicado antes de mudar; o sol varia só um grau, sem chegar perto do horizonte.
+- Os ataques vêm nas noites 3, 5, 7, 9 e assim por diante: 1, 2, 3, 4 Ocos, mais um por ataque até o limite de 8.
+  O primeiro começa aos 55 minutos. Entram um a cada 15 segundos, contando do início da noite; nas noites 3 e 5 usam um lado, da 7 em diante usam dois.
+  Os tempos e a progressão estão em `mods/base/invasoes.json`, carregados e validados pelo catálogo.
+- Sessenta segundos antes, o aviso informa a quantidade e os lados. Norte é z menor, sul z maior, oeste x menor e leste x maior.
+  A escolha é determinista por ataque, entre bordas com chão livre e água rasa, com o lado anunciado mantido até a entrada.
+  Clicar no aviso mostra a entrada; em ataques por dois lados, cliques sucessivos alternam as bordas.
+  Se não há bordas suficientes, a onda espera com o motivo visível até o amanhecer. Se o ponto anunciado estiver tampado ou ocupado,
+  entram pelo lugar livre mais perto na mesma borda; só a borda inteira fechada os faz esperar. Sempre há pelo menos 15 segundos entre chegadas; o que não entrar até o amanhecer é cancelado.
+- No amanhecer, os Ocos da onda sem o cristal se desfazem em névoa e as entradas pendentes são canceladas.
+  O portador continua fugindo até cair ou sair do mapa. F9 continua chamando um Oco de teste pela borda norte ou sul, de dia ou à noite,
+  e esse Oco não se desfaz no amanhecer. Todos andam a 2 blocos/s e têm 250 de vida.
+- F10 pula para o próximo início de entardecer. Só desloca o calendário; não avança fome, crescimento, tarefas, água ou golpes.
+  Cruzar um amanhecer com esse pulo aplica o mesmo cancelamento e a mesma névoa. Apenas `InicioDeJogo` liga o calendário;
+  uma colônia criada diretamente continua sem ataques automáticos.
 - Contorna obstáculos quando compensa; senão derruba, a 10 de dano/s: porta de madeira 100, com ferragens 250, portão 600,
   bloco talhado 360 cada, posto 150. Do que ele derruba, metade do material se perde. O dano fica; para consertar, desmonte e refaça.
 - Água funda o detém. Sem caminho por 60 s, a névoa se desfaz. Água rasa o atrasa pela metade.
 - Leva 4 s para arrancar o Coração e foge a 1,3 bloco/s, sem revidar. Se sair do mapa com ele, a partida acaba.
   Derrotado, larga o cristal; os Gelmos o devolvem à caldeira sozinhos, com urgência. Vazia, ela não solta lascas.
+- Um só Oco pode carregar o cristal, mesmo se dois terminarem de arrancar no mesmo tick. Os demais escoltam o portador,
+  procuram lugares diferentes ao redor dele e enfrentam Gelmos a até 4 blocos dele ou que os ataquem.
+  Se ele cai, voltam a buscar o cristal no chão. Reservam o próximo passo entre si e cedem passagem, inclusive na volta pela porta;
+  a busca reutiliza seus buffers quando o alvo muda.
 - Gelmos a até 12 blocos largam o trabalho e lutam com o martelo (8 a cada 0,9 s). Se ele estiver arrancando ou levando
   o Coração, o alarme chega a 40 blocos. Ordem direta do jogador vem antes da luta; botão direito no Oco manda atacar.
 - Gelmo tem 100 de vida; o Oco tira 10 a cada 1,2 s. Em zero, desmaia por 15 s e vai para uma cama livre, onde se recupera

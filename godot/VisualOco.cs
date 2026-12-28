@@ -134,12 +134,12 @@ public partial class VisualOco : Node3D
 
     private void Mostrar(Oco oco)
     {
-        var estado = oco.SemCaminho ? 1 : oco.ComCoracao ? 2 : oco.Arrancando ? 3 : 0;
+        var estado = oco.SemCaminho ? 1 : oco.ComCoracao ? 2 : oco.Arrancando ? 3 : oco.Escoltando ? 4 : 0;
         if (Mathf.IsEqualApprox(oco.Vida, _vidaMostrada) && estado == _textoMostrado) return;
         (_vidaMostrada, _textoMostrado) = (oco.Vida, estado);
         var cheios = Mathf.CeilToInt(10f * oco.Vida / Oco.VidaCheia);
         var barra = oco.Vida < Oco.VidaCheia ? new string('■', cheios) + new string('□', 10 - cheios) : "";
-        _texto.Text = (estado switch { 1 => "não acha caminho\n", 2 => "fugindo com o Coração!\n", 3 => "arrancando o Coração!\n", _ => "" } + barra).TrimEnd();
+        _texto.Text = (estado switch { 1 => "não acha caminho\n", 2 => "fugindo com o Coração!\n", 3 => "arrancando o Coração!\n", 4 => "escoltando o Coração\n", _ => "" } + barra).TrimEnd();
         _texto.Modulate = new Color(estado >= 2 ? "ff8f7a" : "cdb4ff");
     }
 

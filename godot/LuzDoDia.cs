@@ -1,0 +1,67 @@
+using Godot;
+using Simulacao.Colonia;
+
+namespace Jogo;
+
+/// <summary>Conserva o dia da cena e mistura a luz até a noite. O recurso original fica intacto.</summary>
+public sealed class LuzDoDia
+{
+    private readonly DirectionalLight3D _sol;
+    private readonly Godot.Environment _ambiente;
+    private readonly Color _corDoSol, _corAmbiente, _corNevoa;
+    private readonly float _energiaDoSol, _energiaAmbiente;
+    private readonly Vector3 _rotacaoDoSol;
+    private const float EntreAjustes = 0.2f;
+
+    private float _escuridao, _laranja;
+    private float _escuridaoAplicada, _laranjaAplicada, _espera;
+    private readonly ProceduralSkyMaterial? _ceu;
+    private readonly Color _topo, _horizonte, _chao, _horizonteDoChao;
+
+    public LuzDoDia(DirectionalLight3D sol, WorldEnvironment mundo)
+    {
+        _sol = sol;
+        _rotacaoDoSol = sol.Rotation;
+        _ambiente = (Godot.Environment)mundo.Environment.Duplicate(true);
+        mundo.Environment = _ambiente;
+        (_corDoSol, _energiaDoSol) = (sol.LightColor, sol.LightEnergy);
+        (_corAmbiente, _energiaAmbiente, _corNevoa) = (_ambiente.AmbientLightColor, _ambiente.AmbientLightEnergy, _ambiente.FogLightColor);
+        _ceu = _ambiente.Sky?.SkyMaterial as ProceduralSkyMaterial;
+        if (_ceu is not null)
+            (_topo, _horizonte, _chao, _horizonteDoChao) = (_ceu.SkyTopColor, _ceu.SkyHorizonColor, _ceu.GroundBottomColor, _ceu.GroundHorizonColor);
+        // Só um grau no ciclo inteiro, mantendo o sol longe do horizonte e as sombras curtas.
+    }
+
+    public void Atualizar(Calendario calendario, float delta)
+    {
+        var fracao = (float)calendario.FracaoDaFase;
+        var noite = calendario.Fase switch
+        {
+            FaseDoDia.Entardecer => Mathf.SmoothStep(0f, 1f, fracao),
+            FaseDoDia.Noite => 1f,
+            _ => 1f - Mathf.SmoothStep(0f, 0.04f, fracao),
+        };
+        // No primeiro dia a cena já nasce com a iluminação conhecida.
+        if (calendario.Dia == 1 && calendario.Fase == FaseDoDia.Dia) noite = 0f;
+        var laranja = calendario.Fase == FaseDoDia.Entardecer ? Mathf.Sin(fracao * Mathf.Pi) : 0f;
+        var mistura = 1f - Mathf.Exp(-delta * 2f);
+        _escuridao = Mathf.Lerp(_escuridao, noite, mistura);
+        _laranja = Mathf.Lerp(_laranja, laranja, mistura);
+
+        // Mudar o céu faz a Godot refazer a luz que vem dele: só quando algo mudou, e poucas vezes por segundo.
+        _espera -= delta;
+        if (_espera > 0f || (Mathf.Abs(_escuridao - _escuridaoAplicada) < 0.002f && Mathf.Abs(_laranja - _laranjaAplicada) < 0.002f)) return;
+        (_espera, _escuridaoAplicada, _laranjaAplicada) = (EntreAjustes, _escuridao, _laranja);
+        _sol.LightColor = _corDoSol.Lerp(new Color("ff984e"), _laranja).Lerp(new Color("809bdb"), _escuridao);
+        _sol.LightEnergy = Mathf.Lerp(_energiaDoSol, 0.38f, _escuridao);
+        _sol.Rotation = _rotacaoDoSol + new Vector3(Mathf.DegToRad(_escuridao), 0f, 0f);
+        _ambiente.AmbientLightColor = _corAmbiente.Lerp(new Color("839ac6"), _escuridao);
+        _ambiente.AmbientLightEnergy = Mathf.Lerp(_energiaAmbiente, 0.65f, _escuridao);
+        _ambiente.FogLightColor = _corNevoa.Lerp(new Color("ffb77e"), _laranja).Lerp(new Color("344565"), _escuridao);
+        if (_ceu is null) return;
+        _ceu.SkyTopColor = _topo.Lerp(new Color("111e38"), _escuridao);
+        _ceu.SkyHorizonColor = _horizonte.Lerp(new Color("ff985e"), _laranja).Lerp(new Color("354865"), _escuridao);
+        _ceu.GroundBottomColor = _chao.Lerp(new Color("1a2740"), _escuridao);
+        _ceu.GroundHorizonColor = _horizonteDoChao.Lerp(new Color("354865"), _escuridao);
+    }
+}

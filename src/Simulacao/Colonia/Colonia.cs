@@ -143,6 +143,7 @@ public sealed partial class Colonia
     {
         if (Acabou) return;
         _tick++;
+        AtualizarInvasoes();
 
         foreach (var tarefa in _tarefas)
         {

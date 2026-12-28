@@ -1,0 +1,13 @@
+{
+  "diaSegundos": 780,
+  "entardecerSegundos": 120,
+  "noiteSegundos": 300,
+  "primeiraNoite": 3,
+  "intervaloNoites": 2,
+  "quantidadeInicial": 1,
+  "aumentoPorAtaque": 1,
+  "quantidadeMaxima": 8,
+  "doisLadosDesdeNoite": 7,
+  "intervaloEntradasSegundos": 15,
+  "avisoSegundos": 60
+}

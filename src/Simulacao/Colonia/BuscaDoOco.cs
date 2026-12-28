@@ -4,14 +4,30 @@ namespace Simulacao.Colonia;
 /// A* que também atravessa o que dá para derrubar, com o tempo de quebrar somado ao custo.
 /// Por isso o Oco contorna um muro quando compensa e derruba uma porta quando não.
 /// </summary>
-internal sealed class BuscaDoOco(Celula origem, Celula alvo, int raio, Func<Celula, List<(Celula Celula, float Custo)>, int> vizinhos)
+internal sealed class BuscaDoOco
 {
     private const int LimiteDeCelulas = 200_000;
 
-    private readonly PriorityQueue<Celula, float> _abertos = new([(origem, 0f)]);
-    private readonly Dictionary<Celula, (float Custo, Celula Anterior)> _vistas = new() { [origem] = (0f, origem) };
+    private readonly PriorityQueue<Celula, float> _abertos = new();
+    private readonly Dictionary<Celula, (float Custo, Celula Anterior)> _vistas = new();
     private readonly HashSet<Celula> _fechadas = [];
     private readonly List<(Celula Celula, float Custo)> _passos = [];
+    private readonly Func<Celula, List<(Celula Celula, float Custo)>, int> _vizinhos;
+    private Celula _origem, _alvo;
+    private int _raio;
+
+    public BuscaDoOco(Func<Celula, List<(Celula Celula, float Custo)>, int> vizinhos) => _vizinhos = vizinhos;
+
+    /// <summary>Reaproveita os buffers da busca anterior, inclusive quando a escolta muda de alvo.</summary>
+    public void Reiniciar(Celula origem, Celula alvo, int raio)
+    {
+        (_origem, _alvo, _raio) = (origem, alvo, raio);
+        _abertos.Clear();
+        _vistas.Clear();
+        _fechadas.Clear();
+        _abertos.Enqueue(origem, 0f);
+        _vistas[origem] = (0f, origem);
+    }
 
     public static bool Chegou(Celula c, Celula alvo, int raio) =>
         Math.Max(Math.Abs(c.X - alvo.X), Math.Abs(c.Z - alvo.Z)) <= raio && Math.Abs(c.Y - alvo.Y) <= 1;
@@ -23,23 +39,23 @@ internal sealed class BuscaDoOco(Celula origem, Celula alvo, int raio, Func<Celu
         {
             if (_vistas.Count > LimiteDeCelulas || !_abertos.TryDequeue(out var c, out _)) return false;
             if (!_fechadas.Add(c)) continue;
-            if (Chegou(c, alvo, raio))
+            if (Chegou(c, _alvo, _raio))
             {
                 rota.Clear();
-                for (; c != origem; c = _vistas[c].Anterior) rota.Add(c);
+                for (; c != _origem; c = _vistas[c].Anterior) rota.Add(c);
                 rota.Reverse();
                 return true;
             }
 
             var custo = _vistas[c].Custo;
             _passos.Clear();
-            vizinhos(c, _passos);
+            _vizinhos(c, _passos);
             foreach (var (v, passo) in _passos)
             {
                 var novo = custo + passo;
                 if (_vistas.TryGetValue(v, out var antes) && antes.Custo <= novo) continue;
                 _vistas[v] = (novo, c);
-                _abertos.Enqueue(v, novo + Math.Max(0f, Navegacao.Distancia(v, alvo) - 1.5f * raio));
+                _abertos.Enqueue(v, novo + Math.Max(0f, Navegacao.Distancia(v, _alvo) - 1.5f * _raio));
             }
         }
         return null;

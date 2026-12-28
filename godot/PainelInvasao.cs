@@ -12,6 +12,8 @@ public partial class PainelInvasao : Control
     private Action<Vector3> _focar = null!;
     private Button _aviso = null!;
     private Control _fim = null!;
+    private Label _relogio = null!;
+    private int _bordaMostrada;
 
     public void Iniciar(Colonia colonia, Action<Vector3> focar)
     {
@@ -19,11 +21,21 @@ public partial class PainelInvasao : Control
         MouseFilter = MouseFilterEnum.Ignore;
         SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
 
+        _relogio = new Label { CustomMinimumSize = new Vector2(310, 46), MouseFilter = MouseFilterEnum.Ignore,
+            HorizontalAlignment = HorizontalAlignment.Center };
+        _relogio.AddThemeFontSizeOverride("font_size", 16);
+        _relogio.AddThemeColorOverride("font_outline_color", Colors.Black);
+        _relogio.AddThemeConstantOverride("outline_size", 5);
+        AddChild(_relogio);
+        _relogio.SetAnchorsAndOffsetsPreset(LayoutPreset.CenterTop, LayoutPresetMode.Minsize, 8);
+        _relogio.GrowHorizontal = GrowDirection.Both;
+
         _aviso = new Button { Visible = false, FocusMode = FocusModeEnum.None };
         _aviso.AddThemeFontSizeOverride("font_size", 22);
         _aviso.Pressed += () =>
         {
             if (Onde() is { } lugar) _focar(lugar);
+            _bordaMostrada++;
         };
         AddChild(_aviso);
         _aviso.SetAnchorsAndOffsetsPreset(LayoutPreset.CenterTop, LayoutPresetMode.Minsize, 60);
@@ -50,13 +62,23 @@ public partial class PainelInvasao : Control
 
     public override void _Process(double delta)
     {
+        var onda = _colonia.OndaAtual;
+        var anunciada = onda is { Cancelada: false } && _colonia.Calendario is { Fase: not FaseDoDia.Noite } calendario && calendario.Dia == onda.Noite;
+        if (_colonia.Calendario is { } tempo)
+        {
+            var fase = tempo.Fase switch { FaseDoDia.Dia => "dia", FaseDoDia.Entardecer => "tarde", _ => "noite" };
+            var falta = (int)Math.Ceiling(tempo.SegundosAteProximoAtaque);
+            _relogio.Text = $"Dia {tempo.Dia}, {fase}\nPróximo ataque em {falta / 60}:{falta % 60:00}";
+        }
         _fim.Visible = _colonia.Acabou;
         var semCristal = _colonia.Postos.Any(p => p.SemCristal);
         var (texto, cor) = _colonia.Acabou ? ("", "ffffff")
+            : onda is { Cancelada: false, Motivo: not null } ? (onda.Motivo, "ffcf5a")
+            : anunciada ? ($"À noite {(onda!.Quantidade == 1 ? "vem 1 Oco" : $"vêm {onda.Quantidade} Ocos")}: {string.Join(" e ", onda.Entradas.Select(e => e.Borda.ToString().ToLowerInvariant()))}  (clique para ver)", "cdb4ff")
             : _colonia.Ocos.Any(o => o.ComCoracao) ? ("Um Oco está fugindo com o Coração!  (clique para ver)", "ff8f7a")
             : _colonia.Ocos.Any(o => o.Arrancando) ? ("Um Oco está arrancando o Coração!  (clique para ver)", "ff8f7a")
             : semCristal ? ("O Coração está fora da caldeira  (clique para ver)", "ffcf5a")
-            : _colonia.Ocos.Count > 0 ? ("Um Oco vem buscar o Coração  (clique para ver)", "cdb4ff")
+            : _colonia.Ocos.Count > 0 ? ((_colonia.Ocos.Count == 1 ? "Um Oco vem" : $"{_colonia.Ocos.Count} Ocos vêm") + " buscar o Coração  (clique para ver)", "cdb4ff")
             : ("", "ffffff");
         _aviso.Visible = texto != "";
         if (_aviso.Text == texto) return;
@@ -66,6 +88,9 @@ public partial class PainelInvasao : Control
 
     private Vector3? Onde()
     {
+        if (_colonia.OndaAtual is { Cancelada: false, Entradas.Count: > 0 } onda &&
+            (_colonia.Calendario?.Fase != FaseDoDia.Noite || onda.Motivo is not null))
+            return VisualColonia.ParaGodot(onda.Entradas[_bordaMostrada % onda.Entradas.Count].Celula.Centro);
         var oco = _colonia.Ocos.FirstOrDefault(o => o.ComCoracao || o.Arrancando) ?? _colonia.Ocos.FirstOrDefault();
         if (oco is not null) return VisualColonia.ParaGodot(oco.Posicao);
         return _colonia.Itens.FirstOrDefault(i => i.Tipo == Colonia.CristalDoCoracao) is { } cristal ? VisualColonia.ParaGodot((cristal.Carregador?.Celula ?? cristal.Celula).Centro) : null;

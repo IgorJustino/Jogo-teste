@@ -41,22 +41,12 @@ public sealed partial class Colonia
     /// <summary>Faz um Oco entrar por uma das bordas. Null se não houver lugar para ele.</summary>
     public Oco? ChamarOco()
     {
-        var mundo = _navegacao.Mundo;
-        var meio = _postos.Find(p => p.Tipo.Id == Coracao)?.Canto ?? new Celula(mundo.Largura / 2, 0, mundo.Profundidade / 2);
         for (var tentativa = 0; tentativa < 2; tentativa++)
         {
-            var z = (_ocosQueVieram + tentativa) % 2 == 0 ? 0 : mundo.Profundidade - 1;
-            for (var i = 0; i < 2 * mundo.Largura; i++)
-            {
-                var x = meio.X + (i % 2 == 0 ? i / 2 : -(i + 1) / 2);
-                if (x < 0 || x >= mundo.Largura) continue;
-                var c = new Celula(x, mundo.AlturaDoChao(x, z), z);
-                if (!_navegacao.PodeFicar(c) || c.Y > meio.Y + 8) continue;
-                var oco = new Oco { Id = _proximoId++, Saida = c, Celula = c, Posicao = c.Centro, PosicaoAnterior = c.Centro };
-                _ocos.Add(oco);
-                _ocosQueVieram++;
-                return oco;
-            }
+            var borda = (_ocosQueVieram + tentativa) % 2 == 0 ? BordaDoMapa.Norte : BordaDoMapa.Sul;
+            if (AcharEntrada(borda) is not { } c) continue;
+            _ocosQueVieram++;
+            return CriarOco(c, false);
         }
         return null;
     }
@@ -67,7 +57,10 @@ public sealed partial class Colonia
         _portas.Clear();
         foreach (var posto in _postos)
             if (posto is { Pronto: true, Tipo.Porta: not null })
-                foreach (var c in posto.Vao()) _portas[c] = posto;
+                for (var z = 0; z < posto.Profundidade; z++)
+                for (var x = 0; x < posto.Largura; x++)
+                    if ((posto.Girado ? posto.Tipo.Lugares[x][z] : posto.Tipo.Lugares[z][x]) == Conteudo.TipoPosto.Vao)
+                        _portas[posto.Canto with { X = posto.Canto.X + x, Z = posto.Canto.Z + z }] = posto;
         for (var i = _ocos.Count - 1; i >= 0 && !Acabou; i--) Atualizar(_ocos[i]);
     }
 
@@ -82,14 +75,23 @@ public sealed partial class Colonia
             EsquecerRota(oco);
         }
 
-        // Quem o ataca leva troco, menos quando ele foge com o cristal nos braços.
-        if (!oco.ComCoracao && QuemEnfrenta(oco) is { } gelmo)
+        if (oco.Desvio is { } desvio)
         {
-            if (Golpear(oco, gelmo.Posicao)) Ferir(gelmo, GolpeEmGelmo);
+            Avancar(oco, desvio);
+            if (oco.Celula == desvio) { oco.Desvio = null; EsquecerRota(oco); }
+            return;
+        }
+        var portador = Portador();
+        oco.Escoltando = !oco.ComCoracao && portador is not null;
+        var inimigo = !oco.ComCoracao ? QuemEnfrenta(oco, portador) : null;
+        if (inimigo is not null && Junto(inimigo.Celula, oco.Celula))
+        {
+            oco.Perdido = 0f;
+            if (Golpear(oco, inimigo.Posicao)) Ferir(inimigo, GolpeEmGelmo);
             return;
         }
 
-        if (AlvoDoOco(oco) is not var (alvo, raio))
+        if ((inimigo is not null ? (inimigo.Celula, 1) : AlvoDoOco(oco, portador)) is not var (alvo, raio))
         {
             Perder(oco);
             return;
@@ -97,7 +99,8 @@ public sealed partial class Colonia
         if (BuscaDoOco.Chegou(oco.Celula, alvo, raio) && Encostou(oco))
         {
             if (oco.Celula == oco.Saida && oco.ComCoracao) Acabou = true;
-            else Arrancar(oco, alvo);
+            else if (!oco.Escoltando && inimigo is null) Arrancar(oco, alvo);
+            else oco.Perdido = 0f;
             return;
         }
 
@@ -113,7 +116,8 @@ public sealed partial class Colonia
             if (Agora < oco.ProximaBusca) return;
             EsquecerRota(oco);
             oco.AlvoDaRota = alvo;
-            oco.Busca = new BuscaDoOco(oco.Celula, alvo, raio, PassosDoOco);
+            oco.Pesquisa.Reiniciar(oco.Celula, alvo, raio);
+            oco.Busca = oco.Pesquisa;
             return;
         }
         oco.Perdido = 0f;
@@ -128,9 +132,10 @@ public sealed partial class Colonia
         (oco.Passo, oco.Busca) = (0, null);
     }
 
-    private (Celula Celula, int Raio)? AlvoDoOco(Oco oco)
+    private (Celula Celula, int Raio)? AlvoDoOco(Oco oco, Oco? portador)
     {
         if (oco.ComCoracao) return (oco.Saida, 0);
+        if (portador is not null) return (LugarDaEscolta(oco, portador), 0);
         foreach (var item in _itens)
             if (item is { Tipo: CristalDoCoracao, Quantidade: > 0 }) return (item.Carregador?.Celula ?? item.Celula, 1);
         foreach (var posto in _postos)
@@ -139,11 +144,51 @@ public sealed partial class Colonia
         return null;
     }
 
-    private Gelmo? QuemEnfrenta(Oco oco)
+    private Oco? Portador()
     {
-        foreach (var gelmo in _gelmos)
-            if (!gelmo.Desmaiado && (gelmo.Inimigo == oco || gelmo.Item is { Tipo: CristalDoCoracao }) && Junto(gelmo.Celula, oco.Celula)) return gelmo;
+        foreach (var outro in _ocos) if (outro.ComCoracao) return outro;
         return null;
+    }
+
+    private Celula LugarDaEscolta(Oco oco, Oco portador)
+    {
+        // Posições diferentes ao redor do portador. A reserva considera também quem ainda está andando.
+        for (var i = 0; i < 8; i++)
+        {
+            var lado = (oco.Id + i) % 8;
+            var dx = lado switch { 0 or 1 or 7 => -2, 3 or 4 or 5 => 2, _ => 0 };
+            var dz = lado switch { 1 or 2 or 3 => -2, 5 or 6 or 7 => 2, _ => 0 };
+            var c = portador.Celula with { X = portador.Celula.X + dx, Z = portador.Celula.Z + dz };
+            if (!_navegacao.Mundo.Contem(c.X, c.Y, c.Z) || !_navegacao.PodeFicar(c) || OcoOcupa(c, oco)) continue;
+            var reservado = false;
+            foreach (var outro in _ocos)
+                if (outro != oco && outro.Escoltando && outro.Rota.Count > 0 && outro.AlvoDaRota == c) { reservado = true; break; }
+            if (!reservado) return c;
+        }
+        // Porta ou corredor: espera a vez, sem perder o alvo por sessenta segundos.
+        return oco.Celula;
+    }
+
+    private Gelmo? QuemEnfrenta(Oco oco, Oco? portador)
+    {
+        Gelmo? perto = null;
+        var menor = float.MaxValue;
+        foreach (var gelmo in _gelmos)
+        {
+            if (gelmo.Desmaiado || !(gelmo.Inimigo == oco || gelmo.Item is { Tipo: CristalDoCoracao } ||
+                portador is not null && Navegacao.Distancia(gelmo.Celula, portador.Celula) <= 4f)) continue;
+            var distancia = Navegacao.Distancia(gelmo.Celula, oco.Celula);
+            if (distancia < menor && (portador is not null || Junto(gelmo.Celula, oco.Celula))) (perto, menor) = (gelmo, distancia);
+        }
+        return perto;
+    }
+
+    private bool OcoOcupa(Celula c, Oco? exceto)
+    {
+        foreach (var outro in _ocos)
+            if (outro != exceto && (outro.Celula == c || outro.Desvio == c ||
+                outro.Passo < outro.Rota.Count && outro.Rota[outro.Passo] == c)) return true;
+        return false;
     }
 
     private static bool Junto(Celula a, Celula b) => Math.Abs(a.X - b.X) <= 1 && Math.Abs(a.Z - b.Z) <= 1 && Math.Abs(a.Y - b.Y) <= 1;
@@ -168,23 +213,31 @@ public sealed partial class Colonia
 
     private void Arrancar(Oco oco, Celula alvo)
     {
+        if (Portador() is not null) return;
         oco.Arrancando = true;
         oco.Tempo += DuracaoDoTick;
-        var solto = _itens.Find(i => i is { Tipo: CristalDoCoracao, Quantidade: > 0, Carregador: null });
+        Item? solto = null;
+        foreach (var item in _itens)
+            if (item is { Tipo: CristalDoCoracao, Quantidade: > 0, Carregador: null }) { solto = item; break; }
         if (oco.Tempo < (solto is null ? SegundosParaArrancar : SegundosParaPegar)) return;
         oco.Tempo = 0f;
 
         if (solto is not null)
         {
-            CancelarAutomaticas(t => t.Item == solto);
-            if (_reservas.DonoDoItem(solto) is { } dono) Bloquear(dono, Motivo.ItemIndisponivel);
-            solto.Quantidade = 0;
-            Remover(solto);
+            TomarCristalSolto(solto);
         }
         else if (_postos.Find(p => p is { Tipo.Id: Coracao, SemCristal: false }) is { } caldeira) caldeira.SemCristal = true;
         else return;
         oco.ComCoracao = true;
         EsquecerRota(oco);
+    }
+
+    private void TomarCristalSolto(Item cristal)
+    {
+        CancelarAutomaticas(t => t.Item == cristal);
+        if (_reservas.DonoDoItem(cristal) is { } dono) Bloquear(dono, Motivo.ItemIndisponivel);
+        cristal.Quantidade = 0;
+        Remover(cristal);
     }
 
     private void Avancar(Oco oco, Celula proxima)
@@ -194,6 +247,25 @@ public sealed partial class Colonia
             EsquecerRota(oco);
             return;
         }
+        if (OcoOcupa(proxima, oco))
+        {
+            oco.EsperaPorPassagem += DuracaoDoTick;
+            if (oco.EsperaPorPassagem >= 0.5f && Encostou(oco))
+            {
+                Span<(Celula Celula, float Custo)> vizinhos = stackalloc (Celula, float)[Navegacao.MaximoDeVizinhos];
+                var total = _navegacao.Vizinhos(oco.Celula, vizinhos);
+                for (var i = 0; i < total; i++)
+                {
+                    var c = vizinhos[(i + oco.Id % total) % total].Celula;
+                    if (c == proxima || OcoOcupa(c, oco) || _portas.ContainsKey(c)) continue;
+                    oco.Desvio = c;
+                    EsquecerRota(oco);
+                    break;
+                }
+            }
+            return;
+        }
+        oco.EsperaPorPassagem = 0f;
         _barreiras.Clear();
         ListarBarreiras(oco.Celula, proxima, _barreiras);
         if (_barreiras.Count > 0)
@@ -231,7 +303,12 @@ public sealed partial class Colonia
         if (fechada is not null) lista.Add(new Barreira(para, fechada, fechada.Tipo.Porta!.Resistencia - fechada.Dano));
         else if (_navegacao.TemObstaculo(para))
         {
-            var posto = _lugares.ContainsKey(para) ? _postos.Find(p => p.Celulas().Any(l => l.Celula == para)) : null;
+            Posto? posto = null;
+            if (_lugares.ContainsKey(para))
+                foreach (var candidato in _postos)
+                    if (para.Y == candidato.Canto.Y && para.X >= candidato.Canto.X && para.X < candidato.Canto.X + candidato.Largura &&
+                        para.Z >= candidato.Canto.Z && para.Z < candidato.Canto.Z + candidato.Profundidade)
+                    { posto = candidato; break; }
             lista.Add(posto is { Tipo.Fixo: true } ? new Barreira(para, posto, float.PositiveInfinity)
                 : posto is not null ? new Barreira(para, posto, ResistenciaDePosto - posto.Dano)
                 : new Barreira(para, null, ResistenciaDePlanta - _danos.GetValueOrDefault(para)));
