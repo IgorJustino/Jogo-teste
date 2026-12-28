@@ -23,6 +23,7 @@ public static class ModelosColonia
     {
         var madeira = new Color("7a5638");
         var pedra = new Color("8c8a84");
+        var bronze = new Color("a8733d");
         var m = new ConstrutorMalha();
         switch (tipo.Id)
         {
@@ -73,6 +74,59 @@ public static class ModelosColonia
                         m.Bola(new Vector3(x, 0.02f, z + 0.5f), new Vector3(0.36f, 0.07f, 0.36f), 1, 0.06f, z, pedra.Darkened(0.15f), pedra.Lightened(0.05f), true);
                 }
                 break;
+            case "base:coracao":
+                // Caldeira de bronze sobre um degrau de pedra; o cristal é outra malha, porque brilha.
+                m.Tronco(new Vector3(1.5f, 0, 1.2f), new Vector3(1.5f, 0.3f, 1.2f), 1.25f, 1.12f, 10, pedra.Darkened(0.2f), pedra);
+                m.Tronco(new Vector3(1.5f, 0.3f, 1.2f), new Vector3(1.5f, 0.42f, 1.2f), 1.0f, 0.95f, 10, pedra.Darkened(0.05f), pedra.Lightened(0.1f));
+                // Tampos: o tronco é aberto em cima.
+                m.Bola(new Vector3(1.5f, 0.29f, 1.2f), new Vector3(1.14f, 0.03f, 1.14f), 2, 0f, 1, pedra, pedra);
+                m.Bola(new Vector3(1.5f, 0.41f, 1.2f), new Vector3(0.96f, 0.03f, 0.96f), 2, 0f, 2, pedra.Lightened(0.1f), pedra.Lightened(0.1f));
+                m.Tronco(new Vector3(1.5f, 0.42f, 1.2f), new Vector3(1.5f, 0.95f, 1.2f), 0.5f, 0.78f, 10, bronze.Darkened(0.35f), bronze);
+                m.Tronco(new Vector3(1.5f, 0.95f, 1.2f), new Vector3(1.5f, 1.07f, 1.2f), 0.86f, 0.86f, 10, bronze, bronze.Lightened(0.15f));
+                m.Bola(new Vector3(1.5f, 1.06f, 1.2f), new Vector3(0.72f, 0.05f, 0.72f), 1, 0f, 1, new Color("2a2522"), new Color("2a2522"));
+                for (var i = 0; i < 3; i++)
+                {
+                    // Garras que seguram o cristal.
+                    var ang = i * Mathf.Tau / 3f - Mathf.Pi / 2f;
+                    var fora = new Vector3(Mathf.Cos(ang), 0, Mathf.Sin(ang));
+                    var meio = new Vector3(1.5f, 0, 1.2f);
+                    m.Tronco(meio + fora * 0.8f + Vector3.Up * 1f, meio + fora * 0.74f + Vector3.Up * 1.6f, 0.1f, 0.08f, 6, bronze.Darkened(0.1f), bronze.Darkened(0.3f));
+                    m.Tronco(meio + fora * 0.74f + Vector3.Up * 1.58f, meio + fora * 0.42f + Vector3.Up * 1.95f, 0.08f, 0.03f, 6, bronze, bronze.Darkened(0.2f));
+                }
+                foreach (var x in (float[])[0.42f, 2.58f])
+                {
+                    m.Caixa(new Vector3(x, 0.3f, 2.55f), new Vector3(0.5f, 0.6f, 0.5f), pedra.Darkened(0.2f), pedra.Lightened(0.05f));
+                    m.Caixa(new Vector3(x, 0.66f, 2.55f), new Vector3(0.36f, 0.12f, 0.36f), bronze.Darkened(0.2f), bronze);
+                }
+                m.Caixa(new Vector3(1.5f, 0.04f, 2.55f), new Vector3(0.8f, 0.08f, 0.7f), bronze.Darkened(0.3f), bronze.Darkened(0.1f));
+                break;
+            case "base:cama":
+                // Berço de pedra forrado de fibra.
+                var fibra = new Color("9aa552");
+                foreach (var x in (float[])[0.09f, 0.91f])
+                    m.Caixa(new Vector3(x, 0.15f, 1f), new Vector3(0.12f, 0.3f, 1.84f), pedra.Darkened(0.2f), pedra.Lightened(0.05f));
+                m.Caixa(new Vector3(0.5f, 0.24f, 0.1f), new Vector3(0.94f, 0.48f, 0.14f), pedra.Darkened(0.2f), pedra.Lightened(0.08f));
+                m.Caixa(new Vector3(0.5f, 0.13f, 1.9f), new Vector3(0.94f, 0.26f, 0.12f), pedra.Darkened(0.2f), pedra);
+                m.Caixa(new Vector3(0.5f, 0.09f, 1f), new Vector3(0.72f, 0.18f, 1.7f), fibra.Darkened(0.3f), fibra.Darkened(0.08f));
+                for (var i = 0; i < 5; i++)
+                    m.Tronco(new Vector3(0.18f, 0.19f, 0.75f + i * 0.24f), new Vector3(0.82f, 0.19f, 0.7f + i * 0.25f), 0.05f, 0.04f, 5, fibra.Lightened(0.05f * (i % 3)), fibra.Darkened(0.15f));
+                m.Bola(new Vector3(0.5f, 0.24f, 0.4f), new Vector3(0.28f, 0.1f, 0.17f), 2, 0.05f, 3, new Color("c2a26a").Darkened(0.2f), new Color("d8c092"));
+                break;
+            case "base:forja":
+                m.Caixa(new Vector3(1.5f, 0.25f, 0.5f), new Vector3(2.9f, 0.5f, 0.92f), pedra.Darkened(0.2f), pedra.Lightened(0.05f));
+                // Molde de bronze com a forma de um Gelmo deitado, cheio de gelatina.
+                m.Caixa(new Vector3(1.95f, 0.58f, 0.5f), new Vector3(1.7f, 0.16f, 0.84f), bronze.Darkened(0.25f), bronze);
+                var gelatina = new Color("5fc9b8");
+                m.Bola(new Vector3(1.75f, 0.66f, 0.5f), new Vector3(0.42f, 0.09f, 0.27f), 2, 0f, 1, gelatina, gelatina.Lightened(0.2f));
+                m.Bola(new Vector3(2.38f, 0.66f, 0.5f), new Vector3(0.23f, 0.09f, 0.21f), 2, 0f, 2, gelatina, gelatina.Lightened(0.2f));
+                // Fornalha ao lado, com a boca para a frente.
+                m.Caixa(new Vector3(0.55f, 0.95f, 0.5f), new Vector3(0.86f, 0.9f, 0.84f), pedra.Darkened(0.15f), pedra.Lightened(0.08f));
+                m.Caixa(new Vector3(0.55f, 1.44f, 0.5f), new Vector3(0.94f, 0.1f, 0.92f), bronze.Darkened(0.2f), bronze);
+                m.Caixa(new Vector3(0.55f, 1.8f, 0.42f), new Vector3(0.4f, 0.65f, 0.4f), pedra.Darkened(0.28f), new Color("2a2522"));
+                m.Caixa(new Vector3(0.55f, 0.88f, 0.925f), new Vector3(0.5f, 0.46f, 0.03f), new Color("2a2522"), new Color("2a2522"));
+                m.Caixa(new Vector3(0.55f, 0.77f, 0.945f), new Vector3(0.4f, 0.2f, 0.03f), new Color("7fe3ff"), new Color("c4f2ff"));
+                for (var x = 0; x < 3; x++) Piso(new Vector3(x + 0.5f, 0, 1.5f));
+                break;
             default:
                 return Estrado();
         }
@@ -89,6 +143,22 @@ public static class ModelosColonia
         {
             m.Tronco(new Vector3(x, 0, z), new Vector3(x, altura * 0.3f, z), raio * 0.6f, raio, 6, new Color("ffd36a"), new Color("ffb347"));
             m.Tronco(new Vector3(x, altura * 0.3f, z), new Vector3(x * 0.6f, altura, z * 0.6f), raio, 0.002f, 6, new Color("ff8a2e"), new Color("ffb347"));
+        }
+        return m.Terminar();
+    }
+
+    /// <summary>O cristal do Coração, com a origem no centro: um grande e lascas em volta da base.</summary>
+    public static ArrayMesh Cristal()
+    {
+        Color clara = new("8fe0f7"), escura = new("2f9cc7");
+        var m = new ConstrutorMalha();
+        m.Tronco(new Vector3(0, -0.75f, 0), new Vector3(0, 0.25f, 0), 0.2f, 0.44f, 6, escura, new Color("4fc3ea"));
+        m.Tronco(new Vector3(0, 0.25f, 0), new Vector3(0, 1f, 0), 0.44f, 0.002f, 6, new Color("4fc3ea"), clara);
+        for (var i = 0; i < 4; i++)
+        {
+            var ang = i * Mathf.Tau / 4f + 0.5f;
+            var fora = new Vector3(Mathf.Cos(ang), 0, Mathf.Sin(ang));
+            m.Tronco(fora * 0.25f + Vector3.Down * 0.7f, fora * (0.55f + 0.05f * (i % 2)) + Vector3.Up * (0.05f + 0.12f * (i % 3)), 0.14f, 0.002f, 5, escura, clara);
         }
         return m.Terminar();
     }
@@ -148,6 +218,12 @@ public static class ModelosColonia
             ModelosPlantas.Geodo(m, new Vector3(-0.13f, 0.12f, 0.06f), 0.14f, 1);
             ModelosPlantas.Geodo(m, new Vector3(0.15f, 0.11f, 0.09f), 0.13f, 2);
             ModelosPlantas.Geodo(m, new Vector3(0.02f, 0.11f, -0.16f), 0.13f, 3);
+        }
+        else if (tipo.Forma == "lasca")
+        {
+            m.Tronco(new Vector3(0, 0.02f, 0), new Vector3(0.03f, 0.2f, 0), 0.07f, 0.13f, 5, cor.Darkened(0.15f), cor);
+            m.Tronco(new Vector3(0.03f, 0.2f, 0), new Vector3(0.09f, 0.55f, 0.02f), 0.13f, 0.002f, 5, cor, cor.Lightened(0.6f));
+            m.Tronco(new Vector3(-0.08f, 0.02f, 0.05f), new Vector3(-0.2f, 0.26f, 0.1f), 0.07f, 0.002f, 5, cor.Darkened(0.1f), cor.Lightened(0.5f));
         }
         else if (tipo.Forma == "bloco")
         {

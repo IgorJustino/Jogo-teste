@@ -3,7 +3,7 @@ using Simulacao.Terreno;
 
 namespace Simulacao.Colonia;
 
-/// <summary>Monta a colônia do começo da partida: 5 Gelmos e alguns itens na área inicial.</summary>
+/// <summary>Monta a colônia do começo da partida: o Coração, 5 Gelmos e alguns itens na área inicial.</summary>
 public static class InicioDeJogo
 {
     private static readonly string[] Nomes = ["Brejo", "Avenca", "Liquen", "Turfa", "Samambaia"];
@@ -24,6 +24,9 @@ public static class InicioDeJogo
             colonia.CriarItem("base:lenha", NoChao(centroX + 5 + i % 3 * 2, centroZ - 7 + i / 3 * 2));
         }
         for (var i = 0; i < 2; i++) colonia.CriarItem("base:batata_geodo", NoChao(centroX - 1 + i * 2, centroZ - 7), 4);
+        // Uma lasca já solta, para o primeiro nascimento não esperar.
+        if (colonia.CriarPostoPerto("base:coracao", NoChao(centroX - 1, centroZ + 4)) is { } coracao)
+            colonia.CriarItem("base:lasca_coracao", coracao.Saidas[0]);
         return colonia;
     }
 }

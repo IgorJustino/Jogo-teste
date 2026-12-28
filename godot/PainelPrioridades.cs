@@ -48,7 +48,7 @@ public partial class PainelPrioridades : VBoxContainer
         if (_espera > 0) return;
         _espera = 0.5;
         var comida = _colonia.Comida;
-        _comida.Text = $"Batatas-geodo: {comida}";
+        _comida.Text = $"Gelmos: {_colonia.Gelmos.Count}   Camas: {_colonia.Camas}   Batatas-geodo: {comida}";
         _comida.AddThemeColorOverride("font_color", new Color(comida < _colonia.Gelmos.Count ? "ffb347" : "f4ead6"));
     }
 

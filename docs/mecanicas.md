@@ -75,6 +75,15 @@ Decisão: a função do Gelmo vem do equipamento que ele usa, não de uma profis
   Quem pega a batata a até 30 blocos dela vai comer sentado, e a refeição rende 25% a mais.
   Sem mesa perto, sem assento livre ou sem caminho, come onde está.
 
+## Coração, camas e nascimento (valores iniciais, a ajustar)
+
+- O Coração já está no mapa no começo, com uma lasca. Solta outra a cada 4 min e guarda até 2.
+  Não se desmonta nem se cava embaixo dele; se o chão ceder, ele se assenta no lugar firme mais próximo.
+- Cama (1x2): 2 lenhas e 3 fibras. Por enquanto só conta quantos Gelmos cabem na colônia; ninguém dorme ainda.
+- Forja (3x2): 4 blocos de pedra e 2 barras de ferro. Com 4 batatas, 4 cascalhos e 1 lasca, um Gelmo molda outro em 20 s.
+- Só nasce alguém com cama livre e se sobrar ao menos 1 batata para cada um, já contando o novo.
+  Enquanto não dá, a forja mostra o motivo, não recebe material, e a batata que está nela pode ser comida.
+
 ## Economia da pedra
 
 - 1 bloco talhado = 4 cascalhos. Um Gelmo talha no estrado em 4 s.
@@ -107,7 +116,7 @@ Decisão: a função do Gelmo vem do equipamento que ele usa, não de uma profis
 
 ## Postos
 
-Estrado, bancada, fornalha e fogueira são o mesmo sistema ("posto"), descrito em `mods/base/postos.json`.
+Estrado, bancada, fornalha, fogueira, cama, forja e Coração são o mesmo sistema ("posto"), descrito em `mods/base/postos.json`.
 Os demais números ficam em `blocos.json`, `itens.json` e `plantas.json`.
 
 ## Problema nº 1: trabalhador que trava ou ignora ordem

@@ -23,7 +23,7 @@ public partial class Controles : Node
         "Item selecionado + direito no chão: pedir que alguém leve\n" +
         "Obras (arraste com o botão esquerdo):   C: cavar ou minerar rocha   B: muro   V: cortar árvores   G: colher fibra   H: plantar árvores   R/F: altura\n" +
         "J: colher batata-geodo, que nasce perto da água      K: ponte de corda (arraste de um ponto ao outro, ou clique nos dois)\n" +
-        "Postos (clique):   P: estrado   N: bancada   M: fornalha   L: fogueira com mesa      Z: desmarcar obras, ou desmontar o posto ou a ponte clicada\n" +
+        "Postos (clique):   P: estrado   N: bancada   M: fornalha   L: fogueira com mesa   Y: cama   I: forja de Gelmos      Z: desmarcar obras, ou desmontar o posto ou a ponte clicada\n" +
         "U: urgente, arraste sobre obras ou postos para passarem na frente      F1: esconder esta ajuda";
 
     // Dali para cima o mapa é de pinheiros; no vale, de carvalhos.
@@ -188,6 +188,12 @@ public partial class Controles : Node
                 break;
             case Key.L:
                 EmpunharPosto("base:fogueira");
+                break;
+            case Key.Y:
+                EmpunharPosto("base:cama");
+                break;
+            case Key.I:
+                EmpunharPosto("base:forja");
                 break;
             case Key.V:
                 Empunhar(Ferramenta.Cortar, 1);
@@ -566,7 +572,11 @@ public partial class Controles : Node
             // Só com um clique, para uma área grande não levar os postos junto sem querer.
             if (menor.X == maior.X && menor.Z == maior.Z)
                 foreach (var posto in colonia.Postos.Where(p => menor.X >= p.Canto.X && menor.X < p.Canto.X + p.Tipo.Largura &&
-                    menor.Z >= p.Canto.Z && menor.Z < p.Canto.Z + p.Tipo.Profundidade).ToList()) colonia.RemoverPosto(posto);
+                    menor.Z >= p.Canto.Z && menor.Z < p.Canto.Z + p.Tipo.Profundidade).ToList())
+                {
+                    if (posto.Tipo.Fixo) _aviso.Text = $"Isto não pode ser desmontado: {posto.Tipo.Nome}";
+                    colonia.RemoverPosto(posto);
+                }
             foreach (var t in colonia.Tarefas.Where(t => t.Dono is null && !t.Automatica && Dentro(t.Destino)).ToList()) colonia.Cancelar(t);
         }
         else

@@ -32,6 +32,16 @@ public partial class VisualColonia : Node3D
         CullMode = BaseMaterial3D.CullModeEnum.Disabled,
     };
 
+    private readonly StandardMaterial3D _brilhoDoCoracao = new()
+    {
+        VertexColorUseAsAlbedo = true,
+        VertexColorIsSrgb = true,
+        EmissionEnabled = true,
+        Emission = new Color("38b6e0"),
+        Roughness = 0.15f,
+        RimEnabled = true,
+    };
+
     private Colonia _colonia = null!;
     private CatalogoItens _catalogo = null!;
     private MeshInstance3D _anelDoItem = null!;
@@ -41,6 +51,7 @@ public partial class VisualColonia : Node3D
         public required Label3D Texto { get; init; }
         public OmniLight3D? Luz { get; set; }
         public MeshInstance3D? Chama { get; set; }
+        public MeshInstance3D? Cristal { get; set; }
         public bool Pronto { get; set; }
     }
 
@@ -73,20 +84,27 @@ public partial class VisualColonia : Node3D
         AddChild(new MultiMeshInstance3D { Multimesh = _urgentes, MaterialOverride = MaterialFantasma(new Color(1f, 0.8f, 0.2f, 0.9f)), CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
         AddChild(new MultiMeshInstance3D { Multimesh = _escadas, MaterialOverride = _material });
 
-        foreach (var gelmo in colonia.Gelmos)
+        foreach (var gelmo in colonia.Gelmos) CriarBoneco(gelmo);
+        colonia.GelmoNasceu += gelmo =>
         {
-            var raiz = new Node3D { Name = gelmo.Nome };
-            var corpo = new BonecoGelmo();
-            var anel = CriarAnel(0.55f, new Color("fff3c4"));
-            var texto = CriarTexto(new Vector3(0, 1.95f, 0));
-            raiz.AddChild(corpo);
-            raiz.AddChild(anel);
-            raiz.AddChild(texto);
-            var estrelas = CriarEstrelas();
-            raiz.AddChild(estrelas);
-            AddChild(raiz);
-            _bonecos.Add(gelmo, new Boneco { Raiz = raiz, Corpo = corpo, Texto = texto, Anel = anel, Estrelas = estrelas });
-        }
+            CriarBoneco(gelmo);
+            _bonecos[gelmo].Corpo.Nascer();
+        };
+    }
+
+    private void CriarBoneco(Gelmo gelmo)
+    {
+        var raiz = new Node3D { Name = gelmo.Nome };
+        var corpo = new BonecoGelmo();
+        var anel = CriarAnel(0.55f, new Color("fff3c4"));
+        var texto = CriarTexto(new Vector3(0, 1.95f, 0));
+        raiz.AddChild(corpo);
+        raiz.AddChild(anel);
+        raiz.AddChild(texto);
+        var estrelas = CriarEstrelas();
+        raiz.AddChild(estrelas);
+        AddChild(raiz);
+        _bonecos.Add(gelmo, new Boneco { Raiz = raiz, Corpo = corpo, Texto = texto, Anel = anel, Estrelas = estrelas });
     }
 
     /// <summary>Mistura vai de 0 (tick anterior) a 1 (tick atual).</summary>
@@ -120,6 +138,15 @@ public partial class VisualColonia : Node3D
         _tempo += delta;
         foreach (var (posto, visual) in _postos)
         {
+            if (visual.Cristal is { } cristal)
+            {
+                // Bate devagar, como um coração.
+                var batida = Mathf.Pow(0.5f + 0.5f * Mathf.Sin(_tempo * 2.2f), 3f);
+                cristal.Position = cristal.Position with { Y = 1.75f + 0.04f * Mathf.Sin(_tempo * 1.1f) };
+                cristal.Scale = Vector3.One * (1f + 0.03f * batida);
+                _brilhoDoCoracao.EmissionEnergyMultiplier = 0.12f + 0.4f * batida;
+                visual.Luz!.LightEnergy = 1.4f + 1.2f * batida;
+            }
             if (visual.Chama is not { } chama) continue;
             var tremor = 0.9f + 0.1f * Mathf.Sin(_tempo * 11f + posto.Id) + 0.06f * Mathf.Sin(_tempo * 23f);
             chama.Scale = new Vector3(1f, tremor, 1f);
@@ -281,6 +308,18 @@ public partial class VisualColonia : Node3D
             {
                 visual.Pronto = true;
                 visual.Modelo.Mesh = ModelosColonia.Posto(posto.Tipo);
+                if (posto.Tipo.Id == "base:forja")
+                {
+                    visual.Luz = new OmniLight3D { Position = new Vector3(0.6f, 0.9f, 1.4f), LightColor = new Color("7fe3ff"), OmniRange = 5f, LightEnergy = 2f };
+                    visual.Modelo.AddChild(visual.Luz);
+                }
+                if (posto.Tipo.Id == "base:coracao")
+                {
+                    visual.Luz = new OmniLight3D { Position = new Vector3(1.5f, 2.6f, 1.4f), LightColor = new Color("7fe3ff"), OmniRange = 9f };
+                    visual.Cristal = new MeshInstance3D { Mesh = ModelosColonia.Cristal(), MaterialOverride = _brilhoDoCoracao, Position = new Vector3(1.5f, 1.75f, 1.2f) };
+                    visual.Modelo.AddChild(visual.Luz);
+                    visual.Modelo.AddChild(visual.Cristal);
+                }
                 if (posto.Tipo.Id == "base:fornalha")
                 {
                     visual.Luz = new OmniLight3D { Position = new Vector3(0.5f, 0.6f, 1.4f), LightColor = new Color("ff9a45"), OmniRange = 4f, LightEnergy = 1.5f };
@@ -300,9 +339,10 @@ public partial class VisualColonia : Node3D
                 visual.Modelo.AddChild(visual.Luz);
                 visual.Modelo.AddChild(visual.Chama);
             }
-            if (visual.Luz is not null) visual.Luz.Visible = posto.EmUso || posto.Mesa;
+            if (visual.Luz is not null) visual.Luz.Visible = posto.EmUso || posto.Mesa || visual.Cristal is not null;
 
-            var aviso = posto.Falta is not { } falta || posto.EmUso ? ""
+            var aviso = posto.Pronto && posto.Impedimento != Motivo.Nenhum ? $"{posto.Tipo.Nome}: {posto.Impedimento.Texto()}"
+                : posto.Falta is not { } falta || posto.EmUso ? ""
                 : (posto.Pronto ? "falta " : $"{posto.Tipo.Nome}: falta ") + $"{_catalogo[falta.Tipo].Nome} ({falta.Quantidade})";
             if (visual.Texto.Text == aviso) continue;
             visual.Texto.Text = aviso;

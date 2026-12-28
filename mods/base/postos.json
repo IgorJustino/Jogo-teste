@@ -20,5 +20,21 @@
     "id": "base:fogueira", "nome": "fogueira com mesa", "refeicao": 1.25,
     "lugares": [["base:batata_geodo", "#", "base:batata_geodo"], ["@", "#", "@"], ["@", "#", "@"], ["@", "#", "@"]],
     "custo": { "base:cascalho": 8, "base:lenha": 3 }, "montagem": 8
+  },
+  {
+    "id": "base:coracao", "nome": "Coração", "fixo": true,
+    "lugares": [["#", "#", "#"], ["#", "#", "#"], ["#", "base:lasca_coracao", "#"]],
+    "gera": { "item": "base:lasca_coracao", "segundos": 240 }
+  },
+  {
+    "id": "base:cama", "nome": "cama",
+    "lugares": [["="], ["="]],
+    "custo": { "base:lenha": 2, "base:fibra": 3 }, "montagem": 4
+  },
+  {
+    "id": "base:forja", "nome": "forja",
+    "lugares": [["#", "#", "#"], ["base:batata_geodo", "base:cascalho", "base:lasca_coracao"]],
+    "custo": { "base:bloco_pedra": 4, "base:barra_ferro": 2 }, "montagem": 10,
+    "receita": { "entra": { "base:batata_geodo": 4, "base:cascalho": 4, "base:lasca_coracao": 1 }, "nasce": true, "segundos": 20, "acao": "moldando Gelmo" }
   }
 ]

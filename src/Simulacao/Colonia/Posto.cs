@@ -25,6 +25,12 @@ public sealed class Posto
 
     /// <summary>O primeiro item que falta para trabalhar e quantos, ou null se há material.</summary>
     public (string Tipo, int Quantidade)? Falta { get; internal set; }
+
+    /// <summary>Por que a forja não molda ninguém agora, mesmo com material. Enquanto vale, ela não é abastecida.</summary>
+    public Motivo Impedimento { get; internal set; }
+
+    /// <summary>Segundos acumulados para o próximo item, nos postos que geram sozinhos.</summary>
+    public float Gerado { get; internal set; }
     public bool Urgente { get; internal set; }
     public bool EmUso { get; internal set; }
 

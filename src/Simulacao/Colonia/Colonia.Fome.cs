@@ -70,7 +70,7 @@ public sealed partial class Colonia
         var menor = float.MaxValue;
         foreach (var item in _itens)
         {
-            if (!EhComida(item) || !Disponivel(item) || EmEntrada(item.Celula) || gelmo.ComidasRecusadas.Contains(item)) continue;
+            if (!EhComida(item) || !Disponivel(item) || (EmEntrada(item.Celula) && !EmForjaParada(item.Celula)) || gelmo.ComidasRecusadas.Contains(item)) continue;
             var distancia = Navegacao.Distancia(gelmo.Celula, item.Celula);
             if (distancia < menor) (melhor, menor) = (item, distancia);
         }

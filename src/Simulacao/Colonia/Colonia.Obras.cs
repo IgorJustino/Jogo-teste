@@ -105,7 +105,7 @@ public sealed partial class Colonia
         {
             case TipoTarefa.Cavar:
                 if (!_navegacao.Cheio(c.X, c.Y, c.Z)) return Motivo.DestinoInvalido;
-                return _navegacao.TemObstaculo(c with { Y = c.Y + 1 }) ? Motivo.PlantaEmCima : Motivo.Nenhum;
+                return _navegacao.TemObstaculo(c with { Y = c.Y + 1 }) || SobPostoFixo(c) ? Motivo.PlantaEmCima : Motivo.Nenhum;
             case TipoTarefa.Coletar:
                 return _plantas.ContainsKey(c) ? Motivo.Nenhum : Motivo.DestinoInvalido;
             case TipoTarefa.Plantar:

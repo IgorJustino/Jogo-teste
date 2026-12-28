@@ -152,6 +152,8 @@ public sealed partial class Colonia
         _haBloco = _itens.Exists(i => i.Tipo == BlocoDePedra && Disponivel(i) && !EmEntrada(i.Celula));
         _buscador.Processar(CelulasDeBuscaPorTick);
         foreach (var gelmo in _gelmos) Atualizar(gelmo);
+        Gerar();
+        Nascer();
 
         if (!_haConcluidas) return;
         _tarefas.RemoveAll(t => t.Estado == EstadoTarefa.Concluida);

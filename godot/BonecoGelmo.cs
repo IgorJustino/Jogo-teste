@@ -46,6 +46,7 @@ public partial class BonecoGelmo : Node3D
     private BoneAttachment3D _carga = null!;
     private readonly PesFirmes _pes = new() { Name = "PesFirmes" };
     private float _tontura;
+    private float _idade = 1f;
     private MeshInstance3D _olhos = null!;
     private int _piscar;
     private float _ateOPisco = 1f;
@@ -82,6 +83,9 @@ public partial class BonecoGelmo : Node3D
         esqueleto.AddChild(_carga);
     }
 
+    /// <summary>Recém-saído do molde: cresce num salto, como gelatina.</summary>
+    public void Nascer() => _idade = 0f;
+
     public void Atualizar(Gelmo gelmo, float delta)
     {
         Animar(gelmo, delta);
@@ -104,6 +108,13 @@ public partial class BonecoGelmo : Node3D
             _tontura = 0f;
             Scale = Vector3.One;
             Rotation = Rotation with { Z = 0f };
+        }
+        else if (_idade < 1f)
+        {
+            _idade = Mathf.Min(1f, _idade + delta / 1.4f);
+            var altura = 1f - 0.85f * Mathf.Exp(-5f * _idade) * Mathf.Cos(_idade * 15f) * (1f - _idade);
+            var largura = Mathf.Min(1f / Mathf.Sqrt(altura), 1.3f) * Mathf.Min(1f, 0.4f + _idade * 3f);
+            Scale = new Vector3(largura, altura, largura);
         }
         _cristal.EmissionEnergyMultiplier = 0.9f * brilho;
         _cristal.AlbedoColor = CorDoCristal.Darkened(0.65f * (1f - brilho));
