@@ -43,7 +43,11 @@ public partial class Principal : Node3D
         AddChild(pontes);
         pontes.Iniciar(_colonia);
         _quedas.Iniciar(_colonia, catalogo, GetNode<VisualTerreno>("Terreno").Texturas);
-        CriarAgua(mapa);
+        // A malha que está na cena era a água parada; quem desenha agora é o VisualAgua.
+        GetNode<MeshInstance3D>("Agua").Visible = false;
+        var agua = new VisualAgua { Name = "AguaCorrente" };
+        AddChild(agua);
+        agua.Iniciar(_colonia.Agua, mapa.Mundo);
     }
 
     public override void _Process(double delta)
@@ -57,25 +61,6 @@ public partial class Principal : Node3D
         }
         _visual.Atualizar((float)(_acumulado / Colonia.DuracaoDoTick), (float)delta);
         _quedas.Atualizar((float)(_acumulado / Colonia.DuracaoDoTick));
-    }
-
-    // Só visual por enquanto, e só onde o rio está: a água ainda não corre nem inunda.
-    private void CriarAgua(Mapa mapa)
-    {
-        var superficie = new SurfaceTool();
-        superficie.Begin(Mesh.PrimitiveType.Triangles);
-        superficie.SetNormal(Vector3.Up);
-        for (var z = 0; z < mapa.Mundo.Profundidade; z++)
-        for (var x = 0; x < mapa.Mundo.Largura; x++)
-        {
-            if (mapa.Mundo.AlturaDoChao(x, z) >= mapa.NivelAgua) continue;
-            foreach (var (dx, dz) in (System.ReadOnlySpan<(int, int)>)[(0, 0), (1, 0), (1, 1), (0, 0), (1, 1), (0, 1)])
-                superficie.AddVertex(new Vector3(x + dx, mapa.NivelAgua, z + dz));
-        }
-
-        var agua = GetNode<MeshInstance3D>("Agua");
-        agua.MaterialOverride = agua.GetActiveMaterial(0);
-        agua.Mesh = superficie.Commit();
     }
 
     // Os mods ficam fora do pacote da Godot para que qualquer pessoa possa editá-los.

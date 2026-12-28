@@ -26,6 +26,9 @@ public sealed class Gelmo
 
     public bool Trabalhando => Trabalho > 0f;
 
+    /// <summary>Saindo de água funda, em linha reta até a margem.</summary>
+    public bool Nadando { get; internal set; }
+
     public bool Caindo { get; internal set; }
     internal float VelocidadeDeQueda { get; set; }
     internal float InicioDaQueda { get; set; }

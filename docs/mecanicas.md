@@ -52,9 +52,14 @@ Decisão: a função do Gelmo vem do equipamento que ele usa, não de uma profis
 - Gestão: profissões, turnos, prioridades e metas de estoque.
 
 **G. Água**
-- Simulada por célula, com nível de 0 a 1, a 5 atualizações/s.
-- Serve para fosso, represa, irrigação e pesca.
-- Profundidade 1 atrasa inimigos; 2 ou mais bloqueia os sem barco.
+- Cada coluna do mapa guarda leito, profundidade e vazão para as vizinhas, a 10 passos/s. Um vão por coluna: túneis valem,
+  mas não há dois lençóis de água na mesma coluna.
+- O rio entra por uma borda do mapa e sai pela outra. Cavar até o nível 6 leva a água por um canal; um muro a represa.
+- Represada, a água sobe no máximo 1 bloco e só alaga as margens mais baixas; do outro lado, o rio baixa.
+- Gelmos passam com água até a cintura e desviam da mais funda. Pego por ela, sai nadando até a margem; itens boiam até lá.
+- Na obra dentro da água funda, a pedra é solta de cima e afunda até o lugar.
+- A plantação precisa de água de verdade a até 6 blocos: canal serve, e se ele secar ela para de crescer.
+- Ficam para depois: enchente, correnteza que empurra, comporta, roda d'água e o efeito nos inimigos.
 
 ## Apoio e desabamento
 

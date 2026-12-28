@@ -122,7 +122,7 @@ public sealed partial class Colonia
         PlantaCriada?.Invoke(planta);
     }
 
-    /// <summary>Cresce em etapas. Embaixo de um teto, a árvore espera.</summary>
+    /// <summary>Cresce em etapas. Embaixo de um teto, a árvore espera; sem água por perto, a plantação também.</summary>
     private void Crescer()
     {
         _aCrescer.Clear();
@@ -132,7 +132,9 @@ public sealed partial class Colonia
         foreach (var c in _aCrescer)
         {
             var livre = true;
-            var arvore = TipoDa(_plantas[c])!.Crescimento > 0;
+            var tipo = TipoDa(_plantas[c])!;
+            var arvore = tipo.Crescimento > 0;
+            if (tipo.Agua > 0) livre = _navegacao.PertoDaAgua(c, tipo.Agua);
             for (var y = 1; arvore && y <= AlturaLivreParaCrescer; y++) livre &= !_navegacao.Cheio(c.X, c.Y + y, c.Z);
             if (!livre) continue;
 

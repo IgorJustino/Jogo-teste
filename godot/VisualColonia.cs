@@ -373,6 +373,7 @@ public partial class VisualColonia : Node3D
 
     private string Atividade(Gelmo gelmo)
     {
+        if (gelmo.Nadando) return "saindo da água";
         if (gelmo.Tarefa is not { } tarefa) return "";
         var nome = (gelmo.Item ?? tarefa.Item) is { } item ? _catalogo[item.Tipo].Nome : "";
         return tarefa.Tipo switch

@@ -16,6 +16,7 @@ public sealed class Navegacao
     public const int MaximoDeVizinhos = 10;
 
     private const float CustoDoDegrau = 0.4f;
+    private const float AguaQueRega = 0.1f;
     private const float Diagonal = 1.41421356f;
 
     private static readonly (int X, int Z)[] Lados = [(1, 0), (-1, 0), (0, 1), (0, -1)];
@@ -24,21 +25,14 @@ public sealed class Navegacao
     private readonly byte[] _alturaDoObstaculo;
     private readonly HashSet<Celula> _escadas = [];
     private readonly HashSet<Celula> _pontes = [];
-    private readonly float _nivelAgua;
-
-    // Só as colunas do rio têm água: um buraco seco abaixo do nível dele continua seco.
-    private readonly bool[] _temAgua;
 
     public Mundo Mundo { get; }
+    public Agua Agua { get; }
 
     public Navegacao(Mundo mundo, float nivelAgua = 0f, IEnumerable<Planta>? plantas = null)
     {
-        (Mundo, _nivelAgua) = (mundo, nivelAgua);
+        (Mundo, Agua) = (mundo, new Agua(mundo, nivelAgua));
         _alturaDoObstaculo = new byte[mundo.Largura * mundo.Profundidade];
-        _temAgua = new bool[mundo.Largura * mundo.Profundidade];
-        for (var z = 0; z < mundo.Profundidade; z++)
-        for (var x = 0; x < mundo.Largura; x++)
-            _temAgua[x + mundo.Largura * z] = mundo.AlturaDoChao(x, z) < nivelAgua;
 
         foreach (var p in plantas ?? [])
             if (p.Tipo is "base:pinheiro" or "base:carvalho" or "base:rocha")
@@ -55,12 +49,12 @@ public sealed class Navegacao
     internal void PorPonte(Celula c) => _pontes.Add(c);
     internal void TirarPonte(Celula c) => _pontes.Remove(c);
 
-    /// <summary>Há uma coluna do rio a até tantos blocos, em qualquer direção.</summary>
+    /// <summary>Há água, do rio ou de um canal, a até tantos blocos, em qualquer direção.</summary>
     public bool PertoDaAgua(Celula c, int raio)
     {
         for (var z = Math.Max(c.Z - raio, 0); z <= Math.Min(c.Z + raio, Mundo.Profundidade - 1); z++)
         for (var x = Math.Max(c.X - raio, 0); x <= Math.Min(c.X + raio, Mundo.Largura - 1); x++)
-            if (_temAgua[x + Mundo.Largura * z]) return true;
+            if (Agua.Profundidade(x, z) >= AguaQueRega) return true;
         return false;
     }
 
@@ -70,8 +64,10 @@ public sealed class Navegacao
         var coluna = c.X + Mundo.Largura * c.Z;
         var arvore = _alturaDoObstaculo[coluna];
         return !Cheio(c.X, c.Y, c.Z) && !Cheio(c.X, c.Y + 1, c.Z) && !Cheio(c.X, c.Y + 2, c.Z) &&
-            (c.Y >= _nivelAgua || !_temAgua[coluna]) && (arvore == 0 || c.Y < arvore || c.Y >= arvore + alturaDaArvore);
+            !Agua.Cobre(c.X, c.Y, c.Z) && (arvore == 0 || c.Y < arvore || c.Y >= arvore + alturaDaArvore);
     }
+
+    internal bool FundoDemais(Celula c) => Agua.FundaEm(c.X, c.Y, c.Z);
 
     internal bool TemObstaculo(Celula c) => _alturaDoObstaculo[c.X + Mundo.Largura * c.Z] == c.Y && c.Y > 0;
     internal void PorObstaculo(Celula c) => _alturaDoObstaculo[c.X + Mundo.Largura * c.Z] = (byte)c.Y;
@@ -80,7 +76,7 @@ public sealed class Navegacao
     /// <summary>Precisa de chão (ou escada, ou ponte), dois blocos livres de altura e água no máximo pela cintura.</summary>
     public bool PodeFicar(Celula c) =>
         (Cheio(c.X, c.Y - 1, c.Z) || (_escadas.Count > 0 && _escadas.Contains(c)) || (_pontes.Count > 0 && _pontes.Contains(c))) && !Cheio(c.X, c.Y, c.Z) && !Cheio(c.X, c.Y + 1, c.Z) &&
-        (c.Y >= _nivelAgua - 1f || !_temAgua[c.X + Mundo.Largura * c.Z]) && _alturaDoObstaculo[c.X + Mundo.Largura * c.Z] != c.Y;
+        !Agua.FundaEm(c.X, c.Y, c.Z) && _alturaDoObstaculo[c.X + Mundo.Largura * c.Z] != c.Y;
 
     /// <summary>Preenche os passos possíveis, com o custo de cada um, e devolve quantos são.</summary>
     public int Vizinhos(Celula c, Span<(Celula Celula, float Custo)> saida)

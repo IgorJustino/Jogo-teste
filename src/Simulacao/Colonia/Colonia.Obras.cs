@@ -8,6 +8,7 @@ public sealed partial class Colonia
 {
     private const string PedraTalhada = "base:pedra_talhada";
     private const int AlcanceVertical = 2;
+    private const int AlcanceNaAgua = 5;
     private const float DuracaoDaMontagem = 1f;
 
     private const int AlturaMaximaDaEscada = 8;

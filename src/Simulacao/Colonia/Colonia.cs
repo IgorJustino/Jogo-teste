@@ -151,6 +151,7 @@ public sealed partial class Colonia
         }
 
         Desabar();
+        if (_tick % TicksPorPassoDaAgua == 0) CorrerAgua();
         if (_mudas.Count > 0 && _tick % TicksPorSegundo == 0) Crescer();
         if (_tick % TicksEntreOrganizacoes == 0) Organizar();
         _sementes.Clear();
@@ -169,6 +170,7 @@ public sealed partial class Colonia
     {
         gelmo.PosicaoAnterior = gelmo.Posicao;
         SentirFome(gelmo);
+        if (SairDaAgua(gelmo)) return;
         if (!_navegacao.PodeFicar(gelmo.Celula)) Reposicionar(gelmo);
         if (CairGelmo(gelmo) || Recuperar(gelmo)) return;
         UsarEscada(gelmo);
@@ -306,7 +308,9 @@ public sealed partial class Colonia
         var haviaLugar = false;
         var obra = alvo == tarefa.Destino && tarefa.Tipo is TipoTarefa.Cavar or TipoTarefa.Construir && !BuscandoItem(gelmo, tarefa);
         var raio = tarefa.Tipo == TipoTarefa.Ir || tarefa.Assento is not null ? 0 : 1;
-        var alturas = obra ? AlcanceVertical : raio;
+        // Dentro da água, a pedra é solta de cima e afunda até o lugar.
+        var submersa = obra && tarefa.Tipo == TipoTarefa.Construir && _navegacao.FundoDemais(alvo);
+        var alturas = submersa ? AlcanceNaAgua : obra ? AlcanceVertical : raio;
         gelmo.Candidatas.Clear();
         for (var dy = -alturas; dy <= alturas; dy++)
         for (var dz = -raio; dz <= raio; dz++)
