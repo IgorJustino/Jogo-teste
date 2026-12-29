@@ -89,4 +89,12 @@ public sealed class Mundo
     }
 
     private int Indice(int x, int y, int z) => x + Largura * (z + Profundidade * y);
+
+    internal byte[] CopiarBlocos() => (byte[])_blocos.Clone();
+
+    internal void RestaurarBlocos(byte[] blocos)
+    {
+        blocos.CopyTo(_blocos, 0);
+        MarcarTudo();
+    }
 }

@@ -1,0 +1,609 @@
+using System.Diagnostics;
+using System.IO.Compression;
+using System.Text;
+using System.Text.Json;
+using Simulacao.Colonia;
+using Simulacao.Conteudo;
+using Simulacao.Salvamento;
+using Simulacao.Terreno;
+using Xunit.Abstractions;
+
+namespace Simulacao.Testes;
+
+public class SalvamentoTestes(ITestOutputHelper saida)
+{
+    private static readonly DateTimeOffset Data = new(2026, 12, 28, 10, 20, 30, TimeSpan.FromHours(-3));
+    private static Celula Em(int x, int z, int y = 8) => new(x, y, z);
+
+    private static Colonia.Colonia Plano(int gelmos = 1, bool rio = false, params Planta[] plantas)
+    {
+        var mundo = new Mundo(48, 32, 48);
+        for (var z = 0; z < 48; z++)
+        for (var x = 0; x < 48; x++)
+            mundo.PreencherColuna(x, z, 0, rio && x >= 30 ? 5 : 8, Base.Blocos.IndiceDe("base:terra"));
+        var colonia = new Colonia.Colonia(new Navegacao(mundo, rio ? 7.7f : 0, plantas), Base.Tudo, plantas);
+        for (var i = 0; i < gelmos; i++) colonia.CriarGelmo("Gelmo " + i, Em(10 + i, 10));
+        return colonia;
+    }
+
+    private static void Passar(Colonia.Colonia colonia, double segundos)
+    {
+        for (var i = 0; i < segundos * 20; i++) colonia.Tick();
+    }
+
+    private static void Ate(Colonia.Colonia colonia, Func<bool> condicao, int segundos = 90)
+    {
+        for (var i = 0; i < segundos * 20 && !condicao() && !colonia.Acabou; i++) colonia.Tick();
+        Assert.True(condicao(), $"Condição não atingida aos {colonia.Agora:0.00} s.");
+    }
+
+    private static RetratoPartida Retrato(Colonia.Colonia colonia, CameraSalva? camera = null) => Partidas.Capturar(colonia, Data, ["base"], "Teste", camera);
+    private static byte[] Salvar(Colonia.Colonia colonia) => Retrato(colonia).Gravar();
+    private static Colonia.Colonia Carregar(byte[] bytes, Catalogos? catalogos = null) => Partidas.Carregar(bytes, catalogos ?? Base.Tudo, ["base"]).Colonia;
+
+    private static byte[] Descomprimir(byte[] arquivo)
+    {
+        using var origem = new MemoryStream(arquivo);
+        using var gzip = new GZipStream(origem, CompressionMode.Decompress);
+        using var destino = new MemoryStream();
+        gzip.CopyTo(destino);
+        return destino.ToArray();
+    }
+
+    private static byte[] Comprimir(byte[] json)
+    {
+        using var destino = new MemoryStream();
+        using (var gzip = new GZipStream(destino, CompressionLevel.Fastest, leaveOpen: true)) gzip.Write(json);
+        return destino.ToArray();
+    }
+
+    private static byte[] Alterar(byte[] arquivo, Func<DadosPartida, DadosPartida> alterar)
+    {
+        var dados = JsonSerializer.Deserialize(Descomprimir(arquivo), JsonPartida.Default.DadosPartida)!;
+        return Comprimir(JsonSerializer.SerializeToUtf8Bytes(alterar(dados), JsonPartida.Default.DadosPartida));
+    }
+
+    private static DadosPartida Dados(Colonia.Colonia colonia) => JsonSerializer.Deserialize(Descomprimir(Salvar(colonia)), JsonPartida.Default.DadosPartida)!;
+
+    private static Dictionary<string, int> Materiais(Colonia.Colonia colonia) => colonia.Itens.Concat(colonia.Gelmos.SelectMany(g => g.Equipamentos.Values))
+        .GroupBy(i => i.Tipo).ToDictionary(g => g.Key, g => g.Sum(i => i.Quantidade));
+
+    private static void Iguais(Dictionary<string, int> a, Dictionary<string, int> b) => Assert.Equal(a.OrderBy(p => p.Key), b.OrderBy(p => p.Key));
+
+    private Colonia.Colonia IdaEVolta(Colonia.Colonia colonia)
+    {
+        var tempo = Stopwatch.StartNew();
+        var retrato = Retrato(colonia);
+        var captura = tempo.Elapsed.TotalMilliseconds;
+        tempo.Restart();
+        var bytes = retrato.Gravar();
+        var escrita = tempo.Elapsed.TotalMilliseconds;
+        tempo.Restart();
+        var carregada = Carregar(bytes);
+        var leitura = tempo.Elapsed.TotalMilliseconds;
+        Assert.Equal(Descomprimir(bytes), Descomprimir(Salvar(carregada)));
+        Iguais(Materiais(colonia), Materiais(carregada));
+        saida.WriteLine($"Retrato {captura:0.00} ms; JSON/gzip {escrita:0.00} ms; carga {leitura:0.00} ms; arquivo {bytes.Length:N0} bytes.");
+        Assert.True(bytes.Length < 2 * 1024 * 1024);
+        return carregada;
+    }
+
+    [Fact]
+    public void Mundo_alterado_tabela_de_nomes_camera_data_mods_e_retrato_independente()
+    {
+        var colonia = Plano();
+        colonia.Mundo.Definir(15, 8, 15, Base.Blocos.IndiceDe("base:pedra_talhada"));
+        var camera = new CameraSalva(14, 8, 14, 1, 0.5f, 40, 35);
+        var retrato = Retrato(colonia, camera);
+        var bytes = retrato.Gravar();
+        colonia.Mundo.Definir(15, 8, 15, CatalogoBlocos.Ar);
+        colonia.Gelmos[0].Vida = 50;
+        var carregada = Partidas.Carregar(bytes, Base.Tudo, ["base"]);
+        Assert.Equal(camera, carregada.Camera);
+        Assert.Equal(Data, carregada.Cabecalho.Data);
+        Assert.Equal(["base"], carregada.Cabecalho.Mods);
+        Assert.Equal(100, carregada.Colonia.Gelmos[0].Vida);
+        Assert.Equal("base:pedra_talhada", Base.Blocos[carregada.Colonia.Mundo.Obter(15, 8, 15)].Id);
+        Assert.Equal(bytes, retrato.Gravar());
+        using var fluxo = new MemoryStream(bytes);
+        Assert.Equal("Teste", Partidas.LerCabecalho(fluxo).Nome);
+        Assert.True(fluxo.CanRead);
+        var json = Encoding.UTF8.GetString(Descomprimir(bytes));
+        Assert.Contains("\"nomes\":[", json);
+        Assert.Contains("base:pedra_talhada", json);
+        Assert.DoesNotContain("$type", json);
+        IdaEVolta(carregada.Colonia);
+    }
+
+    [Fact]
+    public void Conteudo_e_receitas_sobrevivem_a_outra_ordem_dos_catalogos()
+    {
+        var colonia = Plano();
+        var posto = colonia.CriarPosto("base:fornalha", Em(18, 18))!;
+        colonia.EscolherReceita(posto, 1);
+        var bytes = Salvar(colonia);
+        var catalogos = new Catalogos();
+        string Ler(string nome) => File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "mods", "base", nome));
+        var blocos = JsonSerializer.Deserialize<JsonElement[]>(Ler("blocos.json"))!;
+        catalogos.Blocos.CarregarJson("base", JsonSerializer.Serialize(blocos.Reverse()));
+        catalogos.Itens.CarregarJson("base", Ler("itens.json"));
+        catalogos.CarregarPlantas("base", Ler("plantas.json"));
+        var postos = System.Text.Json.Nodes.JsonNode.Parse(Ler("postos.json"))!.AsArray();
+        foreach (var p in postos)
+            if (p?["receitas"] is System.Text.Json.Nodes.JsonArray receitas)
+            {
+                var copias = receitas.Select(r => r!.DeepClone()).Reverse().ToArray();
+                receitas.Clear(); foreach (var r in copias) receitas.Add(r);
+            }
+        catalogos.CarregarPostos("base", postos.ToJsonString());
+        catalogos.CarregarInvasoes(Ler("invasoes.json"));
+        var carregada = Carregar(bytes, catalogos);
+        Assert.NotEqual(Base.Blocos.IndiceDe("base:terra"), catalogos.Blocos.IndiceDe("base:terra"));
+        Assert.Equal(posto.Receita.Sai, carregada.Postos[0].Receita.Sai);
+        Assert.Equal(Descomprimir(bytes), Descomprimir(Salvar(carregada)));
+    }
+
+    [Fact]
+    public void Gelmo_carregando_conclui_entrega_sem_duplicar_nem_perder()
+    {
+        var colonia = Plano();
+        var item = colonia.CriarItem("base:lenha", Em(12, 10), 4);
+        var tarefa = colonia.PedirTransporte(item, Em(24, 10));
+        Ate(colonia, () => colonia.Gelmos[0].Item is not null);
+        Assert.NotNull(colonia.Gelmos[0].Tarefa);
+        var carregada = IdaEVolta(colonia);
+        Assert.Equal(colonia.Gelmos[0].Item!.Id, carregada.Gelmos[0].Item!.Id);
+        Passar(colonia, 50); Passar(carregada, 50);
+        Assert.Equal(EstadoTarefa.Concluida, tarefa.Estado);
+        Assert.Empty(carregada.Tarefas);
+        Assert.Empty(carregada.Reservas.Donos);
+        Assert.Equal(4, carregada.Itens.Where(i => i.Tipo == "base:lenha").Sum(i => i.Quantidade));
+        Iguais(Materiais(colonia), Materiais(carregada));
+    }
+
+    [Fact]
+    public void Gelmo_comendo_com_assento_mantem_porcao_e_progresso()
+    {
+        var colonia = Plano();
+        var mesa = colonia.CriarPosto("base:fogueira", Em(15, 15))!;
+        // Montagem pronta por estado permitido aos testes; ingredientes não entram nesta refeição.
+        mesa.Pronto = true;
+        var ajustada = Carregar(Salvar(colonia));
+        var gelmo = ajustada.Gelmos[0];
+        gelmo.Saciedade = 20;
+        ajustada.CriarItem("base:batata_geodo", Em(12, 10), 4);
+        Ate(ajustada, () => gelmo.Item is not null && gelmo.Tarefa?.Tipo == TipoTarefa.Comer && gelmo.Trabalho > 0.5f);
+        Assert.NotNull(gelmo.Tarefa!.Assento);
+        var carregada = IdaEVolta(ajustada);
+        var progresso = gelmo.Trabalho;
+        carregada.Tick();
+        Assert.True(carregada.Gelmos[0].Trabalho >= progresso);
+        Passar(ajustada, 4); Passar(carregada, 3.95);
+        Assert.Null(carregada.Gelmos[0].Item);
+        Assert.Equal(3, carregada.Comida);
+        Assert.Equal(gelmo.Saciedade, carregada.Gelmos[0].Saciedade, 3);
+        Assert.True(carregada.Gelmos[0].Saciedade > 90);
+    }
+
+    [Theory]
+    [InlineData("desmaiado")]
+    [InlineData("cama")]
+    [InlineData("lutando")]
+    public void Gelmo_ferido_desmaiado_na_cama_ou_lutando(string estado)
+    {
+        var colonia = Plano();
+        var gelmo = colonia.Gelmos[0];
+        var espada = colonia.CriarItem("base:espada", Em(11, 10));
+        colonia.OrdenarVestir(gelmo, espada);
+        Ate(colonia, () => gelmo.Equipamentos.Count == 1);
+        if (estado == "lutando")
+        {
+            var oco = colonia.ChamarOco()!;
+            oco.Celula = Em(12, 10); oco.Posicao = oco.PosicaoAnterior = oco.Celula.Centro;
+            colonia.OrdenarAtacar([gelmo], oco);
+            Passar(colonia, 1);
+            Assert.NotNull(gelmo.Inimigo);
+        }
+        else
+        {
+            gelmo.Ferido = true; gelmo.Vida = 12;
+            if (estado == "desmaiado") { gelmo.Desmaiado = true; gelmo.DesmaiadoAte = colonia.Agora + 10; }
+            else
+            {
+                var cama = colonia.CriarPosto("base:cama", Em(15, 15))!;
+                cama.Pronto = true;
+                colonia = Carregar(Salvar(colonia)); gelmo = colonia.Gelmos[0];
+                Ate(colonia, () => gelmo.Tarefa?.Tipo == TipoTarefa.Descansar && gelmo.Trabalho > 0);
+            }
+        }
+        var carregada = IdaEVolta(colonia);
+        Assert.Single(carregada.Gelmos[0].Equipamentos);
+        if (estado == "lutando") { Passar(colonia, 1); Passar(carregada, 1); Assert.True(carregada.Ocos[0].Vida < Oco.VidaCheia); }
+        else { Passar(carregada, 100); Assert.False(carregada.Gelmos[0].Ferido); Assert.False(carregada.Gelmos[0].Desmaiado); }
+    }
+
+    [Fact]
+    public void Oco_fugindo_com_o_cristal_continua_ate_o_fim()
+    {
+        var colonia = Plano(0);
+        var coracao = colonia.CriarPosto("base:coracao", Em(23, 23))!;
+        var oco = colonia.ChamarOco()!;
+        Ate(colonia, () => oco.ComCoracao);
+        Passar(colonia, 2);
+        Assert.True(coracao.SemCristal);
+        var carregada = IdaEVolta(colonia);
+        Assert.True(carregada.Ocos[0].ComCoracao);
+        Passar(colonia, 60); Passar(carregada, 60);
+        Assert.True(colonia.Acabou); Assert.True(carregada.Acabou);
+        IdaEVolta(carregada);
+    }
+
+    [Fact]
+    public void Plantas_mudas_rebrota_e_agua_represada_com_vazoes_continuam()
+    {
+        var colonia = Plano(2, true, new Planta("base:batateira", 28.5f, 8, 20.5f, 0.4f, 1));
+        colonia.CriarItem("base:batata_geodo", Em(24, 12), 8);
+        var plantio = colonia.PedirPlantio(Em(26, 14), "base:batateira_plantada")!;
+        var arvore = colonia.PedirPlantio(Em(20, 14), "base:pinheiro")!;
+        var colheita = colonia.PedirColeta(Em(28, 20))!;
+        Ate(colonia, () => plantio.Estado == EstadoTarefa.Concluida && arvore.Estado == EstadoTarefa.Concluida && colheita.Estado == EstadoTarefa.Concluida);
+        for (var x = 30; x < 48; x++) colonia.Mundo.Definir(x, 5, 24, Base.Blocos.IndiceDe("base:pedra_talhada"));
+        Passar(colonia, 3);
+        Assert.Equal(3, colonia.Mudas);
+        var carregada = IdaEVolta(colonia);
+        Passar(colonia, 3); Passar(carregada, 3);
+        var antes = Dados(colonia).Agua; var depois = Dados(carregada).Agua;
+        Assert.Equal(antes.Profundidades, depois.Profundidades);
+        Assert.Equal(antes.ParaX, depois.ParaX); Assert.Equal(antes.ParaZ, depois.ParaZ);
+        // Continua até a próxima etapa, ainda com água disponível.
+        Passar(carregada, 160);
+        Assert.Contains(carregada.Plantas, p => p.Tipo == "base:pinheiro" && p.Escala > 0.2f);
+    }
+
+    [Fact]
+    public void Postos_girados_montagem_receita_encomendas_urgencia_e_danos()
+    {
+        var colonia = Plano(2);
+        var porta = colonia.CriarPosto("base:porta_madeira", Em(20, 20), true)!;
+        Assert.NotNull(porta);
+        colonia.Trancar(porta, true);
+        porta.Dano = 24;
+        var armeiro = colonia.CriarPosto("base:armeiro", Em(16, 16))!;
+        Assert.NotNull(armeiro);
+        colonia.Encomendar(armeiro, 0, 2); colonia.Encomendar(armeiro, 1, 3);
+        colonia.DefinirUrgencia(armeiro, true);
+        colonia.DefinirPrioridade(Categoria.Cavar, Prioridade.Parada);
+        var obra = colonia.PedirCavar(Em(14, 14, 7))!;
+        colonia.DefinirUrgencia(obra, true);
+        colonia.OrdenarIr([colonia.Gelmos[0]], Em(35, 30));
+        var carregada = IdaEVolta(colonia);
+        var portaNova = carregada.Postos.Single(p => p.Id == porta.Id);
+        Assert.True(portaNova.Girado); Assert.True(portaNova.Trancada); Assert.Equal(24, portaNova.Dano);
+        Assert.Equal(2, carregada.Postos.Single(p => p.Id == armeiro.Id).Encomendas.Count);
+        Assert.Equal(Prioridade.Parada, carregada.PrioridadeDe(Categoria.Cavar));
+        Assert.Contains(carregada.Tarefas, t => t.Dono?.Id == colonia.Gelmos[0].Id);
+        Assert.Contains(carregada.Tarefas, t => t.Id == obra.Id && t.Urgente);
+    }
+
+    [Fact]
+    public void Producao_em_andamento_retem_progresso_fila_e_ingredientes()
+    {
+        var colonia = Plano();
+        var armeiro = colonia.CriarPosto("base:armeiro", Em(15, 15))!;
+        armeiro.Pronto = true;
+        colonia = Carregar(Salvar(colonia)); armeiro = colonia.Postos[0];
+        colonia.Encomendar(armeiro, 0, 1);
+        foreach (var (tipo, quantidade) in armeiro.Receita.Entra)
+            colonia.CriarItem(tipo, armeiro.Entradas.First(c => colonia.ItemEm(c) is null), quantidade);
+        Ate(colonia, () => colonia.Gelmos[0].Tarefa?.Tipo == TipoTarefa.Produzir && colonia.Gelmos[0].Trabalho > 2);
+        var progresso = colonia.Gelmos[0].Trabalho;
+        var carregada = IdaEVolta(colonia);
+        carregada.Tick(); Assert.True(carregada.Gelmos[0].Trabalho > progresso);
+        Passar(colonia, 30); Passar(carregada, 29.95);
+        Assert.Empty(carregada.Postos[0].Encomendas);
+        Assert.Single(carregada.Itens, i => i.Tipo == "base:espada");
+        Iguais(Materiais(colonia), Materiais(carregada));
+    }
+
+    [Fact]
+    public void Equipamento_em_todos_os_lugares_e_necessidades_com_prazos()
+    {
+        var colonia = Plano();
+        var gelmo = colonia.Gelmos[0];
+        foreach (var tipo in (string[])["base:espada", "base:escudo", "base:capacete", "base:armadura"])
+        {
+            colonia.OrdenarVestir(gelmo, colonia.CriarItem(tipo, gelmo.Celula with { X = gelmo.Celula.X + 1 }));
+            Ate(colonia, () => gelmo.Tarefa is null);
+        }
+        Assert.Equal(4, gelmo.Equipamentos.Count);
+        gelmo.Tonto = true; gelmo.TontoAte = colonia.Agora + 2;
+        gelmo.MotivoDaFome = Motivo.SemCaminho; gelmo.ProximaRefeicao = colonia.Agora + 9;
+        gelmo.SemLutarAte = colonia.Agora + 4; gelmo.ProximoDescanso = colonia.Agora + 6;
+        gelmo.Saciedade = 23; gelmo.Vida = 57;
+        var carregada = IdaEVolta(colonia);
+        Assert.Equal(colonia.DefesaDe(gelmo), carregada.DefesaDe(carregada.Gelmos[0]));
+        Assert.Equal(colonia.LentidaoDe(gelmo), carregada.LentidaoDe(carregada.Gelmos[0]));
+        Passar(carregada, 2.1); Assert.False(carregada.Gelmos[0].Tonto);
+        carregada.OrdenarTirar(carregada.Gelmos[0], "peito"); Passar(carregada, 2);
+        Assert.Equal(3, carregada.Gelmos[0].Equipamentos.Count);
+        Assert.Single(carregada.Itens, i => i.Tipo == "base:armadura");
+    }
+
+    [Fact]
+    public void Dano_em_blocos_e_plano_de_ordens_em_camadas_sobrevivem()
+    {
+        var colonia = Plano(0);
+        colonia.CriarPosto("base:coracao", Em(23, 23));
+        for (var x = 0; x < 48; x++)
+        for (var y = 8; y <= 10; y++) colonia.Mundo.Definir(x, y, 12, Base.Blocos.IndiceDe("base:pedra_talhada"));
+        var oco = colonia.ChamarOco()!;
+        Ate(colonia, () => oco.Golpe is not null && oco.Tempo == 0);
+        Assert.NotEmpty(Dados(colonia).Danos);
+        var baixo = colonia.PedirConstruir(Em(15, 20))!;
+        var alto = colonia.PedirConstruir(Em(15, 20, 9))!;
+        Assert.NotNull(baixo); Assert.NotNull(alto);
+        var carregada = IdaEVolta(colonia);
+        Assert.Equal(Dados(colonia).Danos, Dados(carregada).Danos);
+        Assert.Equal(2, carregada.Tarefas.Count(t => t.Tipo == TipoTarefa.Construir));
+    }
+
+    [Fact]
+    public void Escadas_temporarias_uso_e_gelmo_em_queda_ou_nadando()
+    {
+        var colonia = Plano();
+        var bytes = Alterar(Salvar(colonia), d => d with
+        {
+            Escadas = [new EscadaSalva(new LugarSalvo(20, 8, 20), 0)],
+            Gelmos = [d.Gelmos[0] with { Caindo = true, VelocidadeDeQueda = 1, InicioDaQueda = 14, Posicao = new PontoSalvo(10.5f, 13, 10.5f) }]
+        });
+        var caindo = Carregar(bytes);
+        Assert.Single(caindo.Escadas);
+        IdaEVolta(caindo);
+        Passar(caindo, 5);
+        Assert.False(caindo.Gelmos[0].Caindo);
+        Assert.Equal(8, caindo.Gelmos[0].Posicao.Y);
+        var nadando = Carregar(Alterar(Salvar(Plano()), d => d with
+        {
+            Gelmos = [d.Gelmos[0] with { Nadando = true, Posicao = new PontoSalvo(12.5f, 8, 10.5f) }]
+        }));
+        IdaEVolta(nadando); Passar(nadando, 4);
+        Assert.False(nadando.Gelmos[0].Nadando);
+        Assert.Equal(nadando.Gelmos[0].Celula.Centro, nadando.Gelmos[0].Posicao);
+    }
+
+    [Fact]
+    public void Posto_fixo_sem_chao_nao_desaparece_e_reassenta_depois_da_carga()
+    {
+        var colonia = Plano(0);
+        var coracao = colonia.CriarPosto("base:coracao", Em(20, 20))!;
+        colonia.Mundo.Definir(20, 7, 20, CatalogoBlocos.Ar);
+        Assert.Empty(colonia.Postos);
+        Assert.Single(Dados(colonia).Postos, p => p.SemChao);
+        var carregada = IdaEVolta(colonia);
+        Passar(colonia, 2); Passar(carregada, 2);
+        Assert.Single(carregada.Postos, p => p.Id == coracao.Id);
+        IdaEVolta(carregada);
+    }
+
+    [Fact]
+    public void Ponte_pronta_e_plano_ainda_em_montagem()
+    {
+        var colonia = Plano(2);
+        for (var z = 0; z < 48; z++)
+        for (var x = 20; x < 27; x++)
+        for (var y = 2; y < 8; y++) colonia.Mundo.Definir(x, y, z, CatalogoBlocos.Ar);
+        var ponte = colonia.PedirPonte(Em(19, 15), Em(27, 15))!;
+        Assert.NotNull(ponte);
+        colonia.CriarItem(Colonia.Colonia.Corda, Em(12, 12), 4);
+        Passar(colonia, 2);
+        var carregada = IdaEVolta(colonia);
+        Passar(colonia, 80); Passar(carregada, 80);
+        Assert.Single(colonia.Pontes); Assert.Single(carregada.Pontes);
+        Iguais(Materiais(colonia), Materiais(carregada));
+        var novamente = IdaEVolta(carregada);
+        novamente.OrdenarIr([novamente.Gelmos[0]], Em(32, 15));
+        Passar(novamente, 30);
+        Assert.True(novamente.Gelmos[0].Celula.X >= 27);
+    }
+
+    [Fact]
+    public void Bloco_no_ar_nao_some_nem_duplica_material_e_guarda_sobra_fracionaria()
+    {
+        var colonia = Plano(0);
+        colonia.Mundo.Definir(20, 15, 20, Base.Blocos.IndiceDe("base:pedra"));
+        colonia.Mundo.Definir(21, 15, 20, Base.Blocos.IndiceDe("base:terra"));
+        colonia.Tick(); colonia.Tick();
+        Assert.Equal(2, colonia.Quedas.Count);
+        Assert.Equal(CatalogoBlocos.Ar, colonia.Mundo.Obter(20, 15, 20));
+        var carregada = IdaEVolta(colonia);
+        Passar(colonia, 4); Passar(carregada, 4);
+        Assert.Empty(carregada.Quedas);
+        Assert.Equal(4, carregada.Itens.Sum(i => i.Quantidade));
+        Assert.NotEmpty(Dados(carregada).Sobras);
+        Iguais(Materiais(colonia), Materiais(carregada));
+        IdaEVolta(carregada);
+    }
+
+    [Fact]
+    public void Calendario_onda_pendente_entradas_e_amanhecer_preservam_horario()
+    {
+        var colonia = Plano(0);
+        colonia.IniciarCalendario();
+        var inicio = (long)colonia.Calendario!.InicioDaNoite(7) * 20;
+        colonia.Calendario.Restaurar(0, inicio);
+        colonia.Tick();
+        Assert.Equal(1, colonia.OndaAtual!.Entraram);
+        var carregada = IdaEVolta(colonia);
+        var pendente = carregada.OndaAtual!.ProximaEntradaTick;
+        Passar(carregada, 14.95);
+        Assert.Equal(1, carregada.OndaAtual.Entraram);
+        carregada.Tick(); Assert.Equal(2, carregada.OndaAtual.Entraram);
+        Assert.Equal(pendente + 300, carregada.OndaAtual.ProximaEntradaTick);
+        // Pulo cruza o amanhecer sem envelhecer a colônia.
+        carregada.PularParaProximoEntardecer();
+        Assert.Empty(carregada.Ocos); Assert.True(carregada.OndaAtual.Cancelada);
+        IdaEVolta(carregada);
+    }
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(7)]
+    [InlineData(42)]
+    public void Partida_real_com_obras_producao_plantacao_represa_encomenda_e_onda(int semente)
+    {
+        var mapa = GeradorTerreno.Gerar(Base.Blocos, semente);
+        var colonia = InicioDeJogo.Criar(mapa, Base.Tudo);
+        Celula Centro(int x, int z) => new(x, 9, z);
+        var estrado = colonia.CriarPosto("base:estrado", Centro(116, 116))!;
+        var bancada = colonia.CriarPosto("base:bancada", Centro(121, 116))!;
+        var armeiro = colonia.CriarPosto("base:armeiro", Centro(127, 116))!;
+        Assert.NotNull(estrado); Assert.NotNull(bancada); Assert.NotNull(armeiro);
+        colonia.Encomendar(armeiro, 0);
+        colonia.CriarItem("base:lenha", Centro(116, 123), 16);
+        colonia.CriarItem("base:fibra", Centro(116, 125), 16);
+        colonia.CriarItem("base:barra_ferro", Centro(116, 127), 4);
+        colonia.CriarItem(Colonia.Colonia.BlocoDePedra, Centro(116, 129), 12);
+        var obras = new List<Tarefa>();
+        for (var x = 134; x < 138; x++)
+        for (var y = 9; y <= 10; y++) obras.Add(colonia.PedirConstruir(new Celula(x, y, 134))!);
+        Assert.All(obras, o => Assert.NotNull(o));
+        // Um agricultor junto à margem permite exercitar o terreno real sem uma viagem pelo mapa inteiro.
+        var margem = (from z in Enumerable.Range(20, 216) from x in Enumerable.Range(20, 216)
+            let c = new Celula(x, mapa.Mundo.AlturaDoChao(x, z), z)
+            where colonia.PodeCultivar(c, "base:batateira_plantada")
+            orderby Navegacao.Distancia(c, Centro(128, 128)) select c).First();
+        colonia.CriarGelmo("Agricultor", margem with { X = margem.X - 1 });
+        colonia.CriarItem("base:batata_geodo", margem with { Z = margem.Z + 1 }, 8);
+        var plantio = colonia.PedirPlantio(margem, "base:batateira_plantada")!;
+        Assert.NotNull(plantio); obras.Add(plantio);
+        var barragem = (from z in Enumerable.Range(Math.Max(1, margem.Z - 7), 15)
+            from x in Enumerable.Range(Math.Max(1, margem.X - 7), 15)
+            let c = new Celula(x, mapa.Mundo.AlturaDoChao(x, z), z)
+            where colonia.Agua.Profundidade(x, z) > 0.1f
+            orderby Navegacao.Distancia(c, margem) select c).First();
+        // A represa altera o rio antes da captura, que deve guardar o leito e a vazão resultantes.
+        mapa.Mundo.Definir(barragem.X, barragem.Y, barragem.Z, Base.Blocos.IndiceDe("base:pedra_talhada"));
+        var calendario = colonia.Calendario!;
+        calendario.Restaurar(0, (long)calendario.InicioDaNoite(7) * 20);
+        Passar(colonia, 3);
+        Assert.NotNull(colonia.OndaAtual); Assert.NotEmpty(colonia.Ocos);
+        Assert.Contains(obras, o => o.Estado != EstadoTarefa.Concluida);
+        var carregada = IdaEVolta(colonia);
+        // O amanhecer cancela os invasores nas duas partidas, preservando o plano e os horários salvos.
+        colonia.PularParaProximoEntardecer(); carregada.PularParaProximoEntardecer();
+        Passar(colonia, 150); Passar(carregada, 150);
+        Assert.All(obras, o => Assert.True(o.Estado == EstadoTarefa.Concluida, $"{o.Tipo} em {o.Destino}: {o.Estado}, {o.Motivo}"));
+        Assert.DoesNotContain(carregada.Tarefas, t => obras.Any(o => o.Id == t.Id));
+        Assert.All(carregada.Postos.Where(p => p.Tipo.Id is "base:estrado" or "base:bancada" or "base:armeiro"), p => Assert.True(p.Pronto));
+        Assert.Empty(colonia.Postos.Single(p => p.Id == armeiro.Id).Encomendas);
+        Assert.Empty(carregada.Postos.Single(p => p.Id == armeiro.Id).Encomendas);
+        Assert.Contains(carregada.Itens, i => i.Tipo == "base:espada");
+        Iguais(Materiais(colonia), Materiais(carregada));
+        saida.WriteLine($"Semente {semente}: obras concluídas nas duas partidas, aos {carregada.Agora:0.00} s.");
+    }
+
+    [Fact]
+    public async Task Gravacao_de_retrato_em_paralelo_nao_consulta_a_colonia_viva()
+    {
+        var colonia = Plano(3);
+        colonia.PedirCavar(Em(15, 15, 7));
+        var retrato = Retrato(colonia);
+        var esperado = retrato.Gravar();
+        var gravacao = Task.Run(retrato.Gravar);
+        Passar(colonia, 20);
+        Assert.Equal(esperado, await gravacao);
+        Assert.Equal(0, Carregar(esperado).Agora);
+    }
+
+    [Theory]
+    [InlineData("vazio")]
+    [InlineData("metade")]
+    [InlineData("rodape")]
+    [InlineData("versao")]
+    [InlineData("mod")]
+    [InlineData("bloco")]
+    [InlineData("item")]
+    [InlineData("planta")]
+    [InlineData("posto")]
+    [InlineData("receita")]
+    [InlineData("motivo")]
+    [InlineData("posicao")]
+    [InlineData("quantidade")]
+    [InlineData("referencia")]
+    [InlineData("duplicado")]
+    [InlineData("dimensoes")]
+    [InlineData("sequencias")]
+    [InlineData("vazao")]
+    public void Arquivo_ruim_da_erro_em_portugues_e_partida_atual_fica_intacta(string defeito)
+    {
+        var colonia = Plano(1, false, new Planta("base:tufo", 20.5f, 8, 20.5f, 0, 1));
+        colonia.CriarItem("base:lenha", Em(12, 12));
+        colonia.PedirCavar(Em(18, 18, 7));
+        colonia.CriarPosto("base:fornalha", Em(24, 24));
+        var bom = Salvar(colonia);
+        var ruim = defeito switch
+        {
+            "vazio" => [], "metade" => bom[..(bom.Length / 2)], "rodape" => bom[..^1],
+            _ => Alterar(bom, d => defeito switch
+            {
+                "versao" => d with { Cabecalho = d.Cabecalho with { Versao = 999 } },
+                "mod" => d with { Cabecalho = d.Cabecalho with { Mods = ["ausente"] } },
+                "bloco" => d with { Mundo = d.Mundo with { Nomes = d.Mundo.Nomes.Select(n => n == "base:terra" ? "base:sumiu" : n).ToArray() } },
+                "item" => d with { Itens = [d.Itens[0] with { Tipo = "base:sumiu" }] },
+                "planta" => d with { Plantas = [d.Plantas[0] with { Planta = d.Plantas[0].Planta with { Tipo = "base:sumiu" } }] },
+                "posto" => d with { Postos = [d.Postos[0] with { Tipo = "base:sumiu" }] },
+                "receita" => d with { Postos = [d.Postos[0] with { Receita = "base:sumiu" }] },
+                "motivo" => d with { Tarefas = [d.Tarefas[0] with { Motivo = "Desconhecido" }] },
+                "posicao" => d with { Gelmos = [d.Gelmos[0] with { Celula = new LugarSalvo(999, 8, 8) }] },
+                "quantidade" => d with { Itens = [d.Itens[0] with { Quantidade = -3 }] },
+                "referencia" => d with { Itens = [d.Itens[0] with { Carregador = "e99999" }] },
+                "duplicado" => d with { Itens = [d.Itens[0], d.Itens[0]] },
+                "dimensoes" => d with { Mundo = d.Mundo with { Largura = int.MaxValue } },
+                "sequencias" => d with { Mundo = d.Mundo with { Sequencias = [0, int.MaxValue] } },
+                "vazao" => d with { Agua = d.Agua with { ParaX = [-1e30f] } },
+                _ => throw new InvalidOperationException()
+            })
+        };
+        var erro = Assert.Throws<FormatException>(() => Carregar(ruim));
+        Assert.False(string.IsNullOrWhiteSpace(erro.Message));
+        Assert.True(erro.Message.Contains("Salvamento", StringComparison.OrdinalIgnoreCase) || erro.Message.Contains("salvar", StringComparison.OrdinalIgnoreCase) ||
+            erro.Message.Contains("versão", StringComparison.OrdinalIgnoreCase) || erro.Message.Contains("mod", StringComparison.OrdinalIgnoreCase) ||
+            erro.Message.Contains("receita", StringComparison.OrdinalIgnoreCase) || erro.Message.Contains("água", StringComparison.OrdinalIgnoreCase) ||
+            erro.Message.Contains("referência", StringComparison.OrdinalIgnoreCase));
+        Assert.Equal(bom, Salvar(colonia));
+    }
+
+    [Fact]
+    public void Versao_futura_com_outro_contrato_avisa_a_versao_antes_dos_campos()
+    {
+        var bytes = Comprimir(Encoding.UTF8.GetBytes("""{"cabecalho":{"versao":999},"campoDoFuturo":{}}"""));
+        var erro = Assert.Throws<FormatException>(() => Carregar(bytes));
+        Assert.Contains("Versão de salvamento 999 não suportada", erro.Message);
+    }
+
+    [Fact]
+    public void Limite_descomprimido_recusa_arquivo_pequeno_que_expande_demais()
+    {
+        using var destino = new MemoryStream();
+        using (var gzip = new GZipStream(destino, CompressionLevel.Fastest, leaveOpen: true))
+        {
+            var bloco = Enumerable.Repeat((byte)' ', 1024 * 1024).ToArray();
+            for (var i = 0; i <= Partidas.LimiteDescomprimido / bloco.Length; i++) gzip.Write(bloco);
+        }
+        var erro = Assert.Throws<FormatException>(() => Carregar(destino.ToArray()));
+        Assert.Contains("limite descomprimido", erro.Message);
+    }
+
+    [Fact]
+    public void Byte_trocado_em_qualquer_ponto_do_arquivo_da_erro_claro()
+    {
+        var mapa = GeradorTerreno.Gerar(Base.Blocos, 1);
+        var bytes = Partidas.Capturar(InicioDeJogo.Criar(mapa, Base.Tudo), DateTimeOffset.UnixEpoch, ["base"]).Gravar();
+        for (var i = 10; i < bytes.Length; i += bytes.Length / 40)
+        {
+            var ruim = (byte[])bytes.Clone();
+            ruim[i] ^= 0x5a;
+            Assert.Throws<FormatException>(() => Partidas.LerCabecalho(new MemoryStream(ruim)));
+        }
+    }
+}

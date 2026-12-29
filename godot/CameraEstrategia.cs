@@ -1,5 +1,6 @@
 using Godot;
 using Simulacao.Terreno;
+using Simulacao.Salvamento;
 
 namespace Jogo;
 
@@ -24,6 +25,15 @@ public partial class CameraEstrategia : Camera3D
         _mundo = mundo;
         _foco = new Vector3(mundo.Largura / 2f, 0, mundo.Profundidade / 2f);
         _foco.Y = AlturaDoFoco();
+        Posicionar();
+    }
+
+    public CameraSalva TirarRetrato() => new(_foco.X, _foco.Y, _foco.Z, _giro, _inclinacao, _distancia, _distanciaDesejada);
+
+    public void Restaurar(CameraSalva camera)
+    {
+        _foco = new Vector3(camera.X, camera.Y, camera.Z);
+        (_giro, _inclinacao, _distancia, _distanciaDesejada) = (camera.Giro, camera.Inclinacao, camera.Distancia, camera.DistanciaDesejada);
         Posicionar();
     }
 

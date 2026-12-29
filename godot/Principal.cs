@@ -1,4 +1,5 @@
 using System.IO;
+using System.Linq;
 using Godot;
 using Simulacao.Colonia;
 using Simulacao.Conteudo;
@@ -24,16 +25,23 @@ public partial class Principal : Node3D
     {
         var pastaDeMods = PastaDeMods();
         var catalogos = Catalogos.Carregar(pastaDeMods, "base");
+        _catalogos = catalogos;
         var catalogo = catalogos.Blocos;
 
-        var mapa = GeradorTerreno.Gerar(catalogo, Semente);
+        var escolhida = _partidaEscolhida;
+        _partidaEscolhida = null;
+        var mapa = escolhida is null ? GeradorTerreno.Gerar(catalogo, Semente)
+            : new Mapa(escolhida.Colonia.Mundo, escolhida.Colonia.Plantas.ToArray(), 0);
         GetNode<VisualTerreno>("Terreno").Iniciar(mapa.Mundo, catalogo, pastaDeMods);
         GetNode<VisualPlantas>("Plantas").Iniciar(mapa.Plantas);
         var camera = GetNode<CameraEstrategia>("Camera");
+        _camera = camera;
         camera.Iniciar(mapa.Mundo);
+        if (escolhida?.Camera is { } cameraSalva) camera.Restaurar(cameraSalva);
 
-        _colonia = InicioDeJogo.Criar(mapa, catalogos);
+        _colonia = escolhida?.Colonia ?? InicioDeJogo.Criar(mapa, catalogos);
         _luz = new LuzDoDia(GetNode<DirectionalLight3D>("Sol"), GetNode<WorldEnvironment>("Ambiente"));
+        if (escolhida is not null && _colonia.Calendario is { } tempo) _luz.Atualizar(tempo, 100f);
         _colonia.PlantaCriada += GetNode<VisualPlantas>("Plantas").Criar;
         _colonia.PlantaRemovida += GetNode<VisualPlantas>("Plantas").Remover;
         _visual = GetNode<VisualColonia>("Colonia");
@@ -42,8 +50,9 @@ public partial class Principal : Node3D
 
         AddChild(_quedas);
         var invasao = new PainelInvasao { Name = "Invasao" };
+        _invasao = invasao;
         GetNode("Interface").AddChild(invasao);
-        invasao.Iniciar(_colonia, camera.Focar);
+        invasao.Iniciar(_colonia, camera.Focar, Recomecar, () => { if (_ultimoSalvamento is { } caminho) CarregarSalvamento(caminho); });
         var pontes = new VisualPontes { Name = "Pontes" };
         AddChild(pontes);
         pontes.Iniciar(_colonia);
@@ -53,16 +62,20 @@ public partial class Principal : Node3D
         var agua = new VisualAgua { Name = "AguaCorrente" };
         AddChild(agua);
         agua.Iniciar(_colonia.Agua, mapa.Mundo);
+        IniciarSalvamentos();
     }
 
     public override void _Process(double delta)
     {
         if (_colonia is null || _visual is null) return;
+        AtualizarSalvamentos();
+        if (_salvamentos.Aberto || _fecharDepois || _recomecarDepois) return;
         _acumulado = Mathf.Min(_acumulado + delta, MaximoDeTicksPorQuadro * Colonia.DuracaoDoTick);
         while (_acumulado >= Colonia.DuracaoDoTick)
         {
             _acumulado -= Colonia.DuracaoDoTick;
             _colonia.Tick();
+            ConferirAmanhecer();
         }
         _visual.Atualizar((float)(_acumulado / Colonia.DuracaoDoTick), (float)delta);
         _quedas.Atualizar((float)(_acumulado / Colonia.DuracaoDoTick));

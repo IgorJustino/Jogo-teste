@@ -14,8 +14,9 @@ public partial class PainelInvasao : Control
     private Control _fim = null!;
     private Label _relogio = null!;
     private int _bordaMostrada;
+    private Button _carregar = null!;
 
-    public void Iniciar(Colonia colonia, Action<Vector3> focar)
+    public void Iniciar(Colonia colonia, Action<Vector3> focar, Action recomecar, Action carregar)
     {
         (_colonia, _focar) = (colonia, focar);
         MouseFilter = MouseFilterEnum.Ignore;
@@ -55,10 +56,15 @@ public partial class PainelInvasao : Control
         }
         var denovo = new Button { Text = "Começar de novo", SizeFlagsHorizontal = SizeFlags.ShrinkCenter, FocusMode = FocusModeEnum.None };
         denovo.AddThemeFontSizeOverride("font_size", 24);
-        denovo.Pressed += () => GetTree().ReloadCurrentScene();
+        denovo.Pressed += recomecar;
         coluna.AddChild(denovo);
+        _carregar = new Button { Text = "Carregar o último salvamento", Visible = false, SizeFlagsHorizontal = SizeFlags.ShrinkCenter, FocusMode = FocusModeEnum.None };
+        _carregar.Pressed += carregar;
+        coluna.AddChild(_carregar);
         _fim = fundo;
     }
+
+    public void OferecerCarregamento(bool haSalvamento) => _carregar.Visible = haSalvamento;
 
     public override void _Process(double delta)
     {

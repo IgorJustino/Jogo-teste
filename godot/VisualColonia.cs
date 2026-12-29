@@ -87,16 +87,30 @@ public partial class VisualColonia : Node3D
         AddChild(new MultiMeshInstance3D { Multimesh = _escadas, MaterialOverride = _material });
 
         foreach (var gelmo in colonia.Gelmos) CriarBoneco(gelmo);
-        colonia.GelmoNasceu += gelmo =>
-        {
-            CriarBoneco(gelmo);
-            _bonecos[gelmo].Corpo.Nascer();
-        };
-        colonia.OcoCaiu += oco =>
-        {
-            if (_ocos.Remove(oco, out var visual)) visual.Cair();
-        };
-        colonia.Golpeou += onde => Faiscar(ParaGodot(onde));
+        colonia.GelmoNasceu += AoNascer;
+        colonia.OcoCaiu += AoCairOco;
+        colonia.Golpeou += AoGolpear;
+    }
+
+    private void AoNascer(Gelmo gelmo)
+    {
+        CriarBoneco(gelmo);
+        _bonecos[gelmo].Corpo.Nascer();
+    }
+
+    private void AoCairOco(Oco oco)
+    {
+        if (_ocos.Remove(oco, out var visual)) visual.Cair();
+    }
+
+    private void AoGolpear(System.Numerics.Vector3 onde) => Faiscar(ParaGodot(onde));
+
+    public override void _ExitTree()
+    {
+        if (_colonia is null) return;
+        _colonia.GelmoNasceu -= AoNascer;
+        _colonia.OcoCaiu -= AoCairOco;
+        _colonia.Golpeou -= AoGolpear;
     }
 
     private void CriarBoneco(Gelmo gelmo)

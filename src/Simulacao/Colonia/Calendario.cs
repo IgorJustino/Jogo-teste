@@ -40,6 +40,8 @@ public sealed class Calendario(TipoInvasoes regras)
 
     internal void Atualizar(long tick) => Tick = tick;
 
+    internal void Restaurar(long tick, long deslocamento) => (Tick, DeslocamentoTicks) = (tick, deslocamento);
+
     internal void PularParaEntardecer()
     {
         var destino = (Dia - 1L) * Regras.CicloSegundos + Regras.DiaSegundos;

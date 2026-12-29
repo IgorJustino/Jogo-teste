@@ -27,6 +27,8 @@ public sealed class CatalogoBlocos
 
     public TipoBloco this[byte indice] => _tipos[indice];
 
+    internal string[] Nomes => _tipos.Select(t => t.Id).ToArray();
+
     /// <summary>Texturas usadas, no formato "mod:nome".</summary>
     public IReadOnlyList<string> Texturas => _texturas;
 

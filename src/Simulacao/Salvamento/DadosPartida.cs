@@ -1,0 +1,61 @@
+using System.Numerics;
+using System.Text.Json.Serialization;
+using Simulacao.Colonia;
+using Simulacao.Terreno;
+
+namespace Simulacao.Salvamento;
+
+// Contrato fechado: o arquivo nunca informa nomes de tipos CLR.
+internal readonly record struct LugarSalvo(int X, int Y, int Z)
+{
+    public static implicit operator LugarSalvo(Celula c) => new(c.X, c.Y, c.Z);
+    public static implicit operator Celula(LugarSalvo c) => new(c.X, c.Y, c.Z);
+}
+internal readonly record struct PontoSalvo(float X, float Y, float Z)
+{
+    public static implicit operator PontoSalvo(Vector3 p) => new(p.X, p.Y, p.Z);
+    public static implicit operator Vector3(PontoSalvo p) => new(p.X, p.Y, p.Z);
+}
+
+/// <summary>Dados opcionais da câmera; a simulação apenas os transporta.</summary>
+public sealed record CameraSalva(float X, float Y, float Z, float Giro, float Inclinacao, float Distancia, float DistanciaDesejada);
+
+/// <summary>Identificação apresentada na lista de salvamentos. A data vem de quem chama.</summary>
+public sealed record CabecalhoSalvo(int Versao, string Nome, DateTimeOffset Data, string[] Mods, int Dia);
+
+internal sealed record MundoSalvo(int Largura, int Altura, int Profundidade, string[] Nomes, int[] Sequencias);
+internal sealed record AguaSalva(float Nivel, bool Ativa, byte[] Leito, byte[] Teto, float[] Profundidades,
+    float[] ParaX, float[] ParaZ, byte[] PisoMinimo, int[] Nascente, int[] Foz, int X0, int X1);
+internal sealed record PlantaSalva(Planta Planta, double? Plantada, int Etapa, float EscalaFinal);
+internal sealed record ItemSalvo(string Id, string Tipo, int Quantidade, LugarSalvo Celula, string? Carregador, string? VestidoPor, bool Solto);
+internal sealed record PedidoSalvo(string Id, string Receita, int Restante);
+internal sealed record PonteSalva(string Id, LugarSalvo A, LugarSalvo B, LugarSalvo[] Celulas, int Cordas);
+internal sealed record PostoSalvo(string Id, string Tipo, LugarSalvo Canto, bool Pronto, bool Girado, bool Trancada,
+    float Dano, bool SemCristal, string? Receita, float Gerado, bool Urgente, PedidoSalvo[] Encomendas, PonteSalva? Ponte, bool SemChao);
+internal sealed record TarefaSalva(string Id, string Tipo, LugarSalvo Destino, LugarSalvo? Assento, string? Item, string? LugarDoCorpo,
+    string? Dono, bool Automatica, string Estado, string Motivo, string? Executor, string? Posto, string? Descricao,
+    string Categoria, bool Urgente, string? Especie, double? UltimoTeste, double ProximoTeste);
+internal sealed record GelmoSalvo(string Id, string Nome, LugarSalvo Celula, PontoSalvo Posicao, string Motivo,
+    bool Nadando, bool Caindo, float Vida, string? Inimigo, bool Desmaiado, bool Ferido, bool LutaOrdenada,
+    float Golpe, double DesmaiadoAte, double SemLutarAte, double ProximoDescanso, float VelocidadeDeQueda,
+    float InicioDaQueda, bool Tonto, double TontoAte, float Saciedade, string MotivoDaFome, double ProximaRefeicao, float Trabalho);
+internal sealed record OcoSalvo(string Id, LugarSalvo Saida, LugarSalvo Celula, PontoSalvo Posicao, float Vida,
+    bool ComCoracao, bool DaOnda, float Tempo, float Perdido, double ProximaBusca);
+internal sealed record EntradaSalva(string Borda, LugarSalvo Celula);
+internal sealed record OndaSalva(int Noite, int Quantidade, EntradaSalva[] Entradas, int Entraram, long ProximaEntradaTick, bool Cancelada, string? Motivo);
+internal sealed record QuedaSalva(string Id, string Bloco, int X, int Z, float Altura, float Velocidade, float Tombo);
+internal sealed record DanoSalvo(LugarSalvo Celula, float Dano);
+internal sealed record EscadaSalva(LugarSalvo Celula, double Uso);
+internal sealed record PrioridadeSalva(string Categoria, string Prioridade);
+internal sealed record SobraSalva(string Bloco, float Quantidade);
+
+internal sealed record DadosPartida(CabecalhoSalvo Cabecalho, MundoSalvo Mundo, AguaSalva Agua, long Tick, int ProximoId,
+    long? DeslocamentoCalendario, int UltimoDia, int OcosQueVieram, bool Acabou, PlantaSalva[] Plantas,
+    ItemSalvo[] Itens, GelmoSalvo[] Gelmos, PostoSalvo[] Postos, PonteSalva[] Pontes, TarefaSalva[] Tarefas,
+    OcoSalvo[] Ocos, QuedaSalva[] Quedas, DanoSalvo[] Danos, EscadaSalva[] Escadas, PrioridadeSalva[] Prioridades,
+    SobraSalva[] Sobras, OndaSalva? Onda, CameraSalva? Camera);
+
+[JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase, UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow,
+    RespectNullableAnnotations = true, RespectRequiredConstructorParameters = true)]
+[JsonSerializable(typeof(DadosPartida))]
+internal partial class JsonPartida : JsonSerializerContext;

@@ -142,6 +142,7 @@ public sealed partial class Colonia
     public void Tick()
     {
         if (Acabou) return;
+        RetomarAposCarga();
         _tick++;
         AtualizarInvasoes();
 

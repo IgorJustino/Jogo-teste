@@ -2,6 +2,16 @@
 
 Decisão: a função do Gelmo vem do equipamento que ele usa, não de uma profissão fixa.
 
+## Salvar e carregar
+
+- F5 salva a partida em `user://salvamentos`, sempre num arquivo novo: nenhum salvamento manual é apagado sozinho.
+- F6 abre a lista com nome, dia e data. Carregar abre a partida escolhida numa cena nova; Apagar pede confirmação.
+  A simulação espera enquanto a lista está aberta. Arquivo inválido mostra o erro e conserva a partida atual.
+- Cada amanhecer gera um salvamento automático; ficam os três últimos, além dos manuais. O aviso confirma: "Partida salva".
+- O retrato acontece entre ticks. Compactação e disco ficam em segundo plano, e fechar a janela espera a gravação terminar.
+- Na tela de fim, "Carregar o último salvamento" aparece quando há um disponível. A câmera também é restaurada.
+- Formato, inventário de estado, API e conferências: `docs/salvamento.md`.
+
 ## O que o jogo precisa ter
 
 **A. Ordens**

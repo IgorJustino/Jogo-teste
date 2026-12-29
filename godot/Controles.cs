@@ -27,6 +27,7 @@ public partial class Controles : Node
         "O: porta (de novo troca o tipo, R gira; depois de pronta, clique nela para trancar)\n" +
         "F2: bancada do armeiro (clique nela: encomendar com +/−)   F3: tirar equipamento dos Gelmos selecionados\n" +
         "U: urgente, arraste sobre obras ou postos para passarem na frente      F1: esconder esta ajuda\n" +
+        "F5: salvar   F6: carregar ou apagar salvamentos   Automático ao amanhecer (3 últimos)\n" +
         "F9 (teste): chamar um Oco. Botão direito nele: atacar   F10 (teste): próximo entardecer, sem adiantar o trabalho";
 
     // Dali para cima o mapa é de pinheiros; no vale, de carvalhos.

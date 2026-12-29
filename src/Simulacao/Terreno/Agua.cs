@@ -7,7 +7,7 @@ namespace Simulacao.Terreno;
 /// (modelo de "canos virtuais"): o desnível acelera a passagem e o atrito a freia.
 /// O rio entra pela borda z = 0 e sai pela oposta. Represado, ele sobe até <see cref="SubidaMaxima"/> acima do normal.
 /// </summary>
-public sealed class Agua
+public sealed partial class Agua
 {
     public const int PassosPorSegundo = 10;
     public const float SubidaMaxima = 1f;
@@ -41,7 +41,7 @@ public sealed class Agua
     // Altura mínima para ficar de pé em cada coluna; zero onde não há água funda.
     private readonly byte[] _pisoMinimo;
     private readonly List<int> _nascente = [], _foz = [];
-    private readonly bool _ha;
+    private bool _ha;
     private int _x0, _x1;
 
     internal List<(int X, int Z, int DeY, int AteY)> Mudancas { get; } = [];

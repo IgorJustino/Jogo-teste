@@ -1,0 +1,33 @@
+# Salvamento, formato 1
+
+Inventário feito antes da implementação. Constantes e regras vêm dos catálogos; não são estado da partida.
+
+| Estado percorrido | Decisão |
+| --- | --- |
+| Colonia: `_tick`, `_proximoId`, Gelmos, itens, tarefas em ordem, `_haConcluidas` | Salvar estado e referências por texto; `_haConcluidas` reconstruído dos estados das tarefas. |
+| Colonia.Itens/Fome/Equipamento: catálogos, `_haFome`, `_haBloco`, índice do chão | Reconstruir. Salvar também itens vestidos e itens esgotados ainda referenciados por ordens. |
+| Colonia.Obras: plantas, obras, `_sobraDaQueda`, `_usoDaEscada` | Salvar plantas, sobras fracionárias e escadas com último uso; reconstruir índice de obras a partir das tarefas. Camadas decorrem dos destinos. |
+| Colonia.Plantio: `_mudas` (plantada, etapa, escala final), `_cultivos`, `_aCrescer`, `_sementes` | Salvar mudas; cultivos derivados da espécie, listas e cache reconstruídos. |
+| Colonia.Producao/Encomendas/Portas: postos e filas | Salvar identidade, tipo, canto, giro, montagem, receita pelo resultado/ação, tranca, dano, cristal, geração, urgência e encomendas em ordem. Entradas, saídas, assentos, montagem, falta, impedimento e em uso são derivados. `_lugares`, `_comTarefa`, `_aCaminho` reconstruídos. |
+| Colonia.Pontes: pontes prontas e planos nos postos | Salvar pontas, células, cordas e identidade; reconstruir passagem. |
+| Colonia.Prioridades | Salvar cada categoria e prioridade pelo nome; pausa decorre delas e da urgência. |
+| Colonia.Nascimento: `_semChao`, `_nascimentos` | Salvar postos fixos sem chão; nascimentos são consumidos no mesmo tick, antes do retrato. |
+| Colonia.Ocos/Combate/Invasoes: Ocos, danos, `_ocosQueVieram`, fim, calendário, onda, último dia | Salvar. `_portas` e `_barreiras` são buffers reconstruídos. |
+| Colonia.Quedas: quedas (bloco, posição, velocidade, tombo) | Salvar separadamente do mapa: o bloco já saiu do mundo. Apoio, soltos ainda no mapa e `_aSoltar` reconstruídos. |
+| Gelmo: id, nome, célula, posição, carga, equipamentos, tarefa, motivos, nado, queda, vida, inimigo, desmaio, ferido, luta ordenada, golpe, prazos de desmaio/luta/descanso/refeição/tontura, velocidade/início da queda, saciedade, trabalho | Salvar. Posição anterior igual à atual ao carregar. Alvo da luta, comidas/posições recusadas, caminho, rota, passo, busca, conferência, candidatas, tentativa de escada e socorro reconstruídos. |
+| Item | Salvar id, tipo, quantidade, célula, carregador, vestido e participação na lista de soltos. |
+| Tarefa | Salvar id, tipo, destino, assento, item, lugar do corpo, dono, automática, estado, motivo, executor, posto, descrição, categoria, urgência, espécie, último/próximo teste. Validade das reservas reconstruída. |
+| Oco | Salvar id, saída, célula, posição, vida, cristal, origem da onda, tempo de golpe/arranque e perdido, próxima busca. Escolta, golpe visual, arrancando, sem caminho, busca/pesquisa, rota/passo/alvo, espera e desvio reconstruídos. |
+| Calendario/Onda | Salvar deslocamento e tick da colônia; noite, quantidade, entradas/bordas, entraram, próximo tick, cancelada e motivo. Demais propriedades derivadas. |
+| Mundo | Salvar dimensões e todos os blocos; cópia bruta no retrato, tabela de nomes e sequências repetidas na gravação. `_alterados` e eventos reconstruídos. |
+| Agua | Salvar nível, ativa, leito, teto, profundidades, vazões X/Z, piso mínimo (histerese), nascente/foz e faixa X. Não deriváveis só do terreno atual. `_parte`, mudanças e versão visual reconstruídos. |
+| Reservas/Navegacao | Reconstruir donos, buffers, obstáculos e passagens a partir de tarefas, plantas adultas, postos, escadas e pontes. |
+| Visual | Câmera opcional; todos os nós e eventos são criados numa cena nova. |
+
+O retrato é feito entre ticks, na thread da simulação. A escrita recebe só cópias e pode rodar em segundo plano. A leitura limita o JSON descomprimido a 64 MiB, valida e monta uma colônia independente; não recebe a partida atual. Tipos JSON são fixos, com código de serialização gerado pelo .NET, sem escolha de tipos pelo arquivo. Conteúdo usa nomes; números locais na compactação dos blocos referem-se exclusivamente à tabela de nomes do próprio arquivo, nunca à ordem do catálogo.
+
+API: `Partidas.Capturar(colonia, data, mods, nome, camera?)` → `RetratoPartida`; `Gravar(Stream)` ou `Gravar()` → bytes; `Partidas.Carregar(Stream/byte[], catalogos, modsDisponiveis)` → `PartidaCarregada`; `LerCabecalho(Stream)` para a lista. Fluxos continuam abertos. `Colonia.Mundo` e `Colonia.Plantas` permitem reconstruir o visual. Capturar exige catálogos e deve ocorrer entre ticks; gravação não consulta mais o estado vivo. `Carregar` lança `FormatException` em português.
+
+A Godot escreve temporário exclusivo, força o conteúdo ao disco e usa `File.Replace` (ou `File.Move` no primeiro arquivo). Só limpa os automáticos antigos depois do sucesso. Fechar e recomeçar aguardam as gravações pendentes. Não há garantia contra encerramento forçado do processo pelo sistema. Eventos dos visuais são desligados na saída da cena.
+
+Particularidades existentes: `base:flor_amarela` e `base:flor_rosa` são decorações do gerador, fora do catálogo coletável; esses dois nomes são reconhecidos explicitamente. Receitas não têm id próprio: usa-se o resultado ou a ação dentro do posto; receitas com a mesma chave são recusadas como ambíguas. Mudanças nas regras dos mods com os mesmos ids não têm migração automática nesta versão.

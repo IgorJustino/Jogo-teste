@@ -46,6 +46,11 @@ public partial class VisualQuedas : Node3D
         colonia.BlocoCaiu += LevantarPoeira;
     }
 
+    public override void _ExitTree()
+    {
+        if (_colonia is not null) _colonia.BlocoCaiu -= LevantarPoeira;
+    }
+
     public void Atualizar(float mistura)
     {
         var quedas = _colonia.Quedas;
