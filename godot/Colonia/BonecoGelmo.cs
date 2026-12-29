@@ -18,24 +18,31 @@ public partial class BonecoGelmo : Node3D
     // Entre uma tarefa e outra há um ou dois ticks parado: não vale trocar de pose por isso.
     private const float EsperaParaParar = 0.12f;
 
-    private static readonly Color CorDoCristal = new("ffc65c");
+    private static readonly Color CorDoCristal = new("ff9a2e");
     private static readonly PackedScene Modelo = GD.Load<PackedScene>("res://modelos/gelmo.glb");
 
     private static readonly StandardMaterial3D Solido = new() { VertexColorUseAsAlbedo = true, Roughness = 0.9f, CullMode = BaseMaterial3D.CullModeEnum.Disabled };
 
     // As cores do equipamento vêm do código em sRGB; as do modelo do Blender já vêm lineares.
     private static readonly StandardMaterial3D Metal = new() { VertexColorUseAsAlbedo = true, VertexColorIsSrgb = true, Roughness = 0.6f, Metallic = 0.2f };
-    private static readonly StandardMaterial3D Gelatina = new()
+    // Gelatina firme: opaca, com brilho macio na borda.
+    private static readonly StandardMaterial3D Pele = new()
     {
-        AlbedoColor = new Color(1f, 1f, 1f, 0.82f),
         VertexColorUseAsAlbedo = true,
-        // Grava a profundidade antes, para um braço não aparecer através do outro.
-        Transparency = BaseMaterial3D.TransparencyEnum.AlphaDepthPrePass,
-        Roughness = 0.25f,
+        Roughness = 0.5f,
         RimEnabled = true,
-        Rim = 0.6f,
-        RimTint = 0.6f,
+        Rim = 0.35f,
+        RimTint = 0.7f,
     };
+
+    // A cor dos punhos mostra a função (docs/visao.md, item 9).
+    private static readonly StandardMaterial3D SemOficio = Punho("787a81");
+    private static readonly StandardMaterial3D Lenhador = Punho("4f7a4a");
+    private static readonly StandardMaterial3D Pedreiro = Punho("4a6c8c");
+    private static readonly StandardMaterial3D Construtor = Punho("c98a2e");
+    private static readonly StandardMaterial3D Guarda = Punho("8c3b3b");
+
+    private static StandardMaterial3D Punho(string cor) => new() { AlbedoColor = new Color(cor), Roughness = 0.9f };
 
     private readonly StandardMaterial3D _cristal = new()
     {
@@ -48,6 +55,8 @@ public partial class BonecoGelmo : Node3D
 
     private AnimationPlayer _animacao = null!;
     private MeshInstance3D _martelo = null!;
+    private MeshInstance3D _punhos = null!;
+    private StandardMaterial3D _oficio = SemOficio;
     private BoneAttachment3D _carga = null!;
     private Skeleton3D _esqueleto = null!;
     private CatalogoItens _catalogo = null!;
@@ -57,6 +66,7 @@ public partial class BonecoGelmo : Node3D
     private readonly PesFirmes _pes = new() { Name = "PesFirmes" };
     private float _tontura;
     private float _deitado;
+    private float _naCama;
     private float _ferida;
     private float _idade = 1f;
     private MeshInstance3D _olhos = null!;
@@ -80,10 +90,12 @@ public partial class BonecoGelmo : Node3D
         _animacao.Play("parado");
         _animacao.Seek(GD.Randf() * _animacao.CurrentAnimationLength, true);
 
-        foreach (var (nome, material) in ((string, Material)[])[("Gelatina", Gelatina), ("Solido", Solido), ("Olhos", Solido), ("Faixa", Solido), ("Cristal", _cristal), ("Martelo", Solido)])
+        foreach (var (nome, material) in ((string, Material)[])[("Corpo", Pele), ("Solido", Solido), ("Olhos", Solido), ("Cristal", _cristal), ("Martelo", Solido)])
             ((MeshInstance3D)modelo.FindChild(nome, true, false)).MaterialOverride = material;
         _martelo = (MeshInstance3D)modelo.FindChild("Martelo", true, false);
         _martelo.Visible = false;
+        _punhos = (MeshInstance3D)modelo.FindChild("Faixa", true, false);
+        _punhos.MaterialOverride = _oficio;
 
         _olhos = (MeshInstance3D)modelo.FindChild("Olhos", true, false);
         _piscar = _olhos.FindBlendShapeByName("piscar");
@@ -101,16 +113,21 @@ public partial class BonecoGelmo : Node3D
     /// <summary>Recém-saído do molde: cresce num salto, como gelatina.</summary>
     public void Nascer() => _idade = 0f;
 
+    public static bool NaCama(Gelmo gelmo) => gelmo.Deitado && gelmo.Tarefa?.Tipo == TipoTarefa.Descansar;
+
     public void Atualizar(Gelmo gelmo, float delta)
     {
         MostrarEquipamento(gelmo);
+        MostrarFuncao(gelmo);
         Animar(gelmo, delta);
         Piscar(delta);
 
         // Deita de costas e se levanta devagar.
         _deitado = Mathf.MoveToward(_deitado, gelmo.Deitado ? 1f : 0f, delta / 0.5f);
         var tombo = Mathf.SmoothStep(0f, 1f, _deitado);
-        (Rotation, Position) = (Rotation with { X = tombo * Mathf.Pi / 2f }, new Vector3(0, tombo * 0.3f, 0));
+        // Na cama, sobe para o forro e avança, para a cabeça cair no travesseiro; desmaiado, fica no chão.
+        _naCama = Mathf.MoveToward(_naCama, NaCama(gelmo) ? 1f : 0f, delta / 0.5f);
+        (Rotation, Position) = (Rotation with { X = tombo * Mathf.Pi / 2f }, new Vector3(0, tombo * (0.3f + 0.18f * _naCama), 1.2f * tombo * _naCama));
 
         // O cristal enfraquece com a fome e pisca na tontura e quando ferido.
         var brilho = Mathf.Clamp(gelmo.Saciedade / 45f, 0.12f, 1f);
@@ -168,7 +185,7 @@ public partial class BonecoGelmo : Node3D
             // Corrige os eixos uma vez. Cabeça e peito usam centros no espaço de repouso do modelo, como em gelmo.py.
             var posicao = tipo.Forma switch
             {
-                "capacete" => new Vector3(0, 1.24f, 0.02f),
+                "capacete" => new Vector3(0, 1.24f, -0.01f),
                 "armadura" => new Vector3(0, 0.7f, 0),
                 _ => repouso.Origin + (arma ? new Vector3(0, -0.075f, -0.025f) : new Vector3(-0.13f, -0.06f, -0.07f)),
             };
@@ -182,11 +199,11 @@ public partial class BonecoGelmo : Node3D
                 guarda = new BoneAttachment3D { BoneName = "quadril" };
                 _esqueleto.AddChild(guarda);
                 var quadril = _esqueleto.GetBoneGlobalRest(_esqueleto.FindBone("quadril"));
-                // No trabalho e ao carregar, a lâmina fica voltada para baixo ao lado do avental.
+                // No trabalho e ao carregar, a lâmina fica voltada para baixo ao lado da caldeira.
                 guardado = new MeshInstance3D
                 {
                     Mesh = malha, MaterialOverride = Metal,
-                    Transform = quadril.AffineInverse() * new Transform3D(new Basis(Vector3.Forward, Mathf.Pi - 0.18f), quadril.Origin + new Vector3(0.32f, 0.28f, 0.14f)),
+                    Transform = quadril.AffineInverse() * new Transform3D(new Basis(Vector3.Forward, Mathf.Pi - 0.18f), quadril.Origin + new Vector3(0.33f, 0.3f, 0.2f)),
                 };
                 guarda.AddChild(guardado);
             }
@@ -198,6 +215,31 @@ public partial class BonecoGelmo : Node3D
             peca.Modelo.Visible = gelmo.Inimigo is not null;
             peca.Guardado.Visible = gelmo.Inimigo is null;
         }
+    }
+
+    /// <summary>O equipamento manda na cor; sem ele, vale o último ofício. Carregar, comer e descansar não mudam nada.</summary>
+    private void MostrarFuncao(Gelmo gelmo)
+    {
+        if (gelmo.Tarefa is { Tipo: TipoTarefa.Cavar or TipoTarefa.Coletar or TipoTarefa.Construir or TipoTarefa.Produzir or TipoTarefa.Plantar } tarefa)
+            _oficio = tarefa.Categoria switch
+            {
+                Categoria.Cortar => Lenhador,
+                Categoria.Cavar => Pedreiro,
+                Categoria.Construir => Construtor,
+                _ => SemOficio,
+            };
+        var cor = _oficio;
+        foreach (var item in gelmo.Equipamentos.Values)
+        {
+            var forma = _catalogo[item.Tipo].Forma;
+            if (forma is "espada" or "escudo")
+            {
+                cor = Guarda;
+                break;
+            }
+            if (forma == "martelo") cor = Construtor;
+        }
+        if (_punhos.MaterialOverride != cor) _punhos.MaterialOverride = cor;
     }
 
     /// <summary>Pisca a cada 3 a 6 segundos, em tempo aleatório.</summary>

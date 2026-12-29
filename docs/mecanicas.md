@@ -102,8 +102,8 @@ Decisão: a função do Gelmo vem do equipamento que ele usa, não de uma profis
   em vez dos aproximadamente 58 estimados. Os valores de vida, golpe, defesa e intervalo não foram alterados para ajustar o resultado.
 - Equipado, o Gelmo continua cavando, produzindo e carregando. Desmaiar mantém as peças no corpo. Na luta, a espada acompanha
   o osso da mão e substitui o martelo; no trabalho, fica guardada junto ao quadril e o martelo trabalha como antes. O escudo acompanha o antebraço.
-  Capacete e armadura acompanham os ossos `cabeca` e `peito`. São desenhos originais por código: calota facetada com friso de cobre cobrindo a casca de pedra,
-  sem pala sobre os olhos, e colete com abertura frontal para o cristal e a barba de gelatina. No chão, o capacete fica em pé e a armadura deitada, com a mesma abertura.
+  Capacete e armadura acompanham os ossos `cabeca` e `peito`. São desenhos originais por código: calota facetada com friso de cobre cobrindo o gorro de pedra,
+  sem pala sobre os olhos, e couraça com abertura frontal para a janela do cristal. No chão, o capacete fica em pé e a armadura deitada, com a mesma abertura.
 
 **F. Colônia**
 - Necessidades: comida, sono, abrigo e ânimo (0 a 100).

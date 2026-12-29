@@ -184,7 +184,10 @@ public partial class VisualColonia : Node3D
             boneco.Anel.Visible = Selecionados.Contains(gelmo);
 
             var direcao = gelmo.Posicao - gelmo.PosicaoAnterior;
-            if (new Vector2(direcao.X, direcao.Z).LengthSquared() > 1e-6f)
+            // A cabeceira da cama fica em -Z: de costas para ela, ele cai com a cabeça no travesseiro.
+            if (BonecoGelmo.NaCama(gelmo))
+                boneco.Corpo.Rotation = new Vector3(0, Mathf.LerpAngle(boneco.Corpo.Rotation.Y, Mathf.Pi, 1f - Mathf.Exp(-12f * delta)), 0);
+            else if (new Vector2(direcao.X, direcao.Z).LengthSquared() > 1e-6f)
             {
                 var giro = Mathf.Atan2(-direcao.X, -direcao.Z);
                 boneco.Corpo.Rotation = new Vector3(0, Mathf.LerpAngle(boneco.Corpo.Rotation.Y, giro, 1f - Mathf.Exp(-12f * delta)), 0);

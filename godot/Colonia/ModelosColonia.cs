@@ -133,7 +133,7 @@ public static class ModelosColonia
                 m.Caixa(new Vector3(1.5f, 0.25f, 0.5f), new Vector3(2.9f, 0.5f, 0.92f), pedra.Darkened(0.2f), pedra.Lightened(0.05f));
                 // Molde de bronze com a forma de um Gelmo deitado, cheio de gelatina.
                 m.Caixa(new Vector3(1.95f, 0.58f, 0.5f), new Vector3(1.7f, 0.16f, 0.84f), bronze.Darkened(0.25f), bronze);
-                var gelatina = new Color("5fc9b8");
+                var gelatina = new Color("e07c36");
                 m.Bola(new Vector3(1.75f, 0.66f, 0.5f), new Vector3(0.42f, 0.09f, 0.27f), 2, 0f, 1, gelatina, gelatina.Lightened(0.2f));
                 m.Bola(new Vector3(2.38f, 0.66f, 0.5f), new Vector3(0.23f, 0.09f, 0.21f), 2, 0f, 2, gelatina, gelatina.Lightened(0.2f));
                 // Fornalha ao lado, com a boca para a frente.
@@ -319,7 +319,7 @@ public static class ModelosColonia
         else if (tipo.Forma == "capacete")
         {
             // Calota de doze gomos com friso de cobre: envolve toda a casca de pedra, inclusive a crista.
-            // Frente alta e nuca baixa deixam olhos e barba livres. Coordenadas relativas a (0, 1.24, 0.02).
+            // Frente alta e nuca baixa deixam olhos e barba livres. Coordenadas relativas a (0, 1.24, -0.01).
             var cobre = new Color("c9764a");
             for (var i = 0; i < 12; i++)
             {
@@ -329,7 +329,7 @@ public static class ModelosColonia
                 var d = Alto(i);
                 var normal = new Vector3((a + b).X, 0.3f, (a + b).Z).Normalized();
                 m.Face(a, b, c, d, normal, i % 3 == 0 ? ferro.Lightened(0.12f) : ferro);
-                var topo = new Vector3(0, 0.32f, 0.015f);
+                var topo = new Vector3(0, 0.29f, 0.01f);
                 var normalDoTopo = (c - d).Cross(topo - d).Normalized();
                 if (normalDoTopo.Y < 0) normalDoTopo = -normalDoTopo;
                 m.Faceta(d, c, topo, normalDoTopo, ferro.Lightened(0.18f));
@@ -338,31 +338,33 @@ public static class ModelosColonia
                     m.Bola(a + Vector3.Up * 0.04f, Vector3.One * 0.022f, 0, 0, 0, cobre.Darkened(0.15f), cobre.Lightened(0.2f), true);
             }
             // Nervura curta e larga, com desenho próprio; nenhuma pala sobre o rosto.
-            m.Caixa(new Vector3(0, 0.33f, 0.01f), new Vector3(0.1f, 0.045f, 0.2f), cobre.Darkened(0.2f), cobre);
+            m.Caixa(new Vector3(0, 0.29f, 0.01f), new Vector3(0.1f, 0.045f, 0.2f), cobre.Darkened(0.2f), cobre);
 
             static Vector3 Borda(int i)
             {
                 var angulo = i * Mathf.Tau / 12f;
                 var frente = Mathf.Cos(angulo);
-                return new Vector3(Mathf.Sin(angulo) * 0.33f, -0.255f * Mathf.Max(0, -frente), -frente * 0.36f + 0.015f);
+                return new Vector3(Mathf.Sin(angulo) * 0.305f, -0.19f * Mathf.Max(0, -frente), -frente * 0.325f + 0.01f);
             }
 
             static Vector3 Alto(int i)
             {
                 var angulo = i * Mathf.Tau / 12f;
-                return new Vector3(Mathf.Sin(angulo) * 0.275f, 0.21f, -Mathf.Cos(angulo) * 0.29f + 0.015f);
+                return new Vector3(Mathf.Sin(angulo) * 0.245f, 0.18f, -Mathf.Cos(angulo) * 0.26f + 0.01f);
             }
         }
         else if (tipo.Forma == "armadura")
         {
-            // Couraça curva que envolve o tronco: aberta em U na frente do cristal e da barba, cavada sob os braços.
+            // Couraça curva que envolve a caldeira: aberta na frente, para a janela do cristal, e cavada sob os furos dos braços.
             // Relativa ao peito em (0, 0.7, 0). Gomo 0 é a frente; os lados se espelham.
             var fibra = new Color("a8925c");
-            var alturas = (float[])[-0.115f, -0.115f, 0.1f, 0.1f, -0.02f, -0.02f, 0.13f, 0.15f, 0.15f];
+            var alturas = (float[])[0f, 0.09f, 0.09f, -0.05f, -0.05f, 0.09f, 0.12f, 0.12f];
             for (var i = -8; i < 8; i++)
             {
+                // Os dois gomos da frente não existem: ali fica a janela.
+                if (i is 0 or -1) continue;
                 var alto = alturas[i >= 0 ? i : -i - 1];
-                var (a, b) = (Volta(i, -0.2f), Volta(i + 1, -0.2f));
+                var (a, b) = (Volta(i, -0.31f), Volta(i + 1, -0.31f));
                 var (c, d) = (Volta(i + 1, alto), Volta(i, alto));
                 var normal = new Vector3((a + b).X, 0, (a + b).Z).Normalized();
                 m.Face(a, b, c, d, normal, i % 2 == 0 ? ferro : ferro.Darkened(0.1f));
@@ -370,21 +372,25 @@ public static class ModelosColonia
                 // Debrum na borda de cima, na de baixo e nos degraus entre um gomo e outro.
                 m.Tronco(d, c, 0.014f, 0.014f, 5, fibra, fibra.Darkened(0.25f));
                 m.Tronco(a, b, 0.017f, 0.017f, 5, ferro.Lightened(0.12f), ferro.Darkened(0.2f));
-                var vizinho = alturas[i + 1 >= 8 ? 7 : i + 1 >= 0 ? i + 1 : -i - 2];
+                if (i is 1 or -2) m.Tronco(Volta(i == 1 ? 1 : -1, -0.31f), Volta(i == 1 ? 1 : -1, alto), 0.016f, 0.016f, 5, fibra, fibra.Darkened(0.25f));
+                var vizinho = i == -2 ? alto : alturas[i + 1 >= 8 ? 7 : i + 1 >= 0 ? i + 1 : -i - 2];
                 if (Mathf.Abs(vizinho - alto) > 0.01f) m.Tronco(c, Volta(i + 1, vizinho), 0.014f, 0.014f, 5, fibra, fibra.Darkened(0.25f));
             }
             foreach (var lado in (float[])[-1f, 1f])
             {
-                // Alças por cima do tronco, abaixo das ombreiras de pedra e longe da barba.
-                m.Caixa(new Vector3(lado * 0.19f, 0.135f, 0), new Vector3(0.07f, 0.04f, 0.44f), fibra.Darkened(0.2f), fibra);
-                foreach (var y in (float[])[-0.14f, 0.05f])
+                // Alças por cima da caldeira, entre a gola e os furos dos braços.
+                var alca = (Vector3[])[new(lado * 0.17f, 0.08f, -0.275f), new(lado * 0.165f, 0.215f, -0.14f), new(lado * 0.165f, 0.215f, 0.14f), new(lado * 0.17f, 0.11f, 0.265f)];
+                for (var i = 0; i < 3; i++) m.Tronco(alca[i], alca[i + 1], 0.025f, 0.025f, 5, fibra.Darkened(0.2f), fibra);
+                foreach (var y in (float[])[-0.22f, -0.03f])
                     m.Bola(Volta(3 * (int)lado, y) * new Vector3(1.03f, 1f, 1.03f), Vector3.One * 0.02f, 0, 0, 0, fibra.Darkened(0.2f), fibra, true);
             }
 
             static Vector3 Volta(int i, float y)
             {
                 var angulo = i * Mathf.Tau / 16f;
-                return new Vector3(Mathf.Sin(angulo) * (0.3f - 0.05f * (y + 0.2f)), y, -Mathf.Cos(angulo) * (0.285f - 0.05f * (y + 0.2f)));
+                // Acompanha a barriga da caldeira, mais larga no meio, com folga para os aros.
+                var raio = 0.352f - 0.55f * (y + 0.15f) * (y + 0.15f);
+                return new Vector3(Mathf.Sin(angulo) * raio, y, -Mathf.Cos(angulo) * (raio - 0.015f));
             }
         }
         else return Item(tipo);

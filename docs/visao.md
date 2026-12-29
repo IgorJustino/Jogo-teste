@@ -21,12 +21,12 @@ Escala: 1 bloco = 1 m = 1 unidade Godot.
 6. **Pedras e plantas:** rochas de 1 a 2 blocos, cerca de 150, junto às encostas.
    Arbustos de 0,8 bloco, cerca de 400, na borda dos bosques.
    Flores #D9A441 e #B5546A, em grupos de 5 a 8, só perto da água.
-7. **Quem são:** Gelmos, povo de gelatina com casca de pedra e um cristal no peito.
+7. **Quem são:** Gelmos, povo de gelatina vestido com uma caldeira cinza, de barba verde e um cristal numa janela.
    Aparência, cores e história em `identidade-forja-de-cristal.md`.
-8. **Corpo:** 1,5 bloco de altura, 0,8 de largura. Robusto e caricato. Cabeça = 1/3 da altura,
+8. **Corpo:** 1,5 bloco de altura, 0,9 de largura com os braços. Robusto e caricato. Cabeça = 1/3 da altura,
    mãos grandes, pernas curtas. Até 4.000 triângulos, cerca de 30 ossos, cor nos vértices.
    Modelo próprio, gerado por `ferramentas/gelmo.py`; animações em `imagens/gelmo-animacoes.png`.
-9. **Roupa:** avental de couro e luvas. Cor da faixa na casca da cabeça + ferramenta nas costas = função:
+9. **Roupa:** gorro de pedra, caldeira cinza e punhos. Cor dos punhos + ferramenta = função:
    lenhador verde #4F7A4A, pedreiro azul #4A6C8C, construtor ocre #C98A2E, guarda vinho #8C3B3B.
 10. **Jeito:** animados, um pouco atrapalhados. Andam a 2,5 blocos/s, 1,8 com carga.
     Animações: parado, andar, carregar, cortar, minerar, construir, tropeçar (2% das viagens) e comemorar.

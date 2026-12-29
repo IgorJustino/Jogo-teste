@@ -15,13 +15,16 @@ ofício vestindo o que os antigos deixaram. Desde então, cada novo Gelmo é mol
 Mistério para revelar aos poucos: os inimigos são as armaduras dos antigos ferreiros.
 
 ## Os Gelmos
-- 1,5 bloco de altura, 0,8 de largura. Largos, baixos, pernas curtas, mãos grandes.
-- Corpo de gelatina translúcida com um cristal no peito. Não são humanos.
-- Casca de pedra em placas na cabeça e nos ombros, como um elmo e ombreiras naturais. O resto
-  do corpo fica de gelatina, com o peito aberto para o cristal aparecer.
-- Barba e sobrancelhas de gelatina que escorrem e balançam.
-- Avental de couro e luvas. A cor de uma faixa na casca da cabeça e a ferramenta mostram a função.
-- O cristal do peito mostra o estado: brilho forte (bem), fraco (com fome ou cansado),
+- 1,5 bloco de altura, 0,9 de largura com os braços. Largos, baixos, pernas curtas, mãos grandes.
+- Corpo de gelatina firme, laranja e opaca. Não são humanos.
+- Vestem uma caldeira de metal cinza, da cintura ao pescoço, com um furo de cada lado por onde saem
+  os braços. O cristal arde numa janela redonda na frente, e nas costas sai o cano.
+- Detalhes em cinza: gorro de pedra, punhos e ponta dos pés.
+- Barba grande e sobrancelhas verdes, que balançam. A barba nunca cobre o cristal.
+- Mão de luva: os dedos são uma peça só, e apenas o polegar é separado para abrir e fechar.
+- A cor dos punhos e a ferramenta mostram a função. Espada ou escudo: guarda; martelo: construtor. Sem isso,
+  vale o último ofício: cortar, cavar ou construir. Cinza para quem produz, planta, colhe ou ainda não trabalhou.
+- O cristal da janela mostra o estado: brilho forte (bem), fraco (com fome ou cansado),
   piscando (ferido).
 - Jeito: teimosos, orgulhosos do trabalho, um pouco desastrados. Ao tropeçar, achatam e voltam.
 
@@ -86,10 +89,10 @@ atrás do Coração e, pelo caminho, dos Gelmos.
 Quem é ferido desmaia e é levado para a cama; o prejuízo fica no castelo e no Coração.
 
 ## Visual
-- Gelmos: verde-azulado #5FC9B8, cristal âmbar #FFC65C.
+- Gelmos: laranja #E07C36, barba verde #5F8040, cristal âmbar #FF9A2E.
 - Coração e energia: ciano #7FE3FF.
 - Metal: bronze #A8733D, cobre #C9764A.
-- Casca dos Gelmos: pedra clara #A9A59B, para se destacar do chão.
+- Detalhes dos Gelmos: pedra #96979B e #85868C, chapa da caldeira #7B7F87, aros #4F535B. Cinza claro, para não lembrar o ferro dos Ocos.
 - Pedra #85878A, madeira escura #4B3424.
 - Ocos: ferro escuro #3B3F4A, névoa roxa #7A5FA8.
 
