@@ -4,5 +4,10 @@
   { "id": "base:duplo", "nome": "Bloco duplo", "celulas": [[0, 0, 0], [0, 0, 1]], "custo": 2,
     "cheias": ["cima", "baixo", "norte", "sul", "leste", "oeste"], "andavelEmCima": true, "rotaciona": true },
   { "id": "base:escada", "nome": "Escada", "celulas": [[0, 0, 0]], "custo": 1,
-    "cheias": ["baixo", "sul"], "rotaciona": true, "navegacao": "escada", "perfil": { "degraus": 4, "espelho": 0.25 } }
+    "cheias": ["baixo", "sul"], "rotaciona": true, "navegacao": "escada", "perfil": { "degraus": 4, "espelho": 0.25 } },
+  { "id": "base:meio_arco", "nome": "Meio-arco", "celulas": [[0, 0, 0], [0, 0, 1]], "custo": 2,
+    "cheias": [["cima", "norte"], ["cima", "baixo", "sul", "leste", "oeste"]], "andavelEmCima": true, "rotaciona": true,
+    "arco": { "curva": [[0, 0.75], [0.2, 0.71], [0.4, 0.62], [0.6, 0.43], [0.7, 0.25], [0.8, 0]] } },
+  { "id": "base:coluna", "nome": "Coluna", "celulas": [[0, 0, 0]], "custo": 1,
+    "cheias": ["cima", "baixo"], "andavelEmCima": true, "coluna": { "fuste": 0.73, "placa": 0.2 } }
 ]

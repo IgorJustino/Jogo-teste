@@ -54,6 +54,16 @@ public sealed partial class MalhaPedaco
                 Escada(mundo, tipo, peca, new Vector3(lx, ly, lz));
                 continue;
             }
+            if (peca?.Forma.Coluna is not null)
+            {
+                Coluna(mundo, tipo, peca, new Celula(x, y, z), new Vector3(lx, ly, lz));
+                continue;
+            }
+            if (peca?.Ponta is { } ponta && ponta.Celula == new Celula(x, y, z))
+            {
+                Arco(mundo, tipo, peca, ponta.Celula, new Vector3(lx, ly, lz));
+                continue;
+            }
             foreach (ref readonly var face in Faces.AsSpan())
             {
                 int fx = x + (int)face.Normal.X, fy = y + (int)face.Normal.Y, fz = z + (int)face.Normal.Z;

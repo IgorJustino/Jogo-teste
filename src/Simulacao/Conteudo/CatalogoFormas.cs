@@ -21,13 +21,27 @@ public enum Faces
 public sealed record PerfilDeEscada(int Degraus, float Espelho);
 
 /// <summary>
+/// Meio-arco: a curva fica na célula [0, 0, 0], com a ponta para o norte. Cada ponto é (z, vão): ao longo da peça,
+/// a partir da ponta, a altura livre embaixo da curva. Depois do último ponto, a peça é maciça.
+/// </summary>
+public sealed record PerfilDeArco(IReadOnlyList<(float Z, float Vao)> Curva);
+
+/// <summary>Coluna: fuste octogonal com esta largura, e placas desta altura na base e no capitel.</summary>
+public sealed record PerfilDeColuna(float Fuste, float Placa);
+
+/// <summary>
 /// Formato de uma peça de construção, separado do material de que ela é feita. Celulas são as que a peça
-/// ocupa a partir da âncora (0, 0, 0); Custo é em blocos do material. Cheias são os lados da peça que
-/// fecham a célula por completo, por onde passa o apoio. Escada só existe nas formas por onde se sobe.
+/// ocupa a partir da âncora (0, 0, 0); Custo é em blocos do material. Cheias são os lados que fecham a célula
+/// por completo, por onde passa o apoio: as faces cheias em todas as células. Quando cada célula tem as suas,
+/// elas estão em CheiasPorCelula, na ordem de Celulas. Escada só existe nas formas por onde se sobe.
 /// </summary>
 public sealed record TipoForma(string Id, string Nome, IReadOnlyList<Celula> Celulas, int Custo, Faces Cheias,
-    bool AndavelEmCima, bool Rotaciona, bool Espelha, PerfilDeEscada? Escada)
+    bool AndavelEmCima, bool Rotaciona, bool Espelha, PerfilDeEscada? Escada,
+    IReadOnlyList<Faces>? CheiasPorCelula = null, PerfilDeArco? Arco = null, PerfilDeColuna? Coluna = null)
 {
+    /// <summary>As faces cheias da célula de número <paramref name="celula"/>, na ordem de Celulas.</summary>
+    public Faces CheiasDe(int celula) => CheiasPorCelula?[celula] ?? Cheias;
+
     /// <summary>Um cubo comum. O mundo guarda só o material dele, como faz com o terreno.</summary>
     public bool Cubo { get; } = Celulas.Count == 1 && Custo == 1 && AndavelEmCima && !Rotaciona && !Espelha &&
         Cheias == (Faces.Cima | Faces.Baixo | Faces.Norte | Faces.Sul | Faces.Leste | Faces.Oeste);
@@ -51,8 +65,11 @@ public sealed class CatalogoFormas
 
     private readonly Dictionary<string, TipoForma> _formas = [];
 
-    private sealed record FormaJson(string? Id, string? Nome, int[]?[]? Celulas, int Custo, string?[]? Cheias,
-        bool AndavelEmCima = false, bool Rotaciona = false, bool Espelha = false, string? Navegacao = null, PerfilDeEscada? Perfil = null);
+    private sealed record FormaJson(string? Id, string? Nome, int[]?[]? Celulas, int Custo, JsonElement? Cheias,
+        bool AndavelEmCima = false, bool Rotaciona = false, bool Espelha = false, string? Navegacao = null, PerfilDeEscada? Perfil = null,
+        ArcoJson? Arco = null, PerfilDeColuna? Coluna = null);
+
+    private sealed record ArcoJson(float[]?[]? Curva);
 
     public IReadOnlyDictionary<string, TipoForma> Todas => _formas;
 
@@ -107,15 +124,32 @@ public sealed class CatalogoFormas
         Exigir(celulas.Contains(new Celula(0, 0, 0)), "falta a célula [0, 0, 0], a âncora.");
         Exigir(Ligadas(celulas), "as células devem se tocar pelos lados, porque a peça é um corpo só.");
 
-        Exigir(forma.Cheias is not null, "falta cheias; use uma lista vazia se nenhuma face fecha a célula.");
-        var cheias = Faces.Nenhuma;
-        foreach (var nome in forma.Cheias!)
+        Exigir(forma.Cheias is { ValueKind: JsonValueKind.Array }, "falta cheias; use uma lista vazia se nenhuma face fecha a célula.");
+        Faces LerFaces(JsonElement lista)
         {
-            var face = Faces.Nenhuma;
-            Exigir(nome is not null && NomesDasFaces.TryGetValue(nome, out face), $"face desconhecida: '{nome}'. Use {string.Join(", ", NomesDasFaces.Keys)}.");
-            Exigir((cheias & face) == 0, $"face repetida: '{nome}'.");
-            cheias |= face;
+            var faces = Faces.Nenhuma;
+            foreach (var item in lista.EnumerateArray())
+            {
+                var nome = item.ValueKind == JsonValueKind.String ? item.GetString() : null;
+                var face = Faces.Nenhuma;
+                Exigir(nome is not null && NomesDasFaces.TryGetValue(nome, out face), $"face desconhecida: '{nome ?? item.ToString()}'. Use {string.Join(", ", NomesDasFaces.Keys)}.");
+                Exigir((faces & face) == 0, $"face repetida: '{nome}'.");
+                faces |= face;
+            }
+            return faces;
         }
+        // Uma lista de nomes vale para todas as células; uma lista de listas dá as faces de cada célula, na ordem delas.
+        var lidas = forma.Cheias!.Value;
+        Faces[]? porCelula = null;
+        var cheias = Faces.Nenhuma;
+        if (lidas.GetArrayLength() > 0 && lidas[0].ValueKind == JsonValueKind.Array)
+        {
+            Exigir(lidas.EnumerateArray().All(l => l.ValueKind == JsonValueKind.Array), "cheias mistura listas e nomes: use só nomes, ou uma lista por célula.");
+            Exigir(lidas.GetArrayLength() == celulas.Length, $"cheias tem {lidas.GetArrayLength()} listas, mas a forma tem {celulas.Length} células.");
+            porCelula = lidas.EnumerateArray().Select(LerFaces).ToArray();
+            cheias = porCelula.Aggregate((a, b) => a & b);
+        }
+        else cheias = LerFaces(lidas);
 
         Exigir(forma.Navegacao is null or "escada", $"navegacao desconhecida: '{forma.Navegacao}'. Só existe 'escada'.");
         Exigir(forma.Navegacao is null == forma.Perfil is null, "navegacao 'escada' e perfil andam juntos.");
@@ -126,7 +160,31 @@ public sealed class CatalogoFormas
             Exigir(perfil.Degraus >= 1 && Math.Abs(perfil.Degraus * perfil.Espelho - 1f) < 0.001f, "degraus vezes espelho deve dar 1, a altura da célula.");
         }
 
-        return new TipoForma(id, forma.Nome!, celulas, forma.Custo, cheias, forma.AndavelEmCima, forma.Rotaciona, forma.Espelha, forma.Perfil);
+        PerfilDeArco? arco = null;
+        if (forma.Arco is { } arcoLido)
+        {
+            Exigir(forma.Perfil is null && forma.Coluna is null, "uma forma tem um desenho só: escada, arco ou coluna.");
+            Exigir(celulas.Length == 2 && celulas.Contains(new Celula(0, 0, 1)), "o meio-arco ocupa [0, 0, 0], com a curva, e [0, 0, 1], maciça.");
+            Exigir(!forma.Espelha, "o meio-arco é simétrico; tire espelha.");
+            Exigir(arcoLido.Curva is { Length: >= 2 } && arcoLido.Curva.All(p => p is { Length: 2 }), "a curva precisa de pelo menos dois pontos [z, vão].");
+            var pontos = arcoLido.Curva!.Select(p => (Z: p![0], Vao: p[1])).ToArray();
+            Exigir(pontos[0].Z == 0f && pontos[^1].Vao == 0f && pontos[^1].Z <= 1f, "a curva começa em z 0, na ponta, e termina com vão 0, dentro da primeira célula.");
+            for (var i = 0; i < pontos.Length; i++)
+            {
+                Exigir(pontos[i].Vao is >= 0f and < 1f, "o vão fica entre 0 e 1, abaixo do topo.");
+                Exigir(i == 0 || (pontos[i].Z > pontos[i - 1].Z && pontos[i].Vao <= pontos[i - 1].Vao), "na curva, z cresce e o vão nunca aumenta.");
+            }
+            arco = new PerfilDeArco(pontos);
+        }
+        if (forma.Coluna is { } coluna)
+        {
+            Exigir(forma.Perfil is null, "uma forma tem um desenho só: escada, arco ou coluna.");
+            Exigir(celulas.Length == 1, "a coluna ocupa uma célula; empilhe para subir.");
+            Exigir(coluna.Fuste is > 0f and <= 1f && coluna.Placa is > 0f and < 0.5f, "o fuste vai de 0 a 1 e a placa fica abaixo de 0,5.");
+        }
+
+        return new TipoForma(id, forma.Nome!, celulas, forma.Custo, cheias, forma.AndavelEmCima, forma.Rotaciona, forma.Espelha, forma.Perfil,
+            porCelula, arco, forma.Coluna);
     }
 
     private static bool Ligadas(Celula[] celulas)

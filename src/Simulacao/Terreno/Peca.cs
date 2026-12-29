@@ -35,22 +35,34 @@ public sealed class Peca
             var passo = Girar(new Celula(0, 0, 1), rot, false);
             Subida = (passo.X, passo.Z);
         }
-        foreach (var (face, x, y, z) in Lados)
-            if (forma.Cheias.HasFlag(face)) _cheias.Add(Girar(new Celula(x, y, z), rot, espelho));
         Celulas = forma.Celulas.Select(local =>
         {
             var d = Girar(local, rot, espelho);
             return new Celula(ancora.X + d.X, ancora.Y + d.Y, ancora.Z + d.Z);
         }).ToArray();
+        for (var i = 0; i < Celulas.Count; i++)
+        foreach (var (face, x, y, z) in Lados)
+            if (forma.CheiasDe(i).HasFlag(face)) _cheias.Add((Celulas[i], Girar(new Celula(x, y, z), rot, espelho)));
+        if (forma.Arco is not null)
+        {
+            var ponta = Girar(new Celula(0, 0, -1), rot, false);
+            Ponta = (Celulas[0], (ponta.X, ponta.Z));
+        }
     }
+
+    /// <summary>No meio-arco, a célula da curva e para que lado a ponta olha. Null nas outras formas.</summary>
+    public (Celula Celula, (int X, int Z) Lado)? Ponta { get; }
+
+    /// <summary>A face da célula no sentido (x, z) é a ponta de um meio-arco?</summary>
+    public bool PontaPara(Celula celula, int x, int z) => Ponta is { } p && p.Celula == celula && p.Lado == (x, z);
 
     private static readonly (Faces Face, int X, int Y, int Z)[] Lados =
         [(Faces.Cima, 0, 1, 0), (Faces.Baixo, 0, -1, 0), (Faces.Norte, 0, 0, -1), (Faces.Sul, 0, 0, 1), (Faces.Leste, 1, 0, 0), (Faces.Oeste, -1, 0, 0)];
 
-    private readonly List<Celula> _cheias = [];
+    private readonly List<(Celula Celula, Celula Lado)> _cheias = [];
 
-    /// <summary>Do lado (x, y, z) do mapa, já com a rotação, a peça fecha a face inteira?</summary>
-    public bool FechaPara(int x, int y, int z) => _cheias.Contains(new Celula(x, y, z));
+    /// <summary>Nesta célula da peça, do lado (x, y, z) do mapa, já com a rotação, a face está fechada por inteiro?</summary>
+    public bool FechaPara(Celula celula, int x, int y, int z) => _cheias.Contains((celula, new Celula(x, y, z)));
 
     /// <summary>Leva uma célula da forma para o deslocamento no mapa: primeiro espelha leste com oeste, depois gira.</summary>
     public static Celula Girar(Celula local, int rot, bool espelho)

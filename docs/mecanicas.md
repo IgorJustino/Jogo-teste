@@ -27,7 +27,8 @@ Decisão: a função do Gelmo vem do equipamento que ele usa, não de uma profis
 **C. Construção**
 - Jogador desenha a planta; Gelmos trazem o material e montam de baixo para cima.
 - Blocos: inteiro, duplo, escada, arco, coluna, tábua, viga.
-  O formato fica em `mods/base/formas.json`, separado do material (`blocos.json`). Já se constroem: inteiro, duplo e escada (tecla B, de novo para trocar; R gira).
+  O formato fica em `mods/base/formas.json`, separado do material (`blocos.json`). Já se constroem: inteiro, duplo, escada, meio-arco e coluna (tecla B, de novo para trocar; R gira).
+  `cheias` é uma lista de faces para a peça toda, ou uma lista por célula, na ordem de `celulas`.
   Peça de várias células é uma coisa só: gira, entra e sai inteira, e cavar qualquer parte devolve todos os blocos.
   Se gasta mais de um bloco, eles chegam um por viagem e a peça aparece inteira no último; cancelar devolve os que já chegaram.
   Arrastar faz uma fileira. A escada arrastada no sentido da subida vira um lance, com blocos comuns preenchendo embaixo.
@@ -35,6 +36,10 @@ Decisão: a função do Gelmo vem do equipamento que ele usa, não de uma profis
   Escada de pedra: os Gelmos entram pela frente ou por trás, nunca de lado; iguais lado a lado formam uma escada larga.
   Quem está carregado sobe um bloco comum na metade da velocidade; na escada, na velocidade normal. O caminho leva isso em conta.
   Nos degraus não cabe item nem posto. Os Ocos passam por cima dela como por qualquer bloco.
+  Meio-arco (1x1x2, 2 blocos): a curva fica na célula da frente, a de trás é maciça; o topo é plano e sustenta o que vai em cima.
+  Dois, ponta com ponta, fecham um arco sobre um vão de 2. Bloco embaixo da ponta não sustenta a peça.
+  Coluna (1 bloco por segmento): fuste octogonal de 0,73, com base e capitel de 0,2 só onde a pilha começa e termina.
+  Ocupa a célula inteira para a passagem; só se apoia em cima e embaixo.
 - Portas (a lenha é valor inicial). Gelmos passam sozinhos; os Ocos precisam derrubar.
   Trancada, nem os Gelmos passam: quem precisava dela mostra "porta trancada no caminho", e ninguém monta escada para pular o muro.
   Ficam no nível do chão; o muro desenhado por cima pula o vão e fecha a verga.
@@ -123,6 +128,10 @@ Decisão: a função do Gelmo vem do equipamento que ele usa, não de uma profis
 - Em balanço, avança até 3 blocos na horizontal além de uma coluna firme. Pendurado por cima não vale.
 - Nas peças, o apoio só passa por faces cheias dos dois lados (`cheias` em `formas.json`); cubos e terreno fecham todas.
   A escada se apoia por baixo e pelas costas, mas não segura nada em cima nem dos lados.
+- Passar o apoio pela face da ponta de um meio-arco custa 2, encostada em outro meio-arco ou num bloco comum.
+  Com dois pilares o arco fica de pé; tirando um, a célula maciça do outro lado fica a 4 e cai.
+- Pendência: desconto de balanço do arco (saída B) a decidir; ideia: o que fica em cima de um arco completo conta
+  como apoiado a 0, para permitir pontes e aquedutos com arcos em série.
 - Mais longe que isso, a obra espera com o motivo "sem apoio"; o que já existe e perde o apoio cai.
 - Vale para o terreno também: um túnel largo demais desaba.
 - O bloco que cai vira material no chão: o talhado volta inteiro, a pedra vira 4 cascalhos.

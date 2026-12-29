@@ -45,31 +45,38 @@ public sealed class Estabilidade
     public byte DistanciaSe(int x, int y, int z, Peca? nova = null) => (byte)Math.Min(DeBaixo(x, y, z, nova), DosLados(x, y, z, nova));
 
     private byte DeBaixo(int x, int y, int z, Peca? nova = null) =>
-        y == 0 ? (byte)0 : Liga(x, y, z, 0, -1, 0, nova) ? Distancia(x, y - 1, z) : SemApoio;
+        y == 0 ? (byte)0 : Passagem(x, y, z, 0, -1, 0, nova, null) == 0 ? Distancia(x, y - 1, z) : SemApoio;
 
     private byte DosLados(int x, int y, int z, Peca? nova = null)
     {
         var menor = Math.Min(Math.Min(Vizinho(x, y, z, 1, 0, nova), Vizinho(x, y, z, -1, 0, nova)),
             Math.Min(Vizinho(x, y, z, 0, 1, nova), Vizinho(x, y, z, 0, -1, nova)));
-        return menor < Alcance ? (byte)(menor + 1) : SemApoio;
+        return menor <= Alcance ? (byte)menor : SemApoio;
     }
 
-    private byte Vizinho(int x, int y, int z, int dx, int dz, Peca? nova) =>
-        Liga(x, y, z, dx, 0, dz, nova) ? Distancia(x + dx, y, z + dz) : SemApoio;
+    private int Vizinho(int x, int y, int z, int dx, int dz, Peca? nova)
+    {
+        var custo = Passagem(x, y, z, dx, 0, dz, nova, null);
+        return custo < 0 ? SemApoio : Distancia(x + dx, y, z + dz) + custo;
+    }
 
-    private bool Liga(int x, int y, int z, int dx, int dy, int dz, Peca? nova) => Liga(x, y, z, dx, dy, dz, nova, null);
+    /// <summary>Passar pela ponta de um meio-arco custa isto em balanço, em vez de 1.</summary>
+    public const int CustoDaPonta = 2;
 
     /// <summary>
-    /// O apoio passa da célula para a vizinha no sentido (dx, dy, dz)? Sem peças, sempre. As peças dadas
-    /// valem no lugar das do mapa, para prever obras que ainda não foram feitas.
+    /// Quanto custa o apoio passar da célula para a vizinha no sentido (dx, dy, dz): 0 de cima para baixo, 1 de lado,
+    /// <see cref="CustoDaPonta"/> pela ponta de um meio-arco, e -1 se não passa. Sem peças, sempre passa. As peças
+    /// dadas valem no lugar das do mapa, para prever obras que ainda não foram feitas.
     /// </summary>
-    public bool Liga(int x, int y, int z, int dx, int dy, int dz, Peca? daqui, Peca? dali)
+    public int Passagem(int x, int y, int z, int dx, int dy, int dz, Peca? daqui, Peca? dali)
     {
+        var lateral = dy == 0 ? 1 : 0;
         var a = daqui ?? _mundo.PecaEm(new Celula(x, y, z));
         var b = dali ?? _mundo.PecaEm(new Celula(x + dx, y + dy, z + dz));
-        if (a is null && b is null) return true;
-        if (a == b) return true;
-        return (a?.FechaPara(dx, dy, dz) ?? true) && (b?.FechaPara(-dx, -dy, -dz) ?? true);
+        if (a == b) return lateral;
+        Celula ca = new(x, y, z), cb = new(x + dx, y + dy, z + dz);
+        if (!(a?.FechaPara(ca, dx, dy, dz) ?? true) || !(b?.FechaPara(cb, -dx, -dy, -dz) ?? true)) return -1;
+        return a?.PontaPara(ca, dx, dz) == true || b?.PontaPara(cb, -dx, -dz) == true ? CustoDaPonta : lateral;
     }
 
     private void CalcularCamada(int y)

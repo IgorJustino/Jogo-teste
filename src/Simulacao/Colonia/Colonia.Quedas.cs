@@ -144,10 +144,10 @@ public sealed partial class Colonia
             if (_estabilidade.Distancia(c.X, c.Y, c.Z) + gasto <= Estabilidade.Alcance || c.Y == 0) return true;
             Visitar(c, 0, -1, 0, gasto);
             if (gasto == Estabilidade.Alcance) continue;
-            Visitar(c, 1, 0, 0, gasto + 1);
-            Visitar(c, -1, 0, 0, gasto + 1);
-            Visitar(c, 0, 0, 1, gasto + 1);
-            Visitar(c, 0, 0, -1, gasto + 1);
+            Visitar(c, 1, 0, 0, gasto);
+            Visitar(c, -1, 0, 0, gasto);
+            Visitar(c, 0, 0, 1, gasto);
+            Visitar(c, 0, 0, -1, gasto);
         }
         return false;
 
@@ -157,9 +157,12 @@ public sealed partial class Colonia
         void Visitar(Celula de, int dx, int dy, int dz, int gasto)
         {
             var c = new Celula(de.X + dx, de.Y + dy, de.Z + dz);
+            var custo = _estabilidade.Passagem(de.X, de.Y, de.Z, dx, dy, dz, Planejada(de), Planejada(c));
+            if (custo < 0) return;
+            gasto += custo;
+            if (gasto > Estabilidade.Alcance) return;
             if (melhores.TryGetValue(c, out var antes) && antes <= gasto) return;
             if (!_navegacao.Cheio(c.X, c.Y, c.Z) && _obras.GetValueOrDefault(c)?.Tipo != TipoTarefa.Construir) return;
-            if (!_estabilidade.Liga(de.X, de.Y, de.Z, dx, dy, dz, Planejada(de), Planejada(c))) return;
             melhores[c] = gasto;
             pilha.Push(c);
         }

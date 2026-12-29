@@ -15,10 +15,10 @@ public class FormaTestes
     }
 
     [Fact]
-    public void O_mod_base_traz_inteiro_duplo_e_escada()
+    public void O_mod_base_traz_inteiro_duplo_escada_meio_arco_e_coluna()
     {
         var formas = Base.Tudo.Formas;
-        Assert.Equal(["base:duplo", "base:escada", "base:inteiro"], formas.Todas.Keys.Order(StringComparer.Ordinal));
+        Assert.Equal(["base:coluna", "base:duplo", "base:escada", "base:inteiro", "base:meio_arco"], formas.Todas.Keys.Order(StringComparer.Ordinal));
 
         var inteiro = formas["base:inteiro"];
         Assert.Equal([new Celula(0, 0, 0)], inteiro.Celulas);
@@ -33,6 +33,40 @@ public class FormaTestes
         Assert.Equal((1, Faces.Baixo | Faces.Sul, false, true), (escada.Custo, escada.Cheias, escada.AndavelEmCima, escada.Rotaciona));
         Assert.Equal(new PerfilDeEscada(4, 0.25f), escada.Escada);
     }
+
+    [Fact]
+    public void Meio_arco_e_coluna_tem_faces_cheias_por_celula()
+    {
+        var arco = Base.Tudo.Formas["base:meio_arco"];
+        Assert.Equal((2, true, true), (arco.Custo, arco.AndavelEmCima, arco.Rotaciona));
+        Assert.Equal(Faces.Cima | Faces.Norte, arco.CheiasDe(0));
+        Assert.Equal(Faces.Cima | Faces.Baixo | Faces.Sul | Faces.Leste | Faces.Oeste, arco.CheiasDe(1));
+        Assert.Equal(Faces.Cima, arco.Cheias);
+        Assert.Equal((0f, 0.75f), arco.Arco!.Curva[0]);
+        Assert.Equal((0.8f, 0f), arco.Arco.Curva[^1]);
+
+        var coluna = Base.Tudo.Formas["base:coluna"];
+        Assert.Equal((1, Faces.Cima | Faces.Baixo, true), (coluna.Custo, coluna.Cheias, coluna.AndavelEmCima));
+        Assert.Equal(new PerfilDeColuna(0.73f, 0.2f), coluna.Coluna);
+        // A lista simples vale para todas as células.
+        Assert.Equal(TodasAsFaces, Base.Tudo.Formas["base:duplo"].CheiasDe(1));
+    }
+
+    [Theory]
+    [InlineData("""{ "id": "base:x", "nome": "X", "celulas": [[0,0,0],[0,0,1]], "custo": 2, "cheias": [["cima"]] }""", "1 listas, mas a forma tem 2 células")]
+    [InlineData("""{ "id": "base:x", "nome": "X", "celulas": [[0,0,0],[0,0,1]], "custo": 2, "cheias": [["cima"], "baixo"] }""", "mistura")]
+    [InlineData("""{ "id": "base:x", "nome": "X", "celulas": [[0,0,0],[0,0,1]], "custo": 2, "cheias": [["cima"], ["topo"]] }""", "face desconhecida: 'topo'")]
+    [InlineData("""{ "id": "base:x", "nome": "X", "celulas": [[0,0,0]], "custo": 1, "cheias": [], "arco": { "curva": [[0,0.75],[0.8,0]] } }""", "[0, 0, 1]")]
+    [InlineData("""{ "id": "base:x", "nome": "X", "celulas": [[0,0,0],[0,0,1]], "custo": 2, "cheias": [], "arco": { "curva": [[0,0.75]] } }""", "dois pontos")]
+    [InlineData("""{ "id": "base:x", "nome": "X", "celulas": [[0,0,0],[0,0,1]], "custo": 2, "cheias": [], "arco": { "curva": [[0.1,0.75],[0.8,0]] } }""", "começa em z 0")]
+    [InlineData("""{ "id": "base:x", "nome": "X", "celulas": [[0,0,0],[0,0,1]], "custo": 2, "cheias": [], "arco": { "curva": [[0,0.75],[0.8,0.1]] } }""", "termina com vão 0")]
+    [InlineData("""{ "id": "base:x", "nome": "X", "celulas": [[0,0,0],[0,0,1]], "custo": 2, "cheias": [], "arco": { "curva": [[0,0.5],[0.4,0.6],[0.8,0]] } }""", "nunca aumenta")]
+    [InlineData("""{ "id": "base:x", "nome": "X", "celulas": [[0,0,0],[0,0,1]], "custo": 2, "cheias": [], "espelha": true, "arco": { "curva": [[0,0.75],[0.8,0]] } }""", "espelha")]
+    [InlineData("""{ "id": "base:x", "nome": "X", "celulas": [[0,0,0],[0,0,1]], "custo": 2, "cheias": [], "coluna": { "fuste": 0.7, "placa": 0.2 } }""", "empilhe")]
+    [InlineData("""{ "id": "base:x", "nome": "X", "celulas": [[0,0,0]], "custo": 1, "cheias": [], "coluna": { "fuste": 1.2, "placa": 0.2 } }""", "fuste")]
+    [InlineData("""{ "id": "base:x", "nome": "X", "celulas": [[0,0,0]], "custo": 1, "cheias": [], "coluna": { "fuste": 0.7, "placa": 0.5 } }""", "placa")]
+    public void Faces_por_celula_arco_e_coluna_invalidos_dizem_o_problema(string json, string trecho) =>
+        Assert.Contains(trecho, Assert.Throws<FormatException>(() => Ler($"[{json}]")).Message);
 
     [Theory]
     [InlineData("""{ "id": "base:x", "celulas": [[0,0,0]], "custo": 1, "cheias": [] }""", "nome")]

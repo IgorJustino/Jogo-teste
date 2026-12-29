@@ -448,6 +448,116 @@ public class PecaTestes
         Assert.Equal(Motivo.SemApoio, _colonia.Tarefas[^1].Motivo);
     }
 
+    // ---- Meio-arco e coluna ----
+
+    /// <summary>Arco completo em y 9 sobre o vão z 11 e 12, com pilares em z 10 e 13.</summary>
+    private (Peca Esquerda, Peca Direita) ArcoCompleto()
+    {
+        _mundo.Definir(10, 8, 10, Base.Blocos.IndiceDe(Talhada));
+        _mundo.Definir(10, 8, 13, Base.Blocos.IndiceDe(Talhada));
+        // A ponta da esquerda olha para o sul, a da direita para o norte: as duas se encontram no meio.
+        Assert.Equal(Motivo.Nenhum, _colonia.ColocarPeca("base:meio_arco", Talhada, Em(10, 11, 9), 2));
+        Assert.Equal(Motivo.Nenhum, _colonia.ColocarPeca("base:meio_arco", Talhada, Em(10, 12, 9), 0));
+        var esquerda = _mundo.PecaEm(Em(10, 10, 9))!;
+        var direita = _mundo.PecaEm(Em(10, 13, 9))!;
+        Assert.Equal((Em(10, 11, 9), Em(10, 12, 9)), (esquerda.Ponta!.Value.Celula, direita.Ponta!.Value.Celula));
+        return (esquerda, direita);
+    }
+
+    [Fact]
+    public void Arco_completo_com_dois_pilares_fica_de_pe_e_segura_o_que_vai_em_cima()
+    {
+        ArcoCompleto();
+        _mundo.Definir(10, 10, 11, Base.Blocos.IndiceDe(Talhada));
+        _mundo.Definir(10, 10, 12, Base.Blocos.IndiceDe(Talhada));
+        for (var i = 0; i < 4; i++) _colonia.Tick();
+        Assert.Equal(2, _mundo.Pecas.Count());
+        Assert.Empty(_colonia.Quedas);
+    }
+
+    [Fact]
+    public void Arco_sem_um_pilar_derruba_a_metade_daquele_lado()
+    {
+        var (esquerda, _) = ArcoCompleto();
+        _colonia.Tick();
+        _mundo.Definir(10, 8, 13, CatalogoBlocos.Ar);
+        _colonia.Tick();
+        // Pela ponta custa 2: a curva fica a 3, e a célula maciça do outro lado a 4.
+        Assert.Equal([esquerda], _mundo.Pecas);
+        Assert.Equal(2, _colonia.Quedas.Count);
+    }
+
+    [Fact]
+    public void Bloco_embaixo_da_ponta_nao_sustenta_o_meio_arco()
+    {
+        _mundo.Definir(10, 8, 10, Base.Blocos.IndiceDe(Talhada));
+        Assert.Equal(Motivo.Nenhum, _colonia.ColocarPeca("base:meio_arco", Talhada, Em(10, 10, 9)));
+        _colonia.Tick();
+        Assert.Empty(_mundo.Pecas);
+    }
+
+    [Theory]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    public void Ponta_encostada_num_bloco_custa_dois(bool blocoAtras, bool fica)
+    {
+        // A ponta encosta numa coluna firme ao norte; a célula maciça fica a 3, o bloco atrás dela ficaria a 4.
+        Coluna(10, 9, 9);
+        Assert.Equal(Motivo.Nenhum, _colonia.ColocarPeca("base:meio_arco", Talhada, Em(10, 10, 9)));
+        if (blocoAtras) _mundo.Definir(10, 9, 12, Base.Blocos.IndiceDe(Talhada));
+        _colonia.Tick();
+        Assert.Single(_mundo.Pecas);
+        Assert.Equal(fica, _colonia.Quedas.Count == 0);
+    }
+
+    [Fact]
+    public void Coluna_empilhada_fica_de_pe_e_nao_segura_nada_pelos_lados()
+    {
+        for (var y = 8; y <= 10; y++) Assert.Equal(Motivo.Nenhum, _colonia.ColocarPeca("base:coluna", Talhada, Em(10, 10, y)));
+        _mundo.Definir(11, 10, 10, Base.Blocos.IndiceDe(Talhada));
+        _colonia.Tick();
+        Assert.Equal(3, _mundo.Pecas.Count());
+        Assert.Single(_colonia.Quedas);
+    }
+
+    [Fact]
+    public void Coluna_tapa_a_passagem_e_se_anda_em_cima()
+    {
+        var nav = new Navegacao(_mundo);
+        Assert.Equal(Motivo.Nenhum, _colonia.ColocarPeca("base:coluna", Talhada, Em(10, 10)));
+        Assert.False(nav.PodeFicar(Em(10, 10)));
+        Assert.False(nav.PodePassar(Em(9, 10), Em(10, 10)));
+        Assert.True(nav.PodeFicar(Em(10, 10, 9)));
+    }
+
+    [Fact]
+    public void Coluna_tem_base_e_capitel_so_nas_pontas_da_pilha()
+    {
+        var mundo = new Mundo(16, 16, 16);
+        var coluna = ComL.Formas["base:coluna"];
+        for (var y = 5; y <= 7; y++) mundo.Colocar(new Peca(y, coluna, ComL.Blocos.IndiceDe(Talhada), new Celula(4, y, 4)));
+        mundo.Colocar(new Peca(9, coluna, ComL.Blocos.IndiceDe(Talhada), new Celula(10, 2, 10)));
+        var malha = new MalhaPedaco();
+        malha.Montar(mundo, ComL.Blocos, new PosicaoPedaco(0, 0, 0));
+        bool Ha(float x, float y) => malha.Vertices.Any(v => MathF.Abs(v.Y - y) < 0.001f && MathF.Abs(v.X - x) < 1.5f);
+        // Pilha de três em x 4: base em 5,2 e capitel em 7,8, nada no meio. Sozinha em x 10: as duas placas.
+        Assert.True(Ha(4.5f, 5.2f) && Ha(4.5f, 7.8f));
+        Assert.False(Ha(4.5f, 6.2f) || Ha(4.5f, 6.8f) || Ha(4.5f, 5.8f));
+        Assert.True(Ha(10.5f, 2.2f) && Ha(10.5f, 2.8f));
+    }
+
+    [Fact]
+    public void Meio_arco_tem_curva_e_esconde_so_o_que_a_face_cheia_cobre()
+    {
+        var malha = new MalhaPedaco();
+        malha.MontarSozinha(ComL.Blocos, ComL.Formas["base:meio_arco"], ComL.Blocos.IndiceDe(Talhada));
+        // A ponta (norte, z menor) só vai do vão 0,75 ao topo; a curva passa pelos pontos do perfil.
+        var ponta = malha.Vertices.Where(v => MathF.Abs(v.Z + 0.5f) < 0.001f).ToArray();
+        Assert.Equal(0.25f, ponta.Min(v => v.Y), 3);
+        Assert.Contains(malha.Vertices, v => MathF.Abs(v.Z - (0.6f - 0.5f)) < 0.001f && MathF.Abs(v.Y - (0.43f - 0.5f)) < 0.001f);
+        Assert.True(malha.Indices.Count / 3 < 80);
+    }
+
     [Fact]
     public void Obra_de_peca_salva_no_meio_continua_depois_de_carregar()
     {
