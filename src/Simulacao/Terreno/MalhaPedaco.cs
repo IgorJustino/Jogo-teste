@@ -1,4 +1,5 @@
 using System.Numerics;
+using Simulacao.Colonia;
 using Simulacao.Conteudo;
 
 namespace Simulacao.Terreno;
@@ -47,17 +48,28 @@ public sealed partial class MalhaPedaco
             if (bloco == CatalogoBlocos.Ar) continue;
 
             var tipo = catalogo[bloco];
+            var peca = mundo.PecaEm(new Celula(x, y, z));
+            if (peca?.Subida is not null)
+            {
+                Escada(mundo, tipo, peca, new Vector3(lx, ly, lz));
+                continue;
+            }
             foreach (ref readonly var face in Faces.AsSpan())
             {
                 int fx = x + (int)face.Normal.X, fy = y + (int)face.Normal.Y, fz = z + (int)face.Normal.Z;
                 // O fundo do mapa nunca é visto.
-                if (fy < 0 || mundo.Obter(fx, fy, fz) != CatalogoBlocos.Ar) continue;
+                if (fy < 0 || Tapa(mundo, fx, fy, fz, -face.Normal)) continue;
 
                 var textura = face.Normal.Y > 0 ? tipo.Topo : face.Normal.Y < 0 ? tipo.Fundo : tipo.Lado;
+                if (peca is not null)
+                {
+                    AdicionarComJunta(mundo, peca, face, (x, y, z), new Vector3(lx, ly, lz), (fx, fy, fz), textura, Tom(peca.Ancora.X, peca.Ancora.Y, peca.Ancora.Z));
+                    continue;
+                }
                 var desenho = tipo.Chanfro > 0f ? Encolher(mundo, face, (x, y, z), tipo.Chanfro) : face;
                 Adicionar(mundo, face, desenho, new Vector3(lx, ly, lz), (fx, fy, fz), textura, Tom(x, y, z));
             }
-            if (tipo.Chanfro > 0f) Chanfrar(mundo, catalogo, tipo, (x, y, z), new Vector3(lx, ly, lz));
+            if (tipo.Chanfro > 0f && peca is null) Chanfrar(mundo, catalogo, tipo, (x, y, z), new Vector3(lx, ly, lz));
         }
     }
 

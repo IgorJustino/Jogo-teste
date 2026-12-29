@@ -65,6 +65,12 @@ public partial class VisualColonia : Node3D
         TransformFormat = MultiMesh.TransformFormatEnum.Transform3D,
         Mesh = new PrismMesh { Size = new Vector3(0.4f, 0.4f, 0.4f) },
     };
+    // Um lote por forma marcada para construção, e outro para as rachaduras das que não são caixas.
+    private readonly Dictionary<(TipoForma Forma, bool Espelho), MultiMesh> _pecas = [];
+    private readonly Dictionary<TipoForma, MultiMesh> _rachadurasDeEscada = [];
+    private readonly StandardMaterial3D _corDaPeca = VisualPecas.Material(new Color(0.55f, 0.8f, 1f, 0.5f));
+    private ShaderMaterial _racha = null!;
+    private CatalogoBlocos _blocos = null!;
     private readonly MultiMesh _escadas = new() { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D };
     // Uma casca fina por cima do bloco: rachar não obriga a refazer a malha do terreno.
     private readonly MultiMesh _rachaduras = new()
@@ -80,9 +86,9 @@ public partial class VisualColonia : Node3D
     public HashSet<Gelmo> Selecionados { get; } = [];
     public Item? ItemSelecionado { get; set; }
 
-    public void Iniciar(Colonia colonia, CatalogoItens catalogo, Texture2D rachaduras)
+    public void Iniciar(Colonia colonia, Catalogos catalogos, Texture2D rachaduras)
     {
-        (_colonia, _catalogo) = (colonia, catalogo);
+        (_colonia, _catalogo, _blocos) = (colonia, catalogos.Itens, catalogos.Blocos);
         _anelDoItem = CriarAnel(0.5f, new Color("ffe08a"));
         AddChild(_anelDoItem);
         CriarFantasmas(TipoTarefa.Cavar, new Color(0.95f, 0.55f, 0.25f, 0.35f), 1.03f);
@@ -93,9 +99,9 @@ public partial class VisualColonia : Node3D
         AddChild(new MultiMeshInstance3D { Multimesh = _urgentes, MaterialOverride = MaterialFantasma(new Color(1f, 0.8f, 0.2f, 0.9f)), CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
         AddChild(new MultiMeshInstance3D { Multimesh = _escadas, MaterialOverride = _material });
 
-        var racha = new ShaderMaterial { Shader = GD.Load<Shader>("res://rachadura.gdshader") };
-        racha.SetShaderParameter("desenho", rachaduras);
-        AddChild(new MultiMeshInstance3D { Multimesh = _rachaduras, MaterialOverride = racha, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
+        _racha = new ShaderMaterial { Shader = GD.Load<Shader>("res://rachadura.gdshader") };
+        _racha.SetShaderParameter("desenho", rachaduras);
+        AddChild(new MultiMeshInstance3D { Multimesh = _rachaduras, MaterialOverride = _racha, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
 
         foreach (var gelmo in colonia.Gelmos) CriarBoneco(gelmo);
         colonia.GelmoNasceu += AoNascer;
@@ -163,7 +169,7 @@ public partial class VisualColonia : Node3D
                 _ocos.Add(oco, visual = new VisualOco(_brilhoDoCoracao, CriarTexto(new Vector3(0, 2.35f, 0))));
                 AddChild(visual);
             }
-            visual.Atualizar(oco, mistura, delta);
+            visual.Atualizar(_colonia, oco, mistura, delta);
         }
     }
 
@@ -172,7 +178,9 @@ public partial class VisualColonia : Node3D
     {
         foreach (var (gelmo, boneco) in _bonecos)
         {
-            boneco.Raiz.Position = VisualPontes.Ajustar(_colonia, ParaGodot(gelmo.PosicaoAnterior).Lerp(ParaGodot(gelmo.Posicao), mistura));
+            var pes = System.Numerics.Vector3.Lerp(gelmo.PosicaoAnterior, gelmo.Posicao, mistura);
+            pes.Y = _colonia.AlturaDosPes(gelmo, pes);
+            boneco.Raiz.Position = VisualPontes.Ajustar(_colonia, ParaGodot(pes));
             boneco.Anel.Visible = Selecionados.Contains(gelmo);
 
             var direcao = gelmo.Posicao - gelmo.PosicaoAnterior;
@@ -307,14 +315,21 @@ public partial class VisualColonia : Node3D
         {
             var total = 0;
             foreach (var t in _colonia.Tarefas)
-                if (t.Tipo == tipo) total++;
+                if (t.Tipo == tipo && t.Peca is null) total += _colonia.PecaCavada(t)?.Celulas.Count ?? 1;
             // Aumentar a capacidade apaga o conteúdo, mas tudo é reescrito logo abaixo.
             if (lote.InstanceCount < total) lote.InstanceCount = Mathf.Max(total, lote.InstanceCount * 2);
             var i = 0;
             foreach (var t in _colonia.Tarefas)
-                if (t.Tipo == tipo) lote.SetInstanceTransform(i++, new Transform3D(Basis.Identity, ParaGodot(t.Destino.Centro) + Vector3.Up * 0.5f));
+            {
+                if (t.Tipo != tipo || t.Peca is not null) continue;
+                if (_colonia.PecaCavada(t) is not { } peca) Marcar(t.Destino);
+                else foreach (var c in peca.Celulas) Marcar(c);
+            }
             lote.VisibleInstanceCount = total;
+
+            void Marcar(Celula c) => lote.SetInstanceTransform(i++, new Transform3D(Basis.Identity, ParaGodot(c.Centro) + Vector3.Up * 0.5f));
         }
+        AtualizarPecas();
 
         var urgentes = 0;
         foreach (var t in _colonia.Tarefas)
@@ -336,18 +351,69 @@ public partial class VisualColonia : Node3D
         _escadas.VisibleInstanceCount = degrau;
 
         var rachados = 0;
-        foreach (var _ in _colonia.Rachaduras()) rachados++;
+        foreach (var (c, _) in _colonia.Rachaduras())
+            if (_colonia.Mundo.SubidaSob(c with { Y = c.Y + 1 }) is null) rachados++;
         if (_rachaduras.InstanceCount < rachados) _rachaduras.InstanceCount = rachados * 2;
         _rachaduras.VisibleInstanceCount = rachados;
         if (rachados > 0)
             foreach (var (c, dano) in _colonia.Rachaduras())
             {
+                if (_colonia.Mundo.SubidaSob(c with { Y = c.Y + 1 }) is not null) continue;
                 _rachaduras.SetInstanceTransform(--rachados, new Transform3D(Basis.Identity, ParaGodot(c.Centro) + Vector3.Up * 0.5f));
                 // Um dos 16 desenhos, sempre o mesmo para o mesmo lugar.
                 _rachaduras.SetInstanceCustomData(rachados, new Color(dano, (c.X + c.Y * 3) % 4, (c.Z + c.Y) % 4));
             }
 
         AtualizarPostos();
+    }
+
+    /// <summary>Peças a construir, no formato delas. Quando já chegou parte dos blocos, ficam mais opacas.</summary>
+    private void AtualizarPecas()
+    {
+        foreach (var lote in _pecas.Values) lote.VisibleInstanceCount = 0;
+        foreach (var t in _colonia.Tarefas)
+        {
+            if (t.Peca is not { } peca) continue;
+            if (!_pecas.TryGetValue((peca.Forma, peca.Espelho), out var lote))
+                _pecas.Add((peca.Forma, peca.Espelho), lote = CriarLote(VisualPecas.Modelo(_blocos, peca.Forma, peca.Espelho), _corDaPeca, false));
+            var i = Reservar(lote);
+            lote.SetInstanceTransform(i, VisualPecas.Lugar(peca, 0.98f));
+            lote.SetInstanceColor(i, new Color(1f, 1f, 1f, 1f + t.Entregues / (float)peca.Forma.Custo));
+        }
+
+        foreach (var lote in _rachadurasDeEscada.Values) lote.VisibleInstanceCount = 0;
+        foreach (var (c, dano) in _colonia.Rachaduras())
+        {
+            if (_colonia.Mundo.PecaEm(c) is not { Subida: not null } peca) continue;
+            if (!_rachadurasDeEscada.TryGetValue(peca.Forma, out var lote))
+                _rachadurasDeEscada.Add(peca.Forma, lote = CriarLote(VisualPecas.Modelo(_blocos, peca.Forma), _racha, true));
+            var i = Reservar(lote);
+            lote.SetInstanceTransform(i, VisualPecas.Lugar(peca, 1.008f));
+            lote.SetInstanceCustomData(i, new Color(dano, (c.X + c.Y * 3) % 4, (c.Z + c.Y) % 4));
+        }
+
+        MultiMesh CriarLote(Mesh malha, Material material, bool dados)
+        {
+            var lote = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, UseColors = !dados, UseCustomData = dados, Mesh = malha, InstanceCount = 16, VisibleInstanceCount = 0 };
+            AddChild(new MultiMeshInstance3D { Multimesh = lote, MaterialOverride = material, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
+            return lote;
+        }
+
+        // Aumentar a capacidade apaga o conteúdo: o que já estava escrito é copiado de volta.
+        static int Reservar(MultiMesh lote)
+        {
+            var i = lote.VisibleInstanceCount;
+            if (i == lote.InstanceCount)
+            {
+                var antes = lote.Buffer;
+                lote.InstanceCount *= 2;
+                var depois = lote.Buffer;
+                antes.CopyTo(depois, 0);
+                lote.Buffer = depois;
+            }
+            lote.VisibleInstanceCount = i + 1;
+            return i;
+        }
     }
 
     private static Label3D CriarTexto(Vector3 posicao) => new()

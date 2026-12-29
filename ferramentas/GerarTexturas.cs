@@ -31,15 +31,25 @@ lado.Salvar(pasta, "grama_lado");
 
 var pedra = Pedra();
 pedra.Salvar(pasta, "pedra");
+// Segunda versão, com o final "_2": o terreno sorteia uma das duas a cada 4x4 blocos, para a encosta não repetir
+// os veios. A borda é igual à da primeira, então as duas emendam entre si.
+var pedra2 = Pedra2();
+pedra2.Salvar(pasta, "pedra_2");
 
-// Minério: a mesma pedra em volta, para o bloco emendar com os vizinhos, e um veio de pepitas em cada bloco.
+// Minério: a mesma pedra em volta, para o bloco emendar com os vizinhos, e de nenhum a dois aglomerados de pepitas em cada bloco.
 var ferro = Pedra();
 ferro.Pepitas(Bloco, 21, "#5A4335", "#4A2718", "#A0522D", "#D98A4E");
 ferro.Salvar(pasta, "pedra_ferro");
+ferro = Pedra2();
+ferro.Pepitas(Bloco, 23, "#5A4335", "#4A2718", "#A0522D", "#D98A4E");
+ferro.Salvar(pasta, "pedra_ferro_2");
 
 var cobre = Pedra();
 cobre.Pepitas(Bloco, 22, "#4E8C7A", "#1F5A4B", "#C8743A", "#F0A873", "#3F9C80");
 cobre.Salvar(pasta, "pedra_cobre");
+cobre = Pedra2();
+cobre.Pepitas(Bloco, 24, "#4E8C7A", "#1F5A4B", "#C8743A", "#F0A873", "#3F9C80");
+cobre.Salvar(pasta, "pedra_cobre_2");
 
 var neve = new Tela(Lado, 4, "#E8EEF2");
 neve.Manchas(["#DFE7ED", "#E8EEF2", "#F0F4F6"], 3);
@@ -49,11 +59,15 @@ neve.Salvar(pasta, "neve");
 // com cristal, e às vezes uma lasca fica presa na junta: é a parte que brilha.
 var talhada = new Tela(Lado, 5, "#9A968C");
 talhada.Alvenaria(Bloco, Bloco / 2, true, ["#8D897F", "#96928A", "#9F9B90", "#A8A296"]);
-// Um desenho em cada quarto da imagem, sem encostar na borda dele: o terreno sorteia quais aparecem.
+// Dois fios em cada quarto da imagem, sem encostar na borda dele: o terreno sorteia quais aparecem.
 talhada.FioDeCristal([(78, 128), (128, 128), (128, 192), (166, 192)]);
+talhada.FioDeCristal([(192, 112), (192, 64), (232, 64)]);
 talhada.FioDeCristal([(320, 74), (320, 128), (424, 128)]);
+talhada.FioDeCristal([(384, 152), (384, 192), (448, 192), (448, 232)]);
 talhada.FioDeCristal([(64, 328), (64, 384), (128, 384), (128, 438)]);
+talhada.FioDeCristal([(136, 320), (192, 320), (192, 372)]);
 talhada.FioDeCristal([(300, 448), (384, 448), (384, 392)]);
+talhada.FioDeCristal([(400, 320), (448, 320), (448, 376)]);
 talhada.Salvar(pasta, "pedra_talhada");
 
 // Por cima, uma laje por bloco: é onde se anda e se conta a grade.
@@ -66,9 +80,16 @@ var rachaduras = new Tela(Lado, 9, "#FFFFFF");
 rachaduras.Rachaduras(Bloco);
 rachaduras.Salvar(pasta, "rachaduras");
 
-static Tela Pedra()
+static Tela Pedra2()
 {
-    var t = new Tela(Lado, 3, "#85878A");
+    var t = Pedra(30);
+    t.CopiarBorda(Pedra());
+    return t;
+}
+
+static Tela Pedra(int semente = 3)
+{
+    var t = new Tela(Lado, semente, "#85878A");
     t.Facetas(["#7A7C80", "#85878A", "#8E9092"], 7);
     t.Pinceladas(1500, ["#7A7C80", "#85878A", "#939597"], 5, 20, 0.5f, 0.9f, 0.3f);
     t.Veios("#A9A59B", 9);
@@ -106,6 +127,19 @@ sealed class Tela
             var i = (int)v;
             Pintar(x, y, Cor(tons[i]), 1);
             Pintar(x, y, Cor(tons[i + 1]), Suave((v - i - 0.3f) / 0.4f));
+        }
+    }
+
+    /// <summary>Traz a beirada de outra tela, com contorno irregular, para as duas emendarem lado a lado.</summary>
+    public void CopiarBorda(Tela outra)
+    {
+        var onda = Ruido(16);
+        for (var y = 0; y < _lado; y++)
+        for (var x = 0; x < _lado; x++)
+        {
+            var borda = Math.Min(Math.Min(x, _lado - 1 - x), Math.Min(y, _lado - 1 - y));
+            var i = Indice(x, y) * 3;
+            Pintar(x, y, outra._rgb[i..(i + 3)], 1 - Suave((borda - 6 - onda(x, y) * 40f) / 8f));
         }
     }
 
@@ -262,8 +296,8 @@ sealed class Tela
             for (var p = 0; p <= passos; p++)
             {
                 float x = float.Lerp(a.X, b.X, (float)p / passos), y = float.Lerp(a.Y, b.Y, (float)p / passos);
-                // Mais grosso no meio de cada trecho e fino nas pontas, como um veio que escorreu.
-                var raio = 1.6f + 2.2f * MathF.Sin(MathF.PI * p / passos) + 0.5f * MathF.Sin(p * 0.5f);
+                // De 5 a 10 px de espessura: mais grosso no meio de cada trecho e fino nas pontas, como um veio que escorreu.
+                var raio = 2.7f + 2.1f * MathF.Sin(MathF.PI * p / passos) + 0.2f * MathF.Sin(p * 0.5f);
                 // O contorno também conta como cristal, para sumir junto onde o terreno não o sorteia.
                 Elipse((int)x, (int)y, raio + 1.5f, raio + 1.5f, 0, Cor("#3E7C90"), 0.5f, 1f);
                 Elipse((int)x, (int)y, raio, raio, 0, Cor("#7FE3FF"), 0.8f, 1f);
@@ -272,27 +306,39 @@ sealed class Tela
         }
     }
 
-    /// <summary>Um veio diagonal de pepitas em cada bloco. Nada passa da borda dele, para não ser cortado.</summary>
+    /// <summary>De nenhum a dois aglomerados de pepitas por bloco, fora do centro. Nada passa da borda dele, para não ser cortado.</summary>
     public void Pepitas(int bloco, int semente, string halo, string sombra, string metal, string brilho, string? patina = null)
     {
         var sorteio = new Random(semente);
+        // A quantidade é repartida, e não sorteada bloco a bloco: 2 dos 16 vazios, cerca de 15%, em toda textura.
+        int[] aglomerados = [0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 2, 2];
+        sorteio.Shuffle(aglomerados);
         for (var by = 0; by < _lado; by += bloco)
         for (var bx = 0; bx < _lado; bx += bloco)
         {
-            var quantas = 5 + sorteio.Next(3);
-            var sobe = sorteio.Next(2) == 0 ? 1 : -1;
-            for (var i = 0; i < quantas; i++)
+            var total = aglomerados[by / bloco * 4 + bx / bloco];
+            // O centro foge até 25% do bloco; se forem dois, vão para lados opostos.
+            float cx = (sorteio.NextSingle() - 0.5f) * bloco / 2f, cy = (sorteio.NextSingle() - 0.5f) * bloco / 2f;
+            if (total == 2) (cx, cy) = (MathF.CopySign(bloco * (0.15f + sorteio.NextSingle() * 0.1f), cx), MathF.CopySign(bloco * (0.15f + sorteio.NextSingle() * 0.1f), cy));
+            for (var n = 0; n < total; n++, cx = -cx, cy = -cy)
             {
-                var t = (i + 0.5f) / quantas - 0.5f;
-                var r = 9f + 10f * (1 - MathF.Abs(t) * 1.6f) * (0.6f + sorteio.NextSingle() * 0.5f);
-                var limite = bloco / 2f - r * 1.7f;
-                var x = bx + bloco / 2 + (int)Math.Clamp(t * 92 + (sorteio.NextSingle() - 0.5f) * 20, -limite, limite);
-                var y = by + bloco / 2 + (int)Math.Clamp(t * 76 * sobe + (sorteio.NextSingle() - 0.5f) * 30, -limite, limite);
-                var ang = sorteio.Next();
-                Elipse(x, y, r * 1.6f, r * 1.6f, 0, Cor(halo), 0.55f);
-                Lasca(x + 1, y + 2, r * 1.2f, ang, Cor(sombra), Cor(sombra));
-                if (patina is not null) Lasca(x, y, r * 1.12f, ang, Cor(patina), Cor("#7CCBB0"));
-                Lasca(x, y, r * (patina is null ? 1f : 0.62f), ang, Cor(metal), Cor(brilho));
+                var tamanho = total == 2 ? 0.72f : 1f;
+                var quantas = total == 2 ? 3 + sorteio.Next(2) : 5 + sorteio.Next(3);
+                var (rumoY, rumoX) = MathF.SinCos(sorteio.NextSingle() * MathF.PI);
+                for (var i = 0; i < quantas; i++)
+                {
+                    var t = (i + 0.5f) / quantas - 0.5f;
+                    var r = tamanho * (9f + 10f * (1 - MathF.Abs(t) * 1.6f) * (0.6f + sorteio.NextSingle() * 0.5f));
+                    var limite = bloco / 2f - r * 1.7f;
+                    float dx = t * 84 * rumoX + (sorteio.NextSingle() - 0.5f) * 26, dy = t * 84 * rumoY + (sorteio.NextSingle() - 0.5f) * 26;
+                    var x = bx + bloco / 2 + (int)Math.Clamp(cx + dx * tamanho, -limite, limite);
+                    var y = by + bloco / 2 + (int)Math.Clamp(cy + dy * tamanho, -limite, limite);
+                    var ang = sorteio.Next();
+                    Elipse(x, y, r * 1.6f, r * 1.6f, 0, Cor(halo), 0.55f);
+                    Lasca(x + 1, y + 2, r * 1.2f, ang, Cor(sombra), Cor(sombra));
+                    if (patina is not null) Lasca(x, y, r * 1.12f, ang, Cor(patina), Cor("#7CCBB0"));
+                    Lasca(x, y, r * (patina is null ? 1f : 0.62f), ang, Cor(metal), Cor(brilho));
+                }
             }
         }
     }

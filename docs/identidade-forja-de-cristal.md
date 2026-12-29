@@ -100,8 +100,10 @@ Tudo é gerado por `ferramentas/GerarTexturas.cs`; nada vem de outro jogo.
 - **Pedra talhada:** alvenaria de meio bloco de altura, junta desencontrada, quinas lascadas e marcas de
   cinzel num ângulo próprio de cada pedra. Por cima, uma laje por bloco.
 - **Assinatura:** os Gelmos talham com cristal, e às vezes uma lasca fica presa na junta. É um fio ciano
-  discreto de dia e aceso à noite: de longe, no escuro, dá para saber que aquele muro é deles.
-- **Minério:** a pedra comum com um veio de pepitas em cada bloco. Ferro laranja; cobre com pátina verde.
+  à vista de dia e aceso à noite, com um halo que cresce com a escuridão: de longe, no escuro, dá para saber que aquele muro é deles.
+- **Minério:** a pedra comum com até dois aglomerados de pepitas por bloco, fora do centro; cerca de 15% das faces não
+  mostram nenhum. Ferro laranja; cobre com pátina verde.
+- **Pedra natural e minérios:** duas versões (`nome.png` e `nome_2.png`) com a mesma borda, sorteadas a cada 4x4 blocos.
 - Na imagem, transparente quer dizer luz própria.
 - **Quinas quadradas.** O terreno é sempre reto: escolha do desenvolvedor. Nos blocos construídos o chanfro
   existe, mas vem desligado; `"chanfro": 0.05` em `blocos.json` liga (máximo 0.2).

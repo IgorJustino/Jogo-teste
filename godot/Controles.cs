@@ -11,7 +11,7 @@ namespace Jogo;
 /// <summary>Transforma cliques e teclas em ordens, com resposta imediata: som e marcador no chão.</summary>
 public partial class Controles : Node
 {
-    private enum Ferramenta { Nenhuma, Cavar, Construir, Posto, Cortar, Colher, Batata, Plantar, PlantarBatata, Ponte, Urgente, Desmarcar }
+    private enum Ferramenta { Nenhuma, Cavar, Construir, Peca, Posto, Cortar, Colher, Batata, Plantar, PlantarBatata, Ponte, Urgente, Desmarcar }
 
     private const int AlturaMaxima = 12;
     private const int LadoMaximo = 40;
@@ -21,7 +21,7 @@ public partial class Controles : Node
         "Clique: selecionar Gelmo ou item (Shift soma)   1 a 5: escolher Gelmo   T: todos   Esc: soltar seleção\n" +
         "Botão direito: ir, pegar ou vestir equipamento (Gelmo selecionado mais perto)   Ctrl + direito: largar   X: cancelar ordens\n" +
         "Item selecionado + direito no chão: pedir que alguém leve\n" +
-        "Obras (arraste com o botão esquerdo):   C: cavar ou minerar rocha   B: muro   V: cortar árvores   G: colher fibra   H: plantar árvores; de novo, batatas perto da água   R/F: altura\n" +
+        "Obras (arraste com o botão esquerdo):   C: cavar ou minerar rocha   B: muro; de novo, bloco duplo e escada (R gira)   V: cortar árvores   G: colher fibra   H: plantar árvores; de novo, batatas perto da água   R/F: altura\n" +
         "J: colher batata-geodo selvagem (a plantada é colhida sozinha)      K: ponte de corda (arraste de um ponto ao outro, ou clique nos dois)\n" +
         "Postos (clique):   P: estrado   N: bancada   M: fornalha (clique nela para escolher o metal)   L: fogueira com mesa   Y: cama   I: forja de Gelmos      Z: desmarcar obras, ou desmontar o posto ou a ponte clicada\n" +
         "O: porta (de novo troca o tipo, R gira; depois de pronta, clique nela para trancar)\n" +
@@ -44,6 +44,18 @@ public partial class Controles : Node
 
     private TipoPosto _posto = null!;
     private bool _girado;
+
+    // Formatos de bloco além do cubo, na ordem do catálogo.
+    private readonly List<TipoForma> _formas = [];
+    private TipoForma _forma = null!;
+    private int _rot;
+    private bool _espelho;
+    private Vector2 _cursor;
+    private readonly MultiMeshInstance3D _previaDasPecas = CriarPrevia();
+    private readonly MultiMeshInstance3D _previaDaBase = CriarPrevia();
+    private readonly StandardMaterial3D _pecaBoa = VisualPecas.Material(new Color(0.55f, 1f, 0.6f, 0.65f));
+    private readonly StandardMaterial3D _pecaRuim = VisualPecas.Material(new Color(1f, 0.3f, 0.25f, 0.65f));
+    private readonly Label _motivo = new() { Visible = false, MouseFilter = Control.MouseFilterEnum.Ignore };
     private VisualColonia _visual = null!;
     private CameraEstrategia _camera = null!;
     private AudioStreamPlayer _som = null!;
@@ -94,6 +106,11 @@ public partial class Controles : Node
         AddChild(_previa);
         _previaDaPonte = new MeshInstance3D { Visible = false, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
         AddChild(_previaDaPonte);
+        foreach (var forma in catalogos.Formas.Todas.Values)
+            if (!forma.Cubo) _formas.Add(forma);
+        AddChild(_previaDasPecas);
+        AddChild(_previaDaBase);
+        _previaDaBase.Multimesh.Mesh = new BoxMesh { Size = Vector3.One * 0.98f };
         var destaque = VisualColonia.MaterialFantasma(new Color(0.5f, 0.89f, 1f, 0.85f));
         destaque.NoDepthTest = true;
         AddChild(new MultiMeshInstance3D { Name = "Destaques", Multimesh = _destaques, MaterialOverride = destaque, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
@@ -112,6 +129,11 @@ public partial class Controles : Node
         _aviso.AddThemeColorOverride("font_outline_color", Colors.Black);
         _aviso.AddThemeConstantOverride("outline_size", 8);
         interfaceDoJogo.AddChild(_aviso);
+        _motivo.AddThemeFontSizeOverride("font_size", 22);
+        _motivo.AddThemeColorOverride("font_color", new Color(1f, 0.55f, 0.5f));
+        _motivo.AddThemeColorOverride("font_outline_color", Colors.Black);
+        _motivo.AddThemeConstantOverride("outline_size", 8);
+        interfaceDoJogo.AddChild(_motivo);
         _aviso.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.TopWide, Control.LayoutPresetMode.Minsize, 116);
 
         interfaceDoJogo.AddChild(_receitas);
@@ -200,6 +222,10 @@ public partial class Controles : Node
                 var indice = (int)(tecla.PhysicalKeycode - Key.Key1);
                 if (indice < colonia.Gelmos.Count) Escolher(colonia.Gelmos[indice], tecla.ShiftPressed);
                 break;
+            case Key.T when _ferramenta == Ferramenta.Peca && _forma.Espelha:
+                _espelho = !_espelho;
+                MudarAltura(0);
+                break;
             case Key.T:
                 _visual.ItemSelecionado = null;
                 _visual.Selecionados.UnionWith(colonia.Gelmos);
@@ -208,7 +234,16 @@ public partial class Controles : Node
                 Empunhar(Ferramenta.Cavar, 1);
                 break;
             case Key.B:
-                Empunhar(Ferramenta.Construir, 3);
+                // Cada toque passa para a forma seguinte; depois da última, guarda a ferramenta.
+                var proxima = _ferramenta switch { Ferramenta.Construir => 0, Ferramenta.Peca => _formas.IndexOf(_forma) + 1, _ => -1 };
+                if (proxima < 0) Empunhar(Ferramenta.Construir, 3);
+                else if (proxima == _formas.Count) Empunhar(Ferramenta.Nenhuma, 1);
+                else
+                {
+                    (_forma, _rot, _espelho) = (_formas[proxima], _formas[proxima].Rotaciona ? _rot : 0, false);
+                    if (_ferramenta == Ferramenta.Peca) MudarAltura(0);
+                    else Empunhar(Ferramenta.Peca, 1);
+                }
                 break;
             case Key.P:
                 EmpunharPosto("base:estrado");
@@ -273,6 +308,10 @@ public partial class Controles : Node
                 break;
             case Key.R when _ferramenta == Ferramenta.Posto:
                 _girado = !_girado;
+                MudarAltura(0);
+                break;
+            case Key.R when _ferramenta == Ferramenta.Peca:
+                if (_forma.Rotaciona) _rot = (_rot + 1) % 4;
                 MudarAltura(0);
                 break;
             case Key.R when _ferramenta != Ferramenta.Nenhuma:
@@ -512,6 +551,43 @@ public partial class Controles : Node
         MudarAltura(0);
     }
 
+    private static MultiMeshInstance3D CriarPrevia() => new()
+    {
+        Multimesh = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D },
+        CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+        Visible = false,
+    };
+
+    private PlanoDePecas Plano(Colonia colonia) => colonia.Planejar(_forma.Id, ParaCelula(_inicio ?? _fim), ParaCelula(_fim), _rot, _espelho);
+
+    private string DescreverPeca() =>
+        $"{_forma.Nome}: " + (_forma.Escada is null ? "arraste para fazer uma fileira" : "arraste no sentido da subida para um lance; de lado, para alargar") +
+        (_forma.Rotaciona ? ", R gira" : "") + (_forma.Espelha ? ", T espelha" : "") + $" ({_forma.Custo} {(_forma.Custo == 1 ? "bloco" : "blocos")} cada)";
+
+    private void MostrarPreviaDasPecas(Colonia colonia)
+    {
+        var plano = Plano(colonia);
+        _previaDasPecas.Multimesh.Mesh = VisualPecas.Modelo(_catalogos.Blocos, _forma, _espelho);
+        Preencher(_previaDasPecas, plano.Pecas.Count, i => VisualPecas.Lugar(plano.Pecas[i], 1.01f));
+        Preencher(_previaDaBase, plano.Base.Count, i => new Transform3D(Basis.Identity, VisualColonia.ParaGodot(plano.Base[i].Centro) + Vector3.Up * 0.5f));
+        var cabe = plano.Motivo == Motivo.Nenhum;
+        _previaDasPecas.MaterialOverride = cabe ? _pecaBoa : _pecaRuim;
+        _previaDaBase.MaterialOverride = cabe ? _corNormal : _corRuim;
+        _motivo.Visible = !cabe;
+        if (cabe) return;
+        _motivo.Text = plano.Motivo.Texto();
+        _motivo.Position = _cursor + new Vector2(24, 8);
+
+        static void Preencher(MultiMeshInstance3D previa, int total, Func<int, Transform3D> lugar)
+        {
+            var lote = previa.Multimesh;
+            if (lote.InstanceCount < total) lote.InstanceCount = total * 2;
+            for (var i = 0; i < total; i++) lote.SetInstanceTransform(i, lugar(i));
+            lote.VisibleInstanceCount = total;
+            previa.Visible = total > 0;
+        }
+    }
+
     private void MudarAltura(int passo)
     {
         _altura = Mathf.Clamp(_altura + passo, 1, AlturaMaxima);
@@ -519,6 +595,7 @@ public partial class Controles : Node
         {
             Ferramenta.Cavar => $"Cavar: {_altura} de profundidade",
             Ferramenta.Construir => $"Muro: {_altura} de altura",
+            Ferramenta.Peca => DescreverPeca(),
             Ferramenta.Posto => DescreverPosto(),
             Ferramenta.Cortar => "Cortar árvores",
             Ferramenta.Plantar => "Plantar árvores: carvalho no vale, pinheiro no alto",
@@ -536,6 +613,7 @@ public partial class Controles : Node
     /// <summary>Trata o mouse quando há ferramenta na mão. Devolve true se o evento foi usado.</summary>
     private bool Desenhar(Colonia colonia, InputEvent evento)
     {
+        if (evento is InputEventMouse mouse) _cursor = mouse.Position;
         switch (evento)
         {
             case InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Right }:
@@ -566,7 +644,7 @@ public partial class Controles : Node
                 {
                     Aplicar(colonia);
                     _inicio = null;
-                    _previa.Visible = false;
+                    _previa.Visible = _previaDasPecas.Visible = _previaDaBase.Visible = _motivo.Visible = false;
                 }
                 return true;
             case InputEventMouseMotion movimento when (movimento.ButtonMask & MouseButtonMask.Middle) == 0:
@@ -683,6 +761,14 @@ public partial class Controles : Node
     private void MostrarPrevia()
     {
         _previa.Visible = _ferramenta != Ferramenta.Nenhuma && _fim != Vector3I.Zero;
+        _previaDasPecas.Visible = _previaDaBase.Visible = _motivo.Visible = false;
+        if (_ferramenta == Ferramenta.Peca && _colonia is not null)
+        {
+            if (_previa.Visible) MostrarPreviaDasPecas(_colonia);
+            _previa.Visible = _previaDaPonte.Visible = false;
+            _pontasDaPrevia = null;
+            return;
+        }
         if (_ferramenta == Ferramenta.Ponte && _inicio is not null && _colonia is not null)
         {
             _previa.Visible = false;
@@ -711,7 +797,18 @@ public partial class Controles : Node
     private void Aplicar(Colonia colonia)
     {
         var (menor, maior) = Area();
-        if (_ferramenta == Ferramenta.Posto)
+        if (_ferramenta == Ferramenta.Peca)
+        {
+            var plano = Plano(colonia);
+            if (colonia.Pedir(plano) is not Motivo.Nenhum and var motivo)
+            {
+                _aviso.Text = $"{_forma.Nome}: {motivo.Texto()}";
+                return;
+            }
+            var blocos = plano.Pecas.Sum(p => p.Forma.Custo) + plano.Base.Count;
+            _aviso.Text = $"{_forma.Nome}: {plano.Pecas.Count} marcada(s), {blocos} bloco(s) no total";
+        }
+        else if (_ferramenta == Ferramenta.Posto)
         {
             if (colonia.CriarPosto(_posto.Id, new Celula(menor.X, menor.Y, menor.Z), _girado) is null)
             {
@@ -854,7 +951,7 @@ public partial class Controles : Node
     {
         var item = tarefa.Item is null ? "" : " " + _itens[tarefa.Item.Tipo].Nome;
         var acao = tarefa.Tipo switch { TipoTarefa.Ir => "ir", TipoTarefa.Pegar => "pegar", TipoTarefa.Vestir => "vestir", TipoTarefa.Tirar => "tirar equipamento", TipoTarefa.Largar => "largar", TipoTarefa.Cavar => "cavar",
-            TipoTarefa.Coletar or TipoTarefa.Produzir or TipoTarefa.Plantar => tarefa.Descricao, TipoTarefa.Construir => "construir", _ => "levar" };
+            TipoTarefa.Coletar or TipoTarefa.Produzir or TipoTarefa.Plantar => tarefa.Descricao, TipoTarefa.Construir => tarefa.Descricao is { } forma ? $"construir {forma}" : "construir", _ => "levar" };
         return $"{tarefa.Dono?.Nome ?? "Colônia"}, {acao}{item}: {tarefa.Motivo.Texto()}";
     }
 

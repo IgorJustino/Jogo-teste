@@ -111,6 +111,9 @@ public sealed partial class Colonia
         if (!_tarefas.Remove(tarefa)) return;
         Soltar(tarefa, EstadoTarefa.Cancelada);
         EsquecerObra(tarefa);
+        // Os blocos que já tinham chegado voltam para o chão.
+        if (tarefa.Entregues > 0) CriarItem(BlocoDePedra, tarefa.Destino, tarefa.Entregues, true);
+        tarefa.Entregues = 0;
     }
 
     public void CancelarOrdens(Gelmo gelmo)
@@ -129,9 +132,9 @@ public sealed partial class Colonia
         return tarefa;
     }
 
-    private Tarefa Registrar(TipoTarefa tipo, Celula destino, Item? item, Gelmo? dono, bool automatica = false, string? descricao = null, Posto? posto = null, string? especie = null)
+    private Tarefa Registrar(TipoTarefa tipo, Celula destino, Item? item, Gelmo? dono, bool automatica = false, string? descricao = null, Posto? posto = null, string? especie = null, Terreno.Peca? peca = null)
     {
-        var tarefa = new Tarefa { Id = _proximoId++, Tipo = tipo, Destino = destino, Item = item, Dono = dono, Automatica = automatica, Descricao = descricao, Posto = posto, Especie = especie };
+        var tarefa = new Tarefa { Id = _proximoId++, Tipo = tipo, Destino = destino, Item = item, Dono = dono, Automatica = automatica, Descricao = descricao, Posto = posto, Especie = especie, Peca = peca };
         Classificar(tarefa);
         _tarefas.Add(tarefa);
         return tarefa;
@@ -322,10 +325,10 @@ public sealed partial class Colonia
         var obra = alvo == tarefa.Destino && tarefa.Tipo is TipoTarefa.Cavar or TipoTarefa.Construir && !BuscandoItem(gelmo, tarefa);
         var raio = tarefa.Tipo is TipoTarefa.Ir or TipoTarefa.Descansar || tarefa.Assento is not null ? 0 : 1;
         // Dentro da água, a pedra é solta de cima e afunda até o lugar.
-        var submersa = obra && tarefa.Tipo == TipoTarefa.Construir && _navegacao.FundoDemais(alvo);
+        var submersa = obra && tarefa.Tipo == TipoTarefa.Construir && (tarefa.Peca?.Celulas.Any(_navegacao.FundoDemais) ?? _navegacao.FundoDemais(alvo));
         var alturas = submersa ? AlcanceNaAgua : obra ? AlcanceVertical : raio;
-        // Uma peça comprida se tira ao lado de qualquer parte dela.
-        var peca = obra ? Mundo.PecaEm(alvo) : null;
+        // Numa peça comprida se trabalha ao lado de qualquer parte dela.
+        var peca = obra ? tarefa.Peca ?? Mundo.PecaEm(alvo) : null;
         gelmo.Candidatas.Clear();
         for (var parte = 0; parte < (peca?.Celulas.Count ?? 1); parte++)
         for (var dy = -alturas; dy <= alturas; dy++)
@@ -359,7 +362,7 @@ public sealed partial class Colonia
         }
 
         if (livres.Count == 0) Bloquear(tarefa, haviaLugar ? Motivo.SemEspaco : Motivo.SemCaminho);
-        else _buscador.Pedir(gelmo, origem, livres, tarefa.Dono is not null);
+        else _buscador.Pedir(gelmo, origem, livres, tarefa.Dono is not null, gelmo.Item is not null || gelmo.ConferindoEntrega);
     }
 
     private static Celula AlvoAtual(Gelmo gelmo, Tarefa tarefa) =>
@@ -413,13 +416,14 @@ public sealed partial class Colonia
 
             var falta = proxima.Centro - gelmo.Posicao;
             var distancia = falta.Length();
-            if (distancia > resta)
+            var ritmo = gelmo.Item is null ? 1f : _navegacao.Ritmo(gelmo.Celula, proxima);
+            if (distancia > resta * ritmo)
             {
-                gelmo.Posicao += falta * (resta / distancia);
+                gelmo.Posicao += falta * (resta * ritmo / distancia);
                 return;
             }
 
-            resta -= distancia;
+            resta -= distancia / ritmo;
             gelmo.Posicao = proxima.Centro;
             gelmo.Celula = proxima;
             gelmo.Passo++;

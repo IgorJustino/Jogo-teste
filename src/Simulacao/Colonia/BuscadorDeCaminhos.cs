@@ -6,7 +6,7 @@ namespace Simulacao.Colonia;
 /// </summary>
 internal sealed class BuscadorDeCaminhos
 {
-    private sealed record Pedido(Gelmo Gelmo, Celula Origem, List<Celula> Destinos);
+    private sealed record Pedido(Gelmo Gelmo, Celula Origem, List<Celula> Destinos, bool ComCarga);
 
     private const int LimiteDaExtensao = 1500;
 
@@ -42,10 +42,10 @@ internal sealed class BuscadorDeCaminhos
         _alcance = new bool[total];
     }
 
-    public void Pedir(Gelmo gelmo, Celula origem, List<Celula> destinos, bool urgente)
+    public void Pedir(Gelmo gelmo, Celula origem, List<Celula> destinos, bool urgente, bool comCarga = false)
     {
         Desistir(gelmo);
-        var pedido = new Pedido(gelmo, origem, destinos);
+        var pedido = new Pedido(gelmo, origem, destinos, comCarga);
         _pendentes[gelmo] = pedido;
         gelmo.Busca = EstadoBusca.Pendente;
         if (urgente) _fila.AddFirst(pedido);
@@ -86,7 +86,7 @@ internal sealed class BuscadorDeCaminhos
                 continue;
             }
 
-            foreach (var (vizinho, passo) in vizinhos[.._navegacao.Vizinhos(celula, vizinhos)])
+            foreach (var (vizinho, passo) in vizinhos[.._navegacao.Vizinhos(celula, vizinhos, _atual.ComCarga)])
             {
                 var custo = _custo[indice] + passo;
                 var i = Indice(vizinho);

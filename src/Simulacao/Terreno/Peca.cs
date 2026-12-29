@@ -35,12 +35,22 @@ public sealed class Peca
             var passo = Girar(new Celula(0, 0, 1), rot, false);
             Subida = (passo.X, passo.Z);
         }
+        foreach (var (face, x, y, z) in Lados)
+            if (forma.Cheias.HasFlag(face)) _cheias.Add(Girar(new Celula(x, y, z), rot, espelho));
         Celulas = forma.Celulas.Select(local =>
         {
             var d = Girar(local, rot, espelho);
             return new Celula(ancora.X + d.X, ancora.Y + d.Y, ancora.Z + d.Z);
         }).ToArray();
     }
+
+    private static readonly (Faces Face, int X, int Y, int Z)[] Lados =
+        [(Faces.Cima, 0, 1, 0), (Faces.Baixo, 0, -1, 0), (Faces.Norte, 0, 0, -1), (Faces.Sul, 0, 0, 1), (Faces.Leste, 1, 0, 0), (Faces.Oeste, -1, 0, 0)];
+
+    private readonly List<Celula> _cheias = [];
+
+    /// <summary>Do lado (x, y, z) do mapa, já com a rotação, a peça fecha a face inteira?</summary>
+    public bool FechaPara(int x, int y, int z) => _cheias.Contains(new Celula(x, y, z));
 
     /// <summary>Leva uma célula da forma para o deslocamento no mapa: primeiro espelha leste com oeste, depois gira.</summary>
     public static Celula Girar(Celula local, int rot, bool espelho)

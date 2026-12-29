@@ -74,6 +74,9 @@ public sealed partial class Colonia
     private void EsquecerObra(Tarefa tarefa)
     {
         if (_obras.GetValueOrDefault(tarefa.Destino) == tarefa) _obras.Remove(tarefa.Destino);
+        if (tarefa.Peca is not { } peca) return;
+        foreach (var c in peca.Celulas)
+            if (_obras.GetValueOrDefault(c) == tarefa) _obras.Remove(c);
     }
 
     /// <summary>Cava-se de cima para baixo e constrói-se de baixo para cima. O que espera a vez mostra o motivo.</summary>
@@ -89,8 +92,9 @@ public sealed partial class Colonia
         }
         else if (tarefa.Tipo == TipoTarefa.Construir)
         {
-            if (_obras.GetValueOrDefault(c with { Y = c.Y - 1 })?.Tipo == TipoTarefa.Construir) espera = Motivo.AguardaCamada;
-            else if (!Sustenta(c)) espera = TeraApoio(c) ? Motivo.AguardaCamada : Motivo.SemApoio;
+            if (tarefa.Peca is { } peca ? EsperaEmbaixo(tarefa, peca) : ConstruirEm(c with { Y = c.Y - 1 }) is not null) espera = Motivo.AguardaCamada;
+            else if (tarefa.Peca is { } nova ? !Sustenta(nova) : !Sustenta(c))
+                espera = tarefa.Peca?.Celulas.All(TeraApoio) ?? TeraApoio(c) ? Motivo.AguardaCamada : Motivo.SemApoio;
             else if (!_haBloco) espera = Motivo.FaltaBloco;
         }
         else if (SementeDe(tarefa) is { } semente)
@@ -140,6 +144,11 @@ public sealed partial class Colonia
             case TipoTarefa.Produzir:
                 return ImpedimentoDeProducao(tarefa.Posto!);
             default:
+                if (tarefa.Peca is { } peca)
+                {
+                    if (!Mundo.Cabe(peca)) return Motivo.DestinoOcupado;
+                    if (peca.Celulas.Any(_navegacao.TemObstaculo)) return Motivo.PlantaEmCima;
+                }
                 if (_navegacao.Cheio(c.X, c.Y, c.Z)) return Motivo.DestinoOcupado;
                 if (_navegacao.TemObstaculo(c)) return Motivo.PlantaEmCima;
                 if (AcharItem(gelmo, BlocoDePedra) is not null) return Motivo.Nenhum;
@@ -181,17 +190,20 @@ public sealed partial class Colonia
     /// <summary>Antes de erguer o bloco: ninguém no lugar, e quem constrói não pode ficar fechado.</summary>
     private bool PodeErguer(Gelmo gelmo, Tarefa tarefa)
     {
-        var c = tarefa.Destino;
+        // Ainda falta bloco para a peça: por ora, este só fica ao lado.
+        if (tarefa.Peca is { } peca && tarefa.Entregues + 1 < peca.Forma.Custo) return true;
+        IReadOnlyList<Celula> lugar = tarefa.Peca?.Celulas ?? [tarefa.Destino];
         foreach (var outro in _gelmos)
         {
-            if (outro.Celula.X != c.X || outro.Celula.Z != c.Z || outro.Celula.Y > c.Y || outro.Celula.Y < c.Y - 1) continue;
+            var o = outro.Celula;
+            if (!lugar.Any(c => o.X == c.X && o.Z == c.Z && o.Y <= c.Y && o.Y >= c.Y - 1)) continue;
             // Quem está à toa abre espaço. Se não abrir, a regra dos 10 s devolve a tarefa.
-            if (outro.Tarefa is null) Afastar(outro, l => (l.X != c.X || l.Z != c.Z) && !_obras.ContainsKey(l));
+            if (outro.Tarefa is null) Afastar(outro, l => !lugar.Any(c => l.X == c.X && l.Z == c.Z) && !_obras.ContainsKey(l));
             return false;
         }
 
         // Basta conferir ao começar: a montagem dura um segundo.
-        if (gelmo.Trabalho > 0f || !FicariaPreso(gelmo.Celula, c)) return true;
+        if (gelmo.Trabalho > 0f || !FicariaPreso(gelmo.Celula, lugar)) return true;
         gelmo.PosicoesRecusadas.Add(gelmo.Celula);
         BuscarCaminho(gelmo);
         return false;
@@ -222,11 +234,11 @@ public sealed partial class Colonia
         return null;
     }
 
-    private bool FicariaPreso(Celula posicao, Celula novoBloco) =>
+    private bool FicariaPreso(Celula posicao, IReadOnlyList<Celula> novoBloco) =>
         RegiaoPequena(posicao, novoBloco) is not null && RegiaoPequena(posicao, null) is null;
 
     /// <summary>Células ligadas à origem, se forem poucas; null se a região for grande o bastante para não ser uma prisão.</summary>
-    private HashSet<Celula>? RegiaoPequena(Celula origem, Celula? bloqueio)
+    private HashSet<Celula>? RegiaoPequena(Celula origem, IReadOnlyList<Celula>? bloqueio)
     {
         var vistas = new HashSet<Celula> { origem };
         var fila = new Queue<Celula>([origem]);
@@ -234,12 +246,19 @@ public sealed partial class Colonia
         while (fila.TryDequeue(out var c))
             foreach (var (v, _) in vizinhos[.._navegacao.Vizinhos(c, vizinhos)])
             {
-                if (bloqueio is { } b && v.X == b.X && v.Z == b.Z && (v.Y == b.Y || v.Y == b.Y - 1)) continue;
+                if (bloqueio is not null && Fecha(bloqueio, v)) continue;
                 if (!vistas.Add(v)) continue;
                 if (vistas.Count >= TamanhoDeRegiaoPresa) return null;
                 fila.Enqueue(v);
             }
         return vistas;
+
+        static bool Fecha(IReadOnlyList<Celula> blocos, Celula v)
+        {
+            for (var i = 0; i < blocos.Count; i++)
+                if (blocos[i] is var b && v.X == b.X && v.Z == b.Z && (v.Y == b.Y || v.Y == b.Y - 1)) return true;
+            return false;
+        }
     }
 
     private void TerminarObra(Gelmo gelmo, Tarefa tarefa)
@@ -276,6 +295,11 @@ public sealed partial class Colonia
                 break;
 
             default:
+                if (tarefa.Peca is { } peca)
+                {
+                    TerminarPeca(gelmo, tarefa, peca);
+                    return;
+                }
                 if (_navegacao.Cheio(c.X, c.Y, c.Z))
                 {
                     Bloquear(tarefa, Motivo.DestinoOcupado);

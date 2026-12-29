@@ -34,7 +34,8 @@ internal sealed record PostoSalvo(string Id, string Tipo, LugarSalvo Canto, bool
     float Dano, bool SemCristal, string? Receita, float Gerado, bool Urgente, PedidoSalvo[] Encomendas, PonteSalva? Ponte, bool SemChao);
 internal sealed record TarefaSalva(string Id, string Tipo, LugarSalvo Destino, LugarSalvo? Assento, string? Item, string? LugarDoCorpo,
     string? Dono, bool Automatica, string Estado, string Motivo, string? Executor, string? Posto, string? Descricao,
-    string Categoria, bool Urgente, string? Especie, double? UltimoTeste, double ProximoTeste);
+    string Categoria, bool Urgente, string? Especie, double? UltimoTeste, double ProximoTeste,
+    PecaSalva? Peca = null, int Entregues = 0);
 internal sealed record GelmoSalvo(string Id, string Nome, LugarSalvo Celula, PontoSalvo Posicao, string Motivo,
     bool Nadando, bool Caindo, float Vida, string? Inimigo, bool Desmaiado, bool Ferido, bool LutaOrdenada,
     float Golpe, double DesmaiadoAte, double SemLutarAte, double ProximoDescanso, float VelocidadeDeQueda,

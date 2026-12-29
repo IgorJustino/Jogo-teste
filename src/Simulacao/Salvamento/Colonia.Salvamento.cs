@@ -17,6 +17,8 @@ public sealed partial class Colonia
     private static PonteSalva RetratoDaPonte(Ponte p) => new(Identidade(p.Id), p.A, p.B,
         p.Celulas.Select(c => (LugarSalvo)c).ToArray(), p.Cordas);
 
+    private PecaSalva RetratoDaPeca(Peca p) => new(Identidade(p.Id), p.Forma.Id, _catalogos!.Blocos[p.Material].Id, p.Ancora, p.Rot, p.Espelho);
+
     internal RetratoPartida Capturar(DateTimeOffset data, string[] mods, string nome, CameraSalva? camera)
     {
         if (_catalogos is null) throw new InvalidOperationException("Salvar exige os catálogos da partida.");
@@ -43,7 +45,9 @@ public sealed partial class Colonia
             _tarefas.Select(t => new TarefaSalva(Identidade(t.Id), t.Tipo.ToString(), t.Destino,
                 t.Assento is { } a ? (LugarSalvo)a : null, Referencia(t.Item?.Id), t.LugarDoCorpo, Referencia(t.Dono?.Id), t.Automatica,
                 t.Estado.ToString(), t.Motivo.ToString(), Referencia(t.Executor?.Id), Referencia(t.Posto?.Id), t.Descricao,
-                t.Categoria.ToString(), t.Urgente, t.Especie, double.IsNegativeInfinity(t.UltimoTeste) ? null : t.UltimoTeste, t.ProximoTeste)).ToArray(),
+                t.Categoria.ToString(), t.Urgente, t.Especie, double.IsNegativeInfinity(t.UltimoTeste) ? null : t.UltimoTeste, t.ProximoTeste,
+                // Depois de pronta, a peça já está no mapa.
+                t.Peca is { } peca && t.Estado != EstadoTarefa.Concluida ? RetratoDaPeca(peca) : null, t.Entregues)).ToArray(),
             _ocos.Select(o => new OcoSalvo(Identidade(o.Id), o.Saida, o.Celula, o.Posicao, o.Vida, o.ComCoracao, o.DaOnda, o.Tempo, o.Perdido, o.ProximaBusca)).ToArray(),
             _quedas.Select(q => new QuedaSalva(Identidade(q.Id), _catalogos.Blocos[q.Bloco].Id, q.X, q.Z, q.Altura, q.Velocidade, q.Tombo)).ToArray(),
             _danos.Select(d => new DanoSalvo(d.Key, d.Value)).ToArray(),
@@ -52,7 +56,7 @@ public sealed partial class Colonia
             _sobraDaQueda.Select(s => new SobraSalva(s.Key, s.Value)).ToArray(),
             OndaAtual is { } o ? new(o.Noite, o.Quantidade, o.Entradas.Select(e => new EntradaSalva(e.Borda.ToString(), e.Celula)).ToArray(),
                 o.Entraram, o.ProximaEntradaTick, o.Cancelada, o.Motivo) : null, camera,
-            Mundo.Pecas.Select(p => new PecaSalva(Identidade(p.Id), p.Forma.Id, _catalogos.Blocos[p.Material].Id, p.Ancora, p.Rot, p.Espelho)).ToArray());
+            Mundo.Pecas.Select(RetratoDaPeca).ToArray());
         return new RetratoPartida(dados, Mundo.CopiarBlocos());
     }
 
@@ -110,13 +114,14 @@ public sealed partial class Colonia
         static T? Ref<T>(Dictionary<string, T> lista, string? id) where T : class => id is null ? null :
             lista.TryGetValue(id, out var valor) ? valor : throw new FormatException($"Referência inexistente: '{id}'.");
 
-        foreach (var p in d.Pecas ?? [])
+        Peca Peca(PecaSalva p)
         {
             CelulaValida(p.Ancora);
             Exigir(catalogos.Formas.Todas.ContainsKey(p.Forma), $"forma desconhecida '{p.Forma}'");
-            Exigir(mundo.Religar(new Peca(Id(p.Id), catalogos.Formas[p.Forma], catalogos.Blocos.IndiceDe(p.Material), p.Ancora, p.Rot, p.Espelho)),
-                $"a peça '{p.Forma}' não corresponde aos blocos do mapa");
+            return new Peca(Id(p.Id), catalogos.Formas[p.Forma], catalogos.Blocos.IndiceDe(p.Material), p.Ancora, p.Rot, p.Espelho);
         }
+        foreach (var p in d.Pecas ?? [])
+            Exigir(mundo.Religar(Peca(p)), $"a peça '{p.Forma}' não corresponde aos blocos do mapa");
 
         foreach (var p in d.Plantas)
         {
@@ -247,7 +252,10 @@ public sealed partial class Colonia
                 Automatica = t.Automatica, Estado = Nome<EstadoTarefa>(t.Estado), Motivo = Nome<Motivo>(t.Motivo), Executor = Ref(gelmos, t.Executor),
                 Posto = Ref(postos, t.Posto), Descricao = t.Descricao, Categoria = Nome<Categoria>(t.Categoria), Urgente = t.Urgente,
                 Especie = t.Especie, UltimoTeste = t.UltimoTeste ?? double.NegativeInfinity, ProximoTeste = t.ProximoTeste,
-                ValidadeDasReservas = colonia.Agora + ValidadeDaReserva };
+                ValidadeDasReservas = colonia.Agora + ValidadeDaReserva,
+                Peca = t.Peca is { } peca ? Peca(peca) : null, Entregues = t.Entregues };
+            Exigir(tarefa.Peca is null || (tarefa.Tipo == TipoTarefa.Construir && tarefa.Peca.Ancora == tarefa.Destino), "peça fora de uma obra");
+            Exigir(tarefa.Entregues >= 0 && tarefa.Entregues < (tarefa.Peca?.Forma.Custo ?? int.MaxValue), "blocos entregues inválidos");
             Exigir(tarefa.Tipo is not (TipoTarefa.Levar or TipoTarefa.Pegar or TipoTarefa.Comer or TipoTarefa.Vestir) || tarefa.Item is not null, "falta item na tarefa");
             Exigir(tarefa.Tipo != TipoTarefa.Produzir || tarefa.Posto is not null, "falta posto na produção");
             Exigir(tarefa.Tipo != TipoTarefa.Plantar || tarefa.Especie is not null, "falta espécie no plantio");
@@ -263,8 +271,12 @@ public sealed partial class Colonia
                 if (tarefa.Assento is { } a0) colonia._reservas.ReservarDestino(a0, tarefa);
             }
             colonia._tarefas.Add(tarefa);
-            if (tarefa.Tipo is TipoTarefa.Cavar or TipoTarefa.Coletar or TipoTarefa.Plantar or TipoTarefa.Construir)
-                colonia._obras.Add(tarefa.Destino, tarefa);
+            if (tarefa.Estado != EstadoTarefa.Concluida && tarefa.Tipo is TipoTarefa.Cavar or TipoTarefa.Coletar or TipoTarefa.Plantar or TipoTarefa.Construir)
+                foreach (var c in tarefa.Peca?.Celulas ?? [tarefa.Destino])
+                {
+                    CelulaValida(c);
+                    Exigir(colonia._obras.TryAdd(c, tarefa), "obras sobrepostas");
+                }
             colonia._haConcluidas |= tarefa.Estado == EstadoTarefa.Concluida;
         }
         foreach (var q in d.Quedas)

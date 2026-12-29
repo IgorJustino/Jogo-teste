@@ -11,6 +11,8 @@ namespace Jogo;
 public partial class VisualTerreno : Node3D
 {
     private const int LadoDaTextura = 512;
+    // O mesmo tamanho da lista em terreno.gdshader.
+    private const int MaximoDeTexturas = 64;
 
     private readonly Dictionary<PosicaoPedaco, MeshInstance3D> _instancias = [];
     private readonly List<PosicaoPedaco> _alterados = [];
@@ -30,7 +32,9 @@ public partial class VisualTerreno : Node3D
     {
         (_mundo, _catalogo) = (mundo, catalogo);
         _material.Shader = GD.Load<Shader>("res://terreno.gdshader");
-        Texturas = CarregarTexturas(catalogo, pastaDeMods);
+        var variacoes = new int[MaximoDeTexturas];
+        Texturas = CarregarTexturas(catalogo, pastaDeMods, variacoes);
+        _material.SetShaderParameter("variacao", variacoes);
         _material.SetShaderParameter("texturas", Texturas);
         AtualizarAlterados();
     }
@@ -86,18 +90,33 @@ public partial class VisualTerreno : Node3D
         return ImageTexture.CreateFromImage(imagem);
     }
 
-    private static Image LerImagem(string pastaDeMods, string id)
+    private static string CaminhoDaTextura(string pastaDeMods, string id)
     {
         var partes = id.Split(':');
-        var caminho = Path.Combine(pastaDeMods, partes[0], "texturas", partes[1] + ".png");
+        return Path.Combine(pastaDeMods, partes[0], "texturas", partes[1] + ".png");
+    }
+
+    private static Image LerImagem(string pastaDeMods, string id)
+    {
+        var caminho = CaminhoDaTextura(pastaDeMods, id);
         return Image.LoadFromFile(caminho) ?? throw new FileNotFoundException("Textura não encontrada.", caminho);
     }
 
-    /// <summary>Junta as texturas dos mods numa pilha só, para o terreno usar um único material.</summary>
-    private static Texture2DArray CarregarTexturas(CatalogoBlocos catalogo, string pastaDeMods)
+    /// <summary>Junta as texturas dos mods numa pilha só, para o terreno usar um único material. Se existir
+    /// "nome_2.png", ele é a segunda versão de "nome.png": vai para o fim da pilha, e variacoes diz onde ficou.</summary>
+    private static Texture2DArray CarregarTexturas(CatalogoBlocos catalogo, string pastaDeMods, int[] variacoes)
     {
         var imagens = new Godot.Collections.Array<Image>();
-        foreach (var textura in catalogo.Texturas)
+        if (catalogo.Texturas.Count > MaximoDeTexturas) throw new System.InvalidOperationException($"O terreno aceita até {MaximoDeTexturas} texturas; há {catalogo.Texturas.Count}.");
+        var nomes = new List<string>(catalogo.Texturas);
+        for (var i = 0; i < catalogo.Texturas.Count; i++)
+        {
+            variacoes[i] = i;
+            if (!File.Exists(CaminhoDaTextura(pastaDeMods, nomes[i] + "_2"))) continue;
+            variacoes[i] = nomes.Count;
+            nomes.Add(nomes[i] + "_2");
+        }
+        foreach (var textura in nomes)
         {
             var imagem = LerImagem(pastaDeMods, textura);
             // A pilha exige imagens do mesmo formato e tamanho.

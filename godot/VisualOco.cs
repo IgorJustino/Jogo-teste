@@ -65,10 +65,11 @@ public partial class VisualOco : Node3D
         _texto.Visible = _cristal.Visible = false;
     }
 
-    public void Atualizar(Oco oco, float mistura, float delta)
+    public void Atualizar(Colonia colonia, Oco oco, float mistura, float delta)
     {
         var (antes, agora) = (VisualColonia.ParaGodot(oco.PosicaoAnterior), VisualColonia.ParaGodot(oco.Posicao));
         Position = antes.Lerp(agora, mistura);
+        Position = Position with { Y = colonia.AlturaDosPes(oco, new(Position.X, Position.Y, Position.Z)) };
         var avanco = agora - antes;
         var olhar = oco.Golpe is { } alvo ? VisualColonia.ParaGodot(alvo) - Position : avanco;
         if (new Vector2(olhar.X, olhar.Z).LengthSquared() > 1e-6f)

@@ -93,6 +93,12 @@ public sealed class Tarefa
     /// <summary>O que será plantado.</summary>
     public string? Especie { get; init; }
 
+    /// <summary>A peça a construir. Null no bloco comum e nas outras tarefas.</summary>
+    public Terreno.Peca? Peca { get; init; }
+
+    /// <summary>Blocos que já chegaram à obra de uma peça que gasta mais de um.</summary>
+    public int Entregues { get; internal set; }
+
     public Celula Local => Item is { Carregador: null } ? Item.Celula : Destino;
 
     internal double UltimoTeste { get; set; } = double.NegativeInfinity;

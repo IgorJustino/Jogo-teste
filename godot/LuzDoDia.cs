@@ -13,6 +13,7 @@ public sealed class LuzDoDia
     private readonly float _energiaDoSol, _energiaAmbiente;
     private readonly Vector3 _rotacaoDoSol;
     private const float EntreAjustes = 0.2f;
+    private const float HaloDaNoite = 0.6f;
 
     private float _escuridao, _laranja;
     private float _escuridaoAplicada, _laranjaAplicada, _espera;
@@ -25,6 +26,17 @@ public sealed class LuzDoDia
         _rotacaoDoSol = sol.Rotation;
         _ambiente = (Godot.Environment)mundo.Environment.Duplicate(true);
         mundo.Environment = _ambiente;
+        // Halo em volta do que emite mais luz do que a tela mostra, como o cristal nas juntas. Só à noite:
+        // de dia, o céu e a neve também passariam do limiar.
+        _ambiente.GlowHdrThreshold = 1f;
+        _ambiente.GlowBlendMode = Godot.Environment.GlowBlendModeEnum.Additive;
+        _ambiente.GlowStrength = 1.5f;
+        _ambiente.GlowHdrScale = 1f;
+        float[] niveis = [0.3f, 0.8f, 0.8f, 0.5f, 0.2f, 0f, 0f];
+        for (var i = 0; i < niveis.Length; i++) _ambiente.SetGlowLevel(i, niveis[i]);
+        _ambiente.TonemapMode = Godot.Environment.ToneMapper.Filmic;
+        // Com o ponto branco padrão, 1, o dia fica lavado e a noite, clara demais.
+        _ambiente.TonemapWhite = 8f;
         (_corDoSol, _energiaDoSol) = (sol.LightColor, sol.LightEnergy);
         (_corAmbiente, _energiaAmbiente, _corNevoa) = (_ambiente.AmbientLightColor, _ambiente.AmbientLightEnergy, _ambiente.FogLightColor);
         _ceu = _ambiente.Sky?.SkyMaterial as ProceduralSkyMaterial;
@@ -54,6 +66,8 @@ public sealed class LuzDoDia
         if (_espera > 0f || (Mathf.Abs(_escuridao - _escuridaoAplicada) < 0.002f && Mathf.Abs(_laranja - _laranjaAplicada) < 0.002f)) return;
         (_espera, _escuridaoAplicada, _laranjaAplicada) = (EntreAjustes, _escuridao, _laranja);
         _terreno.Escuridao = _escuridao;
+        _ambiente.GlowIntensity = HaloDaNoite * _escuridao * _escuridao;
+        _ambiente.GlowEnabled = _escuridao > 0.05f;
         _sol.LightColor = _corDoSol.Lerp(new Color("ff984e"), _laranja).Lerp(new Color("809bdb"), _escuridao);
         _sol.LightEnergy = Mathf.Lerp(_energiaDoSol, 0.38f, _escuridao);
         _sol.Rotation = _rotacaoDoSol + new Vector3(Mathf.DegToRad(_escuridao), 0f, 0f);

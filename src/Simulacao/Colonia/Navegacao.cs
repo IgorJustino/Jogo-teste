@@ -16,6 +16,9 @@ public sealed class Navegacao
     public const int MaximoDeVizinhos = 10;
 
     private const float CustoDoDegrau = 0.4f;
+
+    /// <summary>Com carga, um bloco comum se sobe na metade da velocidade. A escada de pedra não atrasa.</summary>
+    internal const float RitmoSubindoComCarga = 0.5f;
     private const float AguaQueRega = 0.1f;
     private const float Diagonal = 1.41421356f;
 
@@ -79,7 +82,7 @@ public sealed class Navegacao
         !Agua.FundaEm(c.X, c.Y, c.Z) && _alturaDoObstaculo[c.X + Mundo.Largura * c.Z] != c.Y;
 
     /// <summary>Preenche os passos possíveis, com o custo de cada um, e devolve quantos são.</summary>
-    public int Vizinhos(Celula c, Span<(Celula Celula, float Custo)> saida)
+    public int Vizinhos(Celula c, Span<(Celula Celula, float Custo)> saida, bool comCarga = false)
     {
         var total = 0;
         foreach (var (dx, dz) in Lados)
@@ -90,7 +93,7 @@ public sealed class Navegacao
             else if (PodeFicar(plano with { Y = c.Y + 1 }) && !Cheio(c.X, c.Y + 2, c.Z)) para = plano with { Y = c.Y + 1 };
             else if (PodeFicar(plano with { Y = c.Y - 1 }) && !Cheio(plano.X, c.Y + 1, plano.Z)) para = plano with { Y = c.Y - 1 };
             else continue;
-            if (EscadaDeixa(c, para)) saida[total++] = (para, para.Y == c.Y ? 1f : 1f + CustoDoDegrau);
+            if (EscadaDeixa(c, para)) saida[total++] = (para, para.Y == c.Y ? 1f : (1f + CustoDoDegrau) / (comCarga ? Ritmo(c, para) : 1f));
         }
 
         // Na diagonal, só no plano, sem raspar em quinas e fora das escadas de pedra.
@@ -133,6 +136,10 @@ public sealed class Navegacao
             return passo < 0 || (passo > 0 && escada.Y == fora.Y + 1);
         }
     }
+
+    /// <summary>Quanto da velocidade sobra a quem dá este passo carregado.</summary>
+    internal float Ritmo(Celula de, Celula para) =>
+        para.Y > de.Y && (para.X != de.X || para.Z != de.Z) && Mundo.SubidaSob(de) is null && Mundo.SubidaSob(para) is null ? RitmoSubindoComCarga : 1f;
 
     public bool PodePassar(Celula de, Celula para)
     {

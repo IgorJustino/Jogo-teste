@@ -69,7 +69,7 @@ public sealed class Mundo
     }
 
     /// <summary>A peça que ocupa a célula; null no terreno, nos cubos simples e no ar.</summary>
-    public Peca? PecaEm(Celula c) => _pecas.GetValueOrDefault(c);
+    public Peca? PecaEm(Celula c) => _pecas.Count == 0 ? null : _pecas.GetValueOrDefault(c);
 
     /// <summary>
     /// A escada de pedra embaixo dos pés de quem está nesta célula, e para que lado ela sobe.

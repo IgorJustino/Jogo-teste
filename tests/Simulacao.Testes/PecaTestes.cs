@@ -291,6 +291,227 @@ public class PecaTestes
         Assert.Null(volta.Mundo.SubidaSob(Em(16, 16, 9)));
     }
 
+    // ---- Construir peças ----
+
+    private void Pedir(string forma, Celula inicio, Celula fim, int rot = 0) =>
+        Assert.Equal(Motivo.Nenhum, _colonia.Pedir(_colonia.Planejar(forma, inicio, fim, rot)));
+
+    [Fact]
+    public void Duplo_gasta_dois_blocos_e_aparece_inteiro()
+    {
+        _colonia.CriarItem(Colonia.Colonia.BlocoDePedra, Em(8, 8), 1);
+        _colonia.CriarGelmo("A", Em(9, 9));
+        Pedir("base:duplo", Em(14, 14), Em(14, 14), 3);
+        var tarefa = Assert.Single(_colonia.Tarefas);
+        Ate(() => tarefa.Entregues == 1);
+        for (var i = 0; i < 100; i++) _colonia.Tick();
+        // Com um bloco só, a peça espera com motivo, e nada aparece pela metade.
+        Assert.Equal((Motivo.FaltaBloco, 0), (tarefa.Motivo, Blocos()));
+        Assert.Empty(_mundo.Pecas);
+
+        _colonia.CriarItem(Colonia.Colonia.BlocoDePedra, Em(8, 8), 2);
+        Ate(() => _colonia.Tarefas.Count == 0);
+        Assert.Equal([Em(14, 14), Em(15, 14)], Assert.Single(_mundo.Pecas).Celulas);
+        Assert.Equal(1, Blocos());
+    }
+
+    [Fact]
+    public void Cancelar_devolve_o_bloco_que_ja_tinha_chegado_e_libera_o_lugar()
+    {
+        _colonia.CriarItem(Colonia.Colonia.BlocoDePedra, Em(8, 8), 1);
+        _colonia.CriarGelmo("A", Em(9, 9));
+        Pedir("base:duplo", Em(14, 14), Em(14, 14));
+        var tarefa = _colonia.Tarefas[0];
+        Ate(() => tarefa.Entregues == 1);
+        Assert.Equal(Motivo.DestinoOcupado, _colonia.Planejar("base:duplo", Em(14, 15), Em(14, 15)).Motivo);
+        _colonia.Cancelar(tarefa);
+        Assert.Equal(1, Blocos());
+        Assert.Equal(Motivo.Nenhum, _colonia.Planejar("base:duplo", Em(14, 15), Em(14, 15)).Motivo);
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    [InlineData(2)]
+    [InlineData(3)]
+    public void Lance_de_escada_e_construido_e_serve_para_subir(int rot)
+    {
+        var d = Peca.Girar(new Celula(0, 0, 1), rot, false);
+        var (pe, topo) = (Em(16, 16), new Celula(16 + 2 * d.X, 8, 16 + 2 * d.Z));
+        // Arrastar de baixo para cima ou de cima para baixo dá no mesmo.
+        var plano = _colonia.Planejar("base:escada", topo, pe, rot);
+        Assert.Equal(_colonia.Planejar("base:escada", pe, topo, rot).Pecas.Select(p => p.Ancora).Order(PorAltura), plano.Pecas.Select(p => p.Ancora).Order(PorAltura));
+        Assert.Equal((3, 3), (plano.Pecas.Count, plano.Base.Count));
+
+        for (var i = 0; i < 3; i++) _colonia.CriarItem(Colonia.Colonia.BlocoDePedra, Em(8, 8 + i), 4);
+        for (var i = 0; i < 3; i++) _colonia.CriarGelmo("G" + i, Em(9 + i, 7));
+        Assert.Equal(Motivo.Nenhum, _colonia.Pedir(plano));
+        Ate(() => _colonia.Tarefas.Count == 0, 180);
+        Assert.Equal((3, 6), (_mundo.Pecas.Count(), Blocos()));
+        // O alto do lance alcança o que estiver encostado atrás dele.
+        var gelmo = _colonia.Gelmos[0];
+        var emCima = topo with { Y = 11 };
+        _colonia.OrdenarIr([gelmo], emCima);
+        Ate(() => gelmo.Celula == emCima);
+    }
+
+    private static readonly Comparer<Celula> PorAltura = Comparer<Celula>.Create((a, b) => a.Y.CompareTo(b.Y));
+
+    [Fact]
+    public void Plano_recusado_nao_marca_nada_e_diz_o_motivo()
+    {
+        _mundo.Definir(16, 8, 18, Base.Blocos.IndiceDe("base:terra"));
+        var plano = _colonia.Planejar("base:duplo", Em(16, 14), Em(16, 19));
+        Assert.Equal((3, Motivo.NaoCabe), (plano.Pecas.Count, plano.Motivo));
+        Assert.Equal(Motivo.NaoCabe, _colonia.Pedir(plano));
+        Assert.Empty(_colonia.Tarefas);
+    }
+
+    [Fact]
+    public void Duplo_em_balanco_segue_o_limite_de_apoio()
+    {
+        _mundo.Definir(10, 8, 10, Base.Blocos.IndiceDe(Talhada));
+        _mundo.Definir(10, 9, 10, Base.Blocos.IndiceDe(Talhada));
+        Tarefa Marcar(int z)
+        {
+            var plano = _colonia.Planejar("base:duplo", Em(10, z, 9), Em(10, z, 9)) with { Base = [] };
+            Assert.Equal(Motivo.Nenhum, _colonia.Pedir(plano));
+            return _colonia.Tarefas[^1];
+        }
+        var (primeiro, segundo) = (Marcar(11), Marcar(13));
+        _colonia.CriarGelmo("A", Em(8, 8));
+        for (var i = 0; i < 20; i++) _colonia.Tick();
+        // Um e dois blocos além do apoio: pode. O seguinte teria a ponta no quarto.
+        Assert.Equal(Motivo.FaltaBloco, primeiro.Motivo);
+        Assert.Equal(Motivo.SemApoio, segundo.Motivo);
+    }
+
+    [Fact]
+    public void Obra_de_peca_salva_no_meio_continua_depois_de_carregar()
+    {
+        _colonia.CriarItem(Colonia.Colonia.BlocoDePedra, Em(8, 8), 2);
+        _colonia.CriarGelmo("A", Em(9, 9));
+        Pedir("base:duplo", Em(14, 14), Em(14, 14), 1);
+        Ate(() => _colonia.Tarefas[0].Entregues == 1);
+        var volta = Partidas.Carregar(Partidas.Capturar(_colonia, DateTimeOffset.UnixEpoch, ["base"]).Gravar(), ComL, ["base"]).Colonia;
+        Assert.Equal((1, 1), (volta.Tarefas[0].Entregues, volta.Tarefas[0].Peca!.Rot));
+        Assert.Equal(Motivo.DestinoOcupado, volta.Planejar("base:escada", Em(13, 14), Em(13, 14)).Motivo);
+        for (var i = 0; i < 1200 && volta.Tarefas.Count > 0; i++) volta.Tick();
+        Assert.Equal([Em(14, 14), Em(13, 14)], Assert.Single(volta.Mundo.Pecas).Celulas);
+        Partidas.Carregar(Partidas.Capturar(volta, DateTimeOffset.UnixEpoch, ["base"]).Gravar(), ComL, ["base"]);
+    }
+
+    // ---- Subir carregado ----
+
+    private double Subida(bool carregado, bool escada)
+    {
+        for (var z = 16; z < 24; z++) for (var x = 0; x < 32; x++) _mundo.Definir(x, 8, z, Base.Blocos.IndiceDe("base:pedra"));
+        if (escada) for (var x = 0; x < 32; x++) Assert.Equal(Motivo.Nenhum, _colonia.ColocarPeca("base:escada", Talhada, Em(x, 15)));
+        var gelmo = _colonia.CriarGelmo("A", Em(16, 14));
+        if (carregado)
+        {
+            _colonia.OrdenarPegar(gelmo, _colonia.CriarItem("base:lenha", Em(16, 14)));
+            Ate(() => gelmo.Item is not null && gelmo.Tarefa is null);
+        }
+        _colonia.OrdenarIr([gelmo], Em(16, 17, 9));
+        var inicio = _colonia.Agora;
+        Ate(() => gelmo.Celula == Em(16, 17, 9));
+        return _colonia.Agora - inicio;
+    }
+
+    [Theory]
+    [InlineData(false, false, 1.4f)]
+    [InlineData(true, true, 1.95f)]
+    [InlineData(true, false, 2.7f)]
+    public void Quem_carrega_sobe_devagar_no_bloco_e_normal_na_escada(bool carregado, bool escada, float segundos) =>
+        Assert.InRange(Subida(carregado, escada), segundos - 0.2, segundos + 0.2);
+
+    [Fact]
+    public void Carregado_prefere_a_escada_ao_lado()
+    {
+        for (var z = 16; z < 24; z++) for (var x = 0; x < 32; x++) _mundo.Definir(x, 8, z, Base.Blocos.IndiceDe("base:pedra"));
+        _colonia.ColocarPeca("base:escada", Talhada, Em(17, 15));
+        var gelmo = _colonia.CriarGelmo("A", Em(16, 12));
+        _colonia.OrdenarPegar(gelmo, _colonia.CriarItem("base:lenha", Em(16, 12)));
+        Ate(() => gelmo.Item is not null && gelmo.Tarefa is null);
+        _colonia.OrdenarIr([gelmo], Em(16, 19, 9));
+        var usou = false;
+        Ate(() => { usou |= gelmo.Celula == Em(17, 15, 9); return gelmo.Celula == Em(16, 19, 9); });
+        Assert.True(usou);
+    }
+
+    [Fact]
+    public void Pes_acompanham_a_rampa_sem_dar_saltos()
+    {
+        _colonia.ColocarPeca("base:escada", Talhada, Em(16, 16));
+        _mundo.Definir(16, 8, 17, Base.Blocos.IndiceDe(Talhada));
+        Celula[] passos = [Em(16, 15), Em(16, 16, 9), Em(16, 17, 9)];
+        var antes = 8f;
+        for (var i = 0; i < 2; i++)
+        for (var parte = 0f; parte < 1f; parte += 0.02f)
+        {
+            var altura = _colonia.AlturaDosPes(passos[i], passos[i + 1], System.Numerics.Vector3.Lerp(passos[i].Centro, passos[i + 1].Centro, parte));
+            Assert.InRange(altura - antes, -0.001f, 0.05f);
+            antes = altura;
+        }
+        Assert.Equal(9f, antes, 0.01f);
+    }
+
+    // ---- Desenho das formas ----
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    [InlineData(2)]
+    [InlineData(3)]
+    public void Escada_tem_degraus_fechados_e_poucos_triangulos(int rot)
+    {
+        var mundo = new Mundo(16, 16, 16);
+        mundo.Colocar(Nova("base:escada", Em(7, 7), rot));
+        var malha = new MalhaPedaco();
+        malha.Montar(mundo, Base.Blocos, default);
+        Fechada(malha);
+        Assert.InRange(malha.Indices.Count / 3, 1, 40);
+        // A frente é o lado baixo.
+        var sobe = Peca.Girar(new Celula(0, 0, 1), rot, false);
+        var meio = new System.Numerics.Vector3(7.5f, 8.5f, 7.5f);
+        Assert.All(malha.Vertices.Where(v => v.Y > 8.8f), v => Assert.True((v.X - meio.X) * sobe.X + (v.Z - meio.Z) * sobe.Z >= 0.2f));
+
+        // Sobre um bloco e com outra igual ao lado, as faces entre elas somem dos dois lados.
+        mundo.Definir(7, 7, 7, Base.Blocos.IndiceDe(Talhada));
+        mundo.Colocar(Nova("base:escada", new Celula(7 + Math.Abs(sobe.Z), 8, 7 + Math.Abs(sobe.X)), rot));
+        malha.Montar(mundo, Base.Blocos, default);
+        Fechada(malha);
+        Assert.DoesNotContain(Enumerable.Range(0, malha.Vertices.Count), i => malha.Vertices[i].Y == 8f && malha.Normais[i].Y == 1f);
+    }
+
+    [Fact]
+    public void Bloco_atras_da_escada_perde_a_face_e_o_da_frente_nao()
+    {
+        int Faces(int z, float normal)
+        {
+            var mundo = new Mundo(16, 16, 16);
+            mundo.Colocar(Nova("base:escada", Em(7, 7)));
+            mundo.Definir(7, 8, z, Base.Blocos.IndiceDe("base:terra"));
+            var malha = new MalhaPedaco();
+            malha.Montar(mundo, Base.Blocos, default);
+            var terra = Base.Blocos[Base.Blocos.IndiceDe("base:terra")].Lado;
+            return Enumerable.Range(0, malha.Vertices.Count).Count(i => malha.TexturaEBrilho[i].X == terra && malha.Normais[i].Z == normal) / 4;
+        }
+        Assert.Equal((0, 1), (Faces(8, -1f), Faces(6, 1f)));
+    }
+
+    [Fact]
+    public void Duplo_mostra_uma_junta_escura_no_meio_e_continua_fechado()
+    {
+        var malha = new MalhaPedaco();
+        malha.MontarSozinha(Base.Blocos, ComL.Formas["base:duplo"], Base.Blocos.IndiceDe(Talhada));
+        Fechada(malha);
+        var escuros = Enumerable.Range(0, malha.Vertices.Count).Where(i => malha.TexturaEBrilho[i].Y < 0.4f).ToList();
+        Assert.Equal(4 * 2 * 4, escuros.Count);
+        Assert.All(escuros, i => Assert.InRange(malha.Vertices[i].Z, 0.46f, 0.54f));
+    }
+
     // ---- Rachaduras e chanfro ----
 
     [Fact]
