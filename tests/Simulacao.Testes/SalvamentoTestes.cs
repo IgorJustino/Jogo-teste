@@ -606,4 +606,26 @@ public class SalvamentoTestes(ITestOutputHelper saida)
             Assert.Throws<FormatException>(() => Partidas.LerCabecalho(new MemoryStream(ruim)));
         }
     }
+
+    [Fact]
+    public void Partida_salva_antes_dos_formatos_de_bloco_continua_abrindo()
+    {
+        var antigo = Alterar(Salvar(Plano()), d => d with { Pecas = null });
+        var json = System.Text.Json.Nodes.JsonNode.Parse(Descomprimir(antigo))!.AsObject();
+        Assert.True(json.Remove("pecas"));
+        Assert.Empty(Carregar(Comprimir(Encoding.UTF8.GetBytes(json.ToJsonString()))).Mundo.Pecas);
+    }
+
+    [Theory]
+    [InlineData("base:sumiu", "base:pedra_talhada", 20, 0)]
+    [InlineData("base:duplo", "base:pedra", 20, 0)]
+    [InlineData("base:duplo", "base:pedra_talhada", 25, 0)]
+    [InlineData("base:duplo", "base:pedra_talhada", 20, 7)]
+    public void Peca_que_nao_combina_com_o_mapa_e_recusada(string forma, string material, int x, int rot)
+    {
+        var colonia = Plano();
+        colonia.ColocarPeca("base:duplo", "base:pedra_talhada", Em(20, 20));
+        var ruim = Alterar(Salvar(colonia), d => d with { Pecas = [d.Pecas![0] with { Forma = forma, Material = material, Ancora = Em(x, 20), Rot = rot }] });
+        Assert.Throws<FormatException>(() => Carregar(ruim));
+    }
 }

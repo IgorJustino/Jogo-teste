@@ -49,11 +49,14 @@ internal sealed record EscadaSalva(LugarSalvo Celula, double Uso);
 internal sealed record PrioridadeSalva(string Categoria, string Prioridade);
 internal sealed record SobraSalva(string Bloco, float Quantidade);
 
+internal sealed record PecaSalva(string Id, string Forma, string Material, LugarSalvo Ancora, int Rot, bool Espelho);
+
+// Pecas pode faltar: partidas salvas antes dos formatos de bloco continuam abrindo.
 internal sealed record DadosPartida(CabecalhoSalvo Cabecalho, MundoSalvo Mundo, AguaSalva Agua, long Tick, int ProximoId,
     long? DeslocamentoCalendario, int UltimoDia, int OcosQueVieram, bool Acabou, PlantaSalva[] Plantas,
     ItemSalvo[] Itens, GelmoSalvo[] Gelmos, PostoSalvo[] Postos, PonteSalva[] Pontes, TarefaSalva[] Tarefas,
     OcoSalvo[] Ocos, QuedaSalva[] Quedas, DanoSalvo[] Danos, EscadaSalva[] Escadas, PrioridadeSalva[] Prioridades,
-    SobraSalva[] Sobras, OndaSalva? Onda, CameraSalva? Camera);
+    SobraSalva[] Sobras, OndaSalva? Onda, CameraSalva? Camera, PecaSalva[]? Pecas = null);
 
 [JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase, UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow,
     RespectNullableAnnotations = true, RespectRequiredConstructorParameters = true)]

@@ -26,7 +26,12 @@ public sealed record PerfilDeEscada(int Degraus, float Espelho);
 /// fecham a célula por completo, por onde passa o apoio. Escada só existe nas formas por onde se sobe.
 /// </summary>
 public sealed record TipoForma(string Id, string Nome, IReadOnlyList<Celula> Celulas, int Custo, Faces Cheias,
-    bool AndavelEmCima, bool Rotaciona, PerfilDeEscada? Escada);
+    bool AndavelEmCima, bool Rotaciona, bool Espelha, PerfilDeEscada? Escada)
+{
+    /// <summary>Um cubo comum. O mundo guarda só o material dele, como faz com o terreno.</summary>
+    public bool Cubo { get; } = Celulas.Count == 1 && Custo == 1 && AndavelEmCima && !Rotaciona && !Espelha &&
+        Cheias == (Faces.Cima | Faces.Baixo | Faces.Norte | Faces.Sul | Faces.Leste | Faces.Oeste);
+}
 
 /// <summary>As formas dos mods, pelo id de texto.</summary>
 public sealed class CatalogoFormas
@@ -47,7 +52,7 @@ public sealed class CatalogoFormas
     private readonly Dictionary<string, TipoForma> _formas = [];
 
     private sealed record FormaJson(string? Id, string? Nome, int[]?[]? Celulas, int Custo, string?[]? Cheias,
-        bool AndavelEmCima = false, bool Rotaciona = false, string? Navegacao = null, PerfilDeEscada? Perfil = null);
+        bool AndavelEmCima = false, bool Rotaciona = false, bool Espelha = false, string? Navegacao = null, PerfilDeEscada? Perfil = null);
 
     public IReadOnlyDictionary<string, TipoForma> Todas => _formas;
 
@@ -121,7 +126,7 @@ public sealed class CatalogoFormas
             Exigir(perfil.Degraus >= 1 && Math.Abs(perfil.Degraus * perfil.Espelho - 1f) < 0.001f, "degraus vezes espelho deve dar 1, a altura da célula.");
         }
 
-        return new TipoForma(id, forma.Nome!, celulas, forma.Custo, cheias, forma.AndavelEmCima, forma.Rotaciona, forma.Perfil);
+        return new TipoForma(id, forma.Nome!, celulas, forma.Custo, cheias, forma.AndavelEmCima, forma.Rotaciona, forma.Espelha, forma.Perfil);
     }
 
     private static bool Ligadas(Celula[] celulas)

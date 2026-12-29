@@ -317,7 +317,9 @@ public sealed partial class Colonia
         void Bloco(Celula c)
         {
             if (!_navegacao.Cheio(c.X, c.Y, c.Z)) return;
-            var resta = c.Y < 1 || SobPostoFixo(c) ? float.PositiveInfinity : (TipoEm(c)?.Dureza ?? 1f) * ResistenciaPorDureza - _danos.GetValueOrDefault(c);
+            // O dano se junta num lugar só, não importa em que parte da peça ele bate.
+            c = Mundo.PecaEm(c)?.Ancora ?? c;
+            var resta = c.Y < 1 || (Mundo.PecaEm(c)?.Celulas.Any(SobPostoFixo) ?? SobPostoFixo(c)) ? float.PositiveInfinity : (TipoEm(c)?.Dureza ?? 1f) * ResistenciaPorDureza - _danos.GetValueOrDefault(c);
             lista.Add(new Barreira(c, null, resta));
         }
     }
@@ -347,11 +349,7 @@ public sealed partial class Colonia
             ColherPlanta(c);
             return;
         }
-        var bloco = _navegacao.Mundo.Obter(c.X, c.Y, c.Z);
-        if (_obras.GetValueOrDefault(c) is { Tipo: TipoTarefa.Cavar } cavar) Encerrar(cavar);
-        TirarPlanta(c with { Y = c.Y + 1 });
-        _navegacao.Mundo.Definir(c.X, c.Y, c.Z, Conteudo.CatalogoBlocos.Ar);
-        SoltarMaterial(bloco, c);
+        Desmanchar(c);
     }
 
     private int PassosDoOco(Celula c, List<(Celula Celula, float Custo)> passos)

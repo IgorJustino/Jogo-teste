@@ -324,14 +324,19 @@ public sealed partial class Colonia
         // Dentro da água, a pedra é solta de cima e afunda até o lugar.
         var submersa = obra && tarefa.Tipo == TipoTarefa.Construir && _navegacao.FundoDemais(alvo);
         var alturas = submersa ? AlcanceNaAgua : obra ? AlcanceVertical : raio;
+        // Uma peça comprida se tira ao lado de qualquer parte dela.
+        var peca = obra ? Mundo.PecaEm(alvo) : null;
         gelmo.Candidatas.Clear();
+        for (var parte = 0; parte < (peca?.Celulas.Count ?? 1); parte++)
         for (var dy = -alturas; dy <= alturas; dy++)
         for (var dz = -raio; dz <= raio; dz++)
         for (var dx = -raio; dx <= raio; dx++)
         {
             // Ninguém constrói onde está, e cavar o próprio chão fica para o último caso.
             if (obra && dx == 0 && dz == 0) continue;
-            var c = new Celula(alvo.X + dx, alvo.Y + dy, alvo.Z + dz);
+            var centro = peca?.Celulas[parte] ?? alvo;
+            var c = new Celula(centro.X + dx, centro.Y + dy, centro.Z + dz);
+            if (peca is not null && (livres.Contains(c) || peca.Celulas.Any(p => p.X == c.X && p.Z == c.Z))) continue;
             if (!_navegacao.PodeFicar(c)) continue;
             haviaLugar = true;
             if (gelmo.PosicoesRecusadas.Contains(c)) continue;

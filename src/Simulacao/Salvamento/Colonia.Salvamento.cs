@@ -51,7 +51,8 @@ public sealed partial class Colonia
             Enum.GetValues<Categoria>().Select(c => new PrioridadeSalva(c.ToString(), PrioridadeDe(c).ToString())).ToArray(),
             _sobraDaQueda.Select(s => new SobraSalva(s.Key, s.Value)).ToArray(),
             OndaAtual is { } o ? new(o.Noite, o.Quantidade, o.Entradas.Select(e => new EntradaSalva(e.Borda.ToString(), e.Celula)).ToArray(),
-                o.Entraram, o.ProximaEntradaTick, o.Cancelada, o.Motivo) : null, camera);
+                o.Entraram, o.ProximaEntradaTick, o.Cancelada, o.Motivo) : null, camera,
+            Mundo.Pecas.Select(p => new PecaSalva(Identidade(p.Id), p.Forma.Id, _catalogos.Blocos[p.Material].Id, p.Ancora, p.Rot, p.Espelho)).ToArray());
         return new RetratoPartida(dados, Mundo.CopiarBlocos());
     }
 
@@ -108,6 +109,14 @@ public sealed partial class Colonia
         }
         static T? Ref<T>(Dictionary<string, T> lista, string? id) where T : class => id is null ? null :
             lista.TryGetValue(id, out var valor) ? valor : throw new FormatException($"Referência inexistente: '{id}'.");
+
+        foreach (var p in d.Pecas ?? [])
+        {
+            CelulaValida(p.Ancora);
+            Exigir(catalogos.Formas.Todas.ContainsKey(p.Forma), $"forma desconhecida '{p.Forma}'");
+            Exigir(mundo.Religar(new Peca(Id(p.Id), catalogos.Formas[p.Forma], catalogos.Blocos.IndiceDe(p.Material), p.Ancora, p.Rot, p.Espelho)),
+                $"a peça '{p.Forma}' não corresponde aos blocos do mapa");
+        }
 
         foreach (var p in d.Plantas)
         {

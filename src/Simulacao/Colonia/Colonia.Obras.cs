@@ -31,7 +31,8 @@ public sealed partial class Colonia
     {
         // O fundo do mapa não se cava: seria um buraco para fora do mundo.
         if (bloco.Y < 1 || !_navegacao.Cheio(bloco.X, bloco.Y, bloco.Z)) return null;
-        return RegistrarObra(TipoTarefa.Cavar, bloco);
+        // Uma ordem basta para a peça inteira, em qualquer parte dela.
+        return CavarEm(bloco) is null ? RegistrarObra(TipoTarefa.Cavar, bloco) : null;
     }
 
     /// <summary>Marca um lugar para receber um bloco de pedra talhada.</summary>
@@ -82,8 +83,9 @@ public sealed partial class Colonia
         var c = tarefa.Destino;
         if (tarefa.Tipo == TipoTarefa.Cavar)
         {
-            var acimaMarcado = _obras.GetValueOrDefault(c with { Y = c.Y + 1 })?.Tipo is TipoTarefa.Cavar or TipoTarefa.Coletar;
-            if (acimaMarcado || !Exposto(c)) espera = Motivo.AguardaCamada;
+            // Roda a cada tick para cada ordem: o bloco comum não cria lista nenhuma.
+            var partes = Mundo.PecaEm(c)?.Celulas;
+            if (partes is null ? MarcadoAcima(c) || !Exposto(c) : partes.Any(MarcadoAcima) || !partes.Any(Exposto)) espera = Motivo.AguardaCamada;
         }
         else if (tarefa.Tipo == TipoTarefa.Construir)
         {
@@ -109,6 +111,14 @@ public sealed partial class Colonia
 
     private bool Sustenta(Celula c) => _estabilidade.DistanciaSe(c.X, c.Y, c.Z) <= Estabilidade.Alcance;
 
+    private bool MarcadoAcima(Celula c)
+    {
+        var acima = c with { Y = c.Y + 1 };
+        if (_obras.GetValueOrDefault(acima)?.Tipo == TipoTarefa.Coletar) return true;
+        // Numa peça alta, o que está em cima pode ser ela mesma.
+        return CavarEm(acima) is { } cavar && cavar != CavarEm(c);
+    }
+
     private bool Exposto(Celula c) =>
         !_navegacao.Cheio(c.X, c.Y + 1, c.Z) || !_navegacao.Cheio(c.X + 1, c.Y, c.Z) || !_navegacao.Cheio(c.X - 1, c.Y, c.Z) ||
         !_navegacao.Cheio(c.X, c.Y, c.Z + 1) || !_navegacao.Cheio(c.X, c.Y, c.Z - 1);
@@ -121,7 +131,7 @@ public sealed partial class Colonia
         {
             case TipoTarefa.Cavar:
                 if (!_navegacao.Cheio(c.X, c.Y, c.Z)) return Motivo.DestinoInvalido;
-                return _navegacao.TemObstaculo(c with { Y = c.Y + 1 }) || SobPostoFixo(c) ? Motivo.PlantaEmCima : Motivo.Nenhum;
+                return Conjunto(c).Any(p => _navegacao.TemObstaculo(p with { Y = p.Y + 1 }) || SobPostoFixo(p)) ? Motivo.PlantaEmCima : Motivo.Nenhum;
             case TipoTarefa.Coletar:
                 return _plantas.ContainsKey(c) ? Motivo.Nenhum : Motivo.DestinoInvalido;
             case TipoTarefa.Plantar:
@@ -239,11 +249,7 @@ public sealed partial class Colonia
         switch (tarefa.Tipo)
         {
             case TipoTarefa.Cavar:
-                var bloco = mundo.Obter(c.X, c.Y, c.Z);
-                Encerrar(tarefa);
-                TirarPlanta(c with { Y = c.Y + 1 });
-                mundo.Definir(c.X, c.Y, c.Z, CatalogoBlocos.Ar);
-                SoltarMaterial(bloco, c);
+                Desmanchar(c);
                 break;
 
             case TipoTarefa.Coletar:

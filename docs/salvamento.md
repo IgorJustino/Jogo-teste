@@ -19,6 +19,7 @@ Inventário feito antes da implementação. Constantes e regras vêm dos catálo
 | Tarefa | Salvar id, tipo, destino, assento, item, lugar do corpo, dono, automática, estado, motivo, executor, posto, descrição, categoria, urgência, espécie, último/próximo teste. Validade das reservas reconstruída. |
 | Oco | Salvar id, saída, célula, posição, vida, cristal, origem da onda, tempo de golpe/arranque e perdido, próxima busca. Escolta, golpe visual, arrancando, sem caminho, busca/pesquisa, rota/passo/alvo, espera e desvio reconstruídos. |
 | Calendario/Onda | Salvar deslocamento e tick da colônia; noite, quantidade, entradas/bordas, entraram, próximo tick, cancelada e motivo. Demais propriedades derivadas. |
+| Pecas | Salvar id, forma, material, âncora, rotação e espelho. As células são recalculadas e precisam bater com os blocos do mapa. Partidas antigas, sem este campo, continuam abrindo. |
 | Mundo | Salvar dimensões e todos os blocos; cópia bruta no retrato, tabela de nomes e sequências repetidas na gravação. `_alterados` e eventos reconstruídos. |
 | Agua | Salvar nível, ativa, leito, teto, profundidades, vazões X/Z, piso mínimo (histerese), nascente/foz e faixa X. Não deriváveis só do terreno atual. `_parte`, mudanças e versão visual reconstruídos. |
 | Reservas/Navegacao | Reconstruir donos, buffers, obstáculos e passagens a partir de tarefas, plantas adultas, postos, escadas e pontes. |

@@ -1,3 +1,4 @@
+using Simulacao.Colonia;
 using Simulacao.Conteudo;
 
 namespace Simulacao.Terreno;
@@ -15,6 +16,7 @@ public sealed class Mundo
 
     private readonly byte[] _blocos;
     private readonly HashSet<PosicaoPedaco> _alterados = [];
+    private readonly Dictionary<Celula, Peca> _pecas = [];
 
     /// <summary>Avisa a posição de cada bloco trocado durante o jogo.</summary>
     public event Action<int, int, int>? BlocoMudou;
@@ -43,7 +45,14 @@ public sealed class Mundo
     {
         if (!Contem(x, y, z))
             throw new ArgumentOutOfRangeException(nameof(x), $"({x}, {y}, {z}) está fora do mapa.");
+        // Trocar uma célula deixaria meia peça no mapa.
+        if (_pecas.ContainsKey(new Celula(x, y, z)))
+            throw new InvalidOperationException($"({x}, {y}, {z}) faz parte de uma peça: use {nameof(Tirar)}.");
+        Gravar(x, y, z, bloco);
+    }
 
+    private void Gravar(int x, int y, int z, byte bloco)
+    {
         ref var atual = ref _blocos[Indice(x, y, z)];
         if (atual == bloco) return;
         atual = bloco;
@@ -56,6 +65,40 @@ public sealed class Mundo
             _alterados.Add(new PosicaoPedaco(px, py, pz));
 
         BlocoMudou?.Invoke(x, y, z);
+    }
+
+    /// <summary>A peça que ocupa a célula; null no terreno, nos cubos simples e no ar.</summary>
+    public Peca? PecaEm(Celula c) => _pecas.GetValueOrDefault(c);
+
+    /// <summary>Todas as peças do mapa, cada uma uma vez.</summary>
+    public IEnumerable<Peca> Pecas => _pecas.Where(p => p.Key == p.Value.Ancora).Select(p => p.Value);
+
+    /// <summary>Todas as células dela estão dentro do mapa e livres?</summary>
+    public bool Cabe(Peca peca) => peca.Celulas.All(c => Contem(c.X, c.Y, c.Z) && Obter(c.X, c.Y, c.Z) == CatalogoBlocos.Ar);
+
+    /// <summary>Põe a peça inteira. Quem chama confere antes com <see cref="Cabe"/>.</summary>
+    public void Colocar(Peca peca)
+    {
+        if (!Cabe(peca)) throw new InvalidOperationException($"A peça '{peca.Forma.Id}' não cabe em {peca.Ancora}.");
+        // Toda registrada antes do primeiro aviso, para ninguém ver meia peça.
+        if (!peca.Forma.Cubo) foreach (var c in peca.Celulas) _pecas.Add(c, peca);
+        foreach (var c in peca.Celulas) Gravar(c.X, c.Y, c.Z, peca.Material);
+    }
+
+    /// <summary>Tira a peça inteira do mapa.</summary>
+    public void Tirar(Peca peca)
+    {
+        if (PecaEm(peca.Ancora) != peca) throw new InvalidOperationException($"A peça '{peca.Forma.Id}' não está em {peca.Ancora}.");
+        foreach (var c in peca.Celulas) _pecas.Remove(c);
+        foreach (var c in peca.Celulas) Gravar(c.X, c.Y, c.Z, CatalogoBlocos.Ar);
+    }
+
+    /// <summary>Ao carregar: liga a peça às células já preenchidas. Devolve false se o mapa não combina com ela.</summary>
+    internal bool Religar(Peca peca)
+    {
+        if (peca.Forma.Cubo || peca.Celulas.Any(c => !Contem(c.X, c.Y, c.Z) || Obter(c.X, c.Y, c.Z) != peca.Material || _pecas.ContainsKey(c))) return false;
+        foreach (var c in peca.Celulas) _pecas.Add(c, peca);
+        return true;
     }
 
     /// <summary>Preenche um trecho de coluna sem avisar mudanças. Só para gerar o mapa; termine com <see cref="MarcarTudo"/>.</summary>

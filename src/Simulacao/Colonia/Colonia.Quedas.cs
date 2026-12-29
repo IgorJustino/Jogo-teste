@@ -64,16 +64,24 @@ public sealed partial class Colonia
     private void SoltarBloco((int X, int Y, int Z) p)
     {
         var c = new Celula(p.X, p.Y, p.Z);
-        var bloco = _navegacao.Mundo.Obter(c.X, c.Y, c.Z);
+        var bloco = Mundo.Obter(c.X, c.Y, c.Z);
+        // Já caiu neste tick, junto com o resto da peça.
+        if (bloco == Conteudo.CatalogoBlocos.Ar) return;
 
         // O bloco marcado para cavar já saiu do lugar: a ordem está cumprida.
-        if (_obras.GetValueOrDefault(c) is { Tipo: TipoTarefa.Cavar } cavar) Encerrar(cavar);
-        var acima = c with { Y = c.Y + 1 };
-        if (_obras.GetValueOrDefault(acima) is { Tipo: TipoTarefa.Coletar } coletar) Encerrar(coletar);
-        ColherPlanta(acima);
+        if (CavarEm(c) is { } cavar) Encerrar(cavar);
+        var partes = Conjunto(c);
+        foreach (var parte in partes)
+        {
+            var acima = parte with { Y = parte.Y + 1 };
+            if (_obras.GetValueOrDefault(acima) is { Tipo: TipoTarefa.Coletar } coletar) Encerrar(coletar);
+            ColherPlanta(acima);
+        }
 
-        _navegacao.Mundo.Definir(c.X, c.Y, c.Z, Conteudo.CatalogoBlocos.Ar);
-        _quedas.Add(new Queda { Id = _proximoId++, Bloco = bloco, X = c.X, Z = c.Z, Altura = c.Y, AlturaAnterior = c.Y });
+        if (Mundo.PecaEm(c) is { } peca) Mundo.Tirar(peca);
+        else Mundo.Definir(c.X, c.Y, c.Z, Conteudo.CatalogoBlocos.Ar);
+        foreach (var parte in partes)
+            _quedas.Add(new Queda { Id = _proximoId++, Bloco = bloco, X = parte.X, Z = parte.Z, Altura = parte.Y, AlturaAnterior = parte.Y });
     }
 
     /// <summary>Avança a queda um tick. Devolve true quando bate no chão.</summary>
@@ -93,10 +101,10 @@ public sealed partial class Colonia
         return false;
     }
 
-    private void SoltarMaterial(byte bloco, Celula lugar)
+    private void SoltarMaterial(byte bloco, Celula lugar, int blocos = 1)
     {
         if (_blocos?[bloco] is not { Solta: { } solto } tipo) return;
-        var total = _sobraDaQueda.GetValueOrDefault(tipo.Id) + tipo.Quantidade;
+        var total = _sobraDaQueda.GetValueOrDefault(tipo.Id) + tipo.Quantidade * blocos;
         _sobraDaQueda[tipo.Id] = total - MathF.Floor(total);
         if (total >= 1f) CriarItem(solto, lugar, (int)total, true);
     }

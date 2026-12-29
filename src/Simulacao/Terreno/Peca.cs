@@ -1,0 +1,50 @@
+using Simulacao.Colonia;
+using Simulacao.Conteudo;
+
+namespace Simulacao.Terreno;
+
+/// <summary>
+/// Bloco de construção com formato próprio. É uma coisa só, mesmo ocupando várias células: entra e sai inteiro.
+/// Cubos simples e terreno não têm peça; deles, o mundo guarda só o material.
+/// </summary>
+public sealed class Peca
+{
+    public int Id { get; }
+    public TipoForma Forma { get; }
+    public byte Material { get; }
+    public Celula Ancora { get; }
+
+    /// <summary>Quartos de volta no sentido horário, visto de cima. Em 0, o comprimento cresce para o sul (z maior).</summary>
+    public int Rot { get; }
+    public bool Espelho { get; }
+
+    /// <summary>As células que ela ocupa no mapa, na ordem em que a forma as descreve.</summary>
+    public IReadOnlyList<Celula> Celulas { get; }
+
+    public Peca(int id, TipoForma forma, byte material, Celula ancora, int rot = 0, bool espelho = false)
+    {
+        if (material == CatalogoBlocos.Ar) throw new ArgumentException($"A peça '{forma.Id}' precisa de um material.");
+        if (rot is < 0 or > 3 || (rot != 0 && !forma.Rotaciona)) throw new ArgumentException($"A forma '{forma.Id}' não aceita a rotação {rot}.");
+        if (espelho && !forma.Espelha) throw new ArgumentException($"A forma '{forma.Id}' não tem versão espelhada.");
+        (Id, Forma, Material, Ancora, Rot, Espelho) = (id, forma, material, ancora, rot, espelho);
+        Celulas = forma.Celulas.Select(local =>
+        {
+            var d = Girar(local, rot, espelho);
+            return new Celula(ancora.X + d.X, ancora.Y + d.Y, ancora.Z + d.Z);
+        }).ToArray();
+    }
+
+    /// <summary>Leva uma célula da forma para o deslocamento no mapa: primeiro espelha leste com oeste, depois gira.</summary>
+    public static Celula Girar(Celula local, int rot, bool espelho)
+    {
+        var x = espelho ? -local.X : local.X;
+        return rot switch
+        {
+            0 => new(x, local.Y, local.Z),
+            1 => new(-local.Z, local.Y, x),
+            2 => new(-x, local.Y, -local.Z),
+            3 => new(local.Z, local.Y, -x),
+            _ => throw new ArgumentOutOfRangeException(nameof(rot)),
+        };
+    }
+}
