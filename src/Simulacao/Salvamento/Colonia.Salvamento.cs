@@ -101,8 +101,6 @@ public sealed partial class Colonia
             "quantidade de entidades fora dos limites");
         var nav = new Navegacao(mundo, d.Agua.Nivel);
         nav.Agua.Restaurar(d.Agua);
-        var colonia = new Colonia(nav, catalogos) { _tick = d.Tick, _proximoId = d.ProximoId,
-            _ultimoDiaDoCalendario = d.UltimoDia, _ocosQueVieram = d.OcosQueVieram, Acabou = d.Acabou };
         var ids = new HashSet<int>();
         int Id(string texto)
         {
@@ -122,6 +120,9 @@ public sealed partial class Colonia
         }
         foreach (var p in d.Pecas ?? [])
             Exigir(mundo.Religar(Peca(p)), $"a peça '{p.Forma}' não corresponde aos blocos do mapa");
+        // A colônia calcula o apoio ao nascer: as peças já precisam estar ligadas, com as faces delas.
+        var colonia = new Colonia(nav, catalogos) { _tick = d.Tick, _proximoId = d.ProximoId,
+            _ultimoDiaDoCalendario = d.UltimoDia, _ocosQueVieram = d.OcosQueVieram, Acabou = d.Acabou };
 
         foreach (var p in d.Plantas)
         {

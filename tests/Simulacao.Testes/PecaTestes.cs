@@ -386,6 +386,68 @@ public class PecaTestes
         Assert.Equal(Motivo.SemApoio, segundo.Motivo);
     }
 
+    private void Coluna(int x, int z, int ate)
+    {
+        for (var y = 8; y <= ate; y++) _mundo.Definir(x, y, z, Base.Blocos.IndiceDe(Talhada));
+    }
+
+    [Fact]
+    public void Bloco_em_cima_da_escada_nao_tem_apoio_e_cai()
+    {
+        Assert.Equal(Motivo.Nenhum, _colonia.ColocarPeca("base:escada", Talhada, Em(10, 10)));
+        _mundo.Definir(10, 9, 10, Base.Blocos.IndiceDe(Talhada));
+        _colonia.Tick();
+        Assert.Single(_mundo.Pecas);
+        Assert.Single(_colonia.Quedas);
+    }
+
+    [Theory]
+    [InlineData(11, true)] // a coluna fica atrás: as costas da escada são cheias
+    [InlineData(9, false)] // a coluna fica na frente, do lado dos degraus
+    public void Escada_no_ar_se_segura_so_pelas_costas(int zDaColuna, bool fica)
+    {
+        Coluna(10, zDaColuna, 9);
+        Assert.Equal(Motivo.Nenhum, _colonia.ColocarPeca("base:escada", Talhada, Em(10, 10, 9)));
+        _colonia.Tick();
+        Assert.Equal(fica, _mundo.Pecas.Any());
+    }
+
+    [Theory]
+    [InlineData("base:escada", false)]
+    [InlineData("base:inteiro", true)]
+    public void Pelo_lado_da_escada_o_apoio_nao_passa(string forma, bool fica)
+    {
+        Coluna(10, 11, 9);
+        Assert.Equal(Motivo.Nenhum, _colonia.ColocarPeca(forma, Talhada, Em(10, 10, 9)));
+        _mundo.Definir(11, 9, 10, Base.Blocos.IndiceDe(Talhada));
+        _colonia.Tick();
+        Assert.Equal(fica, _mundo.Obter(11, 9, 10) != CatalogoBlocos.Ar);
+    }
+
+    [Theory]
+    [InlineData(0, Motivo.FaltaBloco)] // costas na coluna
+    [InlineData(2, Motivo.SemApoio)]   // degraus virados para a coluna
+    public void Obra_de_escada_no_ar_espera_apoio_pelas_costas(int rot, Motivo esperado)
+    {
+        Coluna(10, 11, 9);
+        var plano = _colonia.Planejar("base:escada", Em(10, 10, 9), Em(10, 10, 9), rot) with { Base = [] };
+        Assert.Equal(Motivo.Nenhum, _colonia.Pedir(plano));
+        _colonia.CriarGelmo("A", Em(8, 8));
+        for (var i = 0; i < 20; i++) _colonia.Tick();
+        Assert.Equal(esperado, _colonia.Tarefas[^1].Motivo);
+    }
+
+    [Fact]
+    public void Obra_em_cima_da_escada_espera_com_sem_apoio()
+    {
+        Assert.Equal(Motivo.Nenhum, _colonia.ColocarPeca("base:escada", Talhada, Em(10, 10)));
+        var plano = _colonia.Planejar("base:inteiro", Em(10, 10, 9), Em(10, 10, 9)) with { Base = [] };
+        Assert.Equal(Motivo.Nenhum, _colonia.Pedir(plano));
+        _colonia.CriarGelmo("A", Em(8, 8));
+        for (var i = 0; i < 20; i++) _colonia.Tick();
+        Assert.Equal(Motivo.SemApoio, _colonia.Tarefas[^1].Motivo);
+    }
+
     [Fact]
     public void Obra_de_peca_salva_no_meio_continua_depois_de_carregar()
     {

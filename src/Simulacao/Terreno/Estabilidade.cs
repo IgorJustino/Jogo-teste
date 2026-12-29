@@ -1,3 +1,4 @@
+using Simulacao.Colonia;
 using Simulacao.Conteudo;
 
 namespace Simulacao.Terreno;
@@ -5,6 +6,8 @@ namespace Simulacao.Terreno;
 /// <summary>
 /// Diz quais blocos se sustentam. Cada bloco guarda a distância até um apoio firme: sobre outro
 /// bloco, herda a distância dele; em balanço, é a do vizinho mais 1. Acima do alcance, ele cai.
+/// O apoio só passa entre duas células se as duas faces que se tocam forem cheias: a de uma peça vem
+/// da forma dela, e cubos e terreno fecham todas. Células da mesma peça sempre se ligam.
 /// </summary>
 public sealed class Estabilidade
 {
@@ -35,15 +38,38 @@ public sealed class Estabilidade
 
     public byte Distancia(int x, int y, int z) => _mundo.Contem(x, y, z) ? _distancias[Indice(x, y, z)] : SemApoio;
 
-    /// <summary>Distância que um bloco teria se fosse posto aqui agora.</summary>
-    public byte DistanciaSe(int x, int y, int z) => (byte)Math.Min(DeBaixo(x, y, z), DosLados(x, y, z));
+    /// <summary>
+    /// Distância que um bloco teria se fosse posto aqui agora. Com <paramref name="nova"/>, a célula é parte
+    /// dessa peça, ainda fora do mapa, e o apoio segue as faces dela.
+    /// </summary>
+    public byte DistanciaSe(int x, int y, int z, Peca? nova = null) => (byte)Math.Min(DeBaixo(x, y, z, nova), DosLados(x, y, z, nova));
 
-    private byte DeBaixo(int x, int y, int z) => y == 0 ? (byte)0 : Distancia(x, y - 1, z);
+    private byte DeBaixo(int x, int y, int z, Peca? nova = null) =>
+        y == 0 ? (byte)0 : Liga(x, y, z, 0, -1, 0, nova) ? Distancia(x, y - 1, z) : SemApoio;
 
-    private byte DosLados(int x, int y, int z)
+    private byte DosLados(int x, int y, int z, Peca? nova = null)
     {
-        var menor = Math.Min(Math.Min(Distancia(x + 1, y, z), Distancia(x - 1, y, z)), Math.Min(Distancia(x, y, z + 1), Distancia(x, y, z - 1)));
+        var menor = Math.Min(Math.Min(Vizinho(x, y, z, 1, 0, nova), Vizinho(x, y, z, -1, 0, nova)),
+            Math.Min(Vizinho(x, y, z, 0, 1, nova), Vizinho(x, y, z, 0, -1, nova)));
         return menor < Alcance ? (byte)(menor + 1) : SemApoio;
+    }
+
+    private byte Vizinho(int x, int y, int z, int dx, int dz, Peca? nova) =>
+        Liga(x, y, z, dx, 0, dz, nova) ? Distancia(x + dx, y, z + dz) : SemApoio;
+
+    private bool Liga(int x, int y, int z, int dx, int dy, int dz, Peca? nova) => Liga(x, y, z, dx, dy, dz, nova, null);
+
+    /// <summary>
+    /// O apoio passa da célula para a vizinha no sentido (dx, dy, dz)? Sem peças, sempre. As peças dadas
+    /// valem no lugar das do mapa, para prever obras que ainda não foram feitas.
+    /// </summary>
+    public bool Liga(int x, int y, int z, int dx, int dy, int dz, Peca? daqui, Peca? dali)
+    {
+        var a = daqui ?? _mundo.PecaEm(new Celula(x, y, z));
+        var b = dali ?? _mundo.PecaEm(new Celula(x + dx, y + dy, z + dz));
+        if (a is null && b is null) return true;
+        if (a == b) return true;
+        return (a?.FechaPara(dx, dy, dz) ?? true) && (b?.FechaPara(-dx, -dy, -dz) ?? true);
     }
 
     private void CalcularCamada(int y)

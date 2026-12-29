@@ -121,6 +121,8 @@ Decisão: a função do Gelmo vem do equipamento que ele usa, não de uma profis
 
 - Um bloco sobre outro bloco apoiado também está apoiado, em qualquer altura.
 - Em balanço, avança até 3 blocos na horizontal além de uma coluna firme. Pendurado por cima não vale.
+- Nas peças, o apoio só passa por faces cheias dos dois lados (`cheias` em `formas.json`); cubos e terreno fecham todas.
+  A escada se apoia por baixo e pelas costas, mas não segura nada em cima nem dos lados.
 - Mais longe que isso, a obra espera com o motivo "sem apoio"; o que já existe e perde o apoio cai.
 - Vale para o terreno também: um túnel largo demais desaba.
 - O bloco que cai vira material no chão: o talhado volta inteiro, a pedra vira 4 cascalhos.

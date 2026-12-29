@@ -120,12 +120,12 @@ public sealed partial class Colonia
         return false;
     }
 
-    /// <summary>A peça ficaria de pé, com o apoio de uma parte chegando às outras como entre blocos comuns?</summary>
+    /// <summary>A peça ficaria de pé? O apoio de fora entra pelas faces cheias dela e passa de uma parte às outras como entre blocos comuns.</summary>
     private bool Sustenta(Peca peca)
     {
         var partes = peca.Celulas;
         Span<int> distancias = stackalloc int[partes.Count];
-        for (var i = 0; i < partes.Count; i++) distancias[i] = _estabilidade.DistanciaSe(partes[i].X, partes[i].Y, partes[i].Z);
+        for (var i = 0; i < partes.Count; i++) distancias[i] = _estabilidade.DistanciaSe(partes[i].X, partes[i].Y, partes[i].Z, peca);
         for (var passo = 1; passo < partes.Count; passo++)
         for (var i = 0; i < partes.Count; i++)
         for (var j = 0; j < partes.Count; j++)

@@ -142,19 +142,24 @@ public sealed partial class Colonia
         {
             var gasto = melhores[c];
             if (_estabilidade.Distancia(c.X, c.Y, c.Z) + gasto <= Estabilidade.Alcance || c.Y == 0) return true;
-            Visitar(c with { Y = c.Y - 1 }, gasto);
+            Visitar(c, 0, -1, 0, gasto);
             if (gasto == Estabilidade.Alcance) continue;
-            Visitar(c with { X = c.X + 1 }, gasto + 1);
-            Visitar(c with { X = c.X - 1 }, gasto + 1);
-            Visitar(c with { Z = c.Z + 1 }, gasto + 1);
-            Visitar(c with { Z = c.Z - 1 }, gasto + 1);
+            Visitar(c, 1, 0, 0, gasto + 1);
+            Visitar(c, -1, 0, 0, gasto + 1);
+            Visitar(c, 0, 0, 1, gasto + 1);
+            Visitar(c, 0, 0, -1, gasto + 1);
         }
         return false;
 
-        void Visitar(Celula c, int gasto)
+        // A peça marcada ainda não está no mapa, mas o apoio já segue as faces dela.
+        Peca? Planejada(Celula c) => _obras.GetValueOrDefault(c) is { Tipo: TipoTarefa.Construir, Peca: { } peca } ? peca : null;
+
+        void Visitar(Celula de, int dx, int dy, int dz, int gasto)
         {
+            var c = new Celula(de.X + dx, de.Y + dy, de.Z + dz);
             if (melhores.TryGetValue(c, out var antes) && antes <= gasto) return;
             if (!_navegacao.Cheio(c.X, c.Y, c.Z) && _obras.GetValueOrDefault(c)?.Tipo != TipoTarefa.Construir) return;
+            if (!_estabilidade.Liga(de.X, de.Y, de.Z, dx, dy, dz, Planejada(de), Planejada(c))) return;
             melhores[c] = gasto;
             pilha.Push(c);
         }
