@@ -45,7 +45,7 @@ public partial class Principal : Node3D
         _colonia.PlantaCriada += GetNode<VisualPlantas>("Plantas").Criar;
         _colonia.PlantaRemovida += GetNode<VisualPlantas>("Plantas").Remover;
         _visual = GetNode<VisualColonia>("Colonia");
-        _visual.Iniciar(_colonia, catalogos.Itens);
+        _visual.Iniciar(_colonia, catalogos.Itens, VisualTerreno.CarregarTextura(pastaDeMods, "base:rachaduras"));
         GetNode<Controles>("Controles").Iniciar(mapa.Mundo, _colonia, catalogos, _visual, camera);
 
         AddChild(_quedas);

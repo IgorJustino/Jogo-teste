@@ -5,8 +5,9 @@ namespace Simulacao.Conteudo;
 /// <summary>Tipo de bloco definido por um mod. Topo, Lado e Fundo são posições em <see cref="CatalogoBlocos.Texturas"/>.</summary>
 /// <remarks>
 /// Dureza é o tempo de escavação em segundos. Quantidade pode ser fração: 0,25 solta um item a cada quatro blocos.
+/// Chanfro é quanto a quina exposta é cortada, em blocos; zero deixa o cubo reto, como em todo o terreno.
 /// </remarks>
-public sealed record TipoBloco(string Id, string Nome, int Topo, int Lado, int Fundo, float Dureza = 1f, string? Solta = null, float Quantidade = 0f);
+public sealed record TipoBloco(string Id, string Nome, int Topo, int Lado, int Fundo, float Dureza = 1f, string? Solta = null, float Quantidade = 0f, float Chanfro = 0f);
 
 /// <summary>
 /// Traduz identificadores de texto ("base:pedra") para números pequenos, que é o que o
@@ -23,7 +24,7 @@ public sealed class CatalogoBlocos
     private readonly List<string> _texturas = [];
 
     private sealed record BlocoJson(string? Id, string? Nome, string? Textura, string? Topo, string? Lado, string? Fundo,
-        float Dureza = 1f, string? Solta = null, float Quantidade = 0f);
+        float Dureza = 1f, string? Solta = null, float Quantidade = 0f, float Chanfro = 0f);
 
     public TipoBloco this[byte indice] => _tipos[indice];
 
@@ -45,6 +46,8 @@ public sealed class CatalogoBlocos
         {
             if (bloco.Id is null || !bloco.Id.StartsWith(mod + ":", StringComparison.Ordinal))
                 throw new FormatException($"Bloco '{bloco.Id}' do mod '{mod}' deve começar com '{mod}:'.");
+            if (bloco.Chanfro is not (>= 0f and <= 0.2f))
+                throw new FormatException($"Bloco '{bloco.Id}': o chanfro vai de 0 a 0,2.");
             if (_tipos.Count > byte.MaxValue)
                 throw new InvalidOperationException("Limite de 255 tipos de bloco atingido.");
             if (!_indices.TryAdd(bloco.Id, (byte)_tipos.Count))
@@ -54,7 +57,7 @@ public sealed class CatalogoBlocos
                 Textura(mod, bloco.Id, bloco.Topo ?? bloco.Textura),
                 Textura(mod, bloco.Id, bloco.Lado ?? bloco.Textura),
                 Textura(mod, bloco.Id, bloco.Fundo ?? bloco.Textura),
-                bloco.Dureza, bloco.Solta, bloco.Quantidade));
+                bloco.Dureza, bloco.Solta, bloco.Quantidade, bloco.Chanfro));
         }
     }
 

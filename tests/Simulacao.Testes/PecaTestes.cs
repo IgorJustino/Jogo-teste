@@ -184,4 +184,126 @@ public class PecaTestes
         // Sem a forma no jogo, o erro diz qual falta.
         Assert.Contains("base:teste_l", Assert.Throws<FormatException>(() => Partidas.Carregar(bytes, Base.Tudo, ["base"])).Message);
     }
+
+    // ---- Rachaduras e chanfro ----
+
+    [Fact]
+    public void Golpes_racham_o_muro_aos_poucos_e_somem_com_o_bloco()
+    {
+        var mundo = new Mundo(48, 32, 48);
+        for (var z = 0; z < 48; z++) for (var x = 0; x < 48; x++) mundo.PreencherColuna(x, z, 0, 8, Base.Blocos.IndiceDe("base:terra"));
+        var colonia = new Colonia.Colonia(new Navegacao(mundo), Base.Tudo);
+        colonia.CriarPosto("base:coracao", Em(23, 23));
+        for (var i = 20; i <= 28; i++)
+        for (var y = 8; y < 11; y++)
+        foreach (var (x, z) in new[] { (i, 20), (i, 28), (20, i), (28, i) }) mundo.Definir(x, y, z, Base.Blocos.IndiceDe(Talhada));
+        colonia.ChamarOco();
+
+        var maior = 0f;
+        for (var i = 0; i < 20 * 200 && maior < 0.9f; i++)
+        {
+            colonia.Tick();
+            foreach (var (c, dano) in colonia.Rachaduras())
+            {
+                Assert.InRange(dano, 0.001f, 0.999f);
+                Assert.NotEqual(CatalogoBlocos.Ar, mundo.Obter(c.X, c.Y, c.Z));
+                maior = Math.Max(maior, dano);
+            }
+        }
+        Assert.True(maior >= 0.9f);
+    }
+
+    // O jogo usa quinas retas; aqui a pedra talhada tem chanfro, que um mod pode ligar.
+    private static readonly CatalogoBlocos Chanfrados = CriarChanfrados();
+
+    private static CatalogoBlocos CriarChanfrados()
+    {
+        var blocos = new CatalogoBlocos();
+        blocos.CarregarJson("base", """
+            [{ "id": "base:pedra", "textura": "pedra" }, { "id": "base:pedra_talhada", "textura": "pedra", "chanfro": 0.05 }]
+            """);
+        return blocos;
+    }
+
+    [Fact]
+    public void Chanfro_fora_do_limite_e_recusado() =>
+        Assert.Throws<FormatException>(() => new CatalogoBlocos().CarregarJson("base", """[{ "id": "base:x", "textura": "x", "chanfro": 0.6 }]"""));
+
+    private static MalhaPedaco Malha(Mundo mundo)
+    {
+        var malha = new MalhaPedaco();
+        malha.Montar(mundo, Chanfrados, new PosicaoPedaco(0, 0, 0));
+        return malha;
+    }
+
+    /// <summary>Numa casca sem fresta, cada aresta é percorrida uma vez em cada sentido.</summary>
+    private static void SemFresta(MalhaPedaco malha)
+    {
+        var arestas = new Dictionary<(System.Numerics.Vector3, System.Numerics.Vector3), int>();
+        static System.Numerics.Vector3 Arredondar(System.Numerics.Vector3 v) => new(MathF.Round(v.X, 3), MathF.Round(v.Y, 3), MathF.Round(v.Z, 3));
+        for (var i = 0; i < malha.Indices.Count; i += 3)
+        for (var k = 0; k < 3; k++)
+        {
+            var (a, b) = (Arredondar(malha.Vertices[malha.Indices[i + k]]), Arredondar(malha.Vertices[malha.Indices[i + (k + 1) % 3]]));
+            arestas[(a, b)] = arestas.GetValueOrDefault((a, b)) + 1;
+            arestas[(b, a)] = arestas.GetValueOrDefault((b, a)) - 1;
+        }
+        Assert.All(arestas.Values, v => Assert.Equal(0, v));
+    }
+
+    /// <summary>
+    /// Num degrau, uma aresta longa encosta em várias curtas, e não dá para casar uma a uma. Mas numa casca
+    /// fechada as áreas de todos os lados se anulam; faltando um pedaço, sobra a área dele.
+    /// </summary>
+    private static void Fechada(MalhaPedaco malha)
+    {
+        var soma = System.Numerics.Vector3.Zero;
+        for (var i = 0; i < malha.Indices.Count; i += 3)
+        {
+            var (a, b, c) = (malha.Vertices[malha.Indices[i]], malha.Vertices[malha.Indices[i + 1]], malha.Vertices[malha.Indices[i + 2]]);
+            soma += System.Numerics.Vector3.Cross(b - a, c - a);
+        }
+        Assert.True(soma.Length() < 0.0001f, $"Sobrou {soma}.");
+    }
+
+    [Fact]
+    public void Bloco_construido_tem_quina_cortada_e_o_terreno_continua_reto()
+    {
+        var mundo = new Mundo(16, 16, 16);
+        mundo.Definir(5, 5, 5, Chanfrados.IndiceDe("base:pedra"));
+        Assert.Equal(12 * 3, Malha(mundo).Indices.Count);
+
+        mundo.Definir(5, 5, 5, Chanfrados.IndiceDe(Talhada));
+        var malha = Malha(mundo);
+        // 6 faces, 12 quinas e 8 pontas.
+        Assert.Equal((12 + 24 + 8) * 3, malha.Indices.Count);
+        SemFresta(malha);
+    }
+
+    [Theory]
+    [InlineData("6,5,5")]
+    [InlineData("6,5,5 7,5,5 7,6,5")]
+    [InlineData("5,6,5 5,7,5 6,5,5 5,5,6")]
+    [InlineData("6,5,5 5,5,6 6,5,6 6,6,6")]
+    public void Muro_chanfrado_nao_tem_fresta(string outros)
+    {
+        var mundo = new Mundo(16, 16, 16);
+        mundo.Definir(5, 5, 5, Chanfrados.IndiceDe(Talhada));
+        foreach (var texto in outros.Split(' '))
+        {
+            var n = texto.Split(',').Select(int.Parse).ToArray();
+            mundo.Definir(n[0], n[1], n[2], Chanfrados.IndiceDe(Talhada));
+        }
+        Fechada(Malha(mundo));
+    }
+
+    [Fact]
+    public void Muro_encostado_no_terreno_nao_tem_fresta()
+    {
+        var mundo = new Mundo(16, 16, 16);
+        mundo.Definir(5, 5, 5, Chanfrados.IndiceDe("base:pedra"));
+        mundo.Definir(6, 5, 5, Chanfrados.IndiceDe(Talhada));
+        var malha = Malha(mundo);
+        Fechada(malha);
+    }
 }

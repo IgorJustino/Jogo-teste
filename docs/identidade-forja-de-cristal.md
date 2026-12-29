@@ -103,8 +103,9 @@ Tudo é gerado por `ferramentas/GerarTexturas.cs`; nada vem de outro jogo.
   discreto de dia e aceso à noite: de longe, no escuro, dá para saber que aquele muro é deles.
 - **Minério:** a pedra comum com um veio de pepitas em cada bloco. Ferro laranja; cobre com pátina verde.
 - Na imagem, transparente quer dizer luz própria.
-- **Quinas quadradas, sem chanfro**, no terreno e nos blocos construídos: escolha do desenvolvedor.
-  As pedras podem ter borda lascada na pintura, mas o bloco é um cubo reto.
+- **Quinas quadradas.** O terreno é sempre reto: escolha do desenvolvedor. Nos blocos construídos o chanfro
+  existe, mas vem desligado; `"chanfro": 0.05` em `blocos.json` liga (máximo 0.2).
+- **Rachaduras:** crescem com o dano que o bloco levou dos Ocos, do primeiro golpe até quase cair.
 
 ## O que muda no projeto atual
 - Cristais viram o centro do jogo. Em `mecanicas.md`, o mago vira artilheiro e o "núcleo mágico"

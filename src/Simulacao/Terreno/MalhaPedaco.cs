@@ -7,7 +7,7 @@ namespace Simulacao.Terreno;
 /// Monta a malha (triângulos) de um pedaço, só com as faces que encostam no ar.
 /// Reutilize a mesma instância: as listas são mantidas para evitar alocações.
 /// </summary>
-public sealed class MalhaPedaco
+public sealed partial class MalhaPedaco
 {
     private readonly record struct Face(Vector3 Normal, Vector3 A, Vector3 B, Vector3 C, Vector3 D);
 
@@ -54,12 +54,14 @@ public sealed class MalhaPedaco
                 if (fy < 0 || mundo.Obter(fx, fy, fz) != CatalogoBlocos.Ar) continue;
 
                 var textura = face.Normal.Y > 0 ? tipo.Topo : face.Normal.Y < 0 ? tipo.Fundo : tipo.Lado;
-                Adicionar(mundo, face, new Vector3(lx, ly, lz), (fx, fy, fz), textura, Tom(x, y, z));
+                var desenho = tipo.Chanfro > 0f ? Encolher(mundo, face, (x, y, z), tipo.Chanfro) : face;
+                Adicionar(mundo, face, desenho, new Vector3(lx, ly, lz), (fx, fy, fz), textura, Tom(x, y, z));
             }
+            if (tipo.Chanfro > 0f) Chanfrar(mundo, catalogo, tipo, (x, y, z), new Vector3(lx, ly, lz));
         }
     }
 
-    private void Adicionar(Mundo mundo, in Face face, Vector3 origem, (int X, int Y, int Z) frente, int textura, float tom)
+    private void Adicionar(Mundo mundo, in Face face, in Face desenho, Vector3 origem, (int X, int Y, int Z) frente, int textura, float tom)
     {
         var inicio = Vertices.Count;
         var a = Luz(mundo, face.Normal, face.A, frente);
@@ -67,10 +69,10 @@ public sealed class MalhaPedaco
         var c = Luz(mundo, face.Normal, face.C, frente);
         var d = Luz(mundo, face.Normal, face.D, frente);
 
-        Vertices.Add(origem + face.A);
-        Vertices.Add(origem + face.B);
-        Vertices.Add(origem + face.C);
-        Vertices.Add(origem + face.D);
+        Vertices.Add(origem + desenho.A);
+        Vertices.Add(origem + desenho.B);
+        Vertices.Add(origem + desenho.C);
+        Vertices.Add(origem + desenho.D);
         TexturaEBrilho.Add(new Vector2(textura, a * tom));
         TexturaEBrilho.Add(new Vector2(textura, b * tom));
         TexturaEBrilho.Add(new Vector2(textura, c * tom));

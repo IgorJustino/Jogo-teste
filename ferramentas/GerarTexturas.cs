@@ -61,6 +61,11 @@ var laje = new Tela(Lado, 8, "#9A968C");
 laje.Alvenaria(Bloco, Bloco, false, ["#948F86", "#9A968C", "#A09C92"]);
 laje.Salvar(pasta, "pedra_talhada_topo");
 
+// Um desenho por bloco. O tom é a hora em que cada ponto racha: preto no primeiro golpe, branco nunca.
+var rachaduras = new Tela(Lado, 9, "#FFFFFF");
+rachaduras.Rachaduras(Bloco);
+rachaduras.Salvar(pasta, "rachaduras");
+
 static Tela Pedra()
 {
     var t = new Tela(Lado, 3, "#85878A");
@@ -212,6 +217,41 @@ sealed class Tela
         }
     }
 
+    public void Rachaduras(int bloco)
+    {
+        for (var by = 0; by < _lado; by += bloco)
+        for (var bx = 0; bx < _lado; bx += bloco)
+        {
+            float x = bloco * (0.35f + _sorteio.NextSingle() * 0.3f), y = bloco * (0.35f + _sorteio.NextSingle() * 0.3f);
+            var bracos = 4 + _sorteio.Next(2);
+            var giro = _sorteio.NextSingle() * MathF.Tau;
+            for (var i = 0; i < bracos; i++) Fenda(bx, by, bloco, x, y, giro + (i + _sorteio.NextSingle() * 0.5f) * MathF.Tau / bracos, i * 0.09f, 4f);
+        }
+    }
+
+    private void Fenda(int bx, int by, int bloco, float x, float y, float rumo, float hora, float raio)
+    {
+        while (hora < 0.95f && raio > 0.9f && x >= 0 && y >= 0 && x < bloco && y < bloco)
+        {
+            // Trechos retos com quebras secas, como pedra parte.
+            var curva = rumo + (_sorteio.NextSingle() - 0.5f) * 1.3f;
+            var trecho = 7 + _sorteio.Next(9);
+            for (var n = 0; n < trecho; n++)
+            {
+                for (var dy = -4; dy <= 4; dy++)
+                for (var dx = -4; dx <= 4; dx++)
+                {
+                    int px = (int)x + dx, py = (int)y + dy;
+                    if (px < 0 || py < 0 || px >= bloco || py >= bloco || dx * dx + dy * dy > raio * raio) continue;
+                    var i = Indice(bx + px, by + py) * 3;
+                    for (var k = 0; k < 3; k++) _rgb[i + k] = MathF.Min(_rgb[i + k], hora);
+                }
+                (x, y, hora, raio) = (x + MathF.Cos(curva), y + MathF.Sin(curva), hora + 0.0085f, raio - 0.02f);
+            }
+            if (raio > 1.6f && _sorteio.Next(2) == 0) Fenda(bx, by, bloco, x, y, curva + (_sorteio.Next(2) == 0 ? 0.9f : -0.9f), hora + 0.05f, raio * 0.7f);
+        }
+    }
+
     /// <summary>Lasca de cristal presa na junta, seguindo os pontos dados. É a única parte que emite luz.</summary>
     public void FioDeCristal((int X, int Y)[] pontos)
     {
@@ -224,7 +264,8 @@ sealed class Tela
                 float x = float.Lerp(a.X, b.X, (float)p / passos), y = float.Lerp(a.Y, b.Y, (float)p / passos);
                 // Mais grosso no meio de cada trecho e fino nas pontas, como um veio que escorreu.
                 var raio = 1.6f + 2.2f * MathF.Sin(MathF.PI * p / passos) + 0.5f * MathF.Sin(p * 0.5f);
-                Elipse((int)x, (int)y, raio + 1.5f, raio + 1.5f, 0, Cor("#3E7C90"), 0.5f);
+                // O contorno também conta como cristal, para sumir junto onde o terreno não o sorteia.
+                Elipse((int)x, (int)y, raio + 1.5f, raio + 1.5f, 0, Cor("#3E7C90"), 0.5f, 1f);
                 Elipse((int)x, (int)y, raio, raio, 0, Cor("#7FE3FF"), 0.8f, 1f);
                 Elipse((int)x - 1, (int)y - 1, raio * 0.4f, raio * 0.4f, 0, Cor("#E4FAFF"), 0.7f);
             }

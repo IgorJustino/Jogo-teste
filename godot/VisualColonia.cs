@@ -66,6 +66,13 @@ public partial class VisualColonia : Node3D
         Mesh = new PrismMesh { Size = new Vector3(0.4f, 0.4f, 0.4f) },
     };
     private readonly MultiMesh _escadas = new() { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D };
+    // Uma casca fina por cima do bloco: rachar não obriga a refazer a malha do terreno.
+    private readonly MultiMesh _rachaduras = new()
+    {
+        TransformFormat = MultiMesh.TransformFormatEnum.Transform3D,
+        UseCustomData = true,
+        Mesh = new BoxMesh { Size = Vector3.One * 1.008f },
+    };
     private readonly List<Item> _sumiram = [];
     private double _esperaDasObras;
     private float _tempo;
@@ -73,7 +80,7 @@ public partial class VisualColonia : Node3D
     public HashSet<Gelmo> Selecionados { get; } = [];
     public Item? ItemSelecionado { get; set; }
 
-    public void Iniciar(Colonia colonia, CatalogoItens catalogo)
+    public void Iniciar(Colonia colonia, CatalogoItens catalogo, Texture2D rachaduras)
     {
         (_colonia, _catalogo) = (colonia, catalogo);
         _anelDoItem = CriarAnel(0.5f, new Color("ffe08a"));
@@ -85,6 +92,10 @@ public partial class VisualColonia : Node3D
         _escadas.Mesh = ModelosColonia.Escada();
         AddChild(new MultiMeshInstance3D { Multimesh = _urgentes, MaterialOverride = MaterialFantasma(new Color(1f, 0.8f, 0.2f, 0.9f)), CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
         AddChild(new MultiMeshInstance3D { Multimesh = _escadas, MaterialOverride = _material });
+
+        var racha = new ShaderMaterial { Shader = GD.Load<Shader>("res://rachadura.gdshader") };
+        racha.SetShaderParameter("desenho", rachaduras);
+        AddChild(new MultiMeshInstance3D { Multimesh = _rachaduras, MaterialOverride = racha, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
 
         foreach (var gelmo in colonia.Gelmos) CriarBoneco(gelmo);
         colonia.GelmoNasceu += AoNascer;
@@ -323,6 +334,18 @@ public partial class VisualColonia : Node3D
         var degrau = 0;
         foreach (var c in _colonia.Escadas) _escadas.SetInstanceTransform(degrau++, new Transform3D(Basis.Identity, ParaGodot(c.Centro)));
         _escadas.VisibleInstanceCount = degrau;
+
+        var rachados = 0;
+        foreach (var _ in _colonia.Rachaduras()) rachados++;
+        if (_rachaduras.InstanceCount < rachados) _rachaduras.InstanceCount = rachados * 2;
+        _rachaduras.VisibleInstanceCount = rachados;
+        if (rachados > 0)
+            foreach (var (c, dano) in _colonia.Rachaduras())
+            {
+                _rachaduras.SetInstanceTransform(--rachados, new Transform3D(Basis.Identity, ParaGodot(c.Centro) + Vector3.Up * 0.5f));
+                // Um dos 16 desenhos, sempre o mesmo para o mesmo lugar.
+                _rachaduras.SetInstanceCustomData(rachados, new Color(dano, (c.X + c.Y * 3) % 4, (c.Z + c.Y) % 4));
+            }
 
         AtualizarPostos();
     }

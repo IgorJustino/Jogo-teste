@@ -79,15 +79,27 @@ public partial class VisualTerreno : Node3D
         mesh.SurfaceSetMaterial(0, _material);
     }
 
+    public static ImageTexture CarregarTextura(string pastaDeMods, string id)
+    {
+        var imagem = LerImagem(pastaDeMods, id);
+        imagem.GenerateMipmaps();
+        return ImageTexture.CreateFromImage(imagem);
+    }
+
+    private static Image LerImagem(string pastaDeMods, string id)
+    {
+        var partes = id.Split(':');
+        var caminho = Path.Combine(pastaDeMods, partes[0], "texturas", partes[1] + ".png");
+        return Image.LoadFromFile(caminho) ?? throw new FileNotFoundException("Textura não encontrada.", caminho);
+    }
+
     /// <summary>Junta as texturas dos mods numa pilha só, para o terreno usar um único material.</summary>
     private static Texture2DArray CarregarTexturas(CatalogoBlocos catalogo, string pastaDeMods)
     {
         var imagens = new Godot.Collections.Array<Image>();
         foreach (var textura in catalogo.Texturas)
         {
-            var partes = textura.Split(':');
-            var caminho = Path.Combine(pastaDeMods, partes[0], "texturas", partes[1] + ".png");
-            var imagem = Image.LoadFromFile(caminho) ?? throw new FileNotFoundException("Textura não encontrada.", caminho);
+            var imagem = LerImagem(pastaDeMods, textura);
             // A pilha exige imagens do mesmo formato e tamanho.
             // A transparência não apaga nada: é onde o bloco tem luz própria.
             imagem.Convert(Image.Format.Rgba8);

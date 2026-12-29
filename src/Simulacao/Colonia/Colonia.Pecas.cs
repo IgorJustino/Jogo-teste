@@ -16,6 +16,19 @@ public sealed partial class Colonia
         return Motivo.Nenhum;
     }
 
+    /// <summary>Quanto cada bloco danificado já perdeu, de 0 a 1. Na peça, todas as células mostram o mesmo.</summary>
+    public IEnumerable<(Celula Celula, float Dano)> Rachaduras()
+    {
+        foreach (var (c, dano) in _danos)
+        {
+            // Plantas também levam golpes, mas não racham.
+            if (TipoEm(c) is not { } tipo) continue;
+            var fracao = dano / (tipo.Dureza * ResistenciaPorDureza);
+            if (Mundo.PecaEm(c) is not { } peca) yield return (c, fracao);
+            else foreach (var parte in peca.Celulas) yield return (parte, fracao);
+        }
+    }
+
     /// <summary>As células que saem junto com esta: a peça toda, ou só ela.</summary>
     private IReadOnlyList<Celula> Conjunto(Celula c) => Mundo.PecaEm(c)?.Celulas ?? [c];
 
