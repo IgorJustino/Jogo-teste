@@ -7,6 +7,7 @@ namespace Jogo;
 public sealed class LuzDoDia
 {
     private readonly DirectionalLight3D _sol;
+    private readonly VisualTerreno _terreno;
     private readonly Godot.Environment _ambiente;
     private readonly Color _corDoSol, _corAmbiente, _corNevoa;
     private readonly float _energiaDoSol, _energiaAmbiente;
@@ -18,9 +19,9 @@ public sealed class LuzDoDia
     private readonly ProceduralSkyMaterial? _ceu;
     private readonly Color _topo, _horizonte, _chao, _horizonteDoChao;
 
-    public LuzDoDia(DirectionalLight3D sol, WorldEnvironment mundo)
+    public LuzDoDia(DirectionalLight3D sol, WorldEnvironment mundo, VisualTerreno terreno)
     {
-        _sol = sol;
+        (_sol, _terreno) = (sol, terreno);
         _rotacaoDoSol = sol.Rotation;
         _ambiente = (Godot.Environment)mundo.Environment.Duplicate(true);
         mundo.Environment = _ambiente;
@@ -52,6 +53,7 @@ public sealed class LuzDoDia
         _espera -= delta;
         if (_espera > 0f || (Mathf.Abs(_escuridao - _escuridaoAplicada) < 0.002f && Mathf.Abs(_laranja - _laranjaAplicada) < 0.002f)) return;
         (_espera, _escuridaoAplicada, _laranjaAplicada) = (EntreAjustes, _escuridao, _laranja);
+        _terreno.Escuridao = _escuridao;
         _sol.LightColor = _corDoSol.Lerp(new Color("ff984e"), _laranja).Lerp(new Color("809bdb"), _escuridao);
         _sol.LightEnergy = Mathf.Lerp(_energiaDoSol, 0.38f, _escuridao);
         _sol.Rotation = _rotacaoDoSol + new Vector3(Mathf.DegToRad(_escuridao), 0f, 0f);

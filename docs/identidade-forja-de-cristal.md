@@ -95,6 +95,17 @@ Quem é ferido desmaia e é levado para a cama; o prejuízo fica no castelo e no
 
 Regra de leitura: luz quente é aliada, roxo frio é ameaça.
 
+### Texturas: "pintado à mão com volume"
+Tudo é gerado por `ferramentas/GerarTexturas.cs`; nada vem de outro jogo.
+- **Pedra talhada:** alvenaria de meio bloco de altura, junta desencontrada, quinas lascadas e marcas de
+  cinzel num ângulo próprio de cada pedra. Por cima, uma laje por bloco.
+- **Assinatura:** os Gelmos talham com cristal, e às vezes uma lasca fica presa na junta. É um fio ciano
+  discreto de dia e aceso à noite: de longe, no escuro, dá para saber que aquele muro é deles.
+- **Minério:** a pedra comum com um veio de pepitas em cada bloco. Ferro laranja; cobre com pátina verde.
+- Na imagem, transparente quer dizer luz própria.
+- **Quinas quadradas, sem chanfro**, no terreno e nos blocos construídos: escolha do desenvolvedor.
+  As pedras podem ter borda lascada na pintura, mas o bloco é um cubo reto.
+
 ## O que muda no projeto atual
 - Cristais viram o centro do jogo. Em `mecanicas.md`, o mago vira artilheiro e o "núcleo mágico"
   vira "núcleo de cristal" (2 cristais + 1 barra, na oficina), usado no canhão.

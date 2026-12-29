@@ -5,5 +5,5 @@
   { "id": "base:neve", "nome": "Neve", "textura": "neve", "dureza": 0.8 },
   { "id": "base:pedra_ferro", "nome": "Pedra com ferro", "textura": "pedra_ferro", "dureza": 4, "solta": "base:minerio_ferro", "quantidade": 2 },
   { "id": "base:pedra_cobre", "nome": "Pedra com cobre", "textura": "pedra_cobre", "dureza": 3.5, "solta": "base:minerio_cobre", "quantidade": 2 },
-  { "id": "base:pedra_talhada", "nome": "Pedra talhada", "textura": "pedra_talhada", "dureza": 3, "solta": "base:bloco_pedra", "quantidade": 1 }
+  { "id": "base:pedra_talhada", "nome": "Pedra talhada", "textura": "pedra_talhada", "topo": "pedra_talhada_topo", "dureza": 3, "solta": "base:bloco_pedra", "quantidade": 1 }
 ]

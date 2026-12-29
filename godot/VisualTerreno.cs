@@ -17,6 +17,9 @@ public partial class VisualTerreno : Node3D
     private readonly MalhaPedaco _malha = new();
     private readonly ShaderMaterial _material = new();
 
+    /// <summary>De 0, dia claro, a 1, noite: o cristal nas juntas aparece no escuro.</summary>
+    public float Escuridao { set => _material.SetShaderParameter("escuridao", value); }
+
     private Mundo? _mundo;
 
     /// <summary>Todas as texturas de blocos, na ordem do catálogo.</summary>
@@ -86,7 +89,8 @@ public partial class VisualTerreno : Node3D
             var caminho = Path.Combine(pastaDeMods, partes[0], "texturas", partes[1] + ".png");
             var imagem = Image.LoadFromFile(caminho) ?? throw new FileNotFoundException("Textura não encontrada.", caminho);
             // A pilha exige imagens do mesmo formato e tamanho.
-            imagem.Convert(Image.Format.Rgb8);
+            // A transparência não apaga nada: é onde o bloco tem luz própria.
+            imagem.Convert(Image.Format.Rgba8);
             if (imagem.GetWidth() != LadoDaTextura || imagem.GetHeight() != LadoDaTextura)
                 imagem.Resize(LadoDaTextura, LadoDaTextura);
             imagem.GenerateMipmaps();

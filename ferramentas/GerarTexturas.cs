@@ -1,6 +1,7 @@
 #:property PublishAot=false
 // Pinta as texturas do mod base. Uso: dotnet run ferramentas/GerarTexturas.cs -- mods/base/texturas
 // Cada imagem cobre 4x4 blocos, com 128 px por bloco, e emenda consigo mesma nas bordas.
+// Transparência quer dizer luz própria: opaco não brilha, transparente brilha na cor do pixel.
 using System.Buffers.Binary;
 using System.IO.Compression;
 
@@ -28,36 +29,46 @@ for (var linha = 0; linha < 4; linha++)
 }
 lado.Salvar(pasta, "grama_lado");
 
-var pedra = new Tela(Lado, 3, "#85878A");
-pedra.Facetas(["#7A7C80", "#85878A", "#8E9092"], 7);
-pedra.Pinceladas(1500, ["#7A7C80", "#85878A", "#939597"], 5, 20, 0.5f, 0.9f, 0.3f);
-pedra.Veios("#A9A59B", 9);
+var pedra = Pedra();
 pedra.Salvar(pasta, "pedra");
 
-var ferro = new Tela(Lado, 3, "#85878A");
-// Ferrugem em boa parte da pedra, para o veio se destacar de longe no paredão.
-ferro.Facetas(["#6F6A68", "#A65F38", "#85878A", "#B8683A"], 12);
-ferro.Pinceladas(900, ["#7A7C80", "#A65F38", "#C27A48"], 5, 18, 0.5f, 0.9f, 0.4f);
-ferro.Pedrinhas(160, "#CF8450", "#5E3220");
+// Minério: a mesma pedra em volta, para o bloco emendar com os vizinhos, e um veio de pepitas em cada bloco.
+var ferro = Pedra();
+ferro.Pepitas(Bloco, 21, "#5A4335", "#4A2718", "#A0522D", "#D98A4E");
 ferro.Salvar(pasta, "pedra_ferro");
 
-var cobre = new Tela(Lado, 6, "#85878A");
-// Malaquita: verde na pedra, com pontos de metal alaranjado, para não confundir com o ferro.
-cobre.Facetas(["#6A7370", "#3F8C6B", "#85878A", "#57A582"], 12);
-cobre.Pinceladas(900, ["#7A7C80", "#3F8C6B", "#6DBB97"], 5, 18, 0.5f, 0.9f, 0.4f);
-cobre.Pedrinhas(130, "#D98A5C", "#6E3B22");
+var cobre = Pedra();
+cobre.Pepitas(Bloco, 22, "#4E8C7A", "#1F5A4B", "#C8743A", "#F0A873", "#3F9C80");
 cobre.Salvar(pasta, "pedra_cobre");
 
 var neve = new Tela(Lado, 4, "#E8EEF2");
 neve.Manchas(["#DFE7ED", "#E8EEF2", "#F0F4F6"], 3);
 neve.Salvar(pasta, "neve");
 
+// Alvenaria dos Gelmos: fiadas de meio bloco, junta desencontrada e marcas de cinzel. Eles talham
+// com cristal, e às vezes uma lasca fica presa na junta: é a parte que brilha.
 var talhada = new Tela(Lado, 5, "#9A968C");
-talhada.Manchas(["#928E84", "#9A968C", "#A29E94"], 6);
-talhada.Pinceladas(1300, ["#8E8A80", "#9A968C", "#A8A499"], 4, 16, 0.8f, 0.5f, 0.3f);
-// Uma peça por bloco, com bisel claro em cima e escuro embaixo.
-talhada.Biseis(Bloco, 7, "#B3AFA4", "#7B776E");
+talhada.Alvenaria(Bloco, Bloco / 2, true, ["#8D897F", "#96928A", "#9F9B90", "#A8A296"]);
+// Um desenho em cada quarto da imagem, sem encostar na borda dele: o terreno sorteia quais aparecem.
+talhada.FioDeCristal([(78, 128), (128, 128), (128, 192), (166, 192)]);
+talhada.FioDeCristal([(320, 74), (320, 128), (424, 128)]);
+talhada.FioDeCristal([(64, 328), (64, 384), (128, 384), (128, 438)]);
+talhada.FioDeCristal([(300, 448), (384, 448), (384, 392)]);
 talhada.Salvar(pasta, "pedra_talhada");
+
+// Por cima, uma laje por bloco: é onde se anda e se conta a grade.
+var laje = new Tela(Lado, 8, "#9A968C");
+laje.Alvenaria(Bloco, Bloco, false, ["#948F86", "#9A968C", "#A09C92"]);
+laje.Salvar(pasta, "pedra_talhada_topo");
+
+static Tela Pedra()
+{
+    var t = new Tela(Lado, 3, "#85878A");
+    t.Facetas(["#7A7C80", "#85878A", "#8E9092"], 7);
+    t.Pinceladas(1500, ["#7A7C80", "#85878A", "#939597"], 5, 20, 0.5f, 0.9f, 0.3f);
+    t.Veios("#A9A59B", 9);
+    return t;
+}
 
 static void Terra(Tela t)
 {
@@ -71,10 +82,11 @@ sealed class Tela
     private readonly int _lado;
     private readonly Random _sorteio;
     private readonly float[] _rgb;
+    private readonly float[] _luz;
 
     public Tela(int lado, int semente, string cor)
     {
-        (_lado, _sorteio, _rgb) = (lado, new Random(semente), new float[lado * lado * 3]);
+        (_lado, _sorteio, _rgb, _luz) = (lado, new Random(semente), new float[lado * lado * 3], new float[lado * lado]);
         for (var y = 0; y < lado; y++) for (var x = 0; x < lado; x++) Pintar(x, y, Cor(cor), 1);
     }
 
@@ -149,16 +161,123 @@ sealed class Tela
         }
     }
 
-    public void Biseis(int peca, int largura, string clara, string escura)
+    /// <summary>Pedras assentadas em fiadas. Desencontrada: a junta anda meia pedra a cada fiada.</summary>
+    public void Alvenaria(int comprimento, int altura, bool desencontrada, string[] tons)
     {
-        for (var y = 0; y < _lado; y++)
-        for (var x = 0; x < _lado; x++)
+        for (var fiada = 0; fiada < _lado / altura; fiada++)
+        for (var n = 0; n < _lado / comprimento; n++)
         {
-            int px = x % peca, py = y % peca;
-            var claro = Math.Min(px, py);
-            var escuro = Math.Min(peca - 1 - px, peca - 1 - py);
-            if (claro < escuro) Pintar(x, y, Cor(clara), 0.8f * (1 - Suave((float)claro / largura)));
-            else Pintar(x, y, Cor(escura), 0.9f * (1 - Suave((float)escuro / largura)));
+            var x0 = n * comprimento + (desencontrada && fiada % 2 == 1 ? comprimento / 2 : 0);
+            // De vez em quando, duas pedras curtas no lugar de uma comprida.
+            if (desencontrada && _sorteio.Next(5) == 0)
+            {
+                PedraTalhada(x0, fiada * altura, comprimento / 2, altura, tons);
+                PedraTalhada(x0 + comprimento / 2, fiada * altura, comprimento / 2, altura, tons);
+            }
+            else PedraTalhada(x0, fiada * altura, comprimento, altura, tons);
+        }
+    }
+
+    private void PedraTalhada(int x0, int y0, int largura, int altura, string[] tons)
+    {
+        var tom = Cor(tons[_sorteio.Next(tons.Length)]);
+        float[] claro = Cor("#C2BCAD"), escuro = Cor("#716C62"), junta = Cor("#5E5A52");
+        for (var y = 0; y < altura; y++) for (var x = 0; x < largura; x++) Pintar(x0 + x, y0 + y, tom, 1);
+
+        // Cinzel: riscos curtos e paralelos, num ângulo próprio de cada pedra. Claro em cima, sombra embaixo.
+        var angulo = (_sorteio.Next(2) == 0 ? 0.6f : -0.6f) + (_sorteio.NextSingle() - 0.5f) * 0.5f;
+        for (var i = 0; i < largura * altura / 260; i++)
+        {
+            int x = x0 + 9 + _sorteio.Next(largura - 18), y = y0 + 9 + _sorteio.Next(altura - 18);
+            var comprido = 5f + _sorteio.NextSingle() * 5f;
+            var ang = angulo + (_sorteio.NextSingle() - 0.5f) * 0.25f;
+            Elipse(x + 1, y + 2, 1.7f, comprido, ang, escuro, 0.32f);
+            Elipse(x, y, 1.6f, comprido, ang, claro, 0.34f);
+        }
+
+        // Quinas lascadas à mão: a borda entra e sai um pouco, e os cantos são cortados.
+        float f1 = _sorteio.NextSingle() * 6, f2 = _sorteio.NextSingle() * 6, corte = 5f + _sorteio.NextSingle() * 6f;
+        for (var y = 0; y < altura; y++)
+        for (var x = 0; x < largura; x++)
+        {
+            var onda = 0.9f * MathF.Sin(x * 0.13f + f1) + 0.9f * MathF.Sin(y * 0.17f + f2);
+            float esq = x + 0.5f, dir = largura - esq, cima = y + 0.5f, baixo = altura - cima;
+            var lateral = MathF.Min(esq, dir); var vertical = MathF.Min(cima, baixo);
+            var borda = MathF.Min(MathF.Min(lateral, vertical), (lateral + vertical - corte) * 0.7f) + onda;
+            // Abaulada: o meio recebe luz, a beirada perde.
+            Pintar(x0 + x, y0 + y, claro, 0.16f * Suave((borda - 8) / 16f));
+            var luz = cima < baixo && cima <= lateral + 3 || esq < dir && esq < vertical;
+            Pintar(x0 + x, y0 + y, luz ? claro : escuro, (luz ? 0.62f : 0.6f) * (1 - Suave((borda - 3.5f) / 5f)));
+            Pintar(x0 + x, y0 + y, junta, 1 - Suave((borda - 1.6f) / 1.6f));
+        }
+    }
+
+    /// <summary>Lasca de cristal presa na junta, seguindo os pontos dados. É a única parte que emite luz.</summary>
+    public void FioDeCristal((int X, int Y)[] pontos)
+    {
+        for (var i = 1; i < pontos.Length; i++)
+        {
+            var (a, b) = (pontos[i - 1], pontos[i]);
+            var passos = Math.Max(Math.Abs(b.X - a.X), Math.Abs(b.Y - a.Y));
+            for (var p = 0; p <= passos; p++)
+            {
+                float x = float.Lerp(a.X, b.X, (float)p / passos), y = float.Lerp(a.Y, b.Y, (float)p / passos);
+                // Mais grosso no meio de cada trecho e fino nas pontas, como um veio que escorreu.
+                var raio = 1.6f + 2.2f * MathF.Sin(MathF.PI * p / passos) + 0.5f * MathF.Sin(p * 0.5f);
+                Elipse((int)x, (int)y, raio + 1.5f, raio + 1.5f, 0, Cor("#3E7C90"), 0.5f);
+                Elipse((int)x, (int)y, raio, raio, 0, Cor("#7FE3FF"), 0.8f, 1f);
+                Elipse((int)x - 1, (int)y - 1, raio * 0.4f, raio * 0.4f, 0, Cor("#E4FAFF"), 0.7f);
+            }
+        }
+    }
+
+    /// <summary>Um veio diagonal de pepitas em cada bloco. Nada passa da borda dele, para não ser cortado.</summary>
+    public void Pepitas(int bloco, int semente, string halo, string sombra, string metal, string brilho, string? patina = null)
+    {
+        var sorteio = new Random(semente);
+        for (var by = 0; by < _lado; by += bloco)
+        for (var bx = 0; bx < _lado; bx += bloco)
+        {
+            var quantas = 5 + sorteio.Next(3);
+            var sobe = sorteio.Next(2) == 0 ? 1 : -1;
+            for (var i = 0; i < quantas; i++)
+            {
+                var t = (i + 0.5f) / quantas - 0.5f;
+                var r = 9f + 10f * (1 - MathF.Abs(t) * 1.6f) * (0.6f + sorteio.NextSingle() * 0.5f);
+                var limite = bloco / 2f - r * 1.7f;
+                var x = bx + bloco / 2 + (int)Math.Clamp(t * 92 + (sorteio.NextSingle() - 0.5f) * 20, -limite, limite);
+                var y = by + bloco / 2 + (int)Math.Clamp(t * 76 * sobe + (sorteio.NextSingle() - 0.5f) * 30, -limite, limite);
+                var ang = sorteio.Next();
+                Elipse(x, y, r * 1.6f, r * 1.6f, 0, Cor(halo), 0.55f);
+                Lasca(x + 1, y + 2, r * 1.2f, ang, Cor(sombra), Cor(sombra));
+                if (patina is not null) Lasca(x, y, r * 1.12f, ang, Cor(patina), Cor("#7CCBB0"));
+                Lasca(x, y, r * (patina is null ? 1f : 0.62f), ang, Cor(metal), Cor(brilho));
+            }
+        }
+    }
+
+    /// <summary>Pepita bruta, de cinco ou seis lados desiguais e topo achatado. O mesmo formato repete a silhueta.</summary>
+    private void Lasca(int cx, int cy, float raio, int formato, float[] cor, float[] brilho)
+    {
+        var sorteio = new Random(formato);
+        var lados = new (float C, float S, float R)[5 + sorteio.Next(2)];
+        var giro = sorteio.NextSingle() * 3f;
+        for (var i = 0; i < lados.Length; i++)
+        {
+            var (s, c) = MathF.SinCos(giro + (i + (sorteio.NextSingle() - 0.5f) * 0.6f) * MathF.Tau / lados.Length);
+            lados[i] = (c, s, 0.62f + sorteio.NextSingle() * 0.42f);
+        }
+        var r = (int)(raio * 1.3f) + 2;
+        for (var dy = -r; dy <= r; dy++)
+        for (var dx = -r; dx <= r; dx++)
+        {
+            float d = 0; var lado = lados[0];
+            foreach (var l in lados)
+                if ((dx * l.C + dy * l.S) / (raio * l.R) is var v && v > d) (d, lado) = (v, l);
+            if (d >= 1) continue;
+            var luz = d < 0.45f ? 0.55f : Math.Clamp((-lado.S * 0.8f - lado.C * 0.6f) * 0.55f + 0.3f, 0, 1);
+            float[] tom = [float.Lerp(cor[0], brilho[0], luz), float.Lerp(cor[1], brilho[1], luz), float.Lerp(cor[2], brilho[2], luz)];
+            Pintar(cx + dx, cy + dy, tom, Suave((1 - d) * raio * 0.6f));
         }
     }
 
@@ -178,10 +297,16 @@ sealed class Tela
 
     public void Salvar(string pasta, string nome)
     {
-        var linhas = new byte[_lado * (_lado * 3 + 1)];
+        var canais = _luz.Any(l => l > 0) ? 4 : 3;
+        var linhas = new byte[_lado * (_lado * canais + 1)];
         for (var y = 0; y < _lado; y++)
-        for (var x = 0; x < _lado * 3; x++)
-            linhas[y * (_lado * 3 + 1) + 1 + x] = (byte)Math.Clamp(MathF.Round(_rgb[y * _lado * 3 + x] * 255), 0, 255);
+        for (var x = 0; x < _lado; x++)
+        {
+            var i = y * _lado + x;
+            var saida = y * (_lado * canais + 1) + 1 + x * canais;
+            for (var k = 0; k < 3; k++) linhas[saida + k] = Byte(_rgb[i * 3 + k]);
+            if (canais == 4) linhas[saida + 3] = Byte(1 - _luz[i]);
+        }
 
         using var dados = new MemoryStream();
         using (var z = new ZLibStream(dados, CompressionLevel.SmallestSize, true)) z.Write(linhas);
@@ -190,7 +315,7 @@ sealed class Tela
         var cabecalho = new byte[13];
         BinaryPrimitives.WriteInt32BigEndian(cabecalho, _lado);
         BinaryPrimitives.WriteInt32BigEndian(cabecalho.AsSpan(4), _lado);
-        (cabecalho[8], cabecalho[9]) = (8, 2);
+        (cabecalho[8], cabecalho[9]) = (8, (byte)(canais == 4 ? 6 : 2));
         Parte(png, "IHDR"u8, cabecalho); Parte(png, "IDAT"u8, dados.ToArray()); Parte(png, "IEND"u8, []);
         Console.WriteLine(png.Name);
     }
@@ -211,7 +336,7 @@ sealed class Tela
         return ~c;
     }
 
-    private void Elipse(int cx, int cy, float rx, float ry, float ang, float[] cor, float forca)
+    private void Elipse(int cx, int cy, float rx, float ry, float ang, float[] cor, float forca, float luz = 0)
     {
         var (s, c) = MathF.SinCos(ang);
         var r = (int)MathF.Ceiling(MathF.Max(rx, ry)) + 1;
@@ -219,7 +344,10 @@ sealed class Tela
         for (var dx = -r; dx <= r; dx++)
         {
             float u = (dx * c + dy * s) / rx, v = (dy * c - dx * s) / ry, d = MathF.Sqrt(u * u + v * v);
-            if (d < 1) Pintar(cx + dx, cy + dy, cor, forca * Suave((1 - d) * 3f));
+            if (d >= 1) continue;
+            Pintar(cx + dx, cy + dy, cor, forca * Suave((1 - d) * 3f));
+            ref var brilho = ref _luz[Indice(cx + dx, cy + dy)];
+            brilho = MathF.Max(brilho, luz * Suave((1 - d) * 3f));
         }
     }
 
@@ -239,11 +367,13 @@ sealed class Tela
 
     private void Pintar(int x, int y, float[] cor, float forca)
     {
-        var i = ((y % _lado + _lado) % _lado * _lado + (x % _lado + _lado) % _lado) * 3;
+        var i = Indice(x, y) * 3;
         for (var k = 0; k < 3; k++) _rgb[i + k] += (cor[k] - _rgb[i + k]) * Math.Clamp(forca, 0, 1);
     }
 
+    private int Indice(int x, int y) => (y % _lado + _lado) % _lado * _lado + (x % _lado + _lado) % _lado;
     private float Volta(float d) => d - _lado * MathF.Round(d / _lado);
+    private static byte Byte(float v) => (byte)Math.Clamp(MathF.Round(v * 255), 0, 255);
     private static float Suave(float t) { t = Math.Clamp(t, 0, 1); return t * t * (3 - 2 * t); }
     private static float[] Cor(string h) => [Convert.ToInt32(h[1..3], 16) / 255f, Convert.ToInt32(h[3..5], 16) / 255f, Convert.ToInt32(h[5..7], 16) / 255f];
 }

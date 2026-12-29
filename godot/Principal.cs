@@ -40,7 +40,7 @@ public partial class Principal : Node3D
         if (escolhida?.Camera is { } cameraSalva) camera.Restaurar(cameraSalva);
 
         _colonia = escolhida?.Colonia ?? InicioDeJogo.Criar(mapa, catalogos);
-        _luz = new LuzDoDia(GetNode<DirectionalLight3D>("Sol"), GetNode<WorldEnvironment>("Ambiente"));
+        _luz = new LuzDoDia(GetNode<DirectionalLight3D>("Sol"), GetNode<WorldEnvironment>("Ambiente"), GetNode<VisualTerreno>("Terreno"));
         if (escolhida is not null && _colonia.Calendario is { } tempo) _luz.Atualizar(tempo, 100f);
         _colonia.PlantaCriada += GetNode<VisualPlantas>("Plantas").Criar;
         _colonia.PlantaRemovida += GetNode<VisualPlantas>("Plantas").Remover;
