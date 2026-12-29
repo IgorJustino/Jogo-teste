@@ -67,6 +67,7 @@ public sealed class Catalogos
     private readonly Dictionary<string, TipoPosto> _postos = [];
 
     public CatalogoBlocos Blocos { get; } = new();
+    public CatalogoFormas Formas { get; } = new();
     public CatalogoItens Itens { get; } = new();
     public TipoInvasoes? Invasoes { get; private set; }
     public IReadOnlyDictionary<string, TipoPlanta> Plantas => _plantas;
@@ -77,6 +78,7 @@ public sealed class Catalogos
         var catalogos = new Catalogos();
         string Ler(string arquivo) => File.ReadAllText(Path.Combine(pastaDeMods, mod, arquivo));
         catalogos.Blocos.CarregarJson(mod, Ler("blocos.json"));
+        catalogos.Formas.CarregarJson(mod, Ler("formas.json"));
         catalogos.Itens.CarregarJson(mod, Ler("itens.json"));
         catalogos.CarregarPlantas(mod, Ler("plantas.json"));
         catalogos.CarregarPostos(mod, Ler("postos.json"));

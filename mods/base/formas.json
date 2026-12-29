@@ -1,0 +1,8 @@
+[
+  { "id": "base:inteiro", "nome": "Bloco inteiro", "celulas": [[0, 0, 0]], "custo": 1,
+    "cheias": ["cima", "baixo", "norte", "sul", "leste", "oeste"], "andavelEmCima": true },
+  { "id": "base:duplo", "nome": "Bloco duplo", "celulas": [[0, 0, 0], [0, 0, 1]], "custo": 2,
+    "cheias": ["cima", "baixo", "norte", "sul", "leste", "oeste"], "andavelEmCima": true, "rotaciona": true },
+  { "id": "base:escada", "nome": "Escada", "celulas": [[0, 0, 0]], "custo": 1,
+    "cheias": ["baixo", "sul"], "rotaciona": true, "navegacao": "escada", "perfil": { "degraus": 4, "espelho": 0.25 } }
+]

@@ -27,6 +27,7 @@ Decisão: a função do Gelmo vem do equipamento que ele usa, não de uma profis
 **C. Construção**
 - Jogador desenha a planta; Gelmos trazem o material e montam de baixo para cima.
 - Blocos: inteiro, duplo, escada, arco, coluna, tábua, viga.
+  O formato fica em `mods/base/formas.json`, separado do material (`blocos.json`). Já descritos: inteiro, duplo e escada; ainda não dá para construí-los.
 - Portas (a lenha é valor inicial). Gelmos passam sozinhos; os Ocos precisam derrubar.
   Trancada, nem os Gelmos passam: quem precisava dela mostra "porta trancada no caminho", e ninguém monta escada para pular o muro.
   Ficam no nível do chão; o muro desenhado por cima pula o vão e fecha a verga.
