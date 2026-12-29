@@ -18,6 +18,9 @@ public sealed class Peca
     public int Rot { get; }
     public bool Espelho { get; }
 
+    /// <summary>Nas escadas, para que lado se sobe: um passo de X ou Z. Null nas outras formas.</summary>
+    public (int X, int Z)? Subida { get; }
+
     /// <summary>As células que ela ocupa no mapa, na ordem em que a forma as descreve.</summary>
     public IReadOnlyList<Celula> Celulas { get; }
 
@@ -27,6 +30,11 @@ public sealed class Peca
         if (rot is < 0 or > 3 || (rot != 0 && !forma.Rotaciona)) throw new ArgumentException($"A forma '{forma.Id}' não aceita a rotação {rot}.");
         if (espelho && !forma.Espelha) throw new ArgumentException($"A forma '{forma.Id}' não tem versão espelhada.");
         (Id, Forma, Material, Ancora, Rot, Espelho) = (id, forma, material, ancora, rot, espelho);
+        if (forma.Escada is not null)
+        {
+            var passo = Girar(new Celula(0, 0, 1), rot, false);
+            Subida = (passo.X, passo.Z);
+        }
         Celulas = forma.Celulas.Select(local =>
         {
             var d = Girar(local, rot, espelho);

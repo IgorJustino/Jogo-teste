@@ -16,8 +16,9 @@ public sealed partial class Colonia
 
     private bool Disponivel(Item item) => item.Carregador is null && item.VestidoPor is null && item.Quantidade > 0 && _reservas.DonoDoItem(item) is null;
 
+    // Nos degraus não se guarda nada: é passagem.
     private bool Cabe(Celula c, string tipo) =>
-        (!_lugares.TryGetValue(c, out var aceito) || aceito.Tipo == tipo) &&
+        Mundo.SubidaSob(c) is null && (!_lugares.TryGetValue(c, out var aceito) || aceito.Tipo == tipo) &&
         (ItemEm(c) is not { } monte || (monte.Tipo == tipo && monte.Quantidade < Pilha(tipo)));
 
     private Motivo Lotado(Celula c) => _lugares.ContainsKey(c) ? Motivo.EstradoCheio : Motivo.DestinoOcupado;

@@ -26,7 +26,7 @@ public sealed partial class Colonia
     private Posto? Colocar(Posto posto)
     {
         foreach (var (c, _) in posto.Celulas())
-            if (!_navegacao.PodeFicar(c) || !_navegacao.Cheio(c.X, c.Y - 1, c.Z) || _lugares.ContainsKey(c) || _obras.ContainsKey(c)) return null;
+            if (!_navegacao.PodeFicar(c) || !_navegacao.Cheio(c.X, c.Y - 1, c.Z) || Mundo.SubidaSob(c) is not null || _lugares.ContainsKey(c) || _obras.ContainsKey(c)) return null;
         // O vão precisa estar livre até em cima, e ninguém pode ter marcado um bloco ali.
         foreach (var c in posto.Vao())
             for (var y = c.Y + 1; y < c.Y + posto.Tipo.Porta!.Altura; y++)

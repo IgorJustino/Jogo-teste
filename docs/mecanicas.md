@@ -29,6 +29,8 @@ Decisão: a função do Gelmo vem do equipamento que ele usa, não de uma profis
 - Blocos: inteiro, duplo, escada, arco, coluna, tábua, viga.
   O formato fica em `mods/base/formas.json`, separado do material (`blocos.json`). Já descritos: inteiro, duplo e escada; ainda não dá para construí-los.
   Peça de várias células é uma coisa só: gira, entra e sai inteira, e cavar qualquer parte devolve todos os blocos.
+  Escada de pedra: os Gelmos entram pela frente ou por trás, nunca de lado; iguais lado a lado formam uma escada larga.
+  Nos degraus não cabe item nem posto. Os Ocos passam por cima dela como por qualquer bloco.
 - Portas (a lenha é valor inicial). Gelmos passam sozinhos; os Ocos precisam derrubar.
   Trancada, nem os Gelmos passam: quem precisava dela mostra "porta trancada no caminho", e ninguém monta escada para pular o muro.
   Ficam no nível do chão; o muro desenhado por cima pula o vão e fecha a verga.

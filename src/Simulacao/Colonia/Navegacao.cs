@@ -85,15 +85,20 @@ public sealed class Navegacao
         foreach (var (dx, dz) in Lados)
         {
             var plano = new Celula(c.X + dx, c.Y, c.Z + dz);
-            if (PodeFicar(plano)) saida[total++] = (plano, 1f);
-            else if (PodeFicar(plano with { Y = c.Y + 1 }) && !Cheio(c.X, c.Y + 2, c.Z)) saida[total++] = (plano with { Y = c.Y + 1 }, 1f + CustoDoDegrau);
-            else if (PodeFicar(plano with { Y = c.Y - 1 }) && !Cheio(plano.X, c.Y + 1, plano.Z)) saida[total++] = (plano with { Y = c.Y - 1 }, 1f + CustoDoDegrau);
+            Celula para;
+            if (PodeFicar(plano)) para = plano;
+            else if (PodeFicar(plano with { Y = c.Y + 1 }) && !Cheio(c.X, c.Y + 2, c.Z)) para = plano with { Y = c.Y + 1 };
+            else if (PodeFicar(plano with { Y = c.Y - 1 }) && !Cheio(plano.X, c.Y + 1, plano.Z)) para = plano with { Y = c.Y - 1 };
+            else continue;
+            if (EscadaDeixa(c, para)) saida[total++] = (para, para.Y == c.Y ? 1f : 1f + CustoDoDegrau);
         }
 
-        // Na diagonal, só no plano e sem raspar em quinas.
-        for (var dx = -1; dx <= 1; dx += 2)
+        // Na diagonal, só no plano, sem raspar em quinas e fora das escadas de pedra.
+        var naEscada = Mundo.SubidaSob(c) is not null;
+        for (var dx = -1; dx <= 1 && !naEscada; dx += 2)
         for (var dz = -1; dz <= 1; dz += 2)
-            if (PodeFicar(new Celula(c.X + dx, c.Y, c.Z + dz)) && PodeFicar(c with { X = c.X + dx }) && PodeFicar(c with { Z = c.Z + dz }))
+            if (PodeFicar(new Celula(c.X + dx, c.Y, c.Z + dz)) && PodeFicar(c with { X = c.X + dx }) && PodeFicar(c with { Z = c.Z + dz }) &&
+                Mundo.SubidaSob(new Celula(c.X + dx, c.Y, c.Z + dz)) is null && Mundo.SubidaSob(c with { X = c.X + dx }) is null && Mundo.SubidaSob(c with { Z = c.Z + dz }) is null)
                 saida[total++] = (new Celula(c.X + dx, c.Y, c.Z + dz), Diagonal);
 
         if (_escadas.Count > 0 && _escadas.Contains(c))
@@ -105,6 +110,28 @@ public sealed class Navegacao
         }
 
         return total;
+    }
+
+    /// <summary>
+    /// Na escada de pedra entra-se pela frente, vindo de baixo, ou por trás, onde ela tem a altura do bloco.
+    /// De lado, só de uma escada para outra igual: duas juntas formam uma escada larga.
+    /// </summary>
+    private bool EscadaDeixa(Celula de, Celula para)
+    {
+        var (sobeDe, sobePara) = (Mundo.SubidaSob(de), Mundo.SubidaSob(para));
+        if (sobeDe is null && sobePara is null) return true;
+        if (sobeDe == sobePara && de.Y == para.Y && EhLado(sobeDe!.Value, de, para)) return true;
+        return Aceita(sobePara, de, para) && Aceita(sobeDe, para, de);
+
+        static bool EhLado((int X, int Z) sobe, Celula a, Celula b) => (b.X - a.X) * sobe.X + (b.Z - a.Z) * sobe.Z == 0;
+
+        // O caminho vale nos dois sentidos, então basta saber entrar.
+        static bool Aceita((int X, int Z)? sobe, Celula fora, Celula escada)
+        {
+            if (sobe is not { } s) return true;
+            var passo = (escada.X - fora.X) * s.X + (escada.Z - fora.Z) * s.Z;
+            return passo < 0 || (passo > 0 && escada.Y == fora.Y + 1);
+        }
     }
 
     public bool PodePassar(Celula de, Celula para)

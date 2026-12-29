@@ -185,6 +185,112 @@ public class PecaTestes
         Assert.Contains("base:teste_l", Assert.Throws<FormatException>(() => Partidas.Carregar(bytes, Base.Tudo, ["base"])).Message);
     }
 
+    // ---- Escada de pedra ----
+
+    private static Celula Ao(Celula c, (int X, int Z) lado, int passos, int sobe = 0) => new(c.X + lado.X * passos, c.Y + sobe, c.Z + lado.Z * passos);
+
+    /// <summary>Três peças em fila, com pilares embaixo, até um piso 3 blocos acima. Devolve para que lado sobe.</summary>
+    private (int X, int Z) EscadaDeTres(Celula pe, int rot)
+    {
+        var d = Peca.Girar(new Celula(0, 0, 1), rot, false);
+        var sobe = (d.X, d.Z);
+        for (var i = 0; i < 4; i++)
+        {
+            var c = Ao(pe, sobe, i);
+            for (var y = 0; y < Math.Min(i, 3); y++) _mundo.Definir(c.X, c.Y + y, c.Z, Base.Blocos.IndiceDe(Talhada));
+            if (i < 3) Assert.Equal(Motivo.Nenhum, _colonia.ColocarPeca("base:escada", Talhada, c with { Y = c.Y + i }, rot));
+        }
+        return sobe;
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    [InlineData(2)]
+    [InlineData(3)]
+    public void Gelmo_sobe_e_desce_tres_de_altura_pela_escada(int rot)
+    {
+        var pe = Em(16, 16);
+        var sobe = EscadaDeTres(pe, rot);
+        var (embaixo, emCima) = (Ao(pe, sobe, -4), Ao(pe, sobe, 3, 3));
+        var gelmo = _colonia.CriarGelmo("A", embaixo);
+        var pisou = new HashSet<Celula>();
+        foreach (var destino in new[] { emCima, embaixo })
+        {
+            pisou.Clear();
+            _colonia.OrdenarIr([gelmo], destino);
+            Ate(() => { pisou.Add(gelmo.Celula); return gelmo.Celula == destino; });
+            for (var i = 0; i < 3; i++) Assert.Contains(Ao(pe, sobe, i, i + 1), pisou);
+        }
+        // Não precisou de escada provisória.
+        Assert.Empty(_colonia.Escadas);
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    [InlineData(2)]
+    [InlineData(3)]
+    public void Na_escada_se_entra_pela_frente_ou_por_tras_e_nunca_de_lado(int rot)
+    {
+        _colonia.ColocarPeca("base:escada", Talhada, Em(16, 16), rot);
+        var nav = new Navegacao(_mundo);
+        var d = Peca.Girar(new Celula(0, 0, 1), rot, false);
+        var (sobe, lado) = ((d.X, d.Z), (d.Z, d.X));
+        var topo = Em(16, 16, 9);
+        void Passa(Celula a, Celula b, bool sim)
+        {
+            Assert.Equal(sim, nav.PodePassar(a, b));
+            Assert.Equal(sim, nav.PodePassar(b, a));
+        }
+
+        Passa(Ao(topo, sobe, -1, -1), topo, true);
+        Passa(Ao(topo, sobe, 1, -1), topo, true);
+        Passa(Ao(topo, lado, 1, -1), topo, false);
+        Passa(Ao(topo, lado, -1, -1), topo, false);
+
+        // Um muro da mesma altura: por trás é plano; na frente e ao lado, os degraus ficam mais baixos.
+        foreach (var c in new[] { Ao(topo, sobe, 1), Ao(topo, sobe, -1), Ao(topo, lado, 1) }) _mundo.Definir(c.X, 8, c.Z, Base.Blocos.IndiceDe(Talhada));
+        Passa(Ao(topo, sobe, 1), topo, true);
+        Passa(Ao(topo, sobe, -1), topo, false);
+        Passa(Ao(topo, lado, 1), topo, false);
+        // Nem cortando a quina.
+        Passa(Ao(Ao(topo, lado, 1), sobe, 1), topo, false);
+    }
+
+    [Fact]
+    public void Duas_iguais_lado_a_lado_formam_uma_escada_larga()
+    {
+        _colonia.ColocarPeca("base:escada", Talhada, Em(16, 16));
+        _colonia.ColocarPeca("base:escada", Talhada, Em(17, 16));
+        _colonia.ColocarPeca("base:escada", Talhada, Em(18, 16), 2);
+        var nav = new Navegacao(_mundo);
+        Assert.True(nav.PodePassar(Em(16, 16, 9), Em(17, 16, 9)));
+        Assert.False(nav.PodePassar(Em(17, 16, 9), Em(18, 16, 9)));
+    }
+
+    [Fact]
+    public void Nos_degraus_nao_cabe_item_nem_posto()
+    {
+        _colonia.ColocarPeca("base:escada", Talhada, Em(16, 16));
+        var item = _colonia.CriarItem("base:lenha", Em(16, 16, 9));
+        Assert.NotEqual(Em(16, 16, 9), item.Celula);
+        for (var x = 15; x < 18; x++) for (var z = 15; z < 18; z++) if ((x, z) != (16, 16)) _mundo.Definir(x, 8, z, Base.Blocos.IndiceDe(Talhada));
+        Assert.Null(_colonia.CriarPosto("base:estrado", Em(16, 16, 9)));
+    }
+
+    [Fact]
+    public void Escada_carregada_do_salvamento_continua_valendo_e_tirada_deixa_de_valer()
+    {
+        EscadaDeTres(Em(16, 16), 1);
+        var volta = Partidas.Carregar(Partidas.Capturar(_colonia, DateTimeOffset.UnixEpoch, ["base"]).Gravar(), ComL, ["base"]).Colonia;
+        var nav = new Navegacao(volta.Mundo);
+        Assert.False(nav.PodePassar(Em(16, 15), Em(16, 16, 9)));
+        Assert.True(nav.PodePassar(Em(17, 16), Em(16, 16, 9)));
+        foreach (var peca in volta.Mundo.Pecas.ToList()) volta.Mundo.Tirar(peca);
+        Assert.Null(volta.Mundo.SubidaSob(Em(16, 16, 9)));
+    }
+
     // ---- Rachaduras e chanfro ----
 
     [Fact]

@@ -17,6 +17,7 @@ public sealed class Mundo
     private readonly byte[] _blocos;
     private readonly HashSet<PosicaoPedaco> _alterados = [];
     private readonly Dictionary<Celula, Peca> _pecas = [];
+    private int _escadas;
 
     /// <summary>Avisa a posição de cada bloco trocado durante o jogo.</summary>
     public event Action<int, int, int>? BlocoMudou;
@@ -70,6 +71,12 @@ public sealed class Mundo
     /// <summary>A peça que ocupa a célula; null no terreno, nos cubos simples e no ar.</summary>
     public Peca? PecaEm(Celula c) => _pecas.GetValueOrDefault(c);
 
+    /// <summary>
+    /// A escada de pedra embaixo dos pés de quem está nesta célula, e para que lado ela sobe.
+    /// A busca de caminhos pergunta isto o tempo todo: sem escadas no mapa, a resposta sai na hora.
+    /// </summary>
+    public (int X, int Z)? SubidaSob(Celula c) => _escadas == 0 ? null : PecaEm(c with { Y = c.Y - 1 })?.Subida;
+
     /// <summary>Todas as peças do mapa, cada uma uma vez.</summary>
     public IEnumerable<Peca> Pecas => _pecas.Where(p => p.Key == p.Value.Ancora).Select(p => p.Value);
 
@@ -81,7 +88,7 @@ public sealed class Mundo
     {
         if (!Cabe(peca)) throw new InvalidOperationException($"A peça '{peca.Forma.Id}' não cabe em {peca.Ancora}.");
         // Toda registrada antes do primeiro aviso, para ninguém ver meia peça.
-        if (!peca.Forma.Cubo) foreach (var c in peca.Celulas) _pecas.Add(c, peca);
+        if (!peca.Forma.Cubo) Registrar(peca);
         foreach (var c in peca.Celulas) Gravar(c.X, c.Y, c.Z, peca.Material);
     }
 
@@ -90,6 +97,7 @@ public sealed class Mundo
     {
         if (PecaEm(peca.Ancora) != peca) throw new InvalidOperationException($"A peça '{peca.Forma.Id}' não está em {peca.Ancora}.");
         foreach (var c in peca.Celulas) _pecas.Remove(c);
+        if (peca.Subida is not null) _escadas--;
         foreach (var c in peca.Celulas) Gravar(c.X, c.Y, c.Z, CatalogoBlocos.Ar);
     }
 
@@ -97,8 +105,14 @@ public sealed class Mundo
     internal bool Religar(Peca peca)
     {
         if (peca.Forma.Cubo || peca.Celulas.Any(c => !Contem(c.X, c.Y, c.Z) || Obter(c.X, c.Y, c.Z) != peca.Material || _pecas.ContainsKey(c))) return false;
-        foreach (var c in peca.Celulas) _pecas.Add(c, peca);
+        Registrar(peca);
         return true;
+    }
+
+    private void Registrar(Peca peca)
+    {
+        foreach (var c in peca.Celulas) _pecas.Add(c, peca);
+        if (peca.Subida is not null) _escadas++;
     }
 
     /// <summary>Preenche um trecho de coluna sem avisar mudanças. Só para gerar o mapa; termine com <see cref="MarcarTudo"/>.</summary>
