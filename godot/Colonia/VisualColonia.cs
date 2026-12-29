@@ -99,7 +99,7 @@ public partial class VisualColonia : Node3D
         AddChild(new MultiMeshInstance3D { Multimesh = _urgentes, MaterialOverride = MaterialFantasma(new Color(1f, 0.8f, 0.2f, 0.9f)), CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
         AddChild(new MultiMeshInstance3D { Multimesh = _escadas, MaterialOverride = _material });
 
-        _racha = new ShaderMaterial { Shader = GD.Load<Shader>("res://rachadura.gdshader") };
+        _racha = new ShaderMaterial { Shader = GD.Load<Shader>("res://Shaders/rachadura.gdshader") };
         _racha.SetShaderParameter("desenho", rachaduras);
         AddChild(new MultiMeshInstance3D { Multimesh = _rachaduras, MaterialOverride = _racha, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
 

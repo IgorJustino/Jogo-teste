@@ -31,7 +31,7 @@ public partial class VisualTerreno : Node3D
     public void Iniciar(Mundo mundo, CatalogoBlocos catalogo, string pastaDeMods)
     {
         (_mundo, _catalogo) = (mundo, catalogo);
-        _material.Shader = GD.Load<Shader>("res://terreno.gdshader");
+        _material.Shader = GD.Load<Shader>("res://Shaders/terreno.gdshader");
         var variacoes = new int[MaximoDeTexturas];
         Texturas = CarregarTexturas(catalogo, pastaDeMods, variacoes);
         _material.SetShaderParameter("variacao", variacoes);

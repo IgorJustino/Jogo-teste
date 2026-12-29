@@ -63,7 +63,12 @@ e o que vier depois da etapa atual em `docs/mecanicas.md`.
 - Pedir confirmação antes de adicionar dependências.
 
 ## Pastas e comandos
-- `src/Simulacao`: regras do jogo. `tests/Simulacao.Testes`: testes. `godot`: visual.
+- `src/Simulacao`: regras do jogo, em `Terreno`, `Conteudo` (catálogos dos mods), `Salvamento` e `Colonia`.
+  `Colonia` se divide em `Caminhos`, `Construcao`, `Producao` e `Defesa`; o namespace é sempre `Simulacao.Colonia`.
+- `tests/Simulacao.Testes`: testes. `mods/base`: conteúdo do jogo base. `ferramentas`: geradores de texturas e do Gelmo.
+- `godot`: visual. `Cenario` (terreno, água, plantas, peças), `Colonia` (Gelmos e Ocos), `Interface` (controles,
+  câmera e painéis), `Shaders` e `modelos`. A cena `Principal.tscn` e `Principal.cs` ficam na raiz.
+  Mover um script exige levar o `.uid` junto e corrigir o caminho na cena ou no `GD.Load`.
 - Compilar: `dotnet build Jogo.sln`. Testar: `dotnet test tests/Simulacao.Testes`.
 - Texturas do mod base: `dotnet run ferramentas/GerarTexturas.cs -- mods/base/texturas`.
 - Modelo do Gelmo (Blender 5.3): `blender --background --factory-startup --python ferramentas/gelmo.py -- godot/modelos/gelmo.glb docs/imagens/gelmo-animacoes.png`.

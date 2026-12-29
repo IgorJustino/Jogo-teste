@@ -1,1 +1,7 @@
 * text=auto
+# Arquivos escritos pela Godot ficam com LF, como ela grava, para não aparecerem como alterados.
+*.tscn text eol=lf
+*.tres text eol=lf
+*.uid text eol=lf
+*.godot text eol=lf
+*.import text eol=lf

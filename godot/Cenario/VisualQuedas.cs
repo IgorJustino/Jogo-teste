@@ -33,7 +33,7 @@ public partial class VisualQuedas : Node3D
     public void Iniciar(Colonia colonia, CatalogoBlocos catalogo, Texture2DArray texturas)
     {
         (_colonia, _catalogo) = (colonia, catalogo);
-        var material = new ShaderMaterial { Shader = GD.Load<Shader>("res://queda.gdshader") };
+        var material = new ShaderMaterial { Shader = GD.Load<Shader>("res://Shaders/queda.gdshader") };
         material.SetShaderParameter("texturas", texturas);
         // As posições mudam a todo quadro: uma caixa fixa do tamanho do mapa evita recalcular os limites.
         AddChild(new MultiMeshInstance3D { Multimesh = _blocos, MaterialOverride = material, CustomAabb = new Aabb(Vector3.Zero, new Vector3(256, 64, 256)) });

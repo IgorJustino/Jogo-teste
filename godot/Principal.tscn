@@ -1,12 +1,12 @@
 [gd_scene load_steps=13 format=3]
 
-[ext_resource type="Script" path="res://VisualTerreno.cs" id="1"]
-[ext_resource type="Script" path="res://CameraEstrategia.cs" id="2"]
-[ext_resource type="Script" path="res://PainelDesempenho.cs" id="3"]
+[ext_resource type="Script" path="res://Cenario/VisualTerreno.cs" id="1"]
+[ext_resource type="Script" path="res://Interface/CameraEstrategia.cs" id="2"]
+[ext_resource type="Script" path="res://Interface/PainelDesempenho.cs" id="3"]
 [ext_resource type="Script" path="res://Principal.cs" id="4"]
-[ext_resource type="Script" path="res://VisualPlantas.cs" id="5"]
-[ext_resource type="Script" path="res://VisualColonia.cs" id="6"]
-[ext_resource type="Script" path="res://Controles.cs" id="7"]
+[ext_resource type="Script" path="res://Cenario/VisualPlantas.cs" id="5"]
+[ext_resource type="Script" path="res://Colonia/VisualColonia.cs" id="6"]
+[ext_resource type="Script" path="res://Interface/Controles.cs" id="7"]
 
 [sub_resource type="ProceduralSkyMaterial" id="ceu_material"]
 sky_top_color = Color(0.435, 0.639, 0.780, 1)

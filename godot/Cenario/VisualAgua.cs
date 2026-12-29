@@ -27,7 +27,7 @@ public partial class VisualAgua : Node3D
         _bytes = new byte[_valores.Length * sizeof(float)];
         _imagem = Image.CreateEmpty(_largura, _fundo, false, Image.Format.Rgf);
         _textura = ImageTexture.CreateFromImage(_imagem);
-        var material = new ShaderMaterial { Shader = GD.Load<Shader>("res://agua.gdshader") };
+        var material = new ShaderMaterial { Shader = GD.Load<Shader>("res://Shaders/agua.gdshader") };
         material.SetShaderParameter("colunas", _textura);
 
         var malha = Quadriculado(mundo.Altura);
