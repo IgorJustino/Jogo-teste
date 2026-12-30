@@ -36,7 +36,8 @@ public sealed partial class Colonia
             _gelmos.Select(g => new GelmoSalvo(Identidade(g.Id), g.Nome, g.Celula, g.Posicao, g.Motivo.ToString(),
                 g.Nadando, g.Caindo, g.Vida, Referencia(g.Inimigo is { } inimigo && _ocos.Contains(inimigo) ? inimigo.Id : null), g.Desmaiado, g.Ferido, g.LutaOrdenada, g.Golpe,
                 g.DesmaiadoAte, g.SemLutarAte, g.ProximoDescanso, g.VelocidadeDeQueda, g.InicioDaQueda, g.Tonto,
-                g.TontoAte, g.Saciedade, g.MotivoDaFome.ToString(), g.ProximaRefeicao, g.Trabalho)).ToArray(),
+                g.TontoAte, g.Saciedade, g.MotivoDaFome.ToString(), g.ProximaRefeicao, g.Trabalho,
+                g.Flechas, g.TipoDeFlecha, g.Guarda is { } guarda ? (LugarSalvo)guarda : null)).ToArray(),
             _postos.Concat(_semChao).Select(p => new PostoSalvo(Identidade(p.Id), p.Tipo.Id, p.Canto, p.Pronto,
                 p.Girado, p.Trancada, p.Dano, p.SemCristal, p.Tipo.Opcoes.Count > 0 ? NomeDaReceita(p.Tipo.Opcoes[p.Escolhida]) : null,
                 p.Gerado, p.Urgente, p.Encomendas.Select(e => new PedidoSalvo(Identidade(e.Id), NomeDaReceita(p.Tipo.Opcoes[e.Receita]), e.Restante)).ToArray(),
@@ -56,7 +57,8 @@ public sealed partial class Colonia
             _sobraDaQueda.Select(s => new SobraSalva(s.Key, s.Value)).ToArray(),
             OndaAtual is { } o ? new(o.Noite, o.Quantidade, o.Entradas.Select(e => new EntradaSalva(e.Borda.ToString(), e.Celula)).ToArray(),
                 o.Entraram, o.ProximaEntradaTick, o.Cancelada, o.Motivo) : null, camera,
-            Mundo.Pecas.Select(RetratoDaPeca).ToArray(), Calendario is null ? null : OndasVencidas);
+            Mundo.Pecas.Select(RetratoDaPeca).ToArray(), Calendario is null ? null : OndasVencidas,
+            _flechas.Count == 0 ? null : _flechas.Where(f => _ocos.Contains(f.Alvo)).Select(f => new FlechaSalva(f.Tipo, f.De, Identidade(f.Alvo.Id), f.Dano, f.Voo, f.Falta)).ToArray());
         return new RetratoPartida(dados, Mundo.CopiarBlocos());
     }
 
@@ -206,19 +208,22 @@ public sealed partial class Colonia
             Numero(g.Trabalho, "trabalho"); Numero(g.Golpe, "golpe"); Numero(g.DesmaiadoAte, "desmaio");
             Numero(g.SemLutarAte, "intervalo de luta"); Numero(g.ProximoDescanso, "descanso"); Numero(g.VelocidadeDeQueda, "velocidade de queda");
             Numero(g.InicioDaQueda, "início da queda", 0, m.Altura); Numero(g.TontoAte, "tontura"); Numero(g.ProximaRefeicao, "refeição");
+            if (g.Guarda is { } vigia) CelulaValida(vigia);
+            Exigir(g.Flechas is >= 0 and <= 1000 && (g.Flechas > 0) == (g.TipoDeFlecha is not null) && (g.TipoDeFlecha is null || catalogos.Itens[g.TipoDeFlecha].Flecha > 0f), "aljava inválida");
             var gelmo = new Gelmo { Id = Id(g.Id), Nome = g.Nome, Celula = g.Celula, Posicao = g.Posicao, PosicaoAnterior = g.Posicao,
                 Motivo = Nome<Motivo>(g.Motivo), Nadando = g.Nadando, Caindo = g.Caindo, Vida = g.Vida, Desmaiado = g.Desmaiado, Ferido = g.Ferido,
                 LutaOrdenada = g.LutaOrdenada, Golpe = g.Golpe, DesmaiadoAte = g.DesmaiadoAte, SemLutarAte = g.SemLutarAte,
                 ProximoDescanso = g.ProximoDescanso, VelocidadeDeQueda = g.VelocidadeDeQueda, InicioDaQueda = g.InicioDaQueda,
                 Tonto = g.Tonto, TontoAte = g.TontoAte, Saciedade = g.Saciedade, MotivoDaFome = Nome<Motivo>(g.MotivoDaFome),
-                ProximaRefeicao = g.ProximaRefeicao, Trabalho = g.Trabalho, UltimoProgresso = colonia.Agora };
+                ProximaRefeicao = g.ProximaRefeicao, Trabalho = g.Trabalho, Flechas = g.Flechas, TipoDeFlecha = g.TipoDeFlecha,
+                Guarda = g.Guarda is { } guarda ? (Celula)guarda : null, UltimoProgresso = colonia.Agora };
             gelmos.Add(g.Id, gelmo); colonia._gelmos.Add(gelmo);
         }
         var itens = new Dictionary<string, Item>();
         foreach (var i in d.Itens)
         {
             CelulaValida(i.Celula); var tipo = catalogos.Itens[i.Tipo];
-            Exigir(i.Quantidade >= 0 && i.Quantidade <= Math.Max(tipo.Pilha, tipo.Carga), "quantidade de item inválida");
+            Exigir(i.Quantidade >= 0 && i.Quantidade <= catalogos.MaiorMonte(i.Tipo), "quantidade de item inválida");
             var item = new Item { Id = Id(i.Id), Tipo = i.Tipo, Quantidade = i.Quantidade, Celula = i.Celula,
                 Carregador = Ref(gelmos, i.Carregador), VestidoPor = Ref(gelmos, i.VestidoPor) };
             Exigir(item.Carregador is null || item.VestidoPor is null, "item nas mãos e vestido ao mesmo tempo");
@@ -250,6 +255,12 @@ public sealed partial class Colonia
         }
         Exigir(colonia._ocos.Count(o => o.ComCoracao) <= 1, "mais de um Oco carrega o cristal");
         foreach (var g in d.Gelmos) gelmos[g.Id].Inimigo = Ref(ocos, g.Inimigo);
+        foreach (var f in d.Flechas ?? [])
+        {
+            PontoValido(f.De); Numero(f.Dano, "dano da flecha", 0, 1_000_000); Numero(f.Voo, "voo da flecha", 0.001, 60); Numero(f.Falta, "voo da flecha", 0, f.Voo);
+            Exigir(catalogos.Itens[f.Tipo].Flecha > 0f, "flecha inválida");
+            colonia._flechas.Add(new FlechaNoAr { Tipo = f.Tipo, De = f.De, Alvo = Ref(ocos, f.Alvo)!, Dano = f.Dano, Voo = f.Voo, Falta = f.Falta });
+        }
         foreach (var t in d.Tarefas)
         {
             CelulaValida(t.Destino); if (t.Assento is { } assento) CelulaValida(assento);
@@ -264,7 +275,7 @@ public sealed partial class Colonia
                 Peca = t.Peca is { } peca ? Peca(peca) : null, Entregues = t.Entregues };
             Exigir(tarefa.Peca is null || (tarefa.Tipo == TipoTarefa.Construir && tarefa.Peca.Ancora == tarefa.Destino), "peça fora de uma obra");
             Exigir(tarefa.Entregues >= 0 && tarefa.Entregues < (tarefa.Peca is { } comPeca ? Math.Max(comPeca.Forma.Custo, antiga ? 2 : 1) : int.MaxValue), "blocos entregues inválidos");
-            Exigir(tarefa.Tipo is not (TipoTarefa.Levar or TipoTarefa.Pegar or TipoTarefa.Comer or TipoTarefa.Vestir) || tarefa.Item is not null, "falta item na tarefa");
+            Exigir(tarefa.Tipo is not (TipoTarefa.Levar or TipoTarefa.Pegar or TipoTarefa.Comer or TipoTarefa.Vestir or TipoTarefa.Encher) || tarefa.Item is not null, "falta item na tarefa");
             Exigir(tarefa.Tipo != TipoTarefa.Produzir || tarefa.Posto is not null, "falta posto na produção");
             Exigir(tarefa.Tipo != TipoTarefa.Plantar || tarefa.Especie is not null, "falta espécie no plantio");
             Exigir(tarefa.Ativa == (tarefa.Executor is not null), "executor e estado da tarefa não correspondem");
@@ -274,7 +285,7 @@ public sealed partial class Colonia
                 Exigir(tarefa.Dono is null || tarefa.Dono == executor, "ordem direta executada por outro Gelmo");
                 Exigir(tarefa.Item?.Carregador is null || tarefa.Item.Carregador == executor || tarefa.Item.Quantidade == 0, "tarefa usa carga de outro Gelmo");
                 Exigir(tarefa.Item?.VestidoPor is null, "tarefa reserva equipamento já vestido");
-                if (tarefa.Item is { } item) colonia._reservas.ReservarItem(item, tarefa);
+                if (tarefa.Item is { } item && tarefa.Tipo != TipoTarefa.Encher) colonia._reservas.ReservarItem(item, tarefa);
                 if (tarefa.Tipo is TipoTarefa.Largar or TipoTarefa.Levar && !colonia._lugares.ContainsKey(tarefa.Destino)) colonia._reservas.ReservarDestino(tarefa.Destino, tarefa);
                 if (tarefa.Assento is { } a0) colonia._reservas.ReservarDestino(a0, tarefa);
             }
@@ -287,6 +298,10 @@ public sealed partial class Colonia
                 }
             colonia._haConcluidas |= tarefa.Estado == EstadoTarefa.Concluida;
         }
+        // Onde cabe um item ou outro, vale o que já está lá ou a caminho.
+        foreach (var (c, lugar) in colonia._lugares.ToArray())
+            if (lugar.Aceita is { } aceita && (colonia.ItemEm(c)?.Tipo ?? colonia._tarefas.Find(t => t.Tipo == TipoTarefa.Levar && t.Destino == c && t.Estado != EstadoTarefa.Concluida)?.Item?.Tipo) is { } tem && aceita.Contains(tem))
+                colonia._lugares[c] = lugar with { Tipo = tem };
         foreach (var q in d.Quedas)
         {
             CelulaValida(new(q.X, (int)q.Altura, q.Z)); Numero(q.Altura, "altura da queda", 0, m.Altura);
@@ -379,6 +394,12 @@ public sealed partial class Colonia
     internal void AtualizarDaVersao6()
     {
         foreach (var posto in _postos.Where(p => p.Tipo.Id == Partidas.Bancada).ToArray()) DefinirLugares(posto);
+    }
+
+    /// <summary>A fornalha passou a guardar minério, lenha e barras dentro dela: o que estava em volta vai para o chão ao lado.</summary>
+    internal void AtualizarDaVersao7()
+    {
+        foreach (var posto in _postos.Where(p => p.Tipo.Id is Partidas.Fornalha or Partidas.Forja).ToArray()) DefinirLugares(posto);
     }
 
     private void RetomarAposCarga()

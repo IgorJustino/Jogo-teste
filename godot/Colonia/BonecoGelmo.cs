@@ -88,6 +88,7 @@ public partial class BonecoGelmo : Node3D
     // Só arma tem Guardado: a cópia que fica na cintura enquanto o Gelmo trabalha.
     private sealed record Peca(Item Item, Node3D[] Partes, MeshInstance3D Modelo, MeshInstance3D? Guardado);
     private readonly Dictionary<string, Peca> _pecas = [];
+    private ArcoNaMao? _arco;
     private readonly List<string> _tiradas = [];
     private readonly PesFirmes _pes = new() { Name = "PesFirmes" };
     private Vector3 _naCintura;
@@ -198,6 +199,7 @@ public partial class BonecoGelmo : Node3D
         MostrarCarga(gelmo);
         Animar(gelmo, delta);
         Detalhar(distancia, delta);
+        if (_modelo.Visible) _arco?.Atualizar(_animacao.CurrentAnimation == "atirar" ? (float)(_animacao.CurrentAnimationPosition / _animacao.CurrentAnimationLength) : null, gelmo.Flechas);
         Piscar(delta);
 
         // Deita de costas e se levanta devagar.
@@ -247,6 +249,7 @@ public partial class BonecoGelmo : Node3D
         {
             foreach (var parte in _pecas[lugar].Partes) parte.QueueFree();
             _pecas.Remove(lugar);
+            if (lugar == "mao_e") _arco = null;
         }
         foreach (var (lugar, item) in gelmo.Equipamentos)
         {
@@ -270,6 +273,11 @@ public partial class BonecoGelmo : Node3D
     {
         // O martelo já vem na mão do modelo: Animar decide quando ele aparece.
         if (tipo.Forma == "martelo") return new Peca(item, [], _martelo, null);
+        if (tipo.Forma == "arco")
+        {
+            _arco = new ArcoNaMao(_esqueleto, (osso, malha, onde) => Prender(osso, malha, null, onde));
+            return new Peca(item, _arco.Partes, _arco.Arco, null);
+        }
         if (ModelosCavaleiro.Peca(tipo.Forma) is not { } nome)
         {
             // Sem modelo próprio, a peça aparece na mão como aparece no chão.
@@ -363,7 +371,7 @@ public partial class BonecoGelmo : Node3D
         foreach (var item in gelmo.Equipamentos.Values)
         {
             var forma = _catalogo[item.Tipo].Forma;
-            if (forma is "espada" or "escudo")
+            if (forma is "espada" or "escudo" or "arco")
             {
                 cor = Guarda;
                 break;
@@ -408,10 +416,21 @@ public partial class BonecoGelmo : Node3D
             (true, false, _) => ("andar", velocidade / PassoNormal),
             // A manivela tem sempre a mesma velocidade: a máquina inteira anda com ela.
             (false, false, true) when !luta && NoPosto(gelmo) && gelmo.Tarefa!.Posto!.Tipo.Maquina => ("manivela", 1f),
-            (false, false, true) => (!luta && NoPosto(gelmo) ? "serrar" : "talhar", gelmo.ComFome ? 0.7f : 1f),
+            (false, false, true) => (!luta && NoPosto(gelmo) && !gelmo.Tarefa!.Posto!.Tipo.SobEncomenda ? "serrar" : "talhar", gelmo.ComFome ? 0.7f : 1f),
             (false, true, _) => ("parado_mochila", 1f),
             _ => ("parado", 1f),
         };
+        // O tiro segue o relógio da simulação: a mão solta a corda quando a flecha parte.
+        var preparo = 0f;
+        if (gelmo.Atirando && !anda && _arco is not null && _catalogo[_pecas["mao_e"].Item.Tipo].Equipamento?.Tiro is { } tiro)
+        {
+            preparo = Mathf.Min(gelmo.Preparo / tiro.Intervalo, 1f);
+            var (dura, agora) = ((float)_animacao.GetAnimation("atirar").Length, _animacao.CurrentAnimation == "atirar" ? (float)(_animacao.CurrentAnimationPosition / _animacao.CurrentAnimationLength) : preparo);
+            var atraso = Mathf.PosMod(preparo - agora + 0.5f, 1f) - 0.5f;
+            if (Mathf.Abs(atraso) > 0.25f && preparo < 1f) _animacao.Seek(preparo * dura);
+            // Com o tiro pronto e sem precisar soltar, segura a corda.
+            (nome, ritmo) = ("atirar", preparo >= 1f && agora > 0.95f ? 0f : Mathf.Max(0f, dura / tiro.Intervalo + atraso * dura * 3f));
+        }
         if (gelmo.Tonto) (nome, ritmo) = (gelmo.Item is null ? "parado" : "parado_mochila", 1.5f);
 
         _pes.Andando = nome is "andar" or "andar_mochila";
@@ -421,6 +440,7 @@ public partial class BonecoGelmo : Node3D
             // A serra já soa na primeira ida.
             _momento = nome == "serrar" ? 1.0 : nome == "manivela" ? VoltaInicial : 0.0;
             if (nome == "manivela") _animacao.Seek(VoltaInicial * _animacao.CurrentAnimationLength);
+            else if (nome == "atirar") _animacao.Seek(preparo * _animacao.CurrentAnimationLength);
             // Cada um começa num ponto do ciclo, para a colônia não marchar em coro. O golpe começa do início.
             else if (nome is not ("talhar" or "serrar")) _animacao.Seek(GD.Randf() * _animacao.CurrentAnimationLength);
         }
@@ -446,7 +466,7 @@ public partial class BonecoGelmo : Node3D
         // Colher e plantar são com as mãos.
         var armado = false;
         foreach (var peca in _pecas.Values) armado |= peca.Guardado is not null;
-        _martelo.Visible = comMartelo || (gelmo.Inimigo is not null && !armado) || nome == "talhar" && gelmo.Inimigo is null && gelmo.Tarefa is { Tipo: TipoTarefa.Cavar or TipoTarefa.Produzir or TipoTarefa.Construir or TipoTarefa.Coletar } tarefa &&
+        _martelo.Visible = comMartelo || (gelmo.Inimigo is not null && !armado && (_arco is null || (gelmo.Trabalhando && !gelmo.Atirando))) || nome == "talhar" && gelmo.Inimigo is null && gelmo.Tarefa is { Tipo: TipoTarefa.Cavar or TipoTarefa.Produzir or TipoTarefa.Construir or TipoTarefa.Coletar } tarefa &&
             tarefa.Categoria is not (Categoria.Colher or Categoria.Alimento) && tarefa.Posto is not { Pronto: true, Receita.Nasce: true };
     }
 }

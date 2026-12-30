@@ -21,7 +21,7 @@ public static class ModelosArmazem
     private static readonly Dictionary<string, Mesh> Pecas = Arquivo.Malhas;
     private static readonly HashSet<Mesh> ComEstrado = [];
     private static readonly Dictionary<(int, int), ArrayMesh> Estrados = [];
-    private static readonly Dictionary<(string Item, int Quantidade), ArrayMesh> Prontas = [];
+    private static readonly Dictionary<(string Item, int Quantidade, int Lado), ArrayMesh> Prontas = [];
 
     /// <summary>Plataforma do tamanho pedido, feita de estrados de cerca de 2x2, com a origem no canto.</summary>
     public static ArrayMesh Estrado(int largura, int profundidade)
@@ -84,39 +84,41 @@ public static class ModelosArmazem
     public static bool EmCamadas(string forma) => forma is "bloco" or "tora" or "tabua" or "barra";
 
     /// <summary>O desenho de tantos itens num lugar, com a origem no chão, ou nulo se a forma não muda com a quantidade.</summary>
-    public static ArrayMesh? Pilha(TipoItem tipo, int quantidade)
+    public static ArrayMesh? Pilha(TipoItem tipo, int quantidade, int lado = 1)
     {
+        if (tipo.Forma == "flecha")
+        {
+            var quantas = Mathf.Clamp((quantidade + 4) / 5, 1, 20);
+            return Prontas.TryGetValue((tipo.Id, quantas, 1), out var feixe) ? feixe : Prontas[(tipo.Id, quantas, 1)] = ModelosArqueiro.Feixe(quantas);
+        }
         if (!EmCamadas(tipo.Forma)) return ModelosRecheio.Monte(tipo, quantidade);
-        if (Prontas.TryGetValue((tipo.Id, quantidade), out var pronta)) return pronta;
+        if (Prontas.TryGetValue((tipo.Id, quantidade, lado), out var pronta)) return pronta;
 
         var partes = new List<(Mesh, Transform3D)>();
+        if (tipo.Forma == "barra")
+        {
+            for (var i = 0; i < quantidade; i++) partes.Add((ModelosForno.Barra(tipo.Id), lado > 1 ? ModelosForno.NoEstrado(i) : ModelosForno.NaPilha(i, Vector3.Zero)));
+            return Prontas[(tipo.Id, quantidade, lado)] = Juntar(partes);
+        }
         // A pedra tem o mesmo tamanho em todo lugar: no muro, no chão, no estrado e na mochila.
         // Meia largura entre vizinhos, meia altura da peça e quanto cada camada sobe, já no tamanho final.
         var (afastado, meio, sobe) = tipo.Forma switch
         {
             "bloco" => (0.5f, 0.5f, 1f),
             "tora" => (0.47f * Escala, 0.44f * Escala, 0.86f * Escala),
-            "tabua" => (0.5f * Escala, 0.111f * Escala, 0.222f * Escala),
-            _ => (0.15f, 0.065f, 0.13f),
+            _ => (0.5f * Escala, 0.111f * Escala, 0.222f * Escala),
         };
         for (var i = 0; i < quantidade; i++)
         {
-            var (camada, lado) = (i / 2, i % 2 == 0 ? -afastado : afastado);
+            var (camada, desvio) = (i / 2, i % 2 == 0 ? -afastado : afastado);
             // Sozinha na camada, a peça fica no meio.
-            if (i % 2 == 0 && i == quantidade - 1) lado = 0f;
+            if (i % 2 == 0 && i == quantidade - 1) desvio = 0f;
             var giro = new Basis(Vector3.Up, camada % 2 * Mathf.Pi / 2f);
-            var lugar = giro * new Vector3(0f, 0f, lado) + Vector3.Up * (meio + camada * sobe);
-            var malha = tipo.Forma switch { "bloco" => Pecas["Pedra" + i % 2], "tora" => Pecas["Tora" + i % 2], "tabua" => Pecas["Tabua" + i % 2], _ => Barra(new Color(tipo.Cor)) };
-            partes.Add((malha, new Transform3D(tipo.Forma is "barra" or "bloco" ? giro : giro.Scaled(Vector3.One * Escala), lugar)));
+            var lugar = giro * new Vector3(0f, 0f, desvio) + Vector3.Up * (meio + camada * sobe);
+            var malha = tipo.Forma switch { "bloco" => Pecas["Pedra" + i % 2], "tora" => Pecas["Tora" + i % 2], _ => Pecas["Tabua" + i % 2] };
+            partes.Add((malha, new Transform3D(tipo.Forma == "bloco" ? giro : giro.Scaled(Vector3.One * Escala), lugar)));
         }
-        return Prontas[(tipo.Id, quantidade)] = Juntar(partes);
-    }
-
-    private static ArrayMesh Barra(Color cor)
-    {
-        var m = new ConstrutorMalha();
-        m.Caixa(Vector3.Zero, new Vector3(0.66f, 0.13f, 0.24f), cor.Darkened(0.2f), cor.Lightened(0.15f));
-        return m.Terminar();
+        return Prontas[(tipo.Id, quantidade, lado)] = Juntar(partes);
     }
 
     /// <summary>Uma malha só, com uma superfície por material: a pilha inteira custa poucas chamadas de desenho.</summary>

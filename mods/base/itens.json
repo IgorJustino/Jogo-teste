@@ -7,9 +7,9 @@
   { "id": "base:corda", "nome": "corda", "cor": "#c2a26a", "forma": "rolo", "pilha": 8, "carga": 4 },
   { "id": "base:tecido", "nome": "tecido", "cor": "#5a5029", "forma": "tecido", "pilha": 8, "carga": 4 },
   { "id": "base:minerio_cobre", "nome": "minério de cobre", "cor": "#4c9a78", "forma": "monte", "pilha": 100, "carga": 20, "recheio": { "peca": "Pedra", "cores": ["#4c9a78", "#7a7a78", "#6c6d6c", "#c8743a", "#7a7a78"] } },
-  { "id": "base:barra_cobre", "nome": "barra de cobre", "cor": "#c9764a", "forma": "barra", "pilha": 4, "carga": 2 },
+  { "id": "base:barra_cobre", "nome": "barra de cobre", "cor": "#c9764a", "forma": "barra", "pilha": 8, "carga": 4 },
   { "id": "base:minerio_ferro", "nome": "minério de ferro", "cor": "#a8623c", "forma": "monte", "pilha": 100, "carga": 20, "recheio": { "peca": "Pedra", "cores": ["#a8623c", "#5f5c5c", "#6b6664"] } },
-  { "id": "base:barra_ferro", "nome": "barra de ferro", "cor": "#8f969e", "forma": "barra", "pilha": 4, "carga": 2 },
+  { "id": "base:barra_ferro", "nome": "barra de ferro", "cor": "#8f969e", "forma": "barra", "pilha": 8, "carga": 4 },
   { "id": "base:batata_geodo", "nome": "batata-geodo", "cor": "#8a8378", "forma": "geodo", "pilha": 8, "carga": 4, "alimento": 60, "recheio": { "peca": "Redondo", "cores": ["#8a8378", "#9a8f7c", "#7b756c"], "caixa": false } },
   { "id": "base:lasca_coracao", "nome": "semente da árvore", "cor": "#ff9a2e", "forma": "lasca", "pilha": 2, "carga": 1, "recheio": { "peca": "Cristal", "cores": ["#ff9a2e", "#ffb84f", "#f57f1a"], "caixa": false, "brilho": true } },
   { "id": "base:cristal_coracao", "nome": "Coração", "cor": "#ff9a2e", "forma": "coracao", "pilha": 1, "carga": 1 },
@@ -17,5 +17,7 @@
   { "id": "base:espada", "nome": "espada", "cor": "#c2cbd4", "forma": "espada", "pilha": 1, "carga": 1, "equipamento": { "lugar": "mao_d", "golpe": 16, "defesa": 0 } },
   { "id": "base:escudo", "nome": "escudo", "cor": "#8f969e", "forma": "escudo", "pilha": 1, "carga": 1, "equipamento": { "lugar": "antebraco_e", "golpe": 0, "defesa": 0.3 } },
   { "id": "base:capacete", "nome": "capacete", "cor": "#747f89", "forma": "capacete", "pilha": 1, "carga": 1, "equipamento": { "lugar": "cabeca", "defesa": 0.1 } },
-  { "id": "base:armadura", "nome": "armadura", "cor": "#6f7a84", "forma": "armadura", "pilha": 1, "carga": 1, "equipamento": { "lugar": "peito", "defesa": 0.25, "lentidao": 0.1 } }
+  { "id": "base:armadura", "nome": "armadura", "cor": "#6f7a84", "forma": "armadura", "pilha": 1, "carga": 1, "equipamento": { "lugar": "peito", "defesa": 0.25, "lentidao": 0.1 } },
+  { "id": "base:arco", "nome": "arco", "cor": "#8b6a47", "forma": "arco", "pilha": 1, "carga": 1, "equipamento": { "lugar": "mao_e", "ocupa": ["mao_d", "antebraco_e"], "tiro": { "alcance": 18, "intervalo": 2, "aljava": 20 } } },
+  { "id": "base:flecha_pedra", "nome": "flecha de pedra", "cor": "#cbb98f", "forma": "flecha", "pilha": 100, "carga": 20, "flecha": 16 }
 ]

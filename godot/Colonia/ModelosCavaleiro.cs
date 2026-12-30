@@ -40,9 +40,7 @@ public static class ModelosCavaleiro
     }
 
     /// <summary>A peça largada no chão: capacete em pé, as outras deitadas, com a origem no pé.</summary>
-    public static ArrayMesh Solta(string nome)
-    {
-        var giro = nome switch
+    public static ArrayMesh Solta(string nome) => Virada(nome, nome switch
         {
             "Elmo" => Basis.Identity,
             // O peito fica para cima.
@@ -50,7 +48,11 @@ public static class ModelosCavaleiro
             // No braço, o escudo olha para fora (-X); no chão, para cima.
             "Escudo" => new Basis(Vector3.Forward, Mathf.Pi / 2f),
             _ => new Basis(Vector3.Back, Mathf.Pi / 2f),
-        };
+        });
+
+    /// <summary>A peça sem ninguém dentro, girada, com a origem no pé.</summary>
+    public static ArrayMesh Virada(string nome, Basis giro)
+    {
         var malha = Pecas[nome].Malha;
         // A caixa pronta da malha tem folga para as animações, e a peça ficaria flutuando.
         var (menor, maior) = (Vector3.Inf, -Vector3.Inf);

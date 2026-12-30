@@ -5,7 +5,7 @@ using Simulacao.Conteudo;
 namespace Jogo;
 
 /// <summary>
-/// O que o Gelmo leva nas costas: o shoiko, para pedra, toras e tábuas, e o cesto, para todo o resto. Os arquivos shoiko.glb
+/// O que o Gelmo leva nas costas: o shoiko, para pedra, toras, tábuas e barras, e o cesto, para todo o resto. Os arquivos shoiko.glb
 /// e cesto.glb são gerados por ferramentas/mochilas.py, no lugar certo em relação ao Gelmo em repouso.
 /// </summary>
 public static class ModelosCarga
@@ -23,7 +23,7 @@ public static class ModelosCarga
     public static bool PorCima(TipoItem tipo) => tipo.Recheio is null && NoShoiko(tipo.Forma) is null;
 
     private static (string Peca, int PorCamada)? NoShoiko(string forma) =>
-        forma switch { "bloco" => ("Pedra", 1), "tora" => ("Tora", 2), "tabua" => ("Tabua", 2), _ => null };
+        forma switch { "bloco" => ("Pedra", 1), "tora" => ("Tora", 2), "tabua" => ("Tabua", 2), "barra" => ("Barra", 1), _ => null };
 
     /// <summary>A mochila com a carga: uma malha para perto e uma, leve, para longe.</summary>
     public static (ArrayMesh Perto, ArrayMesh Longe) Montar(TipoItem tipo, int quantidade)
@@ -44,7 +44,7 @@ public static class ModelosCarga
                 var lugar = Shoiko.Lugares[$"Lugar{peca}{i}"];
                 // Sozinha na camada, a peça fica no meio.
                 if (porCamada == 2 && i % 2 == 0 && i == quanto - 1) lugar.Origin = (lugar.Origin + Shoiko.Lugares[$"Lugar{peca}{i + 1}"].Origin) / 2f;
-                carga.Add((ModelosArmazem.Peca(peca + i % 2), lugar));
+                carga.Add((peca == "Barra" ? ModelosForno.Barra(tipo.Id) : ModelosArmazem.Peca(peca + i % 2), lugar));
             }
             perto = [(Shoiko.Malhas["Shoiko"], Transform3D.Identity), (Shoiko.Malhas[$"Corda{peca}{(quanto + porCamada - 1) / porCamada}"], Transform3D.Identity), .. carga];
             longe = [(Shoiko.Malhas["ShoikoLonge"], Transform3D.Identity), .. carga];

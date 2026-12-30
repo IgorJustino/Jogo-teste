@@ -446,6 +446,35 @@ def espada():
     return [deitado(p, 42) for p in (lam, g, c, j)]
 
 
+def arco_em_pe(alt=26):
+    """Arco de galho, com a corda do lado direito."""
+    curva = lambda z: round(6 * (1 - ((z - alt / 2) / (alt / 2)) ** 2))
+    p = P()
+    for z in range(alt):
+        x, meio = -curva(z), abs(z - alt / 2 + .5) < 3
+        fim = -curva(min(alt - 1, z + 1)) if z < alt / 2 else -curva(z - 1)
+        for i in range(min(x, fim), max(x, fim) + 2):
+            for y in range(2):
+                p.d[i, y, z] = ((ESC[1 + z % 2] if meio else MAD[2 + int(acaso(i, z) * 1.9)]), 0)
+    return [p, P().caixa((1, 0, 0), (2, 1, alt), "f0e6cc")]
+
+
+def flecha_em_pe(alt=26, x=0, y=0):
+    haste = P(x, y, 0).caixa((0, 0, 0), (1, 1, alt - 4), veio(ESC, 2, x)).caixa((-1, 0, 1), (2, 1, 6), lambda i, j, k: "8b6a47" if i == 0 else "e8dcb8" if k % 2 else "cbb98f")
+    ponta = P(x, y, alt - 5).forma((-2, 0, 0), (3, 1, 7), lambda i, j, k: abs(i) < 2.6 - max(0, k - 1) * .45, lambda i, j, k: "b9b8b2" if i < 0 else "8c8a84")
+    return [haste, ponta]
+
+
+@icone(34)
+def arco():
+    return [deitado(p, 30) for p in arco_em_pe()]
+
+
+@icone(34)
+def flecha_pedra():
+    return [deitado(p, 42) for x in (-6, 0, 6) for p in flecha_em_pe(26, x, x // 6)]
+
+
 @icone(28)
 def martelo():
     cab = P().bloco((-6, -3, 15), (8, 5, 23), FER).caixa((-7, -2, 16), (-6, 4, 22), FER[3]).caixa((8, -2, 16), (9, 4, 22), FER[1])
@@ -801,8 +830,60 @@ def b_forno():
 
 
 @icone()
-def b_armas():
-    return mesa(MAD, 26, 16) + por(g_oficina()[:1], 5, 4, 13, s=.75) + por(escudo(), 7, -2, .5, s=.5) + por([P().caixa((-1, 0, 0), (1, 1, 11), lambda x, y, z: FER[4] if x < 0 else FER[3]), P().caixa((-3, -1, 11), (3, 2, 12), COB[2]), P().caixa((-1, 0, 12), (1, 1, 16), ESC[2])], 3, 3, 13, ry=0, s=.9)
+def b_arco():
+    """Mesa de madeira com um arco em pé e as flechas ao lado."""
+    return mesa(MAD, 28, 16) + por(arco_em_pe(20), 11, 8, 12) + por(flecha_em_pe(15), 19, 6, 12) + por(flecha_em_pe(15), 24, 8, 12)
+
+
+@icone()
+def caixa_flechas():
+    lados = [P().caixa(a, b, veio(MAD, 0, i)) for i, (a, b) in enumerate((((0, 0, 0), (18, 2, 12)), ((0, 16, 0), (18, 18, 12)), ((0, 2, 0), (2, 16, 12)), ((16, 2, 0), (18, 16, 12)), ((2, 2, 0), (16, 16, 3))))]
+    cintas = [P().caixa((-1, -1, z), (19, 0, z + 2), ESC[2]) for z in (2, 8)]
+    # De ponta para baixo, com as penas para fora.
+    return lados + cintas + [P(x, y, 4).caixa((0, 0, 0), (1, 1, 17 + (x + y) % 3), ESC[2]).caixa((-1, 0, 11), (2, 1, 16), "cbb98f" if x % 2 else "e8dcb8") for x in (4, 7, 10, 13) for y in (4, 8, 12)]
+
+
+@icone()
+def b_forja():
+    """Fogo de pedra com coifa de cobre e, na frente, a bigorna no toco."""
+    c = "6f685c 857d6f 958d7e a59d8d b5ad9c".split()
+    base = P(0, 5, 0).caixa((0, 0, 0), (18, 14, 10), lambda x, y, z: c[0] if z % 5 == 0 or (x + y + 4 * (z // 5 % 2)) % 9 == 0 else tom(c[1:], acaso((x + y) // 9, z // 5) * .7 + .3 * acaso(x, y, z)))
+    fogo = P(0, 5, 0).caixa((3, 3, 10), (15, 11, 12), lambda x, y, z: ("e8601e", "ff9a3c", "ffd27a", "b83a18")[int(acaso(x, y, 5) * 3.9)])
+    pes = [P(0, 5, 0).caixa((x, 11, 10), (x + 3, 14, 18), c[2]) for x in (0, 15)]
+    coifa = P(0, 5, 0).forma((-1, -1, 17), (19, 15, 28), lambda x, y, z: abs(x - 9) < 10 - (z - 17) * .62 and abs(y - 7) < 8 - (z - 17) * .45, lambda x, y, z: COB[1] if z < 18.6 else "5f9a86" if z > 25 else COB[2 + int(acaso(int(x), int(z)) * 1.9)])
+    toco = P(20, 1, 0).caixa((0, 0, 0), (7, 7, 7), lambda x, y, z: ESC[1 + int(acaso(x, y) * 1.9)])
+    bigorna = P(17, 1, 7).caixa((4, 2, 0), (9, 5, 3), FER[1]).caixa((2, 0, 3), (12, 7, 6), FER[3]).caixa((-2, 2, 4), (2, 5, 6), FER[2])
+    return [base, fogo, coifa, toco, bigorna] + pes
+
+
+@icone()
+def suporte_armas():
+    paus = [P(x, 4, 0).caixa((0, 0, 0), (3, 3, 25), lambda i, j, k: ESC[1 + int(acaso(i, k // 3, x) * 1.9)]) for x in (0, 27)]
+    armacao = paus + [P(-1, 4, 24).caixa((0, 0, 0), (32, 3, 3), ESC[2]), tabua_em(0, 0, 3, 30, 5, 2, 3, 0, MAD), tabua_em(1, 5, 14, 28, 2, 3, 4, 0, MAD)]
+    espada_ = lambda x: P(x, 1, 5).caixa((0, 0, 0), (2, 1, 13), lambda i, j, k: FER[4] if i == 0 else FER[3]).caixa((-1, -1, 13), (3, 2, 14), COB[2]).caixa((0, 0, 14), (2, 1, 18), ESC[2])
+    return armacao + por(escudo(), 3, 0, 6, s=.42) + por(escudo(), 16, 0, 6, s=.42) + [espada_(13), espada_(26)]
+
+
+@icone()
+def b_fundicao():
+    """Tijolo preto, duas janelas de metal derretido, a torneira de cobre no meio e o estoque de chapa ao lado."""
+    c = "2c2a31 3a383f 47444c 55515a 65616a".split()
+    corpo = P(0, 4, 0).caixa((0, 0, 0), (22, 13, 20), lambda x, y, z: c[0] if z % 4 == 0 or (x + y + 4 * (z // 4 % 2)) % 8 == 0 else tom(c[1:], acaso((x + y + 4 * (z // 4 % 2)) // 8, z // 4) * .7 + .3 * acaso(x, y, z)))
+    janela = lambda x, y, z: y < 1 and 11 <= z < 16 and (2 <= x < 8 or 14 <= x < 20)
+    corpo.tirar(janela)
+    metal = P(0, 4, 0).forma((2, 1, 11), (20, 2, 16), lambda x, y, z: x < 8 or x > 14, lambda x, y, z: "ffd27a" if acaso(int(x), int(z)) > .7 else "ff9a3c" if z > 13 else "e8601e", 1.1)
+    torneira = P(0, 0, 0).caixa((10, 1, 9), (12, 5, 11), COB[3]).caixa((6, 1, 8), (16, 3, 10), COB[2]).caixa((6, 1, 6), (8, 3, 8), COB[3]).caixa((14, 1, 6), (16, 3, 8), COB[3])
+    barras = [P(1 + 7 * i, -2, 0).caixa((0, 0, 0), (6, 5, 3), lambda i, j, k: FER[4] if k == 2 else FER[2]) for i in range(3)]
+    cofre = P(23, 3, 0).caixa((0, 0, 1), (7, 14, 22), lambda i, j, k: FER[3] if k % 7 == 1 or i in (0, 6) else FER[1]).caixa((2, -1, 5), (5, 0, 17), lambda i, j, k: FERRUGEM[int(acaso(i, k) * 3.9)] if i != 3 else FER[0])
+    return [corpo, metal, torneira, cofre, P(0, 4, 0).bloco((-1, -1, 20), (23, 14, 22), ESC + ["7d5a40"], 2), P(0, 4, 0).bloco((3, 3, 22), (10, 10, 29), c, 3)] + barras
+
+
+@icone()
+def estrado_barras():
+    ripas = [tabua_em(0, 5 * i, 3, 22, 4, 2, i, 0, MAD) for i in range(4)] + [tabua_em(x, 0, 0, 3, 19, 3, x, 1, ESC + ["7d5a40"]) for x in (1, 10, 18)]
+    uma = lambda x, y, z, cores: P(x, y, z).caixa((0, 0, 0), (10, 4, 3), lambda i, j, k: cores[4] if k == 2 and (j == 0 or i == 0) else cores[3] if k == 2 else cores[1 + (i + j) % 2])
+    ferro = [uma(0, 5 * i, 5, FER) for i in range(4)] + [uma(0, 2.5 + 5 * i, 8.4, FER) for i in range(3)] + [uma(0, 5 + 5 * i, 11.8, FER) for i in range(2)]
+    return ripas + ferro + [uma(12, 5 * i, 5, COB) for i in range(4)] + [uma(12, 2.5 + 5 * i, 8.4, COB) for i in range(2)]
 
 
 @icone()
@@ -866,7 +947,7 @@ def porta_ferragens():
 # Nome do arquivo no mod, quando não é o da função.
 NOMES = {"bloco": "bloco_pedra", "batata": "batata_geodo", "semente": "lasca_coracao", "cama": "posto_cama", "arvore": "posto_coracao", "casulo": "posto_casulo",
          "g_guardar": "posto_armazem", "estrado": "posto_estrado", "deposito": "posto_deposito_madeira", "fogueira": "posto_fogueira", "b_serra": "posto_serraria", "b_forno": "posto_fornalha",
-         "b_armas": "posto_armeiro", "b_corda": "posto_bancada", "p_porta": "posto_porta_madeira", "porta_ferragens": "posto_porta_ferragens", "p_portao": "posto_portao_reforcado", "p_ponte": "ponte",
+         "b_fundicao": "posto_fundicao", "estrado_barras": "posto_estrado_barras", "b_forja": "posto_armeiro", "suporte_armas": "posto_suporte_armas", "b_corda": "posto_bancada", "b_arco": "posto_bancada_arco", "caixa_flechas": "posto_caixa_flechas", "p_porta": "posto_porta_madeira", "porta_ferragens": "posto_porta_ferragens", "p_portao": "posto_portao_reforcado", "p_ponte": "ponte",
          "p_parede": "grupo_madeira", "g_casa": "grupo_moradia", "g_oficina": "grupo_oficina", "g_defesa": "grupo_defesa"}
 # Peças de construir que são de pedra: a forma leva o nome do id.
 NOMES |= {"p_" + n: "forma_" + n for n in "duplo inteiro escada coluna meio_arco ameia ameia_dupla ameia_canto parapeito mao_francesa".split()}

@@ -36,9 +36,12 @@ public sealed record Porta(int Altura, float Resistencia = 100f);
 /// Guarda só armazena: recolhe o que está solto e, quando um lugar enche, o item pode virar outro (ver Vira).
 /// Lado é quantas células tem cada lado de um lugar. Com 2, o lugar tem 2x2: o item fica na célula mais perto da borda
 /// do posto, ao alcance de quem chega, e as outras são "+", que não aceitam nada.
+/// "#1", "#2" e "#>" são lugares dentro do corpo: ninguém pisa ali, e quem chega ao lado põe e tira. "#>>" é o abrigo da máquina,
+/// que recebe o que ela fez quando a saída está enchendo. Cabe diz quantos vão em cada lugar, pelo texto dele; sem isso, vale a pilha do item.
+/// "base:a|base:b", em quem guarda, é um lugar para um item ou outro: vazio, aceita qualquer um deles; ocupado, só o que já tem.
 /// SobEncomenda só trabalha para a fila do jogador e só recebe os ingredientes da próxima peça.
 /// </summary>
-public sealed record TipoPosto(string Id, string Nome, string[][] Lugares, Receita? Receita, Dictionary<string, int>? Custo = null, float Montagem = 0f, int Vagas = 1, float Refeicao = 0f, Geracao? Gera = null, bool Fixo = false, Receita[]? Receitas = null, Porta? Porta = null, bool SobEncomenda = false, bool Guarda = false, int Lado = 1, Proximidade? Perto = null)
+public sealed record TipoPosto(string Id, string Nome, string[][] Lugares, Receita? Receita, Dictionary<string, int>? Custo = null, float Montagem = 0f, int Vagas = 1, float Refeicao = 0f, Geracao? Gera = null, bool Fixo = false, Receita[]? Receitas = null, Porta? Porta = null, bool SobEncomenda = false, bool Guarda = false, int Lado = 1, Proximidade? Perto = null, Dictionary<string, int>? Cabe = null)
 {
     public const string Corpo = "#";
     public const string Assento = "@";
@@ -50,6 +53,14 @@ public sealed record TipoPosto(string Id, string Nome, string[][] Lugares, Recei
     public const string Extensao = "+";
     public const string NaMaquina = "*";
 
+    public const string Abrigo = "#>>";
+
+    /// <summary>Lugar que guarda um item dentro do corpo do posto.</summary>
+    public static bool NoCorpo(string lugar) => lugar.Length > 1 && lugar[0] == '#';
+
+    /// <summary>"base:a|base:b": o lugar guarda um ou outro, sem misturar; vazio, aceita o que chegar primeiro.</summary>
+    public static string[]? Alternativas(string lugar) => lugar.Length > 1 && lugar.Contains('|') ? lugar.Split('|') : null;
+
     /// <summary>As receitas entre as quais o jogador escolhe. Vazia nos postos que não produzem.</summary>
     public IReadOnlyList<Receita> Opcoes { get; } = Receitas ?? (Receita is null ? [] : [Receita]);
 
@@ -59,12 +70,13 @@ public sealed record TipoPosto(string Id, string Nome, string[][] Lugares, Recei
     /// <summary>O item que vai num lugar com esta receita, ou null se ela não usa o lugar.</summary>
     public static string? ItemDoLugar(string lugar, Receita? receita)
     {
-        if (lugar is Saida or NaMaquina) return receita?.Sai;
-        if (Ingrediente(lugar) is not { } n) return lugar;
+        if (lugar is Saida or NaMaquina or "#>" or Abrigo) return receita?.Sai;
+        if (Alternativas(lugar) is { } varios) return varios[0];
+        if (Ingrediente(lugar) is not { } n) return NoCorpo(lugar) ? lugar[1..] : lugar;
         return receita is not null && n <= receita.Entra.Count ? receita.Entra.ElementAt(n - 1).Key : null;
     }
 
-    internal static int? Ingrediente(string lugar) => lugar is [>= '1' and <= '9'] ? lugar[0] - '0' : null;
+    internal static int? Ingrediente(string lugar) => lugar is [>= '1' and <= '9'] or ['#', >= '1' and <= '9'] ? lugar[^1] - '0' : null;
 
     /// <summary>A mesma planta com uma célula por texto, já com os lugares no tamanho deles.</summary>
     internal TipoPosto PorCelula()
@@ -105,6 +117,16 @@ public sealed class Catalogos
     public TipoInvasoes? Invasoes { get; private set; }
     public IReadOnlyDictionary<string, TipoPlanta> Plantas => _plantas;
     public IReadOnlyDictionary<string, TipoPosto> Postos => _postos;
+
+    /// <summary>O maior monte deste item que pode existir: no chão, nas costas ou num lugar de posto.</summary>
+    public int MaiorMonte(string item)
+    {
+        var maior = Math.Max(Itens[item].Pilha, Itens[item].Carga);
+        foreach (var posto in _postos.Values)
+            foreach (var (lugar, quantos) in posto.Cabe ?? [])
+                if (quantos > maior && (posto.Opcoes.Count == 0 ? lugar == item || TipoPosto.Alternativas(lugar)?.Contains(item) == true : posto.Opcoes.Any(r => TipoPosto.ItemDoLugar(lugar, r) == item))) maior = quantos;
+        return maior;
+    }
 
     public static Catalogos Carregar(string pastaDeMods, string mod)
     {
@@ -167,20 +189,27 @@ public sealed class Catalogos
         Exigir(posto.Opcoes.All(r => r.Cresce == 0f || (r.Nasce && float.IsFinite(r.Cresce) && r.Cresce > 0f)), "cresce só vale em receita com nasce, em segundos.");
         Exigir(posto.Lado is 1 or 2 && (posto.Lado == 1 || posto.Guarda), "lado vai de 1 a 2, e só quem guarda pode mudar.");
         Exigir(posto.Vagas > 0, "vagas deve ser pelo menos 1.");
-        Exigir(!posto.SobEncomenda || (posto.Vagas == 1 && posto.Opcoes.Count > 0 && posto.Opcoes.All(r => r.Sai is not null && r.Quantidade == 1 && r.Segundos > 0f)), "sob encomenda precisa de uma vaga e receitas de uma peça com tempo positivo.");
+        Exigir(!posto.SobEncomenda || (posto.Vagas == 1 && posto.Opcoes.Count > 0 && posto.Opcoes.All(r => r.Sai is not null && r.Segundos > 0f)), "sob encomenda precisa de uma vaga e de receitas com saída e tempo positivo.");
         var lugares = posto.Lugares!.SelectMany(l => l).Where(l => l != TipoPosto.Corpo).ToList();
         Exigir(lugares.Contains(TipoPosto.Assento) == posto.Refeicao > 0f, "assentos e refeicao andam juntos.");
         Exigir(!lugares.Contains(TipoPosto.Trabalhador) || (posto.Receita is not null && posto.Vagas == 1 && lugares.Count(l => l == TipoPosto.Trabalhador) == 1), "o lugar de quem trabalha é um só, em posto com receita e uma vaga.");
-        Exigir(!lugares.Contains(TipoPosto.NaMaquina) || (lugares.Count(l => l == TipoPosto.NaMaquina) == 1 && lugares.Contains(TipoPosto.Trabalhador) && !lugares.Contains(TipoPosto.Saida) &&
+        Exigir(!lugares.Contains(TipoPosto.NaMaquina) || (lugares.Count(l => l == TipoPosto.NaMaquina) == 1 && lugares.Contains(TipoPosto.Trabalhador) && !lugares.Contains(TipoPosto.Saida) && !lugares.Any(TipoPosto.NoCorpo) &&
             !posto.SobEncomenda && posto.Opcoes.All(r => r.Sai is not null && r.Quantidade == 1)), "a peça na máquina é uma só, com lugar para quem trabalha, sem outra saída nem encomendas.");
         Exigir(lugares.Contains(TipoPosto.Vao) == posto.Porta is not null, "o vão e porta andam juntos.");
-        foreach (var id in lugares)
+        Exigir(!lugares.Contains(TipoPosto.Abrigo) || lugares.Contains("#>"), "o abrigo '#>>' precisa de uma saída '#>'.");
+        for (var z = 1; z < posto.Profundidade - 1; z++)
+            for (var x = 1; x < posto.Largura - 1; x++)
+                Exigir(!TipoPosto.NoCorpo(posto.Lugares![z][x]), $"ninguém alcança '{posto.Lugares[z][x]}' no meio do corpo: ponha na beirada.");
+        foreach (var (lugar, quantos) in posto.Cabe ?? []) Exigir(quantos > 0 && lugares.Contains(lugar), $"cabe '{lugar}' precisa de um lugar que exista e de uma quantidade.");
+        Exigir(posto.Guarda || !lugares.Any(l => TipoPosto.Alternativas(l) is not null), "só quem guarda tem lugar para um item ou outro.");
+        foreach (var lugar in lugares.SelectMany(l => TipoPosto.Alternativas(l) ?? [l]))
         {
-            var livre = id is TipoPosto.Saida or TipoPosto.NaMaquina || TipoPosto.Ingrediente(id) is not null;
+            var id = TipoPosto.NoCorpo(lugar) ? lugar[1..] : lugar;
+            var livre = id is TipoPosto.Saida or TipoPosto.NaMaquina or ">>" || TipoPosto.Ingrediente(id) is not null;
             Exigir(!livre || posto.Receita is not null, $"o lugar '{id}' só vale em posto com receita.");
             if (!livre && id is not (TipoPosto.Assento or TipoPosto.Leito or TipoPosto.Vao or TipoPosto.Trabalhador or TipoPosto.Canteiro)) _ = Itens[id];
         }
-        foreach (var id in posto.Guarda ? lugares.Distinct() : [])
+        foreach (var id in posto.Guarda ? lugares.SelectMany(l => TipoPosto.Alternativas(l) ?? [l]).Distinct() : [])
             if (Itens[id].Vira is { } vira)
                 Exigir(vira.Quantidade > 0 && vira.Quantidade <= Itens[vira.Item].Pilha, $"o que '{id}' vira não cabe no lugar.");
         Exigir(posto.Gera is null || (posto.Gera.Segundos > 0f && lugares.Contains(posto.Gera.Item)), "gera precisa de segundos e de um lugar para o item.");
@@ -189,7 +218,7 @@ public sealed class Catalogos
             if (receita.Sai is not null) _ = Itens[receita.Sai];
             Exigir(receita.Nasce || lugares.Any(l => TipoPosto.ItemDoLugar(l, receita) == receita.Sai), "não há lugar para o que sai.");
             foreach (var (id, quantos) in receita.Entra)
-                Exigir(quantos > 0 && quantos <= lugares.Count(l => TipoPosto.ItemDoLugar(l, receita) == id) * Itens[id].Pilha, $"não cabe '{id}' suficiente para a receita.");
+                Exigir(quantos > 0 && quantos <= lugares.Where(l => TipoPosto.ItemDoLugar(l, receita) == id).Sum(l => posto.Cabe?.GetValueOrDefault(l) is > 0 and var cabe ? cabe : Itens[id].Pilha), $"não cabe '{id}' suficiente para a receita.");
         }
         Exigir((posto.Custo?.Count ?? 0) <= lugares.Count(l => l != TipoPosto.Trabalhador), "o custo tem mais itens diferentes do que lugares.");
         foreach (var (id, quantos) in posto.Custo ?? [])

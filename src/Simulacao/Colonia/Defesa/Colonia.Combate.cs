@@ -33,6 +33,7 @@ public sealed partial class Colonia
             gelmo.Desmaiado = Agora < gelmo.DesmaiadoAte;
             return gelmo.Desmaiado;
         }
+        if (TiroDe(gelmo) is { } tiro && Atirar(gelmo, tiro) is { } atirando) return atirando;
         if (gelmo.Inimigo is null)
         {
             Curar(gelmo);

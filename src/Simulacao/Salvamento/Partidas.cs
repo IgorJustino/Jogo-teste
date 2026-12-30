@@ -46,8 +46,8 @@ public sealed record PartidaCarregada(Colonia.Colonia Colonia, CabecalhoSalvo Ca
 
 public static class Partidas
 {
-    public const int Versao = 7;
-    internal const string Casulo = "base:casulo", Bancada = "base:bancada";
+    public const int Versao = 8;
+    internal const string Casulo = "base:casulo", Bancada = "base:bancada", Fornalha = "base:fornalha", Forja = "base:armeiro";
     public const int LimiteDescomprimido = 64 * 1024 * 1024;
     private static readonly uint[] TabelaCrc = CriarTabelaCrc();
 
@@ -75,11 +75,14 @@ public static class Partidas
             if (comForja) dados = DaVersao4(dados, catalogos);
             if (dados.Cabecalho.Versao < 6) dados = DaVersao5(dados, catalogos);
             var bancadaAntiga = dados.Cabecalho.Versao < 7;
-            if (bancadaAntiga) dados = DaVersao6(dados);
+            if (bancadaAntiga) dados = SemProducaoEm(dados, Bancada);
+            var fornalhaAntiga = dados.Cabecalho.Versao < 8;
+            if (fornalhaAntiga) dados = SemProducaoEm(SemProducaoEm(dados, Fornalha), Forja);
             var colonia = Colonia.Colonia.Restaurar(dados, catalogos, antiga);
             if (antiga) colonia.AtualizarDaVersao3();
             if (comForja) colonia.AtualizarDaVersao4();
             if (bancadaAntiga) colonia.AtualizarDaVersao6();
+            if (fornalhaAntiga) colonia.AtualizarDaVersao7();
             return new(colonia, dados.Cabecalho with { Versao = Versao }, dados.Camera);
         }
         catch (Exception erro) when (erro is JsonException or IOException or ArgumentException or KeyNotFoundException or
@@ -256,11 +259,12 @@ public static class Partidas
 
     /// <summary>
     /// Até a versão 6, a bancada tinha a máquina no fundo, as folhas na frente à esquerda e um monte de corda à direita,
-    /// onde agora fica quem gira a manivela. Quem trabalhava nela recomeça no lugar novo; nada tinha sido gasto ainda.
+    /// onde agora fica quem gira a manivela. Até a versão 7, a fornalha tinha o minério, a lenha e as barras em volta, e agora
+    /// ficam dentro dela. Quem trabalhava recomeça no lugar novo; nada tinha sido gasto ainda.
     /// </summary>
-    private static DadosPartida DaVersao6(DadosPartida d)
+    private static DadosPartida SemProducaoEm(DadosPartida d, string tipo)
     {
-        var bancadas = d.Postos.Where(p => p.Tipo == Bancada).Select(p => p.Id).ToHashSet();
+        var bancadas = d.Postos.Where(p => p.Tipo == tipo).Select(p => p.Id).ToHashSet();
         if (bancadas.Count == 0) return d;
         var desmarcadas = d.Tarefas.Where(t => t.Tipo == nameof(TipoTarefa.Produzir) && t.Posto is { } id && bancadas.Contains(id)).ToArray();
         var parados = desmarcadas.Select(t => t.Executor).ToHashSet();

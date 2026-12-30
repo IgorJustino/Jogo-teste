@@ -195,7 +195,7 @@ public partial class Sons : Node3D
         perto = AlcanceDoAmbiente * AlcanceDoAmbiente;
         foreach (var posto in _colonia.Postos)
         {
-            if (!posto.Pronto || !(posto.Mesa || (posto.EmUso && posto.Tipo.Id == "base:fornalha"))) continue;
+            if (!posto.Pronto || !(posto.Mesa || (posto.EmUso && posto.Tipo.Id is "base:fornalha" or "base:fundicao"))) continue;
             var centro = Centro(posto);
             if (centro.DistanceSquaredTo(foco) is var distancia && distancia < perto) (perto, fogo) = (distancia, centro);
         }
@@ -240,7 +240,7 @@ public partial class Sons : Node3D
             TipoTarefa.Produzir when tarefa.Posto is { Pronto: true } posto => posto.Tipo.Id switch
             {
                 "base:serraria" => "serrar",
-                "base:fornalha" or "base:armeiro" => "bater_metal",
+                "base:fornalha" or "base:fundicao" or "base:armeiro" => "bater_metal",
                 "base:casulo" => "cavar_terra",
                 _ => "bater_madeira",
             },

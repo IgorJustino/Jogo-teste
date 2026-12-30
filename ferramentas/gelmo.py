@@ -1253,8 +1253,84 @@ def girar_manivela(p, t):
     p.apoiar([(1, 0.17, -0.06, 0, 0, True), (-1, 0.19, 0.1, 0, 0, True)])
 
 
+# O arco aponta para a esquerda do Gelmo, que atira de lado. Lugar da empunhadura, e onde a corda fica solta e puxada, atrás dela.
+ARCO, MIRA = Vector((-0.27, 0.42, 0.74)), Vector((-0.985, 0.17, 0)).normalized()
+CORDA_SOLTA, CORDA_PUXADA = 0.125, 0.42
+# Momentos do tiro: a mão chega às costas, encaixa a flecha e termina de puxar. No fim da volta ela solta.
+PEGA, ENCAIXA, PUXOU = 0.26, 0.5, 0.82
+# Para encaixar a flecha, o arco vem para a frente do peito: os braços são curtos e a barriga é larga.
+PERTO = Vector((0.16, 0, 0.07))
+_torcao = {}
+
+
+def no_arco(torcao=0.0):
+    """Os eixos do arco no espaço do Gelmo: Y para onde ele aponta, Z ao longo dele. A torção gira em volta da empunhadura."""
+    return Matrix((MIRA.cross(Vector((0, 0, 1))), MIRA, Vector((0, 0, 1)))).transposed() @ Matrix.Rotation(torcao, 3, "Z")
+
+
+def torcao_da_mao(armadura, lado):
+    """Quanto a mão gira em volta do cabo para o pulso ficar menos dobrado, com o arco todo puxado."""
+    if lado not in _torcao:
+        def dobra(graus):
+            p = Pose(armadura)
+            corpo_do_arqueiro(p, 0, 0)
+            falta = p.alcancar(lado, ARCO - MIRA * (CORDA_PUXADA if lado > 0 else 0), giro_na_arma(math.radians(graus)), COTOVELO[lado])
+            return p.giros["mao_d" if lado > 0 else "mao_e"].to_quaternion().angle + 20 * falta
+        _torcao[lado] = math.radians(min(range(0, 360, 5), key=dobra))
+        print("TORCAO", lado, round(math.degrees(_torcao[lado])), "pulso", round(math.degrees(dobra(math.degrees(_torcao[lado])))))
+    return _torcao[lado]
+
+
+COTOVELO = {1: Vector((1, -0.35, 0.1)), -1: Vector((-0.5, -0.3, -1))}
+
+
+def giro_na_arma(torcao):
+    # Em repouso, a mão segura o cabo com o Z dele para a frente e o Y para baixo.
+    return no_arco(torcao) @ Matrix.Rotation(-math.pi / 2, 3, "X").inverted()
+
+
+def corpo_do_arqueiro(p, forca, coice):
+    p.mover("quadril", y=-0.01 * forca, z=-0.03 - 0.012 * forca)
+    p.girar("quadril", x=-2, y=1.5 * forca - 2 * coice)
+    p.esticar("barriga", 1 + 0.03 * forca - 0.03 * coice)
+    p.girar("peito", x=-3 + 3 * forca, y=2 * forca - 3 * coice, z=4 - 8 * forca)
+
+
+def atirar(p, t):
+    """Um tiro por volta: solta no começo, busca a flecha nas costas, encaixa, puxa e mira."""
+    puxa = trilho(t, (0, 1), (0.02, 0), (ENCAIXA, 0), (PUXOU, 1), (1, 1))
+    coice = trilho(t, (0, 0), (0.05, 1), (0.2, 0), (1, 0))
+    busca = trilho(t, (0, 0), (0.06, 0), (PEGA, 1), (PEGA + 0.05, 1), (ENCAIXA, 0), (1, 0))
+    corpo_do_arqueiro(p, trilho(t, (0, 1), (0.08, 0), (ENCAIXA, 0), (PUXOU, 1), (1, 1)), coice)
+    p.girar("cabeca", x=3, y=2 * coice, z=52 - 10 * busca)
+    balancar_barba(p, 4 * coice, 3 - 5 * coice + 2 * busca)
+    torcoes = {lado: torcao_da_mao(p.armadura, lado) for lado in (1, -1)}
+    perto = trilho(t, (0, 0), (0.2, 0), (ENCAIXA - 0.06, 1), (ENCAIXA + 0.04, 1), (PUXOU, 0), (1, 0))
+    arco = ARCO + PERTO * perto + MIRA * 0.015 * coice
+    p.girar("ombro_d", y=-10 * busca, z=12 * perto)
+    p.girar("ombro_e", z=-12 * perto)
+    FALTOU.append(p.alcancar(-1, arco, giro_na_arma(torcoes[-1]), COTOVELO[-1]))
+    fechar_mao(p, -1, 1)
+    # Depois de soltar, a mão segue um pouco para trás antes de subir para a aljava.
+    na_corda = arco - MIRA * (CORDA_SOLTA + (CORDA_PUXADA - CORDA_SOLTA) * trilho(t, (0, 1), (0.05, 1.12), (0.16, 1), (ENCAIXA - 0.08, 0.1), (ENCAIXA, 0), (PUXOU, 1), (1, 1)))
+    no_ombro = Vector((0.38, -0.12, 1.04))
+    p_mao = na_corda.lerp(no_ombro, busca) + Vector((0.1, 0.02, 0.05)) * math.sin(math.pi * busca)
+    # Longe da corda, a mão só acompanha o antebraço.
+    na_flecha, giro = giro_na_arma(torcoes[1]).to_quaternion(), giro_na_arma(torcoes[1])
+    solta = trilho(t, (0, 0), (0.05, 0), (0.16, 1), (ENCAIXA - 0.14, 1), (ENCAIXA - 0.02, 0), (1, 0))
+    for _ in range(4):
+        falta = p.alcancar(1, p_mao, giro, COTOVELO[1])
+        reta = (p.ate("ombro_d").to_3x3() @ p.giros["braco_d"] @ p.giros["antebraco_d"]).to_quaternion()
+        giro = na_flecha.slerp(reta, solta).to_matrix()
+    FALTOU.append(falta)
+    fechar_mao(p, 1, trilho(t, (0, 0.95), (0.03, 0.35), (PEGA - 0.04, 0.35), (PEGA + 0.02, 0.95), (1, 0.95)))
+    for lado, s in ((1, "_d"), (-1, "_e")):
+        p.girar("sobrancelha" + s, y=lado * 10)
+    p.apoiar([(1, 0.21, -0.03, 0, 0, True), (-1, 0.21, 0.05, 0, 0, True)])
+
+
 ANIMACOES = {"parado": (parado, 5.0), "andar": (andar, PASSOS["andar"][1]), "parado_mochila": (parado_mochila, 3.6),
-             "andar_mochila": (andar_mochila, PASSOS["andar_mochila"][1]), "talhar": (talhar, 0.9), "serrar": (serrar, 3.0), "manivela": (girar_manivela, 2.0)}
+             "andar_mochila": (andar_mochila, PASSOS["andar_mochila"][1]), "talhar": (talhar, 0.9), "serrar": (serrar, 3.0), "manivela": (girar_manivela, 2.0), "atirar": (atirar, 2.0)}
 
 
 def conferir(armadura, acoes):

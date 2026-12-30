@@ -91,6 +91,7 @@ public sealed partial class Colonia
             var lugar = usados.Count == 0 ? destino : _navegacao.Assentar(destino, c => !usados.Contains(c));
             usados.Add(lugar);
             Ordenar(gelmo, TipoTarefa.Ir, lugar);
+            if (TiroDe(gelmo) is not null) gelmo.Guarda = lugar;
         }
     }
 
@@ -166,6 +167,7 @@ public sealed partial class Colonia
         _buscador.Processar(CelulasDeBuscaPorTick);
         foreach (var gelmo in _gelmos) Atualizar(gelmo);
         AtualizarOcos();
+        VoarFlechas();
         Gerar();
         CrescerCasulos();
         Nascer();
@@ -231,7 +233,11 @@ public sealed partial class Colonia
         }
 
         // De guarda: as tarefas do quadro ficam livres para quem está sem equipamento.
-        if (SoLuta(gelmo)) return;
+        if (SoLuta(gelmo))
+        {
+            CuidarDaGuarda(gelmo);
+            return;
+        }
 
         while (MaisProxima(gelmo) is { } tarefa)
         {
@@ -278,7 +284,7 @@ public sealed partial class Colonia
         tarefa.Estado = EstadoTarefa.Reservada;
         tarefa.Executor = gelmo;
         tarefa.UltimoTeste = Agora;
-        if (tarefa.Item is not null) _reservas.ReservarItem(tarefa.Item, tarefa);
+        if (tarefa.Item is not null && tarefa.Tipo != TipoTarefa.Encher) _reservas.ReservarItem(tarefa.Item, tarefa);
         if (tarefa.Tipo is TipoTarefa.Largar or TipoTarefa.Levar && !_lugares.ContainsKey(tarefa.Destino))
             _reservas.ReservarDestino(tarefa.Destino, tarefa);
         gelmo.JaTentouEscada = false;
@@ -297,7 +303,7 @@ public sealed partial class Colonia
         if (EhTrabalho(tarefa.Tipo) && SoLuta(gelmo)) return Motivo.Equipado;
         if (tarefa.Tipo >= TipoTarefa.Cavar) return ImpedimentoDeObra(gelmo, tarefa);
         if (tarefa.Tipo == TipoTarefa.Vestir && _tiposDeItem?[tarefa.Item!.Tipo].Equipamento is null) return Motivo.NaoEVestivel;
-        if (tarefa.Tipo is TipoTarefa.Pegar or TipoTarefa.Levar or TipoTarefa.Comer or TipoTarefa.Vestir)
+        if (tarefa.Tipo is TipoTarefa.Pegar or TipoTarefa.Levar or TipoTarefa.Comer or TipoTarefa.Vestir or TipoTarefa.Encher)
         {
             if (gelmo.Item is not null) return Motivo.MaosCheias;
             if (tarefa.Item!.Carregador is not null || tarefa.Item.VestidoPor is not null || tarefa.Item.Quantidade == 0 || !_itens.Contains(tarefa.Item) || _reservas.DonoDoItem(tarefa.Item) is not null) return Motivo.ItemIndisponivel;
@@ -305,12 +311,14 @@ public sealed partial class Colonia
         if (tarefa.Tipo == TipoTarefa.Largar && gelmo.Item is null) return Motivo.MaosVazias;
         if (tarefa.Tipo is TipoTarefa.Largar or TipoTarefa.Levar)
         {
-            if (!_navegacao.PodeFicar(tarefa.Destino)) return Motivo.DestinoInvalido;
+            if (!PodeEntregar(tarefa.Destino)) return Motivo.DestinoInvalido;
             if (_reservas.DonoDoDestino(tarefa.Destino) is not null) return Motivo.DestinoOcupado;
             if (ItemEm(tarefa.Destino) != tarefa.Item && !Recebe(tarefa.Destino, (gelmo.Item ?? tarefa.Item)!)) return Lotado(tarefa.Destino);
         }
         return Motivo.Nenhum;
     }
+
+    private bool PodeEntregar(Celula c) => _navegacao.PodeFicar(c) || NoCorpo(c);
 
     // ---- Caminho ----
 
@@ -328,7 +336,7 @@ public sealed partial class Colonia
         var livres = new List<Celula>();
         var haviaLugar = false;
         var obra = alvo == tarefa.Destino && tarefa.Tipo is TipoTarefa.Cavar or TipoTarefa.Construir && !BuscandoItem(gelmo, tarefa);
-        var raio = tarefa.Tipo is TipoTarefa.Ir or TipoTarefa.Descansar || tarefa.Assento is not null || (tarefa.Tipo == TipoTarefa.Produzir && tarefa.Destino == tarefa.Posto!.LugarDoTrabalhador) ? 0 : 1;
+        var raio = tarefa.Tipo is TipoTarefa.Ir or TipoTarefa.Descansar || tarefa.Assento is not null || (tarefa.Tipo == TipoTarefa.Produzir && (tarefa.Destino == tarefa.Posto!.LugarDoTrabalhador || tarefa.Destino == FrenteDoCorpo(tarefa.Posto))) ? 0 : 1;
         // Dentro da água, a pedra é solta de cima e afunda até o lugar.
         var submersa = obra && tarefa.Tipo == TipoTarefa.Construir && (tarefa.Peca?.Celulas.Any(_navegacao.FundoDemais) ?? _navegacao.FundoDemais(alvo));
         var alturas = submersa ? AlcanceNaAgua : obra ? AlcanceVertical : raio;
@@ -479,6 +487,11 @@ public sealed partial class Colonia
                 Vestir(gelmo, tarefa);
                 return;
             }
+            if (tarefa.Tipo == TipoTarefa.Encher)
+            {
+                EncherAljava(gelmo, tarefa);
+                return;
+            }
             // O posto pode ter gasto o monte enquanto alguém vinha buscá-lo.
             if (tarefa.Item!.Quantidade == 0)
             {
@@ -506,9 +519,9 @@ public sealed partial class Colonia
             return;
         }
 
-        if (!_navegacao.PodeFicar(tarefa.Destino) || !Recebe(tarefa.Destino, gelmo.Item!))
+        if (!PodeEntregar(tarefa.Destino) || !Recebe(tarefa.Destino, gelmo.Item!))
         {
-            Bloquear(tarefa, _navegacao.PodeFicar(tarefa.Destino) ? Lotado(tarefa.Destino) : Motivo.DestinoInvalido);
+            Bloquear(tarefa, PodeEntregar(tarefa.Destino) ? Lotado(tarefa.Destino) : Motivo.DestinoInvalido);
             return;
         }
 
@@ -610,7 +623,7 @@ public sealed partial class Colonia
 
         foreach (var c in (ReadOnlySpan<Celula>)[new(x, y, z), new(x, y - 1, z), new(x, y + 1, z)])
         {
-            if (_navegacao.PodeFicar(c) || !_itensNoChao.Remove(c, out var item)) continue;
+            if (PodeEntregar(c) || !_itensNoChao.Remove(c, out var item)) continue;
             PorNoChao(item, c);
             // O item mudou de lugar: quem ia buscá-lo precisa de outra rota.
             if (_reservas.DonoDoItem(item)?.Executor is { } gelmo) BuscarCaminho(gelmo);

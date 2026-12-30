@@ -43,6 +43,20 @@ public sealed class Gelmo
     public bool Ferido { get; internal set; }
     public bool Deitado => Desmaiado || (Ferido && (Tarefa is null || (Tarefa.Tipo == TipoTarefa.Descansar && Trabalhando)));
 
+    /// <summary>Flechas na aljava, todas do mesmo tipo.</summary>
+    public int Flechas { get; internal set; }
+    public string? TipoDeFlecha { get; internal set; }
+    /// <summary>O lugar que o jogador mandou guardar: quem atira fica nele e volta para ele.</summary>
+    public Celula? Guarda { get; internal set; }
+    /// <summary>Com um alvo à vista, puxando o arco.</summary>
+    public bool Atirando { get; internal set; }
+    /// <summary>Por que não está atirando.</summary>
+    public Motivo AvisoDoTiro { get; internal set; }
+    /// <summary>Segundos desde o último golpe ou tiro, enquanto prepara o seguinte.</summary>
+    public float Preparo => Golpe;
+    internal double ProximaFlecha { get; set; }
+    internal double ProximaVolta { get; set; }
+
     internal bool LutaOrdenada { get; set; }
     internal float Golpe { get; set; }
     internal Celula AlvoDaLuta { get; set; }

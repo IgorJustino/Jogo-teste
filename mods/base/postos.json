@@ -14,6 +14,11 @@
     "custo": { "base:lenha": 2 }, "montagem": 5
   },
   {
+    "id": "base:estrado_barras", "nome": "estrado de barras", "guarda": true, "lado": 2,
+    "lugares": [["base:barra_ferro", "base:barra_cobre"]], "cabe": { "base:barra_ferro": 32, "base:barra_cobre": 32 },
+    "custo": { "base:lenha": 2 }, "montagem": 5
+  },
+  {
     "id": "base:serraria", "nome": "serraria",
     "lugares": [["1", "#", ">"], ["1", "x", ">"]],
     "custo": { "base:lenha": 4, "base:bloco_pedra": 1 }, "montagem": 8,
@@ -30,7 +35,7 @@
   },
   {
     "id": "base:fornalha", "nome": "fornalha",
-    "lugares": [["#", ">"], ["1", "2"]],
+    "lugares": [["#1", "#2"], ["#>", "#"]], "cabe": { "#1": 40, "#2": 4, "#>": 4 },
     "custo": { "base:bloco_pedra": 2, "base:lenha": 2 }, "montagem": 8,
     "receitas": [
       { "entra": { "base:minerio_cobre": 10, "base:lenha": 1 }, "sai": "base:barra_cobre", "segundos": 15, "acao": "fundindo cobre" },
@@ -38,8 +43,18 @@
     ]
   },
   {
-    "id": "base:armeiro", "nome": "bancada do armeiro", "sobEncomenda": true,
-    "lugares": [["#", "#", ">"], ["1", "2", "."]],
+    "id": "base:fundicao", "nome": "fundição",
+    "lugares": [["#>>", "#", "#2", "#", "#"], ["#>>", "#", "#", "#", "#"], ["#>>", "#>", "#>", "#>", "#1"]],
+    "cabe": { "#1": 150, "#2": 4, "#>": 6, "#>>": 8 },
+    "custo": { "base:bloco_pedra": 4, "base:tabua": 16, "base:barra_cobre": 4, "base:barra_ferro": 4 }, "montagem": 20,
+    "receitas": [
+      { "entra": { "base:minerio_cobre": 10, "base:lenha": 1 }, "sai": "base:barra_cobre", "quantidade": 2, "segundos": 20, "acao": "fundindo cobre" },
+      { "entra": { "base:minerio_ferro": 10, "base:lenha": 1 }, "sai": "base:barra_ferro", "quantidade": 2, "segundos": 26, "acao": "fundindo ferro" }
+    ]
+  },
+  {
+    "id": "base:armeiro", "nome": "forja", "sobEncomenda": true,
+    "lugares": [["#", "#", "#>"], ["1", "2", "x"]],
     "custo": { "base:lenha": 4, "base:bloco_pedra": 1, "base:barra_ferro": 1 }, "montagem": 8,
     "receitas": [
       { "entra": { "base:barra_ferro": 2, "base:lenha": 1 }, "sai": "base:espada", "segundos": 20, "acao": "forjando espada" },
@@ -47,6 +62,25 @@
       { "entra": { "base:barra_ferro": 1, "base:barra_cobre": 1 }, "sai": "base:capacete", "segundos": 15, "acao": "forjando capacete" },
       { "entra": { "base:barra_ferro": 3, "base:fibra": 10 }, "sai": "base:armadura", "segundos": 30, "acao": "montando armadura" }
     ]
+  },
+  {
+    "id": "base:suporte_armas", "nome": "armeiro", "guarda": true,
+    "lugares": [["base:espada|base:arco", "base:escudo", "base:capacete"]], "cabe": { "base:espada|base:arco": 5, "base:escudo": 5, "base:capacete": 5 },
+    "custo": { "base:lenha": 2, "base:tabua": 8 }, "montagem": 6
+  },
+  {
+    "id": "base:bancada_arco", "nome": "bancada do arqueiro", "sobEncomenda": true,
+    "lugares": [["#", "#>", "#"], ["1", "x", "2"]],
+    "custo": { "base:lenha": 4, "base:tabua": 4, "base:corda": 2 }, "montagem": 8,
+    "receitas": [
+      { "entra": { "base:lenha": 1, "base:corda": 2 }, "sai": "base:arco", "segundos": 20, "acao": "entalhando arco" },
+      { "entra": { "base:tabua": 1, "base:cascalho": 5 }, "sai": "base:flecha_pedra", "quantidade": 20, "segundos": 15, "acao": "fazendo flechas" }
+    ]
+  },
+  {
+    "id": "base:caixa_flechas", "nome": "caixa de flechas", "guarda": true,
+    "lugares": [["base:flecha_pedra"]],
+    "custo": { "base:tabua": 4 }, "montagem": 4
   },
   {
     "id": "base:fogueira", "nome": "fogueira com mesa", "refeicao": 1.25,

@@ -14,37 +14,9 @@ public static class ModelosColonia
         var m = new ConstrutorMalha();
         switch (tipo.Id)
         {
-            case "base:armeiro":
-                // Mesa larga sobre pés de pedra, com bigorna baixa e um suporte vazado para as peças.
-                foreach (var x in (float[])[0.2f, 1.8f])
-                    foreach (var z in (float[])[0.2f, 0.8f])
-                        m.Caixa(new Vector3(x, 0.34f, z), new Vector3(0.22f, 0.68f, 0.22f), pedra.Darkened(0.2f), pedra);
-                for (var i = 0; i < 4; i++)
-                    m.Caixa(new Vector3(1f, 0.74f, 0.16f + i * 0.23f), new Vector3(2f, 0.14f, 0.21f), madeira.Darkened(0.2f), madeira.Lightened(0.04f * i));
-                var ferro = new Color("646f7b");
-                m.Caixa(new Vector3(0.6f, 0.88f, 0.5f), new Vector3(0.48f, 0.14f, 0.42f), ferro.Darkened(0.25f), ferro);
-                m.Caixa(new Vector3(0.6f, 1.01f, 0.5f), new Vector3(0.24f, 0.18f, 0.26f), ferro.Darkened(0.2f), ferro);
-                m.Caixa(new Vector3(0.64f, 1.14f, 0.5f), new Vector3(0.78f, 0.1f, 0.32f), ferro, ferro.Lightened(0.35f));
-                m.Tronco(new Vector3(0.98f, 1.14f, 0.5f), new Vector3(1.24f, 1.17f, 0.5f), 0.13f, 0.005f, 4, ferro, ferro.Lightened(0.2f));
-                foreach (var x in (float[])[1.45f, 1.85f])
-                    m.Caixa(new Vector3(x, 1.08f, 0.2f), new Vector3(0.055f, 0.62f, 0.055f), madeira.Darkened(0.3f), madeira);
-                m.Caixa(new Vector3(1.65f, 1.3f, 0.2f), new Vector3(0.5f, 0.07f, 0.08f), madeira.Darkened(0.2f), madeira);
-                foreach (var centro in (Vector3[])[new(0.5f, 0, 1.5f), new(1.5f, 0, 1.5f), new(2.5f, 0, 0.5f)]) Piso(centro);
-                break;
             case "base:bancada":
                 // As peças que giram são outras (ver VisualBancada).
                 return ModelosBancada.Parado;
-            case "base:fornalha":
-                m.Caixa(new Vector3(0.5f, 0.55f, 0.5f), new Vector3(0.98f, 1.1f, 0.98f), pedra.Darkened(0.12f), pedra.Lightened(0.08f));
-                m.Caixa(new Vector3(0.5f, 1.25f, 0.5f), new Vector3(0.7f, 0.3f, 0.7f), pedra.Darkened(0.2f), pedra);
-                m.Caixa(new Vector3(0.5f, 1.7f, 0.5f), new Vector3(0.42f, 0.7f, 0.42f), pedra.Darkened(0.28f), new Color("2a2522"));
-                // Boca virada para o lado do minério.
-                m.Caixa(new Vector3(0.5f, 0.36f, 0.985f), new Vector3(0.5f, 0.46f, 0.05f), new Color("2a2522"), new Color("2a2522"));
-                m.Caixa(new Vector3(0.5f, 0.24f, 1.0f), new Vector3(0.4f, 0.18f, 0.05f), new Color("ff8a2e"), new Color("ffb04a"));
-                Piso(new Vector3(1.5f, 0, 0.5f));
-                Piso(new Vector3(0.5f, 0, 1.5f));
-                Piso(new Vector3(1.5f, 0, 1.5f));
-                break;
             case "base:fogueira":
                 for (var i = 0; i < 8; i++)
                 {
@@ -129,6 +101,7 @@ public static class ModelosColonia
     {
         if (ModelosArmazem.Pilha(tipo, quantidade) is { } pilha) return pilha;
         if (tipo.Forma == "tecido") return ModelosBancada.Tecido;
+        if (tipo.Forma == "arco") return ModelosArqueiro.Solto;
         if (ModelosCavaleiro.Peca(tipo.Forma) is { } peca) return ModelosCavaleiro.Solta(peca);
         var cor = new Color(tipo.Cor);
         var m = new ConstrutorMalha();

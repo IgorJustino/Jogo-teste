@@ -145,9 +145,11 @@ public partial class JanelaBancada : Control
         {
             if (e.Golpe > 0f) efeitos.Add($"golpe {e.Golpe:0.##}");
             if (e.Defesa > 0f) efeitos.Add($"defesa {e.Defesa * 100f:0.##}%");
+            if (e.Tiro is { } tiro) efeitos.Add($"alcance {tiro.Alcance:0} blocos, um tiro a cada {tiro.Intervalo:0.#} s, leva {tiro.Aljava} flechas");
             if (e.Lentidao > 0f) efeitos.Add($"anda {e.Lentidao * 100f:0.##}% mais devagar");
         }
-        return $"{Maiuscula(_itens[sai].Nome)}, {receita.Segundos:0} s\n{entra}" + (efeitos.Count > 0 ? "\n" + string.Join(", ", efeitos) : "");
+        if (_itens[sai].Flecha > 0f) efeitos.Add($"dano {_itens[sai].Flecha:0.#}");
+        return $"{Maiuscula(_itens[sai].Nome)}{(receita.Quantidade > 1 ? $" ({receita.Quantidade})" : "")}, {receita.Segundos:0} s\n{entra}" + (efeitos.Count > 0 ? "\n" + string.Join(", ", efeitos) : "");
     }
 
     private void Escolher(int qual)

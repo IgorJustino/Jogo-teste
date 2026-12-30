@@ -68,8 +68,9 @@ Decisão: a função do Gelmo vem do equipamento que ele usa, não de uma profis
 **D. Produção (valores iniciais)**
 - 15 fibras -> 1 corda (bancada)
 - 20 fibras -> 1 tecido (bancada; ainda sem uso)
-- 10 minérios de cobre + 1 tora -> 1 barra de cobre (fornalha, 15 s)
-- 10 minérios de ferro + 1 tora -> 1 barra de ferro (fornalha, 20 s)
+- 10 minérios de cobre + 1 tora -> 1 barra de cobre (forno de pedra, 15 s)
+- 10 minérios de ferro + 1 tora -> 1 barra de ferro (forno de pedra, 20 s)
+- Na fundição, a mesma quantidade rende 2 barras: cobre em 20 s, ferro em 26 s
 - Depois: 1 barra de cobre + 1 cristal ciano -> 1 liga de cristal (fornalha; nome a decidir), para canhões, sentinelas e estágios do Coração
 - 2 cristais + 1 barra -> 1 núcleo de cristal (oficina)
 
@@ -88,7 +89,19 @@ Decisão: a função do Gelmo vem do equipamento que ele usa, não de uma profis
 
 ### Bancada do armeiro: espada, escudo, capacete e armadura
 
-- Bancada do armeiro (3x2): 4 toras, 2 blocos de pedra e 1 barra de ferro. Marca-se com F2, como os outros postos.
+- Forja (`base:armeiro`, 3x2; antes era a bancada do armeiro): 4 toras, 2 blocos de pedra e 1 barra de ferro. Marca-se com F2, como os outros postos.
+- A peça toma forma em cima da bigorna, com a silhueta do que falta. Ninguém pisa na forja; pronta, a peça vai para o armeiro.
+- Armeiro (`base:suporte_armas`, 3x1): 2 toras e 8 tábuas. Guarda 5 espadas ou 5 arcos (sem misturar), 5 escudos e 5 capacetes; quem veste tira uma peça só. A armadura do peito ainda não tem lugar nele.
+
+### Arqueiro: arco, flecha de pedra, bancada e caixa
+- Bancada do arqueiro (`base:bancada_arco`, 3x2): 4 toras, 4 tábuas e 2 cordas. Por encomenda: arco (1 tora e 2 cordas, 20 s) e 20 flechas de pedra (1 tábua e 5 cascalhos, 15 s).
+- Caixa de flechas (`base:caixa_flechas`, 1x1): 4 tábuas, guarda 100.
+- Arco: alcance 18, um tiro a cada 2 s, dano da flecha (pedra: 16, medido em simulação). Cada bloco de altura acima do alvo soma 1 de alcance, até 6. Ocupa as duas mãos: vestir o arco tira espada e escudo, e vice-versa.
+- A aljava vem com o arco e leva 20 flechas de um tipo. O arqueiro vai buscá-las sozinho quando não há Ocos ou quando acabam: é a única exceção ao "equipado só luta". Não vai a um monte com um Oco a 8 blocos.
+- Alvo: quem mexe no Coração, depois o mais perto; ninguém atira em quem já vai cair com as flechas que estão no ar. Bloco e porta tapam a visão; a ameia encostada no arqueiro e a beira do piso dele, não: ele se debruça para acertar quem está ao pé do muro.
+- Mandar um arqueiro a um lugar o deixa de guarda ali: atira só dali e volta para lá depois de se reabastecer. Sem lugar marcado, ele se aproxima até ver o alvo.
+- Encostado num Oco, larga o tiro e bate com o martelo (golpe 8). Os Ocos não perseguem quem atira.
+- Avisos: "sem flechas", "flechas fora de alcance" e "sem visão do alvo".
 - Espada: 2 barras de ferro + 1 tora, 20 s. Golpe 16, no lugar `mao_d`.
 - Escudo: 1 barra de ferro + 8 tábuas, 15 s. Evita 30% do dano recebido, no lugar `antebraco_e`.
 - Capacete: 1 barra de ferro + 1 barra de cobre, 15 s. Evita 10% do dano recebido, no lugar `cabeca`.
@@ -279,9 +292,15 @@ Decisão: a função do Gelmo vem do equipamento que ele usa, não de uma profis
 - Bancada de corda e tecido (2x2): custa 3 toras. 15 fibras viram 1 corda em 8 s; 20 fibras viram 1 tecido em 12 s. O jogador escolhe qual.
   Atrás fica a máquina, na frente à esquerda as folhas e à direita quem gira a manivela. A peça pronta fica na máquina, e a próxima só começa quando alguém a tira.
   Ela vai para quem precisa ou, sem ninguém pedindo, para um monte ao lado. Com 8 no monte a bancada para com "saída cheia".
-- Fornalha: custa 2 pedras e 2 toras. 10 minérios e 1 tora viram 1 barra: cobre em 15 s, ferro em 20 s.
+- Forno de pedra (`base:fornalha`, 2x2): custa 2 pedras e 2 toras. 10 minérios e 1 tora viram 1 barra: cobre em 15 s, ferro em 20 s.
+  Guarda tudo dentro do corpo: 40 minérios, 4 toras e 4 barras na mesa. Dois fornos encostados, lado a lado, aparecem como um só de 4x2; cada metade continua com o próprio trabalho.
+- Fundição (`base:fundicao`, 5x3): custa 4 pedras, 16 tábuas, 4 barras de cobre e 4 de ferro. 10 minérios e 1 tora viram 2 barras: cobre em 20 s, ferro em 26 s.
+  Guarda 150 minérios no estoque de metal, 4 toras atrás, 18 barras na frente (3 pilhas de 6) e 24 no abrigo (3 pilhas de 8). Com a frente quase cheia, um Gelmo passa as barras para o abrigo; com tudo cheio, ela para e mostra o motivo.
+- Quem funde fica diante da boca; se a frente estiver tapada, trabalha pelo lado. O contorno das barras que faltam aparece enquanto o forno trabalha.
+- Estrado de barras (4x2): 32 barras de cobre e 32 de ferro, com 8 por camada e no máximo 4 camadas.
+- No `postos.json`, um lugar que começa com `#` fica dentro do corpo: ninguém pisa, e quem está ao lado põe ou tira. `#1` e `#2` são ingredientes, `#>` é a saída e `#>>` é o abrigo. `cabe` diz quanto cada um guarda.
   O jogador escolhe o metal com um clique na fornalha; trocar devolve ao chão o material que não serve mais.
-- Carga por viagem: 2 toras ou barras; 4 cordas; 20 fibras ou minérios; 25 cascalhos.
+- Carga por viagem: 2 toras; 4 barras; 4 cordas; 20 fibras ou minérios; 25 cascalhos.
 - Desmontar um posto devolve o custo inteiro.
 
 ## Ponte de corda
@@ -293,7 +312,7 @@ Decisão: a função do Gelmo vem do equipamento que ele usa, não de uma profis
 
 ## Postos
 
-Estrado, bancada, bancada do armeiro, fornalha, fogueira, cama, casulo, portas e árvore-mãe são o mesmo sistema ("posto"), descrito em `mods/base/postos.json`.
+Estrado, bancada, forja, armeiro, fornalha, fogueira, cama, casulo, portas e árvore-mãe são o mesmo sistema ("posto"), descrito em `mods/base/postos.json`.
 Os demais números ficam em `blocos.json`, `itens.json` e `plantas.json`.
 `sobEncomenda: true` ativa a fila do jogador; ausente, conserva a produção contínua. Equipamentos usam
 `equipamento: { "lugar": "mao_d", "golpe": 16, "defesa": 0 }` em `itens.json`; defesa é uma fração de 0 a 1.

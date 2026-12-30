@@ -40,7 +40,9 @@ internal sealed record TarefaSalva(string Id, string Tipo, LugarSalvo Destino, L
 internal sealed record GelmoSalvo(string Id, string Nome, LugarSalvo Celula, PontoSalvo Posicao, string Motivo,
     bool Nadando, bool Caindo, float Vida, string? Inimigo, bool Desmaiado, bool Ferido, bool LutaOrdenada,
     float Golpe, double DesmaiadoAte, double SemLutarAte, double ProximoDescanso, float VelocidadeDeQueda,
-    float InicioDaQueda, bool Tonto, double TontoAte, float Saciedade, string MotivoDaFome, double ProximaRefeicao, float Trabalho);
+    float InicioDaQueda, bool Tonto, double TontoAte, float Saciedade, string MotivoDaFome, double ProximaRefeicao, float Trabalho,
+    int Flechas = 0, string? TipoDeFlecha = null, LugarSalvo? Guarda = null);
+internal sealed record FlechaSalva(string Tipo, PontoSalvo De, string Alvo, float Dano, float Voo, float Falta);
 internal sealed record OcoSalvo(string Id, LugarSalvo Saida, LugarSalvo Celula, PontoSalvo Posicao, float Vida,
     bool ComCoracao, bool DaOnda, float Tempo, float Perdido, double ProximaBusca,
     float VidaCheia = Colonia.Oco.VidaComum, float Dano = Colonia.Oco.GolpeComum);
@@ -61,7 +63,7 @@ internal sealed record DadosPartida(CabecalhoSalvo Cabecalho, MundoSalvo Mundo, 
     ItemSalvo[] Itens, GelmoSalvo[] Gelmos, PostoSalvo[] Postos, PonteSalva[] Pontes, TarefaSalva[] Tarefas,
     OcoSalvo[] Ocos, QuedaSalva[] Quedas, DanoSalvo[] Danos, EscadaSalva[] Escadas, PrioridadeSalva[] Prioridades,
     SobraSalva[] Sobras, OndaSalva? Onda, CameraSalva? Camera, PecaSalva[]? Pecas = null,
-    int? OndasVencidas = null);
+    int? OndasVencidas = null, FlechaSalva[]? Flechas = null);
 
 [JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase, UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow,
     RespectNullableAnnotations = true, RespectRequiredConstructorParameters = true)]

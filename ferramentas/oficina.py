@@ -42,6 +42,7 @@ def lugar(x, y, h, *giros):
 
 class Oficina:
     """Junta as peças soltas de uma bancada, com atalhos para cada material."""
+    no_jogo = False
 
     def __init__(self, metal):
         self.a = z.Armazem()
@@ -907,24 +908,26 @@ def forja(o):
     o.equipamento(e.martelo, lugar(.06, 2.68, 2.42, giro("Y", 180), giro("Z", 90)) @ Matrix.Scale(.85, 4))
     o.equipamento(e.machado, lugar(.46, 2.68, 2.36, giro("Y", 180), giro("Z", 90)) @ Matrix.Scale(.72, 4))
 
-    # Material, na frente do fogo: barras de ferro e carvão de lenha.
-    for i in range(3):
-        o.tabua((1.35, .16, .12), lugar(-3.95 + i * .5, -.05, .06, giro("Z", 90)), k.ESCURA, k.MADEIRA)
-    o.tabua((1.5, .4, .07), lugar(-3.45, -.35, .15), k.MADEIRA)
-    o.tabua((1.5, .4, .07), lugar(-3.45, .2, .15), k.CLARA)
-
-    def barras(p):
-        for andar, (quantas, desloca) in enumerate(((4, 0), (3, .17), (2, .34))):
-            for i in range(quantas):
-                x, y, h = -3.95 + desloca + i * .34, -.07, .26 + andar * .155
-                bm = e.bloco((0, 0, 0), (.29, .86, .14), .02)
-                for v in bm.verts:
-                    v.co.x *= .86 - v.co.z * 1.6
-                    v.co.y *= .96 - v.co.z * .5
-                bm.transform(lugar(x, y, h, giro("Z", (i * 7 + andar * 5) % 5 - 2)))
-                p.por(bm, (FERRO, "7c858d", "878f97")[(i + andar) % 3], contraste=.4)
-    o.por("liso", barras)
-
+    # No jogo, o material é o que os Gelmos trazem.
+    if not o.no_jogo:
+        # Material, na frente do fogo: barras de ferro e carvão de lenha.
+        for i in range(3):
+            o.tabua((1.35, .16, .12), lugar(-3.95 + i * .5, -.05, .06, giro("Z", 90)), k.ESCURA, k.MADEIRA)
+        o.tabua((1.5, .4, .07), lugar(-3.45, -.35, .15), k.MADEIRA)
+        o.tabua((1.5, .4, .07), lugar(-3.45, .2, .15), k.CLARA)
+    
+        def barras(p):
+            for andar, (quantas, desloca) in enumerate(((4, 0), (3, .17), (2, .34))):
+                for i in range(quantas):
+                    x, y, h = -3.95 + desloca + i * .34, -.07, .26 + andar * .155
+                    bm = e.bloco((0, 0, 0), (.29, .86, .14), .02)
+                    for v in bm.verts:
+                        v.co.x *= .86 - v.co.z * 1.6
+                        v.co.y *= .96 - v.co.z * .5
+                    bm.transform(lugar(x, y, h, giro("Z", (i * 7 + andar * 5) % 5 - 2)))
+                    p.por(bm, (FERRO, "7c858d", "878f97")[(i + andar) % 3], contraste=.4)
+        o.por("liso", barras)
+    
     def verde(p):
         tufo(p, (x0 + .5, 1.06, alto + .19), .32, .12, 8, 50)
         tufo(p, (.6, 2.86, 3.06), .25, .1, 9, 26)

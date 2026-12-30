@@ -976,6 +976,46 @@ public class SalvamentoTestes(ITestOutputHelper saida)
         IdaEVolta(aberta);
     }
 
+    /// <summary>A fornalha da versão 7 tinha o minério e a lenha na frente e as barras ao lado, onde agora é o corpo.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Fornalha_da_versao_7_solta_o_que_tinha_em_volta_e_continua(bool comGelmoNoLugar)
+    {
+        var colonia = Plano(2, false);
+        colonia.CriarPosto("base:fornalha", Em(20, 20))!.Pronto = true;
+        var aberta = Carregar(Alterar(Salvar(colonia), d => d with
+        {
+            Cabecalho = d.Cabecalho with { Versao = 7 },
+            ProximoId = d.ProximoId + 3,
+            Itens = [new ItemSalvo("e" + d.ProximoId, "base:minerio_cobre", 60, Em(20, 21), null, null, true),
+                new ItemSalvo("e" + (d.ProximoId + 1), "base:lenha", 4, Em(21, 21), null, null, true), new ItemSalvo("e" + (d.ProximoId + 2), "base:barra_cobre", 3, Em(21, 20), null, null, true)],
+            Gelmos = comGelmoNoLugar ? [d.Gelmos[0] with { Celula = Em(21, 20), Posicao = Em(21, 20).Centro }, d.Gelmos[1]] : d.Gelmos,
+        }));
+        Assert.Equal((60, 4, 3), (Quanto("base:minerio_cobre"), Quanto("base:lenha"), Quanto("base:barra_cobre")));
+        Assert.All(aberta.Itens, i => Assert.Null(aberta.ItemGuardadoEm(i.Celula)));
+        IdaEVolta(aberta);
+        Passar(aberta, 150);
+        Assert.Equal((20, 0, 7), (Quanto("base:minerio_cobre"), Quanto("base:lenha"), Quanto("base:barra_cobre")));
+        Assert.All(aberta.Gelmos, g => Assert.False(g.Celula is { X: 20 or 21, Z: 20 or 21 }));
+
+        int Quanto(string tipo) => aberta.Itens.Where(i => i.Tipo == tipo).Sum(i => i.Quantidade);
+    }
+
+    [Fact]
+    public void Fundicao_cheia_e_estrado_de_barras_voltam_iguais()
+    {
+        var colonia = Plano(1, false);
+        foreach (var (tipo, x) in ((string, int)[])[("base:fundicao", 20), ("base:estrado_barras", 10)]) colonia.CriarPosto(tipo, Em(x, 20))!.Pronto = true;
+        colonia = Carregar(Salvar(colonia));
+        colonia.CriarItem("base:barra_cobre", colonia.Postos[1].Saidas.First(c => colonia.ItemGuardadoEm(c) == "base:barra_cobre"), 32);
+        colonia.CriarItem("base:minerio_cobre", Em(24, 22), 150);
+        colonia.CriarItem("base:barra_cobre", Em(20, 20), 8);
+        colonia.CriarItem("base:barra_cobre", Em(21, 22), 6);
+        Assert.Equal([6, 8, 32, 150], colonia.Itens.Select(i => i.Quantidade).Order());
+        IdaEVolta(colonia);
+    }
+
     [Fact]
     public void Obra_de_bancada_da_versao_6_termina_com_a_madeira_ja_entregue()
     {

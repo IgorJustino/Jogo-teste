@@ -39,7 +39,7 @@ public partial class Controles : Node
     private Colonia? _colonia;
     private Catalogos _catalogos = null!;
     private CatalogoItens _itens = null!;
-    private static readonly string[] Guardas = ["base:estrado", "base:armazem", "base:deposito_madeira"];
+    private static readonly string[] Guardas = ["base:estrado", "base:armazem", "base:deposito_madeira", "base:estrado_barras", "base:caixa_flechas"];
     private static readonly string[] Portas = ["base:porta_madeira", "base:porta_ferragens", "base:portao_reforcado"];
 
     private TipoPosto _posto = null!;

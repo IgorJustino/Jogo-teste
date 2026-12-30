@@ -19,7 +19,7 @@ public sealed partial class Colonia
     // Nos degraus não se guarda nada: é passagem.
     private bool Cabe(Celula c, string tipo) =>
         Mundo.SubidaSob(c) is null && (!_lugares.TryGetValue(c, out var aceito) || aceito.Tipo == tipo) &&
-        (ItemEm(c) is not { } monte || (monte.Tipo == tipo && monte.Quantidade < Pilha(tipo)));
+        (ItemEm(c) is not { } monte || (monte.Tipo == tipo && monte.Quantidade < Capacidade(c, tipo)));
 
     private Motivo Lotado(Celula c) => _lugares.ContainsKey(c) ? Motivo.EstradoCheio : Motivo.DestinoOcupado;
 
@@ -28,8 +28,8 @@ public sealed partial class Colonia
     {
         var monte = tarefa.Item!;
         var carga = tarefa.Tipo is TipoTarefa.Comer or TipoTarefa.Plantar ? 1 : _tiposDeItem?[monte.Tipo].Carga ?? 1;
-        if (tarefa.Tipo == TipoTarefa.Levar && _lugares.TryGetValue(tarefa.Destino, out var lugar) && lugar is { Entrada: true } or { Posto.Tipo.Guarda: true })
-            carga = Math.Min(carga, (lugar.Posto is { Tipo.SobEncomenda: true } ? lugar.Meta : Pilha(monte.Tipo)) - (ItemEm(tarefa.Destino)?.Quantidade ?? 0));
+        if (tarefa.Tipo == TipoTarefa.Levar && _lugares.TryGetValue(tarefa.Destino, out var lugar) && lugar is { Entrada: true } or { Posto.Tipo.Guarda: true } or { Abrigo: true })
+            carga = Math.Min(carga, (lugar.Posto is { Tipo.SobEncomenda: true } ? lugar.Meta : Capacidade(tarefa.Destino, monte.Tipo)) - (ItemEm(tarefa.Destino)?.Quantidade ?? 0));
         if (carga <= 0)
         {
             Bloquear(tarefa, Motivo.EstradoCheio);
@@ -60,20 +60,25 @@ public sealed partial class Colonia
     private void PorNoChao(Item item, Celula perto, bool juntar = false)
     {
         item.Carregador = null;
+        if (NoCorpo(perto) && _lugares[perto].Tipo == item.Tipo && PorNoCorpo(item, perto))
+        {
+            ReverTarefasDeItens();
+            return;
+        }
         if (juntar && MonteVizinho(item, perto) is { } vizinho) perto = vizinho;
         while (item.Quantidade > 0)
         {
             var lugar = _navegacao.Assentar(perto, c => Cabe(c, item.Tipo) && !_navegacao.TemEscada(c) && !_navegacao.TemPonte(c) && (c == perto || (!_obras.ContainsKey(c) && !_lugares.ContainsKey(c))));
-            if (_itensNoChao.TryGetValue(lugar, out var monte) && monte.Tipo == item.Tipo && monte.Quantidade < Pilha(item.Tipo))
+            if (_itensNoChao.TryGetValue(lugar, out var monte) && monte.Tipo == item.Tipo && monte.Quantidade < Capacidade(lugar, item.Tipo))
             {
-                var passa = Math.Min(item.Quantidade, Pilha(item.Tipo) - monte.Quantidade);
+                var passa = Math.Min(item.Quantidade, Capacidade(lugar, item.Tipo) - monte.Quantidade);
                 monte.Quantidade += passa;
                 item.Quantidade -= passa;
                 if (item.Quantidade == 0) Remover(item, monte);
                 continue;
             }
 
-            var excesso = item.Quantidade - Pilha(item.Tipo);
+            var excesso = item.Quantidade - Capacidade(lugar, item.Tipo);
             item.Celula = lugar;
             // Sem lugar nenhum em volta, fica sobreposto: melhor do que perder o item.
             _itensNoChao.TryAdd(lugar, item);
@@ -85,6 +90,31 @@ public sealed partial class Colonia
             break;
         }
         ReverTarefasDeItens();
+    }
+
+    /// <summary>Põe num lugar em que ninguém pisa. Devolve falso se sobrou algo, que fica para o chão em volta.</summary>
+    private bool PorNoCorpo(Item item, Celula c)
+    {
+        var livre = _lugares[c].Meta - (ItemEm(c)?.Quantidade ?? 0);
+        if (ItemEm(c) is { } monte)
+        {
+            if (monte.Tipo != item.Tipo) return false;
+            var passa = Math.Clamp(livre, 0, item.Quantidade);
+            monte.Quantidade += passa;
+            item.Quantidade -= passa;
+            if (item.Quantidade == 0) Remover(item, monte);
+            return item.Quantidade == 0;
+        }
+        if (item.Quantidade > livre)
+        {
+            var sobra = item.Quantidade - livre;
+            item.Quantidade = livre;
+            (item.Celula, _itensNoChao[c]) = (c, item);
+            CriarItem(item.Tipo, c, sobra);
+            return true;
+        }
+        (item.Celula, _itensNoChao[c]) = (c, item);
+        return true;
     }
 
     /// <summary>Monte do mesmo tipo, com espaço, a até 2 blocos de distância.</summary>

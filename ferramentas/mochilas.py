@@ -220,6 +220,32 @@ def amarrar(monte, meia, fundo, alturas):
     monte.por(z.malha("amarra", bpy.data.materials["liso"], corda))
 
 
+def barras_no_shoiko(marcar, prontos, tinta):
+    """Os lugares das quatro barras e a corda de cada quantidade. As medidas são as de fundicao.py."""
+    import fundicao as fu
+
+    class Lugares:
+        def __init__(self):
+            self.feitos = []
+
+        def por(self, malha, matriz=None):
+            self.feitos.append((malha, matriz))
+    vazias = type("Vazias", (), {"feitas": {"ferro": [None] * fu.CARGA}})
+    bpy.data.materials.get("liso") or g.criar_material("liso")
+    cheio, e.tubo = e.tubo, lambda pontos, raios, *_: g.tubo(pontos, raios, 5)
+    for n in range(1, fu.CARGA + 1):
+        feito = Lugares()
+        fu.carga_nas_costas(feito, vazias, "ferro", n)
+        corda = bpy.data.objects.new(f"CordaBarra{n}", feito.feitos[-1][0])
+        bpy.context.collection.objects.link(corda)
+        corda.data.materials.clear()
+        corda.data.materials.append(tinta)
+        prontos.append(corda)
+    e.tubo = cheio
+    for i, (_, m) in enumerate(feito.feitos[:-1]):
+        marcar(f"LugarBarra{i}", m)
+
+
 def corda_leve(p, meia, fundo, alturas):
     frente, tras = -.345, FUNDO - fundo - .012
     larga, funda = max(meia, .19) + .014, (frente - tras) / 2
@@ -421,6 +447,7 @@ def exportar(caminho):
                 marcar(f"Lugar{peca}{(camadas - 1 - camada) * por_camada + coluna}", Matrix.Translation((0, FUNDO - carga.fundo / 2, PISO)) @ m)
             for n in range(1, camadas + 1):
                 prontos.append(e.fazer(f"Corda{peca}{n}", corda_leve, tinta, carga.meia, carga.fundo * n / camadas, ALTURAS_DA_CORDA[tipo]))
+        barras_no_shoiko(marcar, prontos, tinta)
     else:
         cesto(monte, armazem, "vazio")
         montar = cesto_leve

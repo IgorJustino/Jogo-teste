@@ -33,6 +33,10 @@ Versão 6: o calendário mudou. Quem já enfrentou n ondas acorda no começo do 
 
 Versão 7: a bancada mudou por dentro, no mesmo 2x2. As cordas que estavam guardadas na frente à direita vão para o chão ao lado, porque ali agora fica quem trabalha; quem trançava recomeça no lugar novo, sem perder fibra; a obra de bancada recebe de novo a madeira que já tinha.
 
+Sem mudar a versão, o Gelmo ganhou três campos opcionais (`flechas`, `tipoDeFlecha` e `guarda`, o lugar marcado) e a partida ganhou `flechas`, as que estão no ar. Salvamento sem eles abre com a aljava vazia.
+
+Versão 8: o forno de pedra passou a guardar tudo dentro do corpo, no mesmo 2x2, e existem a fundição e o estrado de barras. Ao abrir uma partida da versão 7 ou anterior, o minério, as toras e as barras do forno vão para o chão ao lado, e quem fundia recomeça, sem perder minério nem tora. A bancada do armeiro virou a forja, no mesmo 3x2 e com o mesmo id (`base:armeiro`): a fila de encomendas continua, e quem forjava recomeça a peça.
+
 API: `Partidas.Capturar(colonia, data, mods, nome, camera?)` → `RetratoPartida`; `Gravar(Stream)` ou `Gravar()` → bytes; `Partidas.Carregar(Stream/byte[], catalogos, modsDisponiveis)` → `PartidaCarregada`; `LerCabecalho(Stream)` para a lista. Fluxos continuam abertos. `Colonia.Mundo` e `Colonia.Plantas` permitem reconstruir o visual. Capturar exige catálogos e deve ocorrer entre ticks; gravação não consulta mais o estado vivo. `Carregar` lança `FormatException` em português.
 
 A Godot escreve temporário exclusivo, força o conteúdo ao disco e usa `File.Replace` (ou `File.Move` no primeiro arquivo). Só limpa os automáticos antigos depois do sucesso. Fechar e recomeçar aguardam as gravações pendentes. Não há garantia contra encerramento forçado do processo pelo sistema. Eventos dos visuais são desligados na saída da cena.

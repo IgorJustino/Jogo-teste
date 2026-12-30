@@ -129,7 +129,7 @@ public sealed partial class Colonia
 
     /// <summary>Casulo que não vai receber semente agora não prende a batata: ela pode ser comida ou levada.</summary>
     private bool EmCasuloParado(Celula c) =>
-        _lugares.TryGetValue(c, out var lugar) && lugar is { Entrada: true, Posto.Impedimento: not Motivo.Nenhum };
+        _lugares.TryGetValue(c, out var lugar) && lugar is { Entrada: true, Posto: { Impedimento: not Motivo.Nenhum, Tipo.Cabe: null } };
 
     private bool SobPostoFixo(Celula c) =>
         _lugares.ContainsKey(c with { Y = c.Y + 1 }) && _postos.Exists(p => p.Tipo.Fixo && p.Celulas().Any(l => l.Celula == c with { Y = c.Y + 1 }));

@@ -70,12 +70,23 @@ public sealed partial class Colonia
             Bloquear(tarefa, Motivo.ItemIndisponivel);
             return;
         }
-        var lugar = _tiposDeItem![item.Tipo].Equipamento!.Lugar;
-        Tirar(gelmo, lugar);
-        _itensNoChao.Remove(item.Celula);
-        _itens.Remove(item);
+        var veste = _tiposDeItem![item.Tipo].Equipamento!;
+        if (item.Quantidade > 1)
+        {
+            // Do armeiro sai uma peça só; as outras ficam no gancho.
+            item.Quantidade--;
+            item = new Item { Id = _proximoId++, Tipo = item.Tipo, Quantidade = 1, Celula = item.Celula };
+        }
+        else
+        {
+            _itensNoChao.Remove(item.Celula);
+            _itens.Remove(item);
+        }
+        // Arma de duas mãos não divide o lugar com espada nem escudo, e vice-versa.
+        foreach (var (lugar, outra) in gelmo._equipamentos.ToArray())
+            if (lugar == veste.Lugar || veste.Ocupa?.Contains(lugar) == true || _tiposDeItem[outra.Tipo].Equipamento!.Ocupa?.Contains(veste.Lugar) == true) Tirar(gelmo, lugar);
         item.VestidoPor = gelmo;
-        gelmo._equipamentos.Add(lugar, item);
+        gelmo._equipamentos.Add(veste.Lugar, item);
         Concluir(tarefa);
         ReverTarefasDeItens();
     }
@@ -84,6 +95,7 @@ public sealed partial class Colonia
     {
         if (!gelmo._equipamentos.Remove(lugar, out var antiga)) return;
         antiga.VestidoPor = null;
+        if (_tiposDeItem![antiga.Tipo].Equipamento!.Tiro is not null) DeixarDeAtirar(gelmo);
         _itens.Add(antiga);
         PorNoChao(antiga, gelmo.Celula);
     }
