@@ -975,7 +975,7 @@ public partial class Controles : Node
     {
         var tarefas = colonia.Tarefas.Where(t => t.Dono is null && !t.Automatica &&
             t.Destino.X >= menor.X && t.Destino.X <= maior.X && t.Destino.Z >= menor.Z && t.Destino.Z <= maior.Z).ToList();
-        var postos = colonia.Postos.Where(p => p.Canto.X <= maior.X && p.Canto.X + p.Largura > menor.X &&
+        var postos = colonia.Postos.Where(p => p.Principal is null && p.Canto.X <= maior.X && p.Canto.X + p.Largura > menor.X &&
             p.Canto.Z <= maior.Z && p.Canto.Z + p.Profundidade > menor.Z).ToList();
         var total = tarefas.Count + postos.Count;
         var urgente = tarefas.Exists(t => !t.Urgente) || postos.Exists(p => !p.Urgente);

@@ -459,9 +459,10 @@ def arco_em_pe(alt=26):
     return [p, P().caixa((1, 0, 0), (2, 1, alt), "f0e6cc")]
 
 
-def flecha_em_pe(alt=26, x=0, y=0):
-    haste = P(x, y, 0).caixa((0, 0, 0), (1, 1, alt - 4), veio(ESC, 2, x)).caixa((-1, 0, 1), (2, 1, 6), lambda i, j, k: "8b6a47" if i == 0 else "e8dcb8" if k % 2 else "cbb98f")
-    ponta = P(x, y, alt - 5).forma((-2, 0, 0), (3, 1, 7), lambda i, j, k: abs(i) < 2.6 - max(0, k - 1) * .45, lambda i, j, k: "b9b8b2" if i < 0 else "8c8a84")
+def flecha_em_pe(alt=26, x=0, y=0, pena=("8b6a47", "e8dcb8", "cbb98f"), ponta=("b9b8b2", "8c8a84")):
+    clara, escura = ponta
+    haste = P(x, y, 0).caixa((0, 0, 0), (1, 1, alt - 4), veio(ESC, 2, x)).caixa((-1, 0, 1), (2, 1, 6), lambda i, j, k: pena[0] if i == 0 else pena[1] if k % 2 else pena[2])
+    ponta = P(x, y, alt - 5).forma((-2, 0, 0), (3, 1, 7), lambda i, j, k: abs(i) < 2.6 - max(0, k - 1) * .45, lambda i, j, k: clara if i < 0 else escura)
     return [haste, ponta]
 
 
@@ -473,6 +474,45 @@ def arco():
 @icone(34)
 def flecha_pedra():
     return [deitado(p, 42) for x in (-6, 0, 6) for p in flecha_em_pe(26, x, x // 6)]
+
+
+def tres_flechas(pena, ponta):
+    return [deitado(p, 42) for x in (-6, 0, 6) for p in flecha_em_pe(26, x, x // 6, pena, ponta)]
+
+
+@icone(34)
+def flecha_cobre():
+    return tres_flechas(("5e2a2a", "9a4444", "7c3434"), ("e8a077", "b8653c"))
+
+
+@icone(34)
+def flecha_ferro():
+    return tres_flechas(("2f3338", "6a727c", "4a5058"), ("3f434a", "1f2125"))
+
+
+@icone(34)
+def flecha_liga():
+    return tres_flechas(("2f5524", "6fae58", "4f8a3c"), ("ffd27a", "c98a2e"))
+
+
+def besta_em_pe():
+    """Tora curta, arco grosso de ferro e a corda armada."""
+    corpo = P().caixa((-2, 0, 0), (2, 4, 25), veio(MAD, 0, 3)).caixa((-2, 0, 5), (2, 4, 7), COB[3]).caixa((-2, 0, 17), (2, 4, 19), COB[3]).caixa((-3, -1, 21), (3, 5, 25), FER[1])
+    braco = P()
+    for x in range(-14, 15):
+        z, g = 24 - round(x * x / 17), 3 if abs(x) < 7 else 2
+        for i in range(g + 1):
+            for y in range(1, 1 + g):
+                braco.d[x, y, z - i] = (FER[4 if i == 0 else 2 + (x + y) % 2], 0)
+    corda = P()
+    for x in range(-13, 14):
+        corda.d[x, -1, 9 + round(abs(x) * .3)] = ("f0e6cc", 0)
+    return [corpo, braco, corda]
+
+
+@icone(34)
+def besta():
+    return [deitado(p, 35) for p in besta_em_pe()]
 
 
 @icone(28)
@@ -836,6 +876,13 @@ def b_arco():
 
 
 @icone()
+def b_avancada():
+    """Mesa comprida com a besta de um lado, o cadinho no meio e as flechas do outro."""
+    cadinho = P(16, 6, 12).forma((0, 0, 0), (8, 8, 8), lambda x, y, z: math.hypot(x - 4, y - 4) < 3 + z * .2, lambda x, y, z: "ffb040" if z > 6.5 and math.hypot(x - 4, y - 4) < 3.2 else COB[2 + int(z) % 2])
+    return mesa(MAD, 38, 16) + [cadinho] + por(besta_em_pe(), 8, 8, 12) + por(flecha_em_pe(15), 29, 6, 12) + por(flecha_em_pe(15, 0, 0, ("5e2a2a", "9a4444", "7c3434"), ("e8a077", "b8653c")), 34, 8, 12)
+
+
+@icone()
 def caixa_flechas():
     lados = [P().caixa(a, b, veio(MAD, 0, i)) for i, (a, b) in enumerate((((0, 0, 0), (18, 2, 12)), ((0, 16, 0), (18, 18, 12)), ((0, 2, 0), (2, 16, 12)), ((16, 2, 0), (18, 16, 12)), ((2, 2, 0), (16, 16, 3))))]
     cintas = [P().caixa((-1, -1, z), (19, 0, z + 2), ESC[2]) for z in (2, 8)]
@@ -947,7 +994,7 @@ def porta_ferragens():
 # Nome do arquivo no mod, quando não é o da função.
 NOMES = {"bloco": "bloco_pedra", "batata": "batata_geodo", "semente": "lasca_coracao", "cama": "posto_cama", "arvore": "posto_coracao", "casulo": "posto_casulo",
          "g_guardar": "posto_armazem", "estrado": "posto_estrado", "deposito": "posto_deposito_madeira", "fogueira": "posto_fogueira", "b_serra": "posto_serraria", "b_forno": "posto_fornalha",
-         "b_fundicao": "posto_fundicao", "estrado_barras": "posto_estrado_barras", "b_forja": "posto_armeiro", "suporte_armas": "posto_suporte_armas", "b_corda": "posto_bancada", "b_arco": "posto_bancada_arco", "caixa_flechas": "posto_caixa_flechas", "p_porta": "posto_porta_madeira", "porta_ferragens": "posto_porta_ferragens", "p_portao": "posto_portao_reforcado", "p_ponte": "ponte",
+         "b_fundicao": "posto_fundicao", "estrado_barras": "posto_estrado_barras", "b_forja": "posto_armeiro", "suporte_armas": "posto_suporte_armas", "b_corda": "posto_bancada", "b_arco": "posto_bancada_arco", "b_avancada": "posto_bancada_avancada", "caixa_flechas": "posto_caixa_flechas", "p_porta": "posto_porta_madeira", "porta_ferragens": "posto_porta_ferragens", "p_portao": "posto_portao_reforcado", "p_ponte": "ponte",
          "p_parede": "grupo_madeira", "g_casa": "grupo_moradia", "g_oficina": "grupo_oficina", "g_defesa": "grupo_defesa"}
 # Peças de construir que são de pedra: a forma leva o nome do id.
 NOMES |= {"p_" + n: "forma_" + n for n in "duplo inteiro escada coluna meio_arco ameia ameia_dupla ameia_canto parapeito mao_francesa".split()}

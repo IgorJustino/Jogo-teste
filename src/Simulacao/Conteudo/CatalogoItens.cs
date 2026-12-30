@@ -19,7 +19,8 @@ public sealed record Vira(string Item, int Quantidade);
 public sealed record Equipamento(string Lugar, float Golpe = 0f, float Defesa = 0f, float Lentidao = 0f, bool Ferramenta = false, Tiro? Tiro = null, string[]? Ocupa = null);
 
 /// <summary>Arma de tiro: alcance em blocos, segundos entre um tiro e outro, quantas vezes o dano da flecha e quantas flechas vão na aljava.</summary>
-public sealed record Tiro(float Alcance, float Intervalo, float Forca = 1f, int Aljava = 20);
+/// <remarks>Atravessa: até quantos blocos atrás do alvo a flecha ainda acerta mais um, com metade da força.</remarks>
+public sealed record Tiro(float Alcance, float Intervalo, float Forca = 1f, int Aljava = 20, float Atravessa = 0f);
 
 public sealed class CatalogoItens
 {
@@ -46,8 +47,8 @@ public sealed class CatalogoItens
                 !float.IsFinite(equipamento.Golpe) || equipamento.Golpe < 0f || !float.IsFinite(equipamento.Defesa) || equipamento.Defesa is < 0f or > 1f ||
                 !float.IsFinite(equipamento.Lentidao) || equipamento.Lentidao is < 0f or > 1f || item.Pilha != 1 || item.Carga != 1))
                 throw new FormatException($"Item '{item.Id}': equipamento precisa de lugar, golpe não negativo, defesa e lentidão de 0 a 1, pilha e carga 1.");
-            if (item.Equipamento?.Tiro is { } tiro && !(tiro.Alcance is > 0f and <= 64f && tiro.Intervalo is >= 0.1f and <= 60f && tiro.Forca is > 0f and <= 100f && tiro.Aljava is > 0 and <= 1000))
-                throw new FormatException($"Item '{item.Id}': tiro precisa de alcance até 64, intervalo de 0,1 a 60, força positiva e aljava de 1 a 1000.");
+            if (item.Equipamento?.Tiro is { } tiro && !(tiro.Alcance is > 0f and <= 64f && tiro.Intervalo is >= 0.1f and <= 60f && tiro.Forca is > 0f and <= 100f && tiro.Aljava is > 0 and <= 1000 && tiro.Atravessa is >= 0f and <= 16f))
+                throw new FormatException($"Item '{item.Id}': tiro precisa de alcance até 64, intervalo de 0,1 a 60, força positiva, aljava de 1 a 1000 e atravessa até 16.");
             if (!float.IsFinite(item.Flecha) || item.Flecha < 0f) throw new FormatException($"Item '{item.Id}': o dano da flecha não pode ser negativo.");
             if (item.Recheio is { } recheio && (string.IsNullOrWhiteSpace(recheio.Peca) || recheio.Cores is not { Length: >= 1 and <= 5 } || !recheio.Cores.All(EhCor)))
                 throw new FormatException($"Item '{item.Id}': recheio precisa de uma peça e de 1 a 5 cores no formato #rrggbb.");

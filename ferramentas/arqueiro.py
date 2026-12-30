@@ -1,9 +1,9 @@
-"""Exporta o arco comum, a aljava e a flecha de pedra para o jogo.
+"""Exporta o arco comum, a besta, a aljava e as quatro flechas para o jogo.
 
 blender --background --factory-startup --python ferramentas/arqueiro.py -- godot/modelos/arqueiro.glb
 
 O arco vem na mão esquerda, no espaço do Gelmo em repouso, e sem a corda: quem a estica é o jogo, conforme a mão puxa.
-A aljava vem no lugar das costas; as flechas dela são outra peça. A flecha solta aponta para -Z na Godot, com a pena na origem.
+A besta também vem na mão esquerda, sem a corda nem a flecha. A aljava vem no lugar das costas; as flechas dela são outra peça. A flecha solta aponta para -Z na Godot, com a pena na origem.
 """
 import math
 import os
@@ -44,14 +44,21 @@ def principal():
     corda = contar(o.arco_comum) - 1
     # O jeito como a mão pega o cabo é o mesmo da animação de atirar.
     na_mao = Matrix.Translation(e.na_mao(-1).translation) @ Matrix.Rotation(-math.pi / 2, 4, "X") @ Matrix.Rotation(-g.torcao_da_mao(armadura, -1), 4, "Z")
+    segura = Matrix.Translation(e.na_mao(-1).translation) @ g.mao_na_besta(-1, g.torcao_na_besta(armadura, -1)).inverted().to_4x4() @ Matrix.Translation(-g.NA_BESTA[-1][0])
+    # As duas metades da corda e, no fim, a flecha: haste, ponta e três penas.
+    soltas = {26, 30} | set(range(contar(e.besta) - 5, contar(e.besta)))
     deitada = Matrix.Rotation(-math.pi / 2, 4, "X")
     # A aljava foi desenhada para o outro lado, por cima do colete: aqui ela encosta no corpo, do lado da mão que busca a flecha.
     nas_costas = Matrix.Translation((.13, -.35, .55)) @ Matrix.Rotation(math.radians(14), 4, "Y") @ (Matrix.Translation((-.12, -.45, .52)) @ Matrix.Rotation(math.radians(-14), 4, "Y")).inverted()
     lista = [
         ("Arco", lambda p: o.arco_comum(Parte(p, lambda i: i != corda)), na_mao, 700, 256),
+        ("Besta", lambda p: e.besta(Parte(p, lambda i: i not in soltas)), segura, 1300, 512),
         ("Aljava", lambda p: e.aljava(Parte(p, lambda i: i < 4)), nas_costas, 420, 256),
         ("AljavaFlechas", lambda p: e.aljava(Parte(p, lambda i: i >= 4)), nas_costas, 420, 128),
         ("Flecha", lambda p: e.uma_flecha(p, deitada, "pedra"), Matrix.Identity(4), 150, 128),
+        ("FlechaCobre", lambda p: e.uma_flecha(p, deitada, "cobre"), Matrix.Identity(4), 150, 128),
+        ("FlechaFerro", lambda p: e.uma_flecha(p, deitada, "ferro"), Matrix.Identity(4), 150, 128),
+        ("FlechaLiga", lambda p: e.uma_flecha(p, deitada, "liga"), Matrix.Identity(4), 150, 128),
     ]
     objetos = []
     for nome, montar, lugar, alvo, imagem in lista:

@@ -76,7 +76,7 @@ e o que vier depois da etapa atual em `docs/mecanicas.md`.
 - Sons do mod base: `dotnet run ferramentas/GerarSons.cs -- mods/base/sons`. Quem os toca é `godot/Som/Sons.cs`.
 - Modelo do Gelmo (Blender 5.3): `blender --background --factory-startup --python ferramentas/gelmo.py -- godot/modelos/gelmo.glb docs/imagens/gelmo-animacoes.png`.
 - Conjunto do cavaleiro: `blender --background --factory-startup --python ferramentas/cavaleiro.py -- godot/modelos/cavaleiro.glb`.
-- Arco, aljava e flecha: o mesmo comando, com `ferramentas/arqueiro.py` e `godot/modelos/arqueiro.glb`. A corda é do jogo (`ModelosArqueiro.cs`); os momentos de "atirar" se repetem entre `gelmo.py` e `ArcoNaMao`.
+- Arco, besta, aljava e flechas: o mesmo comando, com `ferramentas/arqueiro.py` e `godot/modelos/arqueiro.glb`. A corda é do jogo (`ModelosArqueiro.cs`); os momentos de "atirar" e "besta" se repetem entre `gelmo.py`, `ArcoNaMao` e `BestaNaMao`.
 - Shoiko (com os lugares de pedra, toras, tábuas e barras) e cesto: o mesmo comando, com `ferramentas/mochilas.py` e `godot/modelos/shoiko.glb`; depois, com `godot/modelos/cesto.glb`.
 - Molde dos recheios (caixa, cesto e montes): o mesmo comando, com `ferramentas/recheios.py` e `godot/modelos/recheios.glb`.
 - Estrado, caixas, pedras e toras: o mesmo comando, com `ferramentas/armazem.py` e `godot/modelos/armazem.glb`.
@@ -84,7 +84,8 @@ e o que vier depois da etapa atual em `docs/mecanicas.md`.
 - Bancada de corda e tecido: o mesmo comando, com `ferramentas/corda.py` e `godot/modelos/bancada.glb`. Fotos e vídeo: `-- pasta [corda|tecido|lado|estados|giro|medidas|video-corda|video-tecido]`.
   A manivela do jogo segue a animação `manivela` do Gelmo: as medidas `MANIVELA_*` ficam em `gelmo.py`, e a correia de `VisualBancada.cs` repete as de `corda.py`.
 - Barras, forno de pedra e fundição: o mesmo comando, com `ferramentas/fornos_leves.py` e `-- modelo barra|pedra|pedra-dupla|fundicao godot/modelos/barra|forno|forno_duplo|fundicao.glb`.
-  Forja, armeiro e bancadas de tiro saem do mesmo gerador, com o desenho de `oficina.py`: `-- modelo forja|armeiro|bancada_de_arco|bancada_avancada saida.glb` (a avançada ainda não está no jogo).
+  Forja, armeiro e bancadas de tiro saem do mesmo gerador, com o desenho de `oficina.py`: `-- modelo forja|armeiro|bancada_de_arco|bancada_avancada saida.glb`.
+  Depois de gerar um modelo, `godot --headless --path godot --import` o atualiza para quem roda sem abrir o editor.
   Passa o desenho cheio para a versão leve, em 1 a 2 minutos por modelo; `LEVE_RAPIDO=1` faz uma prévia em 40 s, e `-- conferir modelo.glb foto.png` a fotografa. As medidas das pilhas se repetem em `VisualForno.cs`.
 - Árvore-mãe e semente: o mesmo comando, com `ferramentas/arvore.py` e `godot/modelos/arvore.glb`; o casulo, com `godot/modelos/casulo.glb`.
 - Ícones da interface: `blender --background --factory-startup --python ferramentas/icones.py -- mods/base/interface/icones [nome,nome]`. O nome do arquivo vem do id:

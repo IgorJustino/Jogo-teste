@@ -42,7 +42,7 @@ internal sealed record GelmoSalvo(string Id, string Nome, LugarSalvo Celula, Pon
     float Golpe, double DesmaiadoAte, double SemLutarAte, double ProximoDescanso, float VelocidadeDeQueda,
     float InicioDaQueda, bool Tonto, double TontoAte, float Saciedade, string MotivoDaFome, double ProximaRefeicao, float Trabalho,
     int Flechas = 0, string? TipoDeFlecha = null, LugarSalvo? Guarda = null);
-internal sealed record FlechaSalva(string Tipo, PontoSalvo De, string Alvo, float Dano, float Voo, float Falta);
+internal sealed record FlechaSalva(string Tipo, PontoSalvo De, string Alvo, float Dano, float Voo, float Falta, float Atravessa = 0f);
 internal sealed record OcoSalvo(string Id, LugarSalvo Saida, LugarSalvo Celula, PontoSalvo Posicao, float Vida,
     bool ComCoracao, bool DaOnda, float Tempo, float Perdido, double ProximaBusca,
     float VidaCheia = Colonia.Oco.VidaComum, float Dano = Colonia.Oco.GolpeComum);

@@ -29,16 +29,20 @@ public sealed partial class Colonia
 
     private Posto? Colocar(Posto posto)
     {
-        foreach (var (c, _) in posto.Celulas())
+        if (posto.Tipo.Ala is { } outra) posto.Juntar(new Posto(_proximoId++, _catalogos!.Postos[outra], posto.Canto));
+        foreach (var (c, _) in posto.Celulas().Concat(posto.Ala?.Celulas() ?? []))
             if (!_navegacao.PodeFicar(c) || !_navegacao.Cheio(c.X, c.Y - 1, c.Z) || Mundo.SubidaSob(c) is not null || _lugares.ContainsKey(c) || _obras.ContainsKey(c)) return null;
         // O vão precisa estar livre até em cima, e ninguém pode ter marcado um bloco ali.
         foreach (var c in posto.Vao())
             for (var y = c.Y + 1; y < c.Y + posto.Tipo.Porta!.Altura; y++)
                 if (_navegacao.Cheio(c.X, y, c.Z) || _obras.ContainsKey(c with { Y = y })) return null;
 
-        foreach (var (c, _) in posto.Celulas()) TirarPlanta(c);
-        _postos.Add(posto);
-        DefinirLugares(posto);
+        foreach (var parte in posto.Ala is { } ala ? (Posto[])[posto, ala] : [posto])
+        {
+            foreach (var (c, _) in parte.Celulas()) TirarPlanta(c);
+            _postos.Add(parte);
+            DefinirLugares(parte);
+        }
         return posto;
     }
 
@@ -50,6 +54,16 @@ public sealed partial class Colonia
 
     private void Retirar(Posto posto, float devolve = 1f)
     {
+        if (posto.Principal is { } principal)
+        {
+            Retirar(principal, devolve);
+            return;
+        }
+        if (posto.Ala is { } ala)
+        {
+            (posto.Ala, ala.Principal) = (null, null);
+            Retirar(ala, devolve);
+        }
         if (!_postos.Remove(posto)) return;
         foreach (var (c, _) in posto.Celulas())
         {
@@ -306,6 +320,11 @@ public sealed partial class Colonia
             if (lugar == TipoPosto.Canteiro) _lugares.Remove(c);
         posto.Pronto = true;
         DefinirLugares(posto);
+        if (posto.Ala is { } ala)
+        {
+            ala.Pronto = true;
+            DefinirLugares(ala);
+        }
         if (posto.Trancada) FecharVao(posto);
         ReverTarefasDeItens();
     }
@@ -463,6 +482,8 @@ public sealed partial class Colonia
             return;
         }
         posto.Falta = null;
+        // Quem se monta é o principal.
+        if (posto.Principal is { Pronto: false }) return;
         foreach (var (tipo, quantos) in posto.Receita.Entra)
             if (posto.Crescido is null && Estoque(posto, tipo) is var ha && ha < quantos)
             {

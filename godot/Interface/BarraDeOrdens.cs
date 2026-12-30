@@ -36,8 +36,8 @@ public partial class BarraDeOrdens : Control
         ["posto:base:estrado"] = "Guarda cascalho e pedra. Não custa nada.", ["posto:base:armazem"] = "Quatro caixas: cascalho, ferro, cobre e folhas.",
         ["posto:base:deposito_madeira"] = "Guarda toras e tábuas.", ["posto:base:serraria"] = "Serra cada tora em 4 tábuas.", ["posto:base:bancada"] = "Trança folhas em corda ou tece pano.",
         ["posto:base:fornalha"] = "Funde minério em barras. Dois lado a lado viram um forno grande.", ["posto:base:fundicao"] = "Metade do minério por barra. Tem estoque e abrigo próprios.",
-        ["posto:base:estrado_barras"] = "Guarda 32 barras de ferro e 32 de cobre.", ["posto:base:armeiro"] = "Faz espada, escudo, capacete e armadura, por encomenda.", ["posto:base:suporte_armas"] = "Guarda 5 espadas ou 5 arcos, 5 escudos e 5 capacetes.",
-        ["posto:base:bancada_arco"] = "Faz arco e flechas de pedra, por encomenda.", ["posto:base:caixa_flechas"] = "Guarda 100 flechas. O arqueiro enche a aljava nela.",
+        ["posto:base:estrado_barras"] = "Guarda 32 barras de ferro e 32 de cobre.", ["posto:base:armeiro"] = "Faz espada, escudo, capacete e armadura, por encomenda.", ["posto:base:suporte_armas"] = "Guarda 5 espadas, arcos ou bestas, 5 escudos e 5 capacetes.",
+        ["posto:base:bancada_arco"] = "Faz arco e flechas de pedra, por encomenda.", ["posto:base:bancada_avancada"] = "Dois Gelmos ao mesmo tempo: um faz besta e arco, o outro, flechas.", ["posto:base:caixa_flechas"] = "Guarda 100 flechas de um tipo. O arqueiro enche a aljava nela.",
         ["posto:base:cama"] = "Onde um Gelmo ferido se recupera.", ["posto:base:casulo"] = "Uma semente vira um Gelmo. Só perto da árvore-mãe.",
         ["posto:base:fogueira"] = "Quem come sentado aproveita melhor a comida.", ["posto:base:porta_madeira"] = "Gelmos passam. Clique nela para trancar.",
         ["posto:base:porta_ferragens"] = "Aguenta mais golpes que a de madeira.", ["posto:base:portao_reforcado"] = "Largo e alto. O que mais aguenta golpes.",
@@ -66,7 +66,7 @@ public partial class BarraDeOrdens : Control
         string[] madeira = ["posto:base:porta_madeira", "posto:base:porta_ferragens", "posto:base:portao_reforcado", "ponte"], moradia = ["posto:base:cama", "posto:base:casulo", "posto:base:fogueira"];
         string[] guardar = [.. catalogos.Postos.Values.Where(p => p.Guarda).Select(p => "posto:" + p.Id)];
         // O que um mod acrescentar aparece nas oficinas.
-        string[] oficinas = [.. catalogos.Postos.Values.Where(p => !p.Fixo).Select(p => "posto:" + p.Id).Except([.. madeira, .. moradia, .. guardar])];
+        string[] oficinas = [.. catalogos.Postos.Values.Where(p => !p.Fixo && !catalogos.Postos.Values.Any(q => q.Ala == p.Id)).Select(p => "posto:" + p.Id).Except([.. madeira, .. moradia, .. guardar])];
         string[] defesa = ["forma:base:ameia", "forma:base:ameia_dupla", "forma:base:ameia_canto", "forma:base:parapeito", "posto:base:porta_ferragens", "posto:base:portao_reforcado"];
 
         Botao[] ordens =
@@ -220,11 +220,13 @@ public partial class BarraDeOrdens : Control
         else if (ordem == "plantar_batata") custo = [new("base:batata_geodo", 1)];
         if (gira) Estilo.Texto(Estilo.Painel(_ficha, 254, 6, 58, 24, true), "R gira", 0, 0, 58, 24, 13, lado: HorizontalAlignment.Center);
         var x = 9f;
+        // Com quatro materiais, eles se apertam para não cobrir o tempo.
+        var passo = custo.Count() > 3 ? 64f : 88f;
         foreach (var (item, precisa) in custo)
         {
             Estilo.Figura(_ficha, Estilo.Icone(item), x, 82, 28);
             _custos.Add((item, precisa, Estilo.Texto(_ficha, "", x + 32, 82, 62, 28, 14)));
-            x += 88;
+            x += passo;
         }
         if (tempo > 0)
         {

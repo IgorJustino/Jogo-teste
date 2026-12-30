@@ -19,5 +19,9 @@
   { "id": "base:capacete", "nome": "capacete", "cor": "#747f89", "forma": "capacete", "pilha": 1, "carga": 1, "equipamento": { "lugar": "cabeca", "defesa": 0.1 } },
   { "id": "base:armadura", "nome": "armadura", "cor": "#6f7a84", "forma": "armadura", "pilha": 1, "carga": 1, "equipamento": { "lugar": "peito", "defesa": 0.25, "lentidao": 0.1 } },
   { "id": "base:arco", "nome": "arco", "cor": "#8b6a47", "forma": "arco", "pilha": 1, "carga": 1, "equipamento": { "lugar": "mao_e", "ocupa": ["mao_d", "antebraco_e"], "tiro": { "alcance": 18, "intervalo": 2, "aljava": 20 } } },
-  { "id": "base:flecha_pedra", "nome": "flecha de pedra", "cor": "#cbb98f", "forma": "flecha", "pilha": 100, "carga": 20, "flecha": 16 }
+  { "id": "base:flecha_pedra", "nome": "flecha de pedra", "cor": "#cbb98f", "forma": "flecha", "pilha": 100, "carga": 20, "flecha": 16 },
+  { "id": "base:flecha_cobre", "nome": "flecha de cobre", "cor": "#c9764a", "forma": "flecha", "pilha": 100, "carga": 20, "flecha": 22 },
+  { "id": "base:flecha_ferro", "nome": "flecha de ferro", "cor": "#2e3136", "forma": "flecha", "pilha": 100, "carga": 20, "flecha": 32 },
+  { "id": "base:flecha_liga", "nome": "flecha de liga", "cor": "#d9a441", "forma": "flecha", "pilha": 100, "carga": 20, "flecha": 42 },
+  { "id": "base:besta", "nome": "besta", "cor": "#666d75", "forma": "besta", "pilha": 1, "carga": 1, "equipamento": { "lugar": "mao_e", "ocupa": ["mao_d", "antebraco_e"], "tiro": { "alcance": 24, "intervalo": 4, "forca": 1.8, "aljava": 20, "atravessa": 3 } } }
 ]

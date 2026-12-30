@@ -33,11 +33,11 @@ Mistério para revelar aos poucos: os inimigos são as armaduras dos antigos fer
 - Jeito: teimosos, orgulhosos do trabalho, um pouco desastrados. Ao tropeçar, achatam e voltam.
 
 ## O Coração
-- Cristal grande preso numa caldeira de bronze e pedra, no centro da colônia.
-- Cede uma lasca para cada Gelmo novo, mas não o cria: o nascimento acontece na forja.
+- É a semente da árvore-mãe, no centro da colônia (ver `faccoes-e-nucleo.md`). Era um cristal numa caldeira; a ideia foi trocada.
+- Cede uma semente para cada Gelmo novo, mas não o cria: o nascimento acontece no casulo.
 - Distribui energia por condutores.
 - Cresce em estágios, e cada estágio libera construções novas. Nada do que já existe fica bloqueado.
-- Os Ocos não o quebram: arrancam da caldeira e o carregam embora. Dá para persegui-los e trazê-lo de volta.
+- Os Ocos não o quebram: arrancam da árvore e o carregam embora. Dá para persegui-los e trazê-lo de volta.
   A partida só acaba se saírem do mapa com ele.
 
 ## Nascimento
@@ -54,7 +54,7 @@ Uma mesma batata tem quatro usos, e o jogador escolhe:
 | Plantar | Mais batatas depois |
 | Comer | Gelmos trabalhando no ritmo normal |
 | Levar à forja | Um Gelmo novo, com pedra e uma lasca do Coração |
-| Queimar na caldeira | Energia para sentinelas e oficinas |
+| Queimar numa fornalha | Energia para sentinelas e oficinas |
 
 ## Fome
 Os Gelmos comem batata-geodo, pouco. Com fome, trabalham 30% mais devagar, avisam o jogador e o

@@ -4,7 +4,7 @@ using Simulacao.Colonia;
 
 namespace Jogo;
 
-/// <summary>O armeiro: cinco colunas, cada uma com lugar para um capacete, um escudo e uma espada ou um arco.</summary>
+/// <summary>O armeiro: cinco colunas, cada uma com lugar para um capacete, um escudo e uma espada, um arco ou uma besta.</summary>
 public partial class VisualArmeiro : Node3D
 {
     // As medidas de ferramentas/oficina.py: o arquivo tem 2 unidades por bloco e a origem no meio do posto.
@@ -20,6 +20,7 @@ public partial class VisualArmeiro : Node3D
         // Na frente do posto (+Z) fica o lado de fora de cada peça.
         Guardar(0, "base:espada", ModelosCavaleiro.Virada("Espada", new Basis(Vector3.Forward, Mathf.Pi)), i => new Vector3(Coluna(i) + 0.57f, 0.62f, 0.7f));
         Guardar(0, "base:arco", ModelosArqueiro.EmPe, i => new Vector3(Coluna(i) + 0.5f, 1.72f, 0.72f));
+        Guardar(0, "base:besta", ModelosArqueiro.BestaEmPe, i => new Vector3(Coluna(i), 1.2f + 0.5f * (i % 2), 0.62f - 0.2f * (i % 2)));
         Guardar(1, "base:escudo", ModelosCavaleiro.Virada("Escudo", new Basis(Vector3.Up, Mathf.Pi / 2f)), i => new Vector3(Coluna(i), 0.52f, 0.36f + 0.06f * (i % 2)));
         Guardar(2, "base:capacete", ModelosCavaleiro.Virada("Elmo", new Basis(Vector3.Up, Mathf.Pi)), i => i % 2 == 1 ? new Vector3(Coluna(i), 3.12f, -0.2f) : new Vector3(Coluna(i), 2.42f, 0.45f));
 

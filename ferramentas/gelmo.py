@@ -1329,8 +1329,86 @@ def atirar(p, t):
     p.apoiar([(1, 0.21, -0.03, 0, 0, True), (-1, 0.21, 0.05, 0, 0, True)])
 
 
+# A besta, atravessada na barriga: lugar da pega, para onde aponta e o lado de cima. É a pose aprovada em classes.py.
+BESTA, MIRA_DA_BESTA = Vector((0.19, 0.5, 0.63)), Vector((-0.8, 0.6, 0.02)).normalized()
+# Onde cada mão segura, no espaço da besta, e o eixo que ela envolve: a pega, atrás, e o braço de ferro do lado do corpo.
+NA_BESTA = {1: (Vector((0, -0.08, 0)), Vector((0, 1, 0))), -1: (Vector((-0.3, 0.285, 0.022)), Vector((-0.68, -0.73, 0)))}
+# Momentos: a mão desce à alavanca, arma a corda em dois puxões, chega às costas, põe a flecha e volta à pega. Repetidos em BestaNaMao.
+NA_ALAVANCA, ARMADA, NAS_COSTAS, NO_TRILHO, DE_VOLTA = 0.12, 0.42, 0.56, 0.72, 0.82
+
+
+def na_besta():
+    cima = Vector((0, 0.12, 1))
+    cima = (cima - MIRA_DA_BESTA * cima.dot(MIRA_DA_BESTA)).normalized()
+    return Matrix((MIRA_DA_BESTA.cross(cima), MIRA_DA_BESTA, cima)).transposed()
+
+
+def mao_na_besta(lado, torcao):
+    """O giro da mão no espaço da besta: o cabo passa ao longo do Y da mão em repouso."""
+    return Matrix.Rotation(torcao, 3, NA_BESTA[lado][1]) @ Vector((0, 1, 0)).rotation_difference(NA_BESTA[lado][1]).to_matrix()
+
+
+def corpo_do_besteiro(p, coice=0.0, arma=0.0):
+    p.mover("quadril", y=-0.012 * coice, z=-0.035 - 0.015 * arma)
+    p.girar("quadril", x=-2 - 3 * coice)
+    p.esticar("barriga", 1 - 0.03 * coice)
+    p.girar("peito", x=-2 + 5 * arma - 4 * coice, z=5 * arma)
+
+
+def torcao_na_besta(armadura, lado):
+    """Como em torcao_da_mao: a mão fecha em volta do corpo da besta com o pulso o menos dobrado possível."""
+    chave = ("besta", lado)
+    if chave not in _torcao:
+        def dobra(graus):
+            p = Pose(armadura)
+            corpo_do_besteiro(p)
+            falta = p.alcancar(lado, BESTA + na_besta() @ NA_BESTA[lado][0], na_besta() @ mao_na_besta(lado, math.radians(graus)), COTOVELO_NA_BESTA[lado])
+            return p.giros["mao_d" if lado > 0 else "mao_e"].to_quaternion().angle + 20 * falta
+        _torcao[chave] = math.radians(min(range(0, 360, 5), key=dobra))
+        print("TORCAO besta", lado, round(math.degrees(_torcao[chave])), "pulso", round(math.degrees(dobra(math.degrees(_torcao[chave])))))
+    return _torcao[chave]
+
+
+COTOVELO_NA_BESTA = {1: Vector((1, -0.6, -0.2)), -1: Vector((-0.8, 0.1, -0.7))}
+
+
+def besta(p, t):
+    """Um tiro por volta: solta no começo, arma a corda na alavanca, busca a flecha nas costas, põe no trilho e mira."""
+    coice = trilho(t, (0, 0), (0.02, 1), (0.09, 0), (1, 0))
+    # Dois puxões para baixo: 1 é o fim de cada um.
+    meio = (NA_ALAVANCA + ARMADA) / 2
+    puxa = trilho(t, (0, 0), (NA_ALAVANCA, 0), (meio - 0.04, 1), (meio, 0), (ARMADA - 0.04, 1), (ARMADA, 0.3), (ARMADA + 0.03, 0), (1, 0))
+    olha = trilho(t, (0, 0), (0.05, 0), (NA_ALAVANCA, 1), (NO_TRILHO, 1), (DE_VOLTA + 0.04, 0), (1, 0))
+    busca = trilho(t, (0, 0), (ARMADA, 0), (NAS_COSTAS - 0.02, 1), (NAS_COSTAS + 0.02, 1), (NO_TRILHO, 0), (1, 0))
+    corpo_do_besteiro(p, coice, 0.4 * olha + 0.8 * puxa)
+    p.girar("cabeca", x=3 - 10 * olha + 3 * coice, z=44 - 24 * olha - 8 * busca)
+    balancar_barba(p, 5 * coice - 3 * puxa, 2 + 2 * puxa)
+    eixos = na_besta()
+    lugar = BESTA + MIRA_DA_BESTA * (-0.03 * coice) + Vector((0, 0, 0.02)) * puxa
+    p.girar("ombro_d", y=-10 * busca, z=8 * olha)
+    FALTOU.append(p.alcancar(-1, lugar + eixos @ NA_BESTA[-1][0], eixos @ mao_na_besta(-1, torcao_na_besta(p.armadura, -1)), COTOVELO_NA_BESTA[-1]))
+    fechar_mao(p, -1, 0.9)
+    # A mão de trás: pega, alavanca, costas, trilho e pega outra vez.
+    pega, alavanca = NA_BESTA[1][0], Vector((0.02, -0.13, -0.085))
+    na_arma = pega.lerp(alavanca, trilho(t, (0, 0), (0.05, 0), (NA_ALAVANCA, 1), (ARMADA, 1), (1, 1))) + Vector((0.01, -0.03, -0.09)) * puxa
+    na_arma = na_arma.lerp(Vector((0.02, 0.05, 0.1)), trilho(t, (0, 0), (ARMADA, 0), (NAS_COSTAS, 1), (1, 1))).lerp(pega, trilho(t, (0, 0), (NO_TRILHO + 0.02, 0), (DE_VOLTA, 1), (1, 1)))
+    p_mao = (lugar + eixos @ na_arma).lerp(Vector((0.38, -0.12, 1.04)), busca) + Vector((0.12, 0.04, 0.05)) * math.sin(math.pi * busca)
+    firme = eixos @ mao_na_besta(1, torcao_na_besta(p.armadura, 1))
+    solta = trilho(t, (0, 0), (0.05, 0), (NA_ALAVANCA, 0.5), (ARMADA, 0.5), (ARMADA + 0.06, 1), (NO_TRILHO + 0.02, 1), (DE_VOLTA, 0), (1, 0))
+    giro = firme
+    for _ in range(4):
+        falta = p.alcancar(1, p_mao, giro, COTOVELO_NA_BESTA[1])
+        reta = (p.ate("ombro_d").to_3x3() @ p.giros["braco_d"] @ p.giros["antebraco_d"]).to_quaternion()
+        giro = firme.to_quaternion().slerp(reta, solta).to_matrix()
+    FALTOU.append(falta)
+    fechar_mao(p, 1, trilho(t, (0, 1), (0.05, 0.6), (NA_ALAVANCA, 1), (ARMADA, 1), (ARMADA + 0.05, 0.4), (NAS_COSTAS, 0.95), (NO_TRILHO, 0.95), (NO_TRILHO + 0.03, 0.4), (DE_VOLTA, 1), (1, 1)))
+    for lado, s in ((1, "_d"), (-1, "_e")):
+        p.girar("sobrancelha" + s, y=lado * (10 - 4 * olha))
+    p.apoiar([(1, 0.2, -0.04, 0, 0, True), (-1, 0.2, 0.07, 0, 0, True)])
+
+
 ANIMACOES = {"parado": (parado, 5.0), "andar": (andar, PASSOS["andar"][1]), "parado_mochila": (parado_mochila, 3.6),
-             "andar_mochila": (andar_mochila, PASSOS["andar_mochila"][1]), "talhar": (talhar, 0.9), "serrar": (serrar, 3.0), "manivela": (girar_manivela, 2.0), "atirar": (atirar, 2.0)}
+             "andar_mochila": (andar_mochila, PASSOS["andar_mochila"][1]), "talhar": (talhar, 0.9), "serrar": (serrar, 3.0), "manivela": (girar_manivela, 2.0), "atirar": (atirar, 2.0), "besta": (besta, 4.0)}
 
 
 def conferir(armadura, acoes):

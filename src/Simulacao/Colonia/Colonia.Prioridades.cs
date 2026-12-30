@@ -34,6 +34,7 @@ public sealed partial class Colonia
     public void DefinirUrgencia(Posto posto, bool urgente)
     {
         posto.Urgente = urgente;
+        if (posto.Ala is { } ala) DefinirUrgencia(ala, urgente);
         foreach (var tarefa in _tarefas)
             if (tarefa.Automatica && PostoDe(tarefa) == posto) DefinirUrgencia(tarefa, urgente);
     }

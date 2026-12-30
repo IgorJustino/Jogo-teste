@@ -65,7 +65,7 @@
   },
   {
     "id": "base:suporte_armas", "nome": "armeiro", "guarda": true,
-    "lugares": [["base:espada|base:arco", "base:escudo", "base:capacete"]], "cabe": { "base:espada|base:arco": 5, "base:escudo": 5, "base:capacete": 5 },
+    "lugares": [["base:espada|base:arco|base:besta", "base:escudo", "base:capacete"]], "cabe": { "base:espada|base:arco|base:besta": 5, "base:escudo": 5, "base:capacete": 5 },
     "custo": { "base:lenha": 2, "base:tabua": 8 }, "montagem": 6
   },
   {
@@ -78,8 +78,27 @@
     ]
   },
   {
+    "id": "base:bancada_avancada", "nome": "bancada avançada", "sobEncomenda": true, "ala": "base:bancada_avancada_flechas",
+    "lugares": [["#1", "#>", "#2", "", ""], ["3", "x", "", "", ""]],
+    "custo": { "base:tabua": 16, "base:corda": 4, "base:barra_ferro": 4, "base:barra_cobre": 4 }, "montagem": 14,
+    "receitas": [
+      { "entra": { "base:tabua": 4, "base:corda": 2, "base:barra_ferro": 2 }, "sai": "base:besta", "segundos": 30, "acao": "montando besta" },
+      { "entra": { "base:lenha": 1, "base:corda": 2 }, "sai": "base:arco", "segundos": 20, "acao": "entalhando arco" }
+    ]
+  },
+  {
+    "id": "base:bancada_avancada_flechas", "nome": "bancada avançada, flechas", "sobEncomenda": true,
+    "lugares": [["", "", "", "#>", "#1"], ["", "", "3", "x", "2"]],
+    "receitas": [
+      { "entra": { "base:tabua": 1, "base:cascalho": 5 }, "sai": "base:flecha_pedra", "quantidade": 20, "segundos": 15, "acao": "fazendo flechas" },
+      { "entra": { "base:tabua": 1, "base:barra_cobre": 1 }, "sai": "base:flecha_cobre", "quantidade": 20, "segundos": 15, "acao": "fazendo flechas de cobre" },
+      { "entra": { "base:tabua": 1, "base:barra_ferro": 1 }, "sai": "base:flecha_ferro", "quantidade": 20, "segundos": 15, "acao": "fazendo flechas de ferro" },
+      { "entra": { "base:tabua": 2, "base:barra_ferro": 1, "base:barra_cobre": 1 }, "sai": "base:flecha_liga", "quantidade": 40, "segundos": 15, "acao": "fazendo flechas de liga" }
+    ]
+  },
+  {
     "id": "base:caixa_flechas", "nome": "caixa de flechas", "guarda": true,
-    "lugares": [["base:flecha_pedra"]],
+    "lugares": [["base:flecha_pedra|base:flecha_cobre|base:flecha_ferro|base:flecha_liga"]],
     "custo": { "base:tabua": 4 }, "montagem": 4
   },
   {

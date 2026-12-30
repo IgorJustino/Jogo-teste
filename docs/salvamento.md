@@ -33,7 +33,9 @@ Versão 6: o calendário mudou. Quem já enfrentou n ondas acorda no começo do 
 
 Versão 7: a bancada mudou por dentro, no mesmo 2x2. As cordas que estavam guardadas na frente à direita vão para o chão ao lado, porque ali agora fica quem trabalha; quem trançava recomeça no lugar novo, sem perder fibra; a obra de bancada recebe de novo a madeira que já tinha.
 
-Sem mudar a versão, o Gelmo ganhou três campos opcionais (`flechas`, `tipoDeFlecha` e `guarda`, o lugar marcado) e a partida ganhou `flechas`, as que estão no ar. Salvamento sem eles abre com a aljava vazia.
+Sem mudar a versão, o Gelmo ganhou três campos opcionais (`flechas`, `tipoDeFlecha` e `guarda`, o lugar marcado) e a partida ganhou `flechas`, as que estão no ar. Salvamento sem eles abre com a aljava vazia. A flecha no ar guarda também `atravessa`, da besta; sem ele, vale 0.
+
+A bancada avançada é salva como dois postos no mesmo canto, cada um com a sua fila. Ao abrir, o jogo os junta de novo.
 
 Versão 8: o forno de pedra passou a guardar tudo dentro do corpo, no mesmo 2x2, e existem a fundição e o estrado de barras. Ao abrir uma partida da versão 7 ou anterior, o minério, as toras e as barras do forno vão para o chão ao lado, e quem fundia recomeça, sem perder minério nem tora. A bancada do armeiro virou a forja, no mesmo 3x2 e com o mesmo id (`base:armeiro`): a fila de encomendas continua, e quem forjava recomeça a peça.
 

@@ -10,6 +10,8 @@ public sealed class FlechaNoAr
     public required Vector3 De { get; init; }
     public required Oco Alvo { get; init; }
     public required float Dano { get; init; }
+    /// <summary>Até quantos blocos atrás do alvo ela ainda acerta outro, com metade da força.</summary>
+    public float Atravessa { get; init; }
     /// <summary>Segundos de voo, do arco ao alvo.</summary>
     public required float Voo { get; init; }
     public float Falta { get; internal set; }
@@ -60,9 +62,10 @@ public sealed partial class Colonia
     /// Uma linha reta do olho ao peito, célula por célula. Bloco e porta tapam; planta, posto e outro Gelmo, não.
     /// A ameia encostada em quem atira também não: ele atira por cima dela. Nem a beira do piso: ele se debruça para acertar quem está embaixo.
     /// </summary>
-    private bool Ve(Gelmo gelmo, Oco oco)
+    private bool Ve(Gelmo gelmo, Oco oco) => LinhaLivre(OlhoDe(gelmo), PeitoDe(oco), gelmo.Celula);
+
+    private bool LinhaLivre(Vector3 de, Vector3 ate, Celula? quem = null)
     {
-        var (de, ate) = (OlhoDe(gelmo), PeitoDe(oco));
         var rumo = ate - de;
         int x = (int)MathF.Floor(de.X), y = (int)MathF.Floor(de.Y), z = (int)MathF.Floor(de.Z);
         int fx = (int)MathF.Floor(ate.X), fy = (int)MathF.Floor(ate.Y), fz = (int)MathF.Floor(ate.Z);
@@ -79,7 +82,7 @@ public sealed partial class Colonia
             var c = new Celula(x, y, z);
             if (TemPortaEm(c)) return false;
             if (!_navegacao.Cheio(x, y, z)) continue;
-            if (Math.Abs(x - gelmo.Celula.X) <= 1 && Math.Abs(z - gelmo.Celula.Z) <= 1 && (y == gelmo.Celula.Y - 1 || Mundo.PecaEm(c)?.Forma.Ameia is not null)) continue;
+            if (quem is { } pes && Math.Abs(x - pes.X) <= 1 && Math.Abs(z - pes.Z) <= 1 && (y == pes.Y - 1 || Mundo.PecaEm(c)?.Forma.Ameia is not null)) continue;
             return false;
         }
         return true;
@@ -223,7 +226,7 @@ public sealed partial class Colonia
     {
         var de = OlhoDe(gelmo) - new Vector3(0f, 0.45f, 0f);
         var voo = Math.Max(DuracaoDoTick, (PeitoDe(alvo) - de).Length() / VelocidadeDaFlecha);
-        _flechas.Add(new FlechaNoAr { Tipo = gelmo.TipoDeFlecha!, De = de, Alvo = alvo, Dano = _tiposDeItem![gelmo.TipoDeFlecha!].Flecha * tiro.Forca, Voo = voo, Falta = voo });
+        _flechas.Add(new FlechaNoAr { Tipo = gelmo.TipoDeFlecha!, De = de, Alvo = alvo, Dano = _tiposDeItem![gelmo.TipoDeFlecha!].Flecha * tiro.Forca, Voo = voo, Falta = voo, Atravessa = tiro.Atravessa });
         if (--gelmo.Flechas == 0) gelmo.TipoDeFlecha = null;
         Atirou?.Invoke(de);
     }
@@ -239,9 +242,33 @@ public sealed partial class Colonia
             else if (flecha.Falta <= 0f)
             {
                 _flechas.RemoveAt(i);
+                // Antes de ferir: quem cai sai da lista.
+                var atras = AtrasDoAlvo(flecha);
                 Ferir(flecha.Alvo, flecha.Dano);
+                if (atras is not null) Ferir(atras, flecha.Dano / 2f);
             }
         }
+    }
+
+    /// <summary>O primeiro Oco em fila com o alvo, no rumo da flecha que o atravessa. Null: ninguém, ou um muro no meio.</summary>
+    private Oco? AtrasDoAlvo(FlechaNoAr flecha)
+    {
+        const float meiaLargura = 0.8f;
+        if (flecha.Atravessa <= 0f) return null;
+        var peito = PeitoDe(flecha.Alvo);
+        var rumo = new Vector2(peito.X - flecha.De.X, peito.Z - flecha.De.Z);
+        if (rumo.LengthSquared() < 1e-4f) return null;
+        rumo = Vector2.Normalize(rumo);
+        Oco? primeiro = null;
+        var menor = flecha.Atravessa;
+        foreach (var oco in _ocos)
+        {
+            if (oco == flecha.Alvo) continue;
+            var ate = PeitoDe(oco) - peito;
+            var (adiante, aoLado) = (ate.X * rumo.X + ate.Z * rumo.Y, Math.Abs(ate.X * rumo.Y - ate.Z * rumo.X));
+            if (adiante >= 0f && adiante <= menor && aoLado <= meiaLargura && Math.Abs(ate.Y) <= 1.5f && LinhaLivre(peito, PeitoDe(oco))) (primeiro, menor) = (oco, adiante);
+        }
+        return primeiro;
     }
 
     // ---- Aljava e lugar de guarda ----

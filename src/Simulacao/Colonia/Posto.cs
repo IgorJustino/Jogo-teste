@@ -57,6 +57,12 @@ public sealed class Posto
 
     /// <summary>Quanto já cresceu, de 0 a 1. Com 1, falta só poder abrir.</summary>
     public float Crescimento => Crescido is { } segundos && Receita.Cresce > 0f ? Math.Min(1f, segundos / Receita.Cresce) : 0f;
+    /// <summary>A outra metade da bancada, com fila e trabalhador próprios.</summary>
+    public Posto? Ala { get; internal set; }
+
+    /// <summary>De quem este posto é a ala. É o principal que se monta, se desmonta e se danifica.</summary>
+    public Posto? Principal { get; internal set; }
+
     public bool Urgente { get; internal set; }
     public bool EmUso { get; internal set; }
 
@@ -81,15 +87,23 @@ public sealed class Posto
         for (var x = 0; x < Largura; x++)
         {
             var lugar = Girado ? Tipo.Lugares[x][z] : Tipo.Lugares[z][x];
-            if (!Pronto || lugar != TipoPosto.Canteiro) yield return (new Celula(Canto.X + x, Canto.Y, Canto.Z + z), lugar);
+            if (lugar != TipoPosto.DaOutraMetade && (!Pronto || lugar != TipoPosto.Canteiro)) yield return (new Celula(Canto.X + x, Canto.Y, Canto.Z + z), lugar);
         }
     }
+
+    /// <summary>A célula é deste posto, e não da outra metade da bancada.</summary>
+    public bool Ocupa(Celula c) => Celulas().Any(p => p.Celula == c);
 
     /// <summary>O meio do lugar a que a célula pertence, em blocos.</summary>
     public (float X, float Z) MeioDoLugar(Celula c)
     {
         var lado = Tipo.Lado;
         return (Canto.X + ((c.X - Canto.X) / lado + 0.5f) * lado, Canto.Z + ((c.Z - Canto.Z) / lado + 0.5f) * lado);
+    }
+
+    internal void Juntar(Posto ala)
+    {
+        (Ala, ala.Principal, ala.Pronto) = (ala, this, Pronto);
     }
 
     internal IEnumerable<Celula> Vao() => Celulas().Where(c => c.Lugar == TipoPosto.Vao).Select(c => c.Celula);

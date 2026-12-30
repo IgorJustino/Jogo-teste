@@ -58,7 +58,7 @@ public sealed partial class Colonia
             OndaAtual is { } o ? new(o.Noite, o.Quantidade, o.Entradas.Select(e => new EntradaSalva(e.Borda.ToString(), e.Celula)).ToArray(),
                 o.Entraram, o.ProximaEntradaTick, o.Cancelada, o.Motivo) : null, camera,
             Mundo.Pecas.Select(RetratoDaPeca).ToArray(), Calendario is null ? null : OndasVencidas,
-            _flechas.Count == 0 ? null : _flechas.Where(f => _ocos.Contains(f.Alvo)).Select(f => new FlechaSalva(f.Tipo, f.De, Identidade(f.Alvo.Id), f.Dano, f.Voo, f.Falta)).ToArray());
+            _flechas.Count == 0 ? null : _flechas.Where(f => _ocos.Contains(f.Alvo)).Select(f => new FlechaSalva(f.Tipo, f.De, Identidade(f.Alvo.Id), f.Dano, f.Voo, f.Falta, f.Atravessa)).ToArray());
         return new RetratoPartida(dados, Mundo.CopiarBlocos());
     }
 
@@ -199,6 +199,13 @@ public sealed partial class Colonia
                 if (posto.Pronto && posto.Trancada) foreach (var c in posto.Vao()) nav.PorObstaculo(c);
             }
         }
+        foreach (var posto in colonia._postos.Where(p => p.Tipo.Ala is not null))
+        {
+            var ala = colonia._postos.SingleOrDefault(p => p.Tipo.Id == posto.Tipo.Ala && p.Canto == posto.Canto);
+            Exigir(ala is not null && ala.Pronto == posto.Pronto, "bancada sem a outra metade");
+            posto.Juntar(ala!);
+        }
+        Exigir(!colonia._postos.Any(p => p.Principal is null && catalogos.Postos.Values.Any(t => t.Ala == p.Tipo.Id)), "metade de uma bancada sozinha");
         var gelmos = new Dictionary<string, Gelmo>();
         foreach (var g in d.Gelmos)
         {
@@ -257,9 +264,9 @@ public sealed partial class Colonia
         foreach (var g in d.Gelmos) gelmos[g.Id].Inimigo = Ref(ocos, g.Inimigo);
         foreach (var f in d.Flechas ?? [])
         {
-            PontoValido(f.De); Numero(f.Dano, "dano da flecha", 0, 1_000_000); Numero(f.Voo, "voo da flecha", 0.001, 60); Numero(f.Falta, "voo da flecha", 0, f.Voo);
+            PontoValido(f.De); Numero(f.Dano, "dano da flecha", 0, 1_000_000); Numero(f.Voo, "voo da flecha", 0.001, 60); Numero(f.Falta, "voo da flecha", 0, f.Voo); Numero(f.Atravessa, "flecha que atravessa", 0, 16);
             Exigir(catalogos.Itens[f.Tipo].Flecha > 0f, "flecha inválida");
-            colonia._flechas.Add(new FlechaNoAr { Tipo = f.Tipo, De = f.De, Alvo = Ref(ocos, f.Alvo)!, Dano = f.Dano, Voo = f.Voo, Falta = f.Falta });
+            colonia._flechas.Add(new FlechaNoAr { Tipo = f.Tipo, De = f.De, Alvo = Ref(ocos, f.Alvo)!, Dano = f.Dano, Voo = f.Voo, Falta = f.Falta, Atravessa = f.Atravessa });
         }
         foreach (var t in d.Tarefas)
         {

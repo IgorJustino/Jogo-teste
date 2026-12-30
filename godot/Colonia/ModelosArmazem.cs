@@ -89,7 +89,7 @@ public static class ModelosArmazem
         if (tipo.Forma == "flecha")
         {
             var quantas = Mathf.Clamp((quantidade + 4) / 5, 1, 20);
-            return Prontas.TryGetValue((tipo.Id, quantas, 1), out var feixe) ? feixe : Prontas[(tipo.Id, quantas, 1)] = ModelosArqueiro.Feixe(quantas);
+            return Prontas.TryGetValue((tipo.Id, quantas, 1), out var feixe) ? feixe : Prontas[(tipo.Id, quantas, 1)] = ModelosArqueiro.Feixe(tipo.Id, quantas);
         }
         if (!EmCamadas(tipo.Forma)) return ModelosRecheio.Monte(tipo, quantidade);
         if (Prontas.TryGetValue((tipo.Id, quantidade, lado), out var pronta)) return pronta;

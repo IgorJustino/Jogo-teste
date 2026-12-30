@@ -363,7 +363,7 @@ public partial class PainelTopo : Control
         if (_colonia.EstagioDaArvore > _estagio) Anotar($"A árvore-mãe cresceu: sustenta {_colonia.LimiteDeGelmos} Gelmos.", Estilo.Verde);
         _estagio = _colonia.EstagioDaArvore;
         foreach (var posto in _colonia.Postos)
-            if (posto.Pronto && _postosProntos.Add(posto.Id)) Anotar($"Pronto: {posto.Tipo.Nome}.", Estilo.Tinta, posto.Canto);
+            if (posto is { Pronto: true, Principal: null } && _postosProntos.Add(posto.Id)) Anotar($"Pronto: {posto.Tipo.Nome}.", Estilo.Tinta, posto.Canto);
     }
 }
 

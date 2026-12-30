@@ -15,13 +15,14 @@ public partial class JanelaBancada : Control
     private Colonia _colonia = null!;
     private CatalogoItens _itens = null!;
     private Action<Vector3> _focar = null!;
-    private Posto? _posto;
+    // Na bancada de duas metades, a janela é uma só: _posto é a metade da opção escolhida.
+    private Posto? _posto, _principal;
     private Receita? _mostrada;
     private bool _pronto;
     private int _escolha;
     private double _espera;
     private readonly List<(string Item, int Precisa, Label Texto)> _entradas = [];
-    private readonly List<(Quadro Quadro, Label Fila)> _opcoes = [];
+    private readonly List<(Quadro Quadro, Label Fila, Posto Dono, int Receita)> _opcoes = [];
     private Panel _corpo = null!;
     private Control _miolo = null!;
     private ColorRect _avanco = null!;
@@ -30,7 +31,7 @@ public partial class JanelaBancada : Control
     private Quadro _urgente = null!;
 
     /// <summary>O posto que a janela mostra, ou null se está fechada.</summary>
-    public Posto? Atual => Visible ? _posto : null;
+    public Posto? Atual => Visible ? _principal : null;
 
     /// <summary>Tem algo a mostrar: produz, ou ainda está sendo montado.</summary>
     public static bool Serve(Posto posto) => posto.Tipo.Porta is null && !posto.Tipo.Fixo && (posto.Tipo.Opcoes.Count > 0 || !posto.Pronto);
@@ -46,7 +47,8 @@ public partial class JanelaBancada : Control
 
     public void Mostrar(Posto posto)
     {
-        (_posto, _escolha, Visible) = (posto, posto.Escolhida, true);
+        _principal = posto.Principal ?? posto;
+        (_posto, _escolha, Visible) = (_principal, _principal.Escolhida, true);
         Montar();
     }
 
@@ -54,7 +56,10 @@ public partial class JanelaBancada : Control
 
     private void Montar()
     {
-        var posto = _posto!;
+        var posto = _principal!;
+        var opcoes = new List<(Posto Dono, int Receita)>();
+        foreach (var dono in posto.Ala is { } ala ? (Posto[])[posto, ala] : [posto])
+            for (var i = 0; i < dono.Tipo.Opcoes.Count; i++) opcoes.Add((dono, i));
         Estilo.Esvaziar(this);
         _opcoes.Clear();
         _pronto = posto.Pronto;
@@ -76,18 +81,19 @@ public partial class JanelaBancada : Control
 
         for (var i = 0; i < Vagas; i++)
         {
-            var (qual, x) = (i, 8 + i * 33);
-            if (i >= posto.Tipo.Opcoes.Count)
+            var x = 8 + i * 33;
+            if (i >= opcoes.Count)
             {
                 Estilo.Painel(_corpo, x, 116, 30, 30, true);
                 continue;
             }
-            var receita = posto.Tipo.Opcoes[i];
-            var quadro = Quadro.Criar(_corpo, IconeDaSaida(receita), x, 116, 30, () => Escolher(qual), Descrever(receita));
+            var (dono, qual) = opcoes[i];
+            var receita = dono.Tipo.Opcoes[qual];
+            var quadro = Quadro.Criar(_corpo, IconeDaSaida(receita), x, 116, 30, () => Escolher(dono, qual), Descrever(receita));
             var fila = Estilo.Texto(quadro, "", 12, 14, 17, 16, 12, Estilo.Alerta, HorizontalAlignment.Right);
             fila.AddThemeColorOverride("font_outline_color", Colors.Black);
             fila.AddThemeConstantOverride("outline_size", 5);
-            _opcoes.Add((quadro, fila));
+            _opcoes.Add((quadro, fila, dono, qual));
         }
 
         _urgente = Quadro.Criar(_corpo, Estilo.Icone("urgente"), 8, 152, 28, () => { _colonia.DefinirUrgencia(posto, !posto.Urgente); Atualizar(); }, "Urgente: passa este posto na frente");
@@ -100,7 +106,7 @@ public partial class JanelaBancada : Control
             _quantos = Estilo.Texto(_corpo, "", 270, 152, 36, 28, lado: HorizontalAlignment.Center);
             Estilo.Botao(_corpo, "+", 308, 153, 28, 26, () => Encomendar(1), "Encomendar uma peça no fim da fila");
         }
-        MontarReceita(posto);
+        MontarReceita(_posto!);
         Atualizar();
     }
 
@@ -145,17 +151,17 @@ public partial class JanelaBancada : Control
         {
             if (e.Golpe > 0f) efeitos.Add($"golpe {e.Golpe:0.##}");
             if (e.Defesa > 0f) efeitos.Add($"defesa {e.Defesa * 100f:0.##}%");
-            if (e.Tiro is { } tiro) efeitos.Add($"alcance {tiro.Alcance:0} blocos, um tiro a cada {tiro.Intervalo:0.#} s, leva {tiro.Aljava} flechas");
+            if (e.Tiro is { } tiro) efeitos.Add($"alcance {tiro.Alcance:0} blocos, um tiro a cada {tiro.Intervalo:0.#} s, leva {tiro.Aljava} flechas" + (tiro.Forca != 1f ? $", {tiro.Forca:0.#}x o dano da flecha" : "") + (tiro.Atravessa > 0f ? ", atravessa o primeiro inimigo" : ""));
             if (e.Lentidao > 0f) efeitos.Add($"anda {e.Lentidao * 100f:0.##}% mais devagar");
         }
         if (_itens[sai].Flecha > 0f) efeitos.Add($"dano {_itens[sai].Flecha:0.#}");
         return $"{Maiuscula(_itens[sai].Nome)}{(receita.Quantidade > 1 ? $" ({receita.Quantidade})" : "")}, {receita.Segundos:0} s\n{entra}" + (efeitos.Count > 0 ? "\n" + string.Join(", ", efeitos) : "");
     }
 
-    private void Escolher(int qual)
+    private void Escolher(Posto posto, int qual)
     {
-        if (_posto is not { } posto || !_colonia.Postos.Contains(posto)) return;
-        _escolha = qual;
+        if (!_colonia.Postos.Contains(posto)) return;
+        (_posto, _escolha) = (posto, qual);
         if (!posto.Tipo.SobEncomenda) _colonia.EscolherReceita(posto, qual);
         Atualizar();
     }
@@ -179,7 +185,7 @@ public partial class JanelaBancada : Control
 
     private void Atualizar()
     {
-        if (_posto is not { } posto || !_colonia.Postos.Contains(posto) || !Serve(posto))
+        if (_posto is not { } posto || !_colonia.Postos.Contains(posto) || !Serve(_principal!))
         {
             Fechar();
             return;
@@ -208,11 +214,12 @@ public partial class JanelaBancada : Control
 
         for (var i = 0; i < _opcoes.Count; i++)
         {
+            var (quadro, fila, dono, qual) = _opcoes[i];
             var pedidos = 0;
-            foreach (var p in posto.Encomendas) if (p.Receita == i) pedidos += p.Restante;
-            _opcoes[i].Quadro.Ligado = i == (posto.Tipo.SobEncomenda ? _escolha : posto.Escolhida);
-            _opcoes[i].Fila.Text = pedidos > 0 ? pedidos.ToString() : "";
-            if (i == _escolha && posto.Tipo.SobEncomenda && posto.Pronto) _quantos.Text = pedidos.ToString();
+            foreach (var p in dono.Encomendas) if (p.Receita == qual) pedidos += p.Restante;
+            quadro.Ligado = dono == posto && qual == (posto.Tipo.SobEncomenda ? _escolha : posto.Escolhida);
+            fila.Text = pedidos > 0 ? pedidos.ToString() : "";
+            if (quadro.Ligado && posto.Tipo.SobEncomenda && posto.Pronto) _quantos.Text = pedidos.ToString();
         }
         _urgente.Ligado = posto.Urgente;
         _estado.Text = _estado.TooltipText = Estado(posto);

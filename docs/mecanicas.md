@@ -83,7 +83,7 @@ Decisão: a função do Gelmo vem do equipamento que ele usa, não de uma profis
 - Cavaleiro: espada + escudo, segura a linha.
 - Lanceiro: lança e roupa de fibra, a defesa barata do começo.
 - Arqueiro: arco, alcance 18, tiro rápido.
-- Besteiro: besta, alcance 24, lento, fura armadura.
+- Besteiro: besta, alcance 24, lento, atravessa o primeiro Oco. "Fura armadura" espera um inimigo com armadura.
 - Artilheiro: canhão de cristal com núcleo, dano em área, alcance 14.
 - Armadilhas: estacas, rede e fosso com tampa. Rearmadas por Gelmos.
 
@@ -91,7 +91,7 @@ Decisão: a função do Gelmo vem do equipamento que ele usa, não de uma profis
 
 - Forja (`base:armeiro`, 3x2; antes era a bancada do armeiro): 4 toras, 2 blocos de pedra e 1 barra de ferro. Marca-se com F2, como os outros postos.
 - A peça toma forma em cima da bigorna, com a silhueta do que falta. Ninguém pisa na forja; pronta, a peça vai para o armeiro.
-- Armeiro (`base:suporte_armas`, 3x1): 2 toras e 8 tábuas. Guarda 5 espadas ou 5 arcos (sem misturar), 5 escudos e 5 capacetes; quem veste tira uma peça só. A armadura do peito ainda não tem lugar nele.
+- Armeiro (`base:suporte_armas`, 3x1): 2 toras e 8 tábuas. Guarda 5 espadas, 5 arcos ou 5 bestas (sem misturar), 5 escudos e 5 capacetes; quem veste tira uma peça só. A armadura do peito ainda não tem lugar nele.
 
 ### Arqueiro: arco, flecha de pedra, bancada e caixa
 - Bancada do arqueiro (`base:bancada_arco`, 3x2): 4 toras, 4 tábuas e 2 cordas. Por encomenda: arco (1 tora e 2 cordas, 20 s) e 20 flechas de pedra (1 tábua e 5 cascalhos, 15 s).
@@ -102,6 +102,14 @@ Decisão: a função do Gelmo vem do equipamento que ele usa, não de uma profis
 - Mandar um arqueiro a um lugar o deixa de guarda ali: atira só dali e volta para lá depois de se reabastecer. Sem lugar marcado, ele se aproxima até ver o alvo.
 - Encostado num Oco, larga o tiro e bate com o martelo (golpe 8). Os Ocos não perseguem quem atira.
 - Avisos: "sem flechas", "flechas fora de alcance" e "sem visão do alvo".
+
+### Bancada avançada, besta e flechas de metal
+- Bancada avançada (`base:bancada_avancada`, 5x2): 16 tábuas, 4 cordas, 4 barras de ferro e 4 de cobre. Dois Gelmos trabalham ao mesmo tempo, cada um na sua fila: armas à esquerda, flechas à direita. Falta de material de um lado não para o outro.
+- Por dentro são dois postos no mesmo canto: o principal e a "ala" (`base:bancada_avancada_flechas`), que não aparece no menu. Nascem, somem, ficam urgentes e se salvam juntos; a janela mostra as duas filas.
+- Armas: besta (4 tábuas, 2 cordas e 2 barras de ferro, 30 s) e arco (o mesmo da bancada comum).
+- Flechas, 15 s por leva: pedra 16 de dano, cobre 22, ferro 32 (20 por leva) e liga 42 (40 por leva: 2 tábuas, 1 barra de ferro e 1 de cobre). Arco e besta usam as mesmas, e quem atira pega a mais forte que houver.
+- Besta: alcance 24, um tiro a cada 4 s, 1,8 vez o dano da flecha. Atravessa o primeiro Oco e acerta com metade da força o que estiver em fila até 3 blocos atrás; muro no meio segura.
+- A caixa guarda um tipo de flecha por vez. As de outro tipo pedem outra caixa ou ficam no chão.
 - Espada: 2 barras de ferro + 1 tora, 20 s. Golpe 16, no lugar `mao_d`.
 - Escudo: 1 barra de ferro + 8 tábuas, 15 s. Evita 30% do dano recebido, no lugar `antebraco_e`.
 - Capacete: 1 barra de ferro + 1 barra de cobre, 15 s. Evita 10% do dano recebido, no lugar `cabeca`.

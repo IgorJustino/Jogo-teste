@@ -1,6 +1,6 @@
 # Plano: combate à distância
 
-Escrito em 30/12/2026. **Aprovado; as etapas 1 e 2 estão feitas desde 30/12/2026.** Os danos abaixo já são os medidos ("O que a simulação mostrou"). Falta da etapa 1 a encomenda que se repete sozinha ("manter 100 guardadas").
+Escrito em 30/12/2026. **Aprovado; as etapas 1 a 4 estão feitas desde 30/12/2026. Falta a 5, as roupas.** Os danos abaixo já são os medidos ("O que a simulação mostrou"). Falta da etapa 1 a encomenda que se repete sozinha ("manter 100 guardadas").
 Os números são o ponto de partida. Saíram de contas feitas com os valores atuais do jogo e precisam ser simulados antes de valer.
 
 ## Em uma frase
@@ -114,6 +114,8 @@ Cada uma termina jogável, com testes e fotos.
 - Onda 70, com 23 Gelmos e as flechas voando, a 60 FPS ou mais.
 
 ### O que a simulação mostrou (30/12/2026)
+**Não vale como equilíbrio.** Os Ocos são provisórios: os inimigos definitivos (fungo) não existem, e vida, defesa e dano ainda não foram decididos. As tabelas só mostram que o tiro, as flechas e a besta funcionam e comparam as armas entre si contra o mesmo alvo. Todos os números de combate são provisórios e serão refeitos com os inimigos.
+
 12 partidas por linha: 6 mapas, com a passagem do muro ao sul e a leste. Anel de pedra de 3 de altura, passagem de 3 blocos, ninguém dando ordens durante a luta. "Espada" é o conjunto completo do cavaleiro.
 
 | Onda | Grupo | Flecha | Derrotas | Coração saiu | Desmaios |
@@ -136,7 +138,25 @@ Cada uma termina jogável, com testes e fotos.
 - **Não cumprido:** na onda 8, o grupo misto desmaia mais que 8 cavaleiros completos, mesmo com dano 26. Quem segura a passagem apanha por dois. Em troca, 4 arcos custam 4 toras e 8 cordas.
 - Com dano 18 ou mais, 8 arcos sozinhos passam a vencer sempre a onda 8. Por isso a pedra parou em 16.
 - O arqueiro no muro via pouco de quem estava ao pé dele. Agora ele se debruça na beira.
-- As ondas 50 e 70 derrotam metade das partidas com qualquer grupo. A medição de `plano-casulo.md` era mais branda; rever depois da bancada avançada.
+- As ondas 50 e 70 derrotam metade das partidas com qualquer grupo. A medição de `plano-casulo.md` era mais branda; rever quando os inimigos definitivos existirem.
+
+Com a besta e as flechas de metal, no mesmo cenário:
+
+| Onda | Grupo | Flecha | Derrotas | Coração saiu | Desmaios | Tiros |
+|---|---|---|---|---|---|---|
+| 8 | 4 espadas, 4 bestas, 2 martelos | Pedra 16 | 0 | 2 | 2,8 | 50 |
+| 16 | 8 espadas, 7 bestas | Ferro 32 | 0 | 0 | 2,4 | 90 |
+| 25 | 12 espadas, 8 arcos | Liga 42 | 0 | 0 | 4,6 | 188 |
+| 25 | 12 espadas, 8 bestas | Liga 42 | 0 | 6 | 4,0 | 118 |
+| 25 | 12 espadas, 4 arcos e 4 bestas | Liga 42 | 0 | 1 | 5,3 | 154 |
+| 50 | 12 espadas, 8 bestas | Liga 42 | 0 | 6 | 8,3 | 189 |
+| 50 | 12 espadas, 4 arcos e 4 bestas | Liga 42 | 0 | 7 | 10,1 | 264 |
+| 70 | 15 espadas, 8 bestas | Liga 42 | 1 | 3 | 7,9 | 208 |
+| 70 | 15 espadas, 4 arcos e 4 bestas | Liga 42 | 4 | 10 | 16,3 | 260 |
+
+- Contra os Ocos provisórios, a besta segura melhor as ondas 50 e 70: com ela, as derrotas caem de 4 e 6 para 0 e 1. Os números dela ficaram como estavam no plano.
+- Na onda 25 o arco protege melhor o Coração, porque troca de alvo mais rápido. Nenhuma das duas torna a outra inútil.
+- FPS na onda 70 com 8 bestas atirando: 77, e 52 nos piores quadros.
 - FPS na onda 70, 1080p, AMD Radeon integrada, versão de desenvolvimento: 60 com 8 arcos e 62 sem nenhum; nos piores quadros, 37 e 39. Falta medir na Iris Xe.
 
 ## Fora deste plano

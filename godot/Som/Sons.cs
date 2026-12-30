@@ -170,7 +170,7 @@ public partial class Sons : Node3D
 
         _prontos.RemoveWhere(p => !_colonia.Postos.Contains(p));
         foreach (var posto in _colonia.Postos)
-            if (posto.Pronto && _prontos.Add(posto)) Tocar("posto_pronto", Centro(posto), 0f);
+            if (posto is { Pronto: true, Principal: null } && _prontos.Add(posto)) Tocar("posto_pronto", Centro(posto), 0f);
     }
 
     /// <summary>A água e o fogo soam do ponto mais perto de onde se olha.</summary>

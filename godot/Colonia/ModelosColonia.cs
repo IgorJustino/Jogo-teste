@@ -102,6 +102,7 @@ public static class ModelosColonia
         if (ModelosArmazem.Pilha(tipo, quantidade) is { } pilha) return pilha;
         if (tipo.Forma == "tecido") return ModelosBancada.Tecido;
         if (tipo.Forma == "arco") return ModelosArqueiro.Solto;
+        if (tipo.Forma == "besta") return ModelosArqueiro.BestaSolta;
         if (ModelosCavaleiro.Peca(tipo.Forma) is { } peca) return ModelosCavaleiro.Solta(peca);
         var cor = new Color(tipo.Cor);
         var m = new ConstrutorMalha();

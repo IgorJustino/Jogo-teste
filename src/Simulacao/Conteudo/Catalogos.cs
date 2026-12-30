@@ -40,10 +40,13 @@ public sealed record Porta(int Altura, float Resistencia = 100f);
 /// que recebe o que ela fez quando a saída está enchendo. Cabe diz quantos vão em cada lugar, pelo texto dele; sem isso, vale a pilha do item.
 /// "base:a|base:b", em quem guarda, é um lugar para um item ou outro: vazio, aceita qualquer um deles; ocupado, só o que já tem.
 /// SobEncomenda só trabalha para a fila do jogador e só recebe os ingredientes da próxima peça.
+/// Ala é a outra metade de uma bancada para dois: um posto do mesmo tamanho, com fila e trabalhador próprios, que nasce e some junto.
+/// Em cada metade, as células da outra ficam em branco ("").
 /// </summary>
-public sealed record TipoPosto(string Id, string Nome, string[][] Lugares, Receita? Receita, Dictionary<string, int>? Custo = null, float Montagem = 0f, int Vagas = 1, float Refeicao = 0f, Geracao? Gera = null, bool Fixo = false, Receita[]? Receitas = null, Porta? Porta = null, bool SobEncomenda = false, bool Guarda = false, int Lado = 1, Proximidade? Perto = null, Dictionary<string, int>? Cabe = null)
+public sealed record TipoPosto(string Id, string Nome, string[][] Lugares, Receita? Receita, Dictionary<string, int>? Custo = null, float Montagem = 0f, int Vagas = 1, float Refeicao = 0f, Geracao? Gera = null, bool Fixo = false, Receita[]? Receitas = null, Porta? Porta = null, bool SobEncomenda = false, bool Guarda = false, int Lado = 1, Proximidade? Perto = null, Dictionary<string, int>? Cabe = null, string? Ala = null)
 {
     public const string Corpo = "#";
+    public const string DaOutraMetade = "";
     public const string Assento = "@";
     public const string Leito = "=";
     public const string Saida = ">";
@@ -170,6 +173,21 @@ public sealed class Catalogos
         foreach (var posto in _postos.Values)
             if (posto.Perto is { } perto && (perto.Posto is null || !_postos.ContainsKey(perto.Posto) || perto.Distancia < 0))
                 throw new FormatException($"Posto '{posto.Id}': perto precisa de um posto que exista e de uma distância que não seja negativa.");
+        foreach (var posto in _postos.Values) ConferirMetades(posto);
+    }
+
+    /// <summary>As duas metades de uma bancada se completam, sem sobra nem falta.</summary>
+    private void ConferirMetades(TipoPosto posto)
+    {
+        if (posto.Ala is { } id)
+        {
+            if (!_postos.TryGetValue(id, out var ala) || ala.Ala is not null || ala.Custo is not null || !ala.SobEncomenda || !posto.SobEncomenda || _postos.Values.Count(p => p.Ala == id) != 1 ||
+                ala.Largura != posto.Largura || ala.Profundidade != posto.Profundidade ||
+                posto.Lugares.Zip(ala.Lugares).Any(l => l.First.Zip(l.Second).Any(c => c.First == TipoPosto.DaOutraMetade == (c.Second == TipoPosto.DaOutraMetade))))
+                throw new FormatException($"Posto '{posto.Id}': a ala precisa ser outro posto sob encomenda, sem custo, do mesmo tamanho e com as células que faltam neste.");
+        }
+        else if (posto.Lugares.Any(l => l.Contains(TipoPosto.DaOutraMetade)) && !_postos.Values.Any(p => p.Ala == posto.Id))
+            throw new FormatException($"Posto '{posto.Id}': célula em branco só vale numa bancada de duas metades.");
     }
 
     /// <summary>Recusa na carga o posto que travaria no jogo, com uma mensagem para quem fez o mod.</summary>
@@ -190,7 +208,7 @@ public sealed class Catalogos
         Exigir(posto.Lado is 1 or 2 && (posto.Lado == 1 || posto.Guarda), "lado vai de 1 a 2, e só quem guarda pode mudar.");
         Exigir(posto.Vagas > 0, "vagas deve ser pelo menos 1.");
         Exigir(!posto.SobEncomenda || (posto.Vagas == 1 && posto.Opcoes.Count > 0 && posto.Opcoes.All(r => r.Sai is not null && r.Segundos > 0f)), "sob encomenda precisa de uma vaga e de receitas com saída e tempo positivo.");
-        var lugares = posto.Lugares!.SelectMany(l => l).Where(l => l != TipoPosto.Corpo).ToList();
+        var lugares = posto.Lugares!.SelectMany(l => l).Where(l => l is not (TipoPosto.Corpo or TipoPosto.DaOutraMetade)).ToList();
         Exigir(lugares.Contains(TipoPosto.Assento) == posto.Refeicao > 0f, "assentos e refeicao andam juntos.");
         Exigir(!lugares.Contains(TipoPosto.Trabalhador) || (posto.Receita is not null && posto.Vagas == 1 && lugares.Count(l => l == TipoPosto.Trabalhador) == 1), "o lugar de quem trabalha é um só, em posto com receita e uma vaga.");
         Exigir(!lugares.Contains(TipoPosto.NaMaquina) || (lugares.Count(l => l == TipoPosto.NaMaquina) == 1 && lugares.Contains(TipoPosto.Trabalhador) && !lugares.Contains(TipoPosto.Saida) && !lugares.Any(TipoPosto.NoCorpo) &&

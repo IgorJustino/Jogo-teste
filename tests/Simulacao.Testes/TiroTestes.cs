@@ -253,6 +253,116 @@ public class TiroTestes
         Assert.Equal((gelmo.Flechas, colonia.Ocos[0].Vida), (outro.Flechas, aberta.Ocos[0].Vida));
     }
 
+    [Fact]
+    public void Bancada_avancada_tem_dois_trabalhando_ao_mesmo_tempo_cada_um_na_sua_fila()
+    {
+        var colonia = Criar();
+        for (var i = 0; i < 4; i++) colonia.CriarGelmo("T" + i, Em(8 + i, 8));
+        var bancada = Montar(colonia, "base:bancada_avancada", Em(12, 12));
+        var ala = bancada.Ala!;
+        Assert.True(ala.Pronto);
+        Assert.Same(bancada, ala.Principal);
+        Montar(colonia, "base:suporte_armas", Em(18, 18));
+        Montar(colonia, "base:caixa_flechas", Em(22, 12));
+        colonia.Encomendar(bancada, 0);
+        colonia.Encomendar(bancada, 1);
+        colonia.Encomendar(ala, 3, 2);
+        foreach (var (item, quantos) in ((string, int)[])[("base:tabua", 8), ("base:corda", 4), ("base:lenha", 1), ("base:barra_ferro", 4), ("base:barra_cobre", 2)]) colonia.CriarItem(item, Em(9, 11), quantos);
+        var juntos = false;
+        Assert.True(Ate(colonia, 300, () =>
+        {
+            juntos |= colonia.Gelmos.Count(g => g.Trabalhando && g.Tarefa is { Tipo: TipoTarefa.Produzir }) == 2;
+            return colonia.ItemEm(Em(22, 12))?.Quantidade == 80 && bancada.Encomendas.Count == 0;
+        }));
+        Assert.True(juntos);
+        Assert.Equal("base:flecha_liga", colonia.ItemEm(Em(22, 12))!.Tipo);
+        Assert.True(Ate(colonia, 30, () => colonia.Itens.Count(i => i.Tipo is "base:besta" or Arco) == 2));
+        Assert.DoesNotContain(colonia.Itens, i => i.Tipo is "base:barra_ferro" or "base:barra_cobre" or "base:tabua" or "base:corda");
+    }
+
+    [Fact]
+    public void Falta_de_material_num_lado_nao_para_o_outro()
+    {
+        var colonia = Criar();
+        for (var i = 0; i < 3; i++) colonia.CriarGelmo("T" + i, Em(8 + i, 8));
+        var bancada = Montar(colonia, "base:bancada_avancada", Em(12, 12));
+        colonia.Encomendar(bancada, 0);
+        colonia.Encomendar(bancada.Ala!, 1);
+        colonia.CriarItem("base:tabua", Em(9, 11), 1);
+        colonia.CriarItem("base:barra_cobre", Em(9, 12), 1);
+        // A única tábua pode ir para qualquer um dos lados: com mais quatro, os dois têm a sua.
+        colonia.CriarItem("base:tabua", Em(9, 13), 4);
+        Assert.True(Ate(colonia, 120, () => colonia.Itens.Any(i => i.Tipo == "base:flecha_cobre" && i.Quantidade == 20)));
+        Assert.NotNull(bancada.Falta);
+        Assert.Single(bancada.Encomendas);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void As_duas_metades_nascem_somem_e_se_salvam_juntas(bool pelaAla)
+    {
+        var colonia = Criar();
+        colonia.CriarGelmo("T", Em(8, 8));
+        // O pedaço da outra metade também precisa estar livre.
+        _mundo.Definir(16, Chao, 13, Pedra);
+        Assert.Null(colonia.CriarPosto("base:bancada_avancada", Em(12, 12)));
+        _mundo.Definir(16, Chao, 13, 0);
+        var antes = colonia.Postos.Count;
+        var obra = Reabrir(colonia);
+        obra.CriarPosto("base:bancada_avancada", Em(12, 12));
+        Assert.False(Reabrir(obra).Postos.Single(p => p.Ala is not null).Ala!.Pronto);
+        var bancada = Montar(colonia, "base:bancada_avancada", Em(12, 12));
+        colonia.Encomendar(bancada.Ala!, 2, 3);
+        colonia.DefinirUrgencia(bancada, true);
+        var aberta = Reabrir(colonia);
+        var outra = aberta.Postos.Single(p => p.Tipo.Id == "base:bancada_avancada");
+        Assert.Equal((3, 2, true), (outra.Ala!.Encomendas[0].Restante, outra.Ala.Encomendas[0].Receita, outra.Ala.Urgente));
+        aberta.RemoverPosto(pelaAla ? outra.Ala! : outra);
+        Assert.Equal(antes, aberta.Postos.Count);
+        Assert.Equal(16, aberta.Itens.Where(i => i.Tipo == "base:tabua").Sum(i => i.Quantidade));
+        Assert.NotNull(aberta.CriarPosto("base:bancada_avancada", Em(12, 12)));
+    }
+
+    [Theory]
+    [InlineData(2, 0, true)]
+    [InlineData(5, 0, false)]
+    [InlineData(2, 2, false)]
+    public void Besta_atravessa_so_quem_esta_logo_atras_e_em_fila(int atras, int aoLado, bool acerta)
+    {
+        var colonia = Criar();
+        var gelmo = colonia.CriarGelmo("A", Em(31, 30));
+        colonia.OrdenarVestir(gelmo, colonia.CriarItem("base:besta", Em(31, 30)));
+        colonia.CriarItem("base:flecha_ferro", Em(32, 30), 20);
+        Assert.True(Ate(colonia, 20, () => gelmo.Flechas == 20 && gelmo.Tarefa is null));
+        var (alvo, outro) = (colonia.ChamarOco()!, colonia.ChamarOco()!);
+        void Por(Oco oco, Celula onde)
+        {
+            foreach (var (nome, valor) in ((string, object)[])[("Celula", onde), ("Posicao", onde.Centro), ("PosicaoAnterior", onde.Centro)]) typeof(Oco).GetProperty(nome)!.SetValue(oco, valor);
+        }
+        var vida = alvo.Vida;
+        for (var i = 0; i < 20 * 12 && alvo.Vida == vida; i++)
+        {
+            Por(alvo, Em(31, 15));
+            Por(outro, Em(31 + aoLado, 15 - atras));
+            colonia.Tick();
+        }
+        Assert.Equal(57.6f, vida - alvo.Vida, 0.01f);
+        Assert.Equal(acerta ? 28.8f : 0f, vida - outro.Vida, 0.01f);
+    }
+
+    [Fact]
+    public void Besta_e_arco_nao_se_misturam_e_a_flecha_mais_forte_vem_primeiro()
+    {
+        var colonia = Criar();
+        var gelmo = colonia.CriarGelmo("A", Em(20, 20));
+        foreach (var (tipo, x) in ((string, int)[])[(Flecha, 21), ("base:flecha_liga", 26), ("base:flecha_cobre", 22)]) colonia.CriarItem(tipo, Em(x, 20), 30);
+        colonia.OrdenarVestir(gelmo, colonia.CriarItem(Arco, Em(20, 20)));
+        Assert.True(Ate(colonia, 30, () => gelmo.TipoDeFlecha == "base:flecha_liga"));
+        colonia.OrdenarVestir(gelmo, colonia.CriarItem("base:besta", Em(20, 21)));
+        Assert.True(Ate(colonia, 30, () => gelmo.Equipamentos.Values.Single().Tipo == "base:besta" && gelmo.Flechas == 20));
+    }
+
     private static Posto Montar(Colonia.Colonia colonia, string tipo, Celula canto)
     {
         var posto = colonia.CriarPosto(tipo, canto)!;
