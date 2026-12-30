@@ -178,7 +178,7 @@ public class DesabamentoTestes(ITestOutputHelper saida)
         Assert.Empty(colonia.Quedas);
         Assert.Empty(colonia.Tarefas);
         Assert.True(antes - depois > 1000);
-        Assert.Equal((antes - depois) * 4, Total(colonia, Colonia.Colonia.Cascalho));
+        Assert.Equal((antes - depois) * 25 / 2, Total(colonia, Colonia.Colonia.Cascalho));
 
         colonia.OrdenarIr(colonia.Gelmos, new Celula(40, Chao, 40));
         Passar(colonia, 90);

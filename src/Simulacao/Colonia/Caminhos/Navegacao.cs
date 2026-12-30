@@ -16,6 +16,7 @@ public sealed class Navegacao
     public const int MaximoDeVizinhos = 10;
 
     private const float CustoDoDegrau = 0.4f;
+    private const float CustoDaPilha = 8f;
 
     /// <summary>Com carga, um bloco comum se sobe na metade da velocidade. A escada de pedra não atrasa.</summary>
     internal const float RitmoSubindoComCarga = 0.5f;
@@ -26,6 +27,8 @@ public sealed class Navegacao
 
     // Quase nenhuma célula tem obstáculo: consultar a altura da coluna é mais rápido que um conjunto.
     private readonly byte[] _alturaDoObstaculo;
+    // Onde os postos guardam material: dá para passar, mas quem pode dá a volta.
+    private readonly byte[] _alturaDaPilha;
     private readonly HashSet<Celula> _escadas = [];
     private readonly HashSet<Celula> _pontes = [];
 
@@ -36,6 +39,7 @@ public sealed class Navegacao
     {
         (Mundo, Agua) = (mundo, new Agua(mundo, nivelAgua));
         _alturaDoObstaculo = new byte[mundo.Largura * mundo.Profundidade];
+        _alturaDaPilha = new byte[mundo.Largura * mundo.Profundidade];
 
         foreach (var p in plantas ?? [])
             if (p.Tipo is "base:pinheiro" or "base:carvalho" or "base:rocha")
@@ -76,9 +80,14 @@ public sealed class Navegacao
     internal void PorObstaculo(Celula c) => _alturaDoObstaculo[c.X + Mundo.Largura * c.Z] = (byte)c.Y;
     internal void TirarObstaculo(Celula c) => _alturaDoObstaculo[c.X + Mundo.Largura * c.Z] = 0;
 
+    internal void MarcarPilha(Celula c, bool ha) => _alturaDaPilha[c.X + Mundo.Largura * c.Z] = ha ? (byte)c.Y : (byte)0;
+
+    /// <summary>Quanto custa a mais pisar nesta célula: vale um desvio, mas nunca fecha a passagem.</summary>
+    internal float Desvio(Celula c) => c.Y > 0 && _alturaDaPilha[c.X + Mundo.Largura * c.Z] == c.Y ? CustoDaPilha : 0f;
+
     /// <summary>Precisa de chão (ou escada, ou ponte), dois blocos livres de altura e água no máximo pela cintura.</summary>
     public bool PodeFicar(Celula c) =>
-        (Cheio(c.X, c.Y - 1, c.Z) || (_escadas.Count > 0 && _escadas.Contains(c)) || (_pontes.Count > 0 && _pontes.Contains(c))) && !Cheio(c.X, c.Y, c.Z) && !Cheio(c.X, c.Y + 1, c.Z) &&
+        ((Cheio(c.X, c.Y - 1, c.Z) && Mundo.Pisavel(c with { Y = c.Y - 1 })) || (_escadas.Count > 0 && _escadas.Contains(c)) || (_pontes.Count > 0 && _pontes.Contains(c))) && !Cheio(c.X, c.Y, c.Z) && !Cheio(c.X, c.Y + 1, c.Z) &&
         !Agua.FundaEm(c.X, c.Y, c.Z) && _alturaDoObstaculo[c.X + Mundo.Largura * c.Z] != c.Y;
 
     /// <summary>Preenche os passos possíveis, com o custo de cada um, e devolve quantos são.</summary>

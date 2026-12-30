@@ -10,15 +10,12 @@ public partial class PainelPrioridades : VBoxContainer
     private static readonly string[] Nomes = ["Construir", "Produzir", "Transportar", "Cavar e minerar", "Cortar árvores", "Colher fibra", "Plantar", "Colher batata"];
 
     private Colonia _colonia = null!;
-    private Label _comida = null!;
-    private double _espera;
 
     public void Iniciar(Colonia colonia)
     {
         _colonia = colonia;
         MouseFilter = MouseFilterEnum.Ignore;
-        _comida = CriarRotulo("");
-        CriarRotulo("Prioridades (clique para mudar)");
+        CriarRotulo("Prioridades: clique para mudar");
 
         foreach (var categoria in Enum.GetValues<Categoria>())
         {
@@ -27,10 +24,12 @@ public partial class PainelPrioridades : VBoxContainer
                 Name = categoria.ToString(),
                 FocusMode = FocusModeEnum.None,
                 Alignment = HorizontalAlignment.Left,
-                CustomMinimumSize = new Vector2(230, 0),
+                CustomMinimumSize = new Vector2(240, 0),
                 ButtonMask = MouseButtonMask.Left | MouseButtonMask.Right,
             };
             AddChild(botao);
+            botao.AddThemeFontSizeOverride("font_size", 15);
+            Estilo.Pintar(botao, new Color("4a3628"), Estilo.Traco with { A = 0.45f });
             Mostrar(botao, categoria);
             botao.GuiInput += evento =>
             {
@@ -40,16 +39,6 @@ public partial class PainelPrioridades : VBoxContainer
                 Mostrar(botao, categoria);
             };
         }
-    }
-
-    public override void _Process(double delta)
-    {
-        _espera -= delta;
-        if (_espera > 0) return;
-        _espera = 0.5;
-        var comida = _colonia.Comida;
-        _comida.Text = $"Gelmos: {_colonia.Gelmos.Count}   Camas: {_colonia.Camas}   Batatas-geodo: {comida}";
-        _comida.AddThemeColorOverride("font_color", new Color(comida < _colonia.Gelmos.Count ? "ffb347" : "f4ead6"));
     }
 
     private Label CriarRotulo(string texto)
@@ -71,7 +60,7 @@ public partial class PainelPrioridades : VBoxContainer
             Prioridade.Baixa => ("baixa", new Color("a9b7c4")),
             _ => ("parado", new Color("f07a6a")),
         };
-        botao.Text = $"{Nomes[(int)categoria]}: {texto}";
+        botao.Text = $"  {Nomes[(int)categoria]}: {texto}";
         foreach (var estado in (string[])["font_color", "font_hover_color", "font_pressed_color"]) botao.AddThemeColorOverride(estado, cor);
     }
 }

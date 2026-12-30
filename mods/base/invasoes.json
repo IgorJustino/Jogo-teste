@@ -1,13 +1,28 @@
 {
-  "diaSegundos": 780,
+  "diaSegundos": 360,
   "entardecerSegundos": 120,
-  "noiteSegundos": 300,
-  "primeiraNoite": 3,
-  "intervaloNoites": 2,
-  "quantidadeInicial": 1,
-  "aumentoPorAtaque": 1,
-  "quantidadeMaxima": 8,
-  "doisLadosDesdeNoite": 7,
+  "noiteSegundos": 240,
+  "primeirosDias": [780, 420],
+  "primeiraNoite": 1,
+  "intervaloNoites": 1,
+  "ondas": [
+    { "onda": 1, "ocos": 1, "vida": 250, "golpe": 10 },
+    { "onda": 4, "ocos": 4, "vida": 330, "golpe": 13 },
+    { "onda": 6, "ocos": 6, "vida": 390, "golpe": 15 },
+    { "onda": 8, "ocos": 8, "vida": 600, "golpe": 24 },
+    { "onda": 16, "ocos": 12, "vida": 850, "golpe": 32 },
+    { "onda": 25, "ocos": 16, "vida": 950, "golpe": 36 },
+    { "onda": 50, "ocos": 25, "vida": 1050, "golpe": 40 },
+    { "onda": 70, "ocos": 30, "vida": 1050, "golpe": 40 }
+  ],
+  "metas": [25, 50, 70],
+  "limitesDeGelmos": [
+    { "ondasVencidas": 0, "gelmos": 10 },
+    { "ondasVencidas": 8, "gelmos": 15 },
+    { "ondasVencidas": 16, "gelmos": 20 },
+    { "ondasVencidas": 50, "gelmos": 23 }
+  ],
+  "doisLadosDesdeNoite": 4,
   "intervaloEntradasSegundos": 15,
   "avisoSegundos": 60
 }

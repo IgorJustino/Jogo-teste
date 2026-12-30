@@ -32,6 +32,7 @@ public sealed partial class Colonia
             if (OndaAtual is { } antiga) antiga.Cancelada = true;
             _ultimoDiaDoCalendario = calendario.Dia;
         }
+        ContarOndas(calendario);
 
         var noite = calendario.Fase == FaseDoDia.Noite && calendario.TemAtaque(calendario.Dia)
             ? calendario.Dia : calendario.ProximaNoiteDeAtaque;
@@ -42,13 +43,13 @@ public sealed partial class Colonia
             var quantidade = calendario.Quantidade(noite);
             var lados = noite >= calendario.Regras.DoisLadosDesdeNoite ? 2 : 1;
             var entradas = new List<EntradaDaOnda>(lados);
-            var ataque = (noite - calendario.Regras.PrimeiraNoite) / calendario.Regras.IntervaloNoites;
+            var ataque = calendario.Onda(noite) - 1;
             for (var i = 0; i < 4 && entradas.Count < lados; i++)
             {
                 var borda = (BordaDoMapa)((ataque + i) % 4);
                 if (AcharEntrada(borda) is { } c) entradas.Add(new EntradaDaOnda(borda, c));
             }
-            OndaAtual = new Onda(noite, quantidade, entradas.ToArray(), (long)calendario.InicioDaNoite(noite) * TicksPorSegundo);
+            OndaAtual = new Onda(noite, quantidade, entradas.ToArray(), calendario.InicioDaNoite(noite) * TicksPorSegundo);
             if (entradas.Count < lados)
                 OndaAtual.Motivo = entradas.Count == 0 ? "Onda esperando: nenhuma borda permite a entrada"
                     : "Onda esperando: falta uma segunda borda para entrar";
@@ -68,9 +69,9 @@ public sealed partial class Colonia
             return;
         }
         onda.Motivo = null;
-        CriarOco(c0, true);
+        CriarOco(c0, true, calendario.Vida(noite), calendario.Golpe(noite));
         onda.Entraram++;
-        onda.ProximaEntradaTick = tickCalendario + (long)calendario.Regras.IntervaloEntradasSegundos * TicksPorSegundo;
+        onda.ProximaEntradaTick = tickCalendario + calendario.TicksEntreEntradas(onda.Quantidade);
     }
 
     private Celula? AcharEntrada(BordaDoMapa borda)
@@ -94,10 +95,10 @@ public sealed partial class Colonia
         return null;
     }
 
-    private Oco CriarOco(Celula c, bool daOnda)
+    private Oco CriarOco(Celula c, bool daOnda, float vida, float dano)
     {
         var oco = new Oco { Id = _proximoId++, Saida = c, Celula = c, Posicao = c.Centro, PosicaoAnterior = c.Centro, DaOnda = daOnda,
-            Pesquisa = new BuscaDoOco(PassosDoOco) };
+            Vida = vida, VidaCheia = vida, Dano = dano, Pesquisa = new BuscaDoOco(PassosDoOco) };
         _ocos.Add(oco);
         return oco;
     }

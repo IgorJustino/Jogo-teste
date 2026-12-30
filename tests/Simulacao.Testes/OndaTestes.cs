@@ -39,37 +39,89 @@ public class OndaTestes(ITestOutputHelper saida)
     }
 
     [Fact]
-    public void Fases_horarios_e_primeiro_ataque_aos_55_minutos()
+    public void Fases_horarios_e_ataques_aos_15_aos_28_e_a_cada_12_minutos()
     {
         var calendario = new Calendario(Base.Tudo.Invasoes!);
-        Assert.Equal(1, calendario.Dia);
-        Assert.Equal(FaseDoDia.Dia, calendario.Fase);
-        Assert.Equal(0, calendario.FracaoDaFase);
-        Assert.Equal(55 * 60, calendario.SegundosAteProximoAtaque);
-        calendario.Atualizar(13 * 60 * 20);
-        Assert.Equal(FaseDoDia.Entardecer, calendario.Fase);
-        Assert.Equal(0, calendario.FracaoDaFase);
-        calendario.Atualizar(14 * 60 * 20);
-        Assert.Equal(0.5, calendario.FracaoDaFase);
-        calendario.Atualizar(15 * 60 * 20);
-        Assert.Equal(FaseDoDia.Noite, calendario.Fase);
-        calendario.Atualizar(20 * 60 * 20);
-        Assert.Equal(2, calendario.Dia);
-        Assert.Equal(FaseDoDia.Dia, calendario.Fase);
-        Assert.Equal(0, calendario.FracaoDaFase);
+        void Conferir(double minuto, int dia, FaseDoDia fase, double fracao, double ateOAtaque)
+        {
+            calendario.Atualizar((long)(minuto * 60 * 20));
+            Assert.Equal((dia, fase), (calendario.Dia, calendario.Fase));
+            Assert.Equal(fracao, calendario.FracaoDaFase, 6);
+            Assert.Equal(ateOAtaque * 60, calendario.SegundosAteProximoAtaque, 6);
+        }
+        Conferir(0, 1, FaseDoDia.Dia, 0, 15);
+        Conferir(13, 1, FaseDoDia.Entardecer, 0, 2);
+        Conferir(14, 1, FaseDoDia.Entardecer, 0.5, 1);
+        Conferir(15, 1, FaseDoDia.Noite, 0, 13);
+        Conferir(19, 2, FaseDoDia.Dia, 0, 9);
+        Conferir(28, 2, FaseDoDia.Noite, 0, 12);
+        Conferir(32, 3, FaseDoDia.Dia, 0, 8);
+        Conferir(35, 3, FaseDoDia.Dia, 0.5, 5);
+        Conferir(40, 3, FaseDoDia.Noite, 0, 12);
+        Assert.Equal(100 * 60, calendario.InicioDaNoite(8));
+        Assert.Equal(304 * 60, calendario.InicioDaNoite(25));
     }
 
     [Theory]
-    [InlineData(3, 1, 1)]
-    [InlineData(5, 2, 1)]
-    [InlineData(7, 3, 2)]
-    [InlineData(9, 4, 2)]
-    [InlineData(11, 5, 2)]
-    [InlineData(13, 6, 2)]
-    [InlineData(15, 7, 2)]
-    [InlineData(17, 8, 2)]
-    [InlineData(19, 8, 2)]
-    public void Noites_quantidades_lados_e_intervalo_real_de_15_segundos(int noite, int quantidade, int lados)
+    [InlineData(1, 1)]
+    [InlineData(3, 3)]
+    [InlineData(8, 8)]
+    [InlineData(9, 8)]
+    [InlineData(10, 9)]
+    [InlineData(16, 12)]
+    [InlineData(25, 16)]
+    [InlineData(50, 25)]
+    [InlineData(70, 30)]
+    [InlineData(500, 30)]
+    public void A_quantidade_sobe_ate_a_onda_70(int onda, int ocos)
+    {
+        var calendario = new Calendario(Base.Tudo.Invasoes!);
+        Assert.Equal((onda, ocos), (calendario.Onda(onda), calendario.Quantidade(onda)));
+    }
+
+    [Theory]
+    [InlineData(1, 250, 10)]
+    [InlineData(2, 277, 11)]
+    [InlineData(4, 330, 13)]
+    [InlineData(6, 390, 15)]
+    [InlineData(7, 495, 19.5)]
+    [InlineData(8, 600, 24)]
+    [InlineData(25, 950, 36)]
+    [InlineData(500, 1050, 40)]
+    public void Vida_e_golpe_sobem_com_a_onda(int onda, float vida, float golpe)
+    {
+        var calendario = new Calendario(Base.Tudo.Invasoes!);
+        Assert.Equal((vida, golpe), (calendario.Vida(onda), calendario.Golpe(onda)));
+    }
+
+    [Fact]
+    public void Oco_da_onda_entra_mais_forte_e_o_chamado_por_teste_continua_comum()
+    {
+        var colonia = Criar();
+        Entardecer(colonia, 8);
+        Passar(colonia, 120);
+        var oco = Assert.Single(colonia.Ocos);
+        Assert.Equal((600f, 600f, 24f), (oco.Vida, oco.VidaCheia, oco.Dano));
+        var comum = colonia.ChamarOco()!;
+        Assert.Equal((Oco.VidaComum, Oco.VidaComum, Oco.GolpeComum), (comum.Vida, comum.VidaCheia, comum.Dano));
+        // Um Gelmo com o cristal na mão, ao lado dele, leva o golpe desta onda.
+        colonia.Ocos.ToList().ForEach(o => Por(o, o == oco ? 20 : 40, 20));
+        var gelmo = colonia.CriarGelmo("Alvo", new Celula(21, 8, 20));
+        colonia.OrdenarAtacar([gelmo], oco);
+        for (var i = 0; i < 60 && gelmo.Vida >= 100f; i++) colonia.Tick();
+        Assert.InRange(gelmo.Vida, 75.9f, 76.5f);
+    }
+
+    [Theory]
+    [InlineData(1, 1, 1, 300)]
+    [InlineData(2, 2, 1, 300)]
+    [InlineData(3, 3, 1, 300)]
+    [InlineData(4, 4, 2, 300)]
+    [InlineData(8, 8, 2, 300)]
+    [InlineData(16, 12, 2, 200)]
+    [InlineData(25, 16, 2, 150)]
+    [InlineData(70, 30, 2, 80)]
+    public void Noites_quantidades_lados_e_intervalo_real_entre_as_chegadas(int noite, int quantidade, int lados, int ticks)
     {
         var colonia = Criar();
         Entardecer(colonia, noite);
@@ -77,9 +129,7 @@ public class OndaTestes(ITestOutputHelper saida)
         Assert.Null(colonia.OndaAtual?.Noite == noite ? colonia.OndaAtual : null);
         colonia.Tick();
         var onda = colonia.OndaAtual!;
-        Assert.Equal(noite, onda.Noite);
-        Assert.Equal(quantidade, onda.Quantidade);
-        Assert.Equal(lados, onda.Entradas.Count);
+        Assert.Equal((noite, quantidade, lados), (onda.Noite, onda.Quantidade, onda.Entradas.Count));
         Assert.Empty(colonia.Ocos);
         Passar(colonia, 60);
         Assert.Equal(1, onda.Entraram);
@@ -87,22 +137,23 @@ public class OndaTestes(ITestOutputHelper saida)
         Por(colonia.Ocos[0], 20, 20);
         for (var i = 1; i < quantidade; i++)
         {
-            Passar(colonia, 14.95);
+            for (var t = 1; t < ticks; t++) colonia.Tick();
             Assert.Equal(i, onda.Entraram);
             colonia.Tick();
             Assert.Equal(i + 1, onda.Entraram);
             Assert.Contains(colonia.Ocos, o => o.Saida == onda.Entradas[i % lados].Celula);
-            Por(colonia.Ocos[^1], 20 + i, 20);
+            Por(colonia.Ocos[^1], 10 + i % 10 * 2, 20 + i / 10 * 2);
         }
-        Assert.True(colonia.Calendario!.TemAtaque(noite));
-        Assert.False(colonia.Calendario.TemAtaque(noite + 1));
+        Assert.Equal(FaseDoDia.Noite, colonia.Calendario!.Fase);
+        Assert.True(colonia.Calendario.FracaoDaFase <= 0.5);
+        Assert.True(colonia.Calendario.TemAtaque(noite + 1));
     }
 
     [Fact]
     public void Aviso_escolhe_bordas_deterministas_e_com_coordenadas_corretas()
     {
         var vistas = new HashSet<BordaDoMapa>();
-        for (var noite = 3; noite <= 9; noite += 2)
+        for (var noite = 1; noite <= 4; noite++)
         {
             var a = Criar();
             var b = Criar();
@@ -131,7 +182,7 @@ public class OndaTestes(ITestOutputHelper saida)
     {
         var colonia = new Colonia.Colonia(new Navegacao(new Mundo(16, 16, 16)), Base.Tudo);
         colonia.IniciarCalendario();
-        Entardecer(colonia, 3);
+        Entardecer(colonia, 1);
         Passar(colonia, 120);
         Assert.NotNull(colonia.OndaAtual!.Motivo);
         Assert.Empty(colonia.Ocos);
@@ -151,12 +202,12 @@ public class OndaTestes(ITestOutputHelper saida)
         mundo.PreencherColuna(x, z, 0, 8, Base.Blocos.IndiceDe("base:terra"));
         var colonia = new Colonia.Colonia(new Navegacao(mundo), Base.Tudo);
         colonia.IniciarCalendario();
-        Entardecer(colonia, 3);
+        Entardecer(colonia, 1);
         Passar(colonia, 120);
         Assert.Null(colonia.OndaAtual!.Motivo);
         Assert.Equal(borda, Assert.Single(colonia.OndaAtual.Entradas).Borda);
         Assert.Equal(new Celula(x, 8, z), Assert.Single(colonia.Ocos).Saida);
-        Entardecer(colonia, 7);
+        Entardecer(colonia, 4);
         Passar(colonia, 120);
         Assert.NotNull(colonia.OndaAtual!.Motivo);
         Assert.Single(colonia.OndaAtual.Entradas);
@@ -167,13 +218,13 @@ public class OndaTestes(ITestOutputHelper saida)
     public void Amanhecer_natural_emite_evento_e_preserva_o_oco_do_F9()
     {
         var colonia = Criar(coracao: true);
-        Entardecer(colonia, 3);
+        Entardecer(colonia, 1);
         Passar(colonia, 120);
         var natural = Assert.Single(colonia.Ocos);
         var manual = colonia.ChamarOco()!;
         var caiu = new List<Oco>();
         colonia.OcoCaiu += caiu.Add;
-        for (var i = 0; i < 300 * 20 - 1; i++)
+        for (var i = 0; i < 240 * 20 - 1; i++)
         {
             Por(natural, 10, 10);
             Por(manual, 10, 12);
@@ -182,7 +233,7 @@ public class OndaTestes(ITestOutputHelper saida)
         Assert.Contains(natural, colonia.Ocos);
         Assert.Empty(caiu);
         colonia.Tick();
-        Assert.Equal(4, colonia.Calendario!.Dia);
+        Assert.Equal(2, colonia.Calendario!.Dia);
         Assert.Equal(FaseDoDia.Dia, colonia.Calendario.Fase);
         Assert.Equal(natural, Assert.Single(caiu));
         Assert.Contains(manual, colonia.Ocos);
@@ -193,7 +244,7 @@ public class OndaTestes(ITestOutputHelper saida)
     public void Amanhecer_desfaz_so_os_da_onda_sem_cristal_e_cancela_as_entradas()
     {
         var colonia = Criar();
-        Entardecer(colonia, 7);
+        Entardecer(colonia, 4);
         Passar(colonia, 120);
         var natural = Assert.Single(colonia.Ocos);
         var manual = colonia.ChamarOco()!;
@@ -213,7 +264,7 @@ public class OndaTestes(ITestOutputHelper saida)
     public void Portador_da_onda_continua_no_amanhecer_natural()
     {
         var colonia = Criar();
-        Entardecer(colonia, 3);
+        Entardecer(colonia, 1);
         Passar(colonia, 120);
         var portador = Assert.Single(colonia.Ocos);
         portador.ComCoracao = true;
@@ -221,12 +272,12 @@ public class OndaTestes(ITestOutputHelper saida)
         // Chega ao último tick da noite pelo relógio, sem acelerar a fuga.
         var calendario = colonia.Calendario!;
         // Mantém o portador longe da saída para isolar a regra do amanhecer.
-        for (var i = 0; i < 300 * 20; i++)
+        for (var i = 0; i < 240 * 20; i++)
         {
             Por(portador, 24, 24);
             colonia.Tick();
         }
-        Assert.Equal(4, calendario.Dia);
+        Assert.Equal(2, calendario.Dia);
         Assert.Contains(portador, colonia.Ocos);
         Assert.True(portador.ComCoracao);
         Assert.False(colonia.Acabou);
@@ -263,7 +314,7 @@ public class OndaTestes(ITestOutputHelper saida)
     {
         var mundo = new Mundo(48, 32, 48);
         var colonia = Criar(terreno: mundo);
-        Entardecer(colonia, 5);
+        Entardecer(colonia, 2);
         Passar(colonia, 60);
         var onda = colonia.OndaAtual!;
         var entrada = Assert.Single(onda.Entradas);
@@ -281,7 +332,7 @@ public class OndaTestes(ITestOutputHelper saida)
     {
         var mundo = new Mundo(48, 32, 48);
         var colonia = Criar(terreno: mundo);
-        Entardecer(colonia, 5);
+        Entardecer(colonia, 2);
         Passar(colonia, 60);
         var onda = colonia.OndaAtual!;
         var (borda, entrada) = Assert.Single(onda.Entradas);
@@ -324,7 +375,7 @@ public class OndaTestes(ITestOutputHelper saida)
         var agora = colonia.Agora;
         var saciedade = gelmo.Saciedade;
         var celula = gelmo.Celula;
-        Entardecer(colonia, 3);
+        Entardecer(colonia, 1);
         Assert.Equal(agora, colonia.Agora);
         Assert.Equal(saciedade, gelmo.Saciedade);
         Assert.Equal(validade, tarefa.ValidadeDasReservas);
@@ -483,10 +534,10 @@ public class OndaTestes(ITestOutputHelper saida)
     {
         var mapa = GeradorTerreno.Gerar(Base.Blocos, semente);
         var colonia = InicioDeJogo.Criar(mapa, Base.Tudo);
-        Entardecer(colonia, 3 + (quantidade - 1) * 2);
+        Entardecer(colonia, quantidade);
         Passar(colonia, 120);
         var inicio = colonia.Agora;
-        while (!colonia.Acabou && colonia.Agora - inicio < 300 &&
+        while (!colonia.Acabou && colonia.Agora - inicio < 240 &&
             (colonia.Ocos.Count > 0 || colonia.OndaAtual!.Entraram < quantidade)) colonia.Tick();
         var coracao = colonia.Postos.Single(p => p.Tipo.Id == Colonia.Colonia.Coracao);
         saida.WriteLine($"ONDA semente {semente}, {quantidade} Ocos: entraram {colonia.OndaAtual!.Entraram}, fim em {colonia.Agora - inicio:0.0} s; derrota {colonia.Acabou}, Ocos restantes {colonia.Ocos.Count}, Coração fora {coracao.SemCristal}; desmaiados {colonia.Gelmos.Count(g => g.Desmaiado)}, feridos {colonia.Gelmos.Count(g => g.Ferido)}; vidas [{string.Join(", ", colonia.Gelmos.Select(g => g.Vida.ToString("0.0")))}]");
@@ -495,9 +546,89 @@ public class OndaTestes(ITestOutputHelper saida)
             Assert.False(colonia.Acabou);
             Assert.Empty(colonia.Ocos);
             Assert.False(coracao.SemCristal);
-            Assert.True(colonia.Agora - inicio < 300, "A defesa precisa vencer antes do amanhecer.");
+            Assert.True(colonia.Agora - inicio < 240, "A defesa precisa vencer antes do amanhecer.");
         }
     }
+
+    [Theory]
+    [InlineData("""[{ "onda": 2, "ocos": 1 }]""")]
+    [InlineData("""[{ "onda": 1, "ocos": 0 }]""")]
+    [InlineData("""[{ "onda": 1, "ocos": 5 }, { "onda": 8, "ocos": 4 }]""")]
+    [InlineData("""[{ "onda": 1, "ocos": 1 }, { "onda": 1, "ocos": 4 }]""")]
+    [InlineData("""[{ "onda": 1, "ocos": 500 }]""")]
+    [InlineData("""[{ "onda": 1, "ocos": 1, "vida": 0 }]""")]
+    [InlineData("""[{ "onda": 1, "ocos": 1, "vida": 300 }, { "onda": 8, "ocos": 4, "vida": 250 }]""")]
+    [InlineData("""[{ "onda": 1, "ocos": 1, "golpe": 12 }, { "onda": 8, "ocos": 4, "golpe": 11 }]""")]
+    [InlineData("[]")]
+    public void Catalogo_recusa_ondas_fora_de_ordem_ou_que_nao_cabem_na_noite(string ondas) => Assert.Throws<FormatException>(() => new Catalogos().CarregarInvasoes(
+        $$"""{ "diaSegundos": 360, "entardecerSegundos": 120, "noiteSegundos": 240, "primeiraNoite": 1, "intervaloNoites": 1, "ondas": {{ondas}}, "doisLadosDesdeNoite": 4, "intervaloEntradasSegundos": 15, "avisoSegundos": 60 }"""));
+
+    [Fact]
+    public void Onda_e_vencida_quando_todos_caem_ou_quando_amanhece()
+    {
+        var colonia = Criar(coracao: true);
+        Assert.Equal((0, 0, 10, 8, 25), (colonia.OndasVencidas, colonia.EstagioDaArvore, colonia.LimiteDeGelmos!.Value, colonia.OndaDoProximoLimite!.Value, colonia.ProximaMeta!.Value));
+        Entardecer(colonia, 1);
+        Passar(colonia, 120);
+        var oco = Assert.Single(colonia.Ocos);
+        Assert.Equal(0, colonia.OndasVencidas);
+        // Cai ainda de noite: a onda já conta, e uma vez só.
+        oco.Vida = 0.5f;
+        Por(oco, 10, 10);
+        var gelmo = colonia.CriarGelmo("Defensor", new Celula(11, 8, 10));
+        colonia.OrdenarAtacar([gelmo], oco);
+        for (var i = 0; i < 60 && colonia.Ocos.Count > 0; i++) colonia.Tick();
+        colonia.Tick();
+        Assert.Equal((1, FaseDoDia.Noite), (colonia.OndasVencidas, colonia.Calendario!.Fase));
+        Entardecer(colonia, 2);
+        Assert.Equal(1, colonia.OndasVencidas);
+        // Da segunda, ninguém caiu: vale quando amanhece.
+        Passar(colonia, 125);
+        Assert.Equal(1, colonia.OndasVencidas);
+        Entardecer(colonia, 3);
+        Assert.Equal(2, colonia.OndasVencidas);
+    }
+
+    [Fact]
+    public void Onda_nao_e_vencida_enquanto_um_oco_foge_com_o_coracao()
+    {
+        var colonia = Criar(coracao: true);
+        Entardecer(colonia, 1);
+        Passar(colonia, 120);
+        var portador = Assert.Single(colonia.Ocos);
+        portador.ComCoracao = true;
+        colonia.Postos.Single().SemCristal = true;
+        Entardecer(colonia, 2);
+        Por(portador, 24, 24);
+        Passar(colonia, 5);
+        Assert.Equal(0, colonia.OndasVencidas);
+        for (var i = 0; i < 120 * 20 && !colonia.Acabou; i++) colonia.Tick();
+        Assert.True(colonia.Acabou);
+        Assert.Equal(0, colonia.OndasVencidas);
+    }
+
+    [Theory]
+    [InlineData(7, 0, 10, 8, 25)]
+    [InlineData(8, 1, 15, 16, 25)]
+    [InlineData(16, 2, 20, 50, 25)]
+    [InlineData(25, 2, 20, 50, 50)]
+    [InlineData(50, 3, 23, null, 70)]
+    [InlineData(70, 3, 23, null, null)]
+    public void Arvore_cresce_e_as_metas_avancam_com_as_ondas_vencidas(int vencidas, int estagio, int limite, int? proximo, int? meta)
+    {
+        var colonia = Criar();
+        Entardecer(colonia, vencidas + 1);
+        Assert.Equal((vencidas, estagio, limite, proximo, meta),
+            (colonia.OndasVencidas, colonia.EstagioDaArvore, colonia.LimiteDeGelmos!.Value, colonia.OndaDoProximoLimite, colonia.ProximaMeta));
+    }
+
+    [Theory]
+    [InlineData("\"metas\": [25, 25]")]
+    [InlineData("\"metas\": [0]")]
+    [InlineData("\"limitesDeGelmos\": [{ \"ondasVencidas\": 1, \"gelmos\": 10 }]")]
+    [InlineData("\"limitesDeGelmos\": [{ \"ondasVencidas\": 0, \"gelmos\": 10 }, { \"ondasVencidas\": 8, \"gelmos\": 9 }]")]
+    public void Catalogo_recusa_metas_e_limites_fora_de_ordem(string campo) => Assert.Throws<FormatException>(() => new Catalogos().CarregarInvasoes(
+        $$"""{ "diaSegundos": 360, "entardecerSegundos": 120, "noiteSegundos": 240, "primeiraNoite": 1, "intervaloNoites": 1, "ondas": [{ "onda": 1, "ocos": 1 }], "doisLadosDesdeNoite": 4, "intervaloEntradasSegundos": 15, "avisoSegundos": 60, {{campo}} }"""));
 
     [Theory]
     [InlineData("{}")]

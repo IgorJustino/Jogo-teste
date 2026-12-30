@@ -1,6 +1,8 @@
+using Simulacao.Conteudo;
+
 namespace Simulacao.Colonia;
 
-// O Coração, as camas e o nascimento na forja.
+// O Coração, as camas e o nascimento no casulo.
 public sealed partial class Colonia
 {
     private const float SaciedadeAoNascer = 70f;
@@ -15,7 +17,7 @@ public sealed partial class Colonia
     private readonly List<Celula> _nascimentos = [];
     private readonly List<Posto> _semChao = [];
 
-    /// <summary>Um Gelmo acabou de sair da forja.</summary>
+    /// <summary>Um Gelmo acabou de sair do casulo.</summary>
     public event Action<Gelmo>? GelmoNasceu;
 
     /// <summary>Camas prontas. Só nasce alguém se houver uma sobrando.</summary>
@@ -69,12 +71,53 @@ public sealed partial class Colonia
         }
     }
 
-    /// <summary>Precisa de cama livre, contando quem já está sendo moldado, e de comida que sobre para todos.</summary>
+    /// <summary>O que foi plantado cresce sozinho. O casulo só abre com cama livre: sem ela, espera fechado.</summary>
+    private void CrescerCasulos()
+    {
+        var parada = ArvoreSemSemente();
+        foreach (var posto in _postos)
+        {
+            if (posto.Crescido is not { } segundos || parada) continue;
+            posto.Crescido = segundos = Math.Min(segundos + DuracaoDoTick, posto.Receita.Cresce);
+            if (segundos < posto.Receita.Cresce || _gelmos.Count + _nascimentos.Count >= Camas) continue;
+            posto.Crescido = null;
+            posto.Impedimento = Motivo.Nenhum;
+            _nascimentos.Add(LugarDeNascer(posto));
+        }
+    }
+
+    private bool ArvoreSemSemente()
+    {
+        foreach (var posto in _postos)
+            if (posto.SemCristal) return true;
+        return false;
+    }
+
+    private static Celula LugarDeNascer(Posto posto) => posto.Entradas[posto.Entradas.Count / 2];
+
+    /// <summary>O tipo de posto que falta por perto para marcar este aqui, e a distância, ou null se o lugar serve.</summary>
+    public Proximidade? LongeDe(string tipo, Celula canto)
+    {
+        if (_catalogos!.Postos[tipo] is not { Perto: { } perto } novo) return null;
+        // Blocos livres entre os dois, sem contar os que eles ocupam.
+        static int Vao(int a, int ladoA, int b, int ladoB) => Math.Max(0, Math.Max(b - a - ladoA, a - b - ladoB));
+        foreach (var p in _postos)
+            if (p.Tipo.Id == perto.Posto && Math.Max(Vao(canto.X, novo.Largura, p.Canto.X, p.Largura), Vao(canto.Z, novo.Profundidade, p.Canto.Z, p.Profundidade)) <= perto.Distancia) return null;
+        return perto;
+    }
+
+    /// <summary>Precisa caber no limite da árvore-mãe e de cama livre, contando quem já está crescendo ou sendo plantado, e de comida que sobre para todos.</summary>
     private Motivo ImpedimentoDoNascimento(Posto posto)
     {
+        if (posto.Crescido is not null)
+            return ArvoreSemSemente() ? Motivo.ArvoreSemSemente : posto.Crescimento < 1f ? Motivo.Crescendo : Motivo.FaltaCama;
+
         var chegando = _nascimentos.Count;
         foreach (var t in _tarefas)
             if (t is { Ativa: true, Posto: { Pronto: true, Tipo.Receita.Nasce: true } outro } && outro != posto) chegando++;
+        foreach (var outro in _postos)
+            if (outro.Crescido is not null) chegando++;
+        if (_gelmos.Count + chegando >= LimiteDeGelmos) return Motivo.ArvorePequena;
         if (_gelmos.Count + chegando >= Camas) return Motivo.FaltaCama;
 
         var gasto = 0;
@@ -84,8 +127,8 @@ public sealed partial class Colonia
         return Comida < gasto + _gelmos.Count + chegando + 1 ? Motivo.PoucaComida : Motivo.Nenhum;
     }
 
-    /// <summary>Forja que não vai trabalhar agora não prende a batata: ela pode ser comida ou levada.</summary>
-    private bool EmForjaParada(Celula c) =>
+    /// <summary>Casulo que não vai receber semente agora não prende a batata: ela pode ser comida ou levada.</summary>
+    private bool EmCasuloParado(Celula c) =>
         _lugares.TryGetValue(c, out var lugar) && lugar is { Entrada: true, Posto.Impedimento: not Motivo.Nenhum };
 
     private bool SobPostoFixo(Celula c) =>

@@ -141,7 +141,7 @@ public class FomeTestes(ITestOutputHelper saida)
     private static Posto Mesa(Colonia.Colonia colonia, Celula canto)
     {
         var mesa = colonia.CriarPosto("base:fogueira", canto)!;
-        colonia.CriarItem("base:cascalho", canto with { X = canto.X + 4 }, 8);
+        colonia.CriarItem("base:cascalho", canto with { X = canto.X + 4 }, 50);
         colonia.CriarItem("base:lenha", canto with { X = canto.X + 5 }, 3);
         for (var i = 0; i < 200 * 20 && !mesa.Pronto; i++) colonia.Tick();
         Assert.True(mesa.Pronto);

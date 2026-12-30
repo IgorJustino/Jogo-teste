@@ -218,7 +218,7 @@ public class SalvamentoTestes(ITestOutputHelper saida)
         }
         var carregada = IdaEVolta(colonia);
         Assert.Single(carregada.Gelmos[0].Equipamentos);
-        if (estado == "lutando") { Passar(colonia, 1); Passar(carregada, 1); Assert.True(carregada.Ocos[0].Vida < Oco.VidaCheia); }
+        if (estado == "lutando") { Passar(colonia, 1); Passar(carregada, 1); Assert.True(carregada.Ocos[0].Vida < Oco.VidaComum); }
         else { Passar(carregada, 100); Assert.False(carregada.Gelmos[0].Ferido); Assert.False(carregada.Gelmos[0].Desmaiado); }
     }
 
@@ -330,6 +330,29 @@ public class SalvamentoTestes(ITestOutputHelper saida)
     }
 
     [Fact]
+    public void Partida_antiga_com_equipado_carregando_larga_a_carga_e_devolve_a_tarefa()
+    {
+        var colonia = Plano();
+        colonia.CriarItem("base:espada", Em(20, 20));
+        var levar = colonia.PedirTransporte(colonia.CriarItem("base:lenha", Em(12, 10), 2), Em(40, 40));
+        Ate(colonia, () => colonia.Gelmos[0].Item is not null);
+        // Antes desta regra, dava para vestir a espada e continuar carregando.
+        var antiga = Alterar(Salvar(colonia), d => d with
+        {
+            Itens = d.Itens.Select(i => i.Tipo == "base:espada" ? i with { VestidoPor = d.Gelmos[0].Id, Solto = false } : i).ToArray(),
+        });
+        var carregada = Carregar(antiga);
+        var gelmo = carregada.Gelmos[0];
+        Passar(carregada, 5);
+        Assert.Null(gelmo.Item);
+        Assert.Null(gelmo.Tarefa);
+        Assert.Equal(EstadoTarefa.Livre, carregada.Tarefas.Single(t => t.Id == levar.Id).Estado);
+        Assert.Equal(2, carregada.Itens.Single(i => i.Tipo == "base:lenha").Quantidade);
+        carregada.OrdenarTirar(gelmo);
+        Ate(carregada, () => carregada.ItemEm(Em(40, 40)) is { Tipo: "base:lenha", Quantidade: 2 });
+    }
+
+    [Fact]
     public void Dano_em_blocos_e_plano_de_ordens_em_camadas_sobrevivem()
     {
         var colonia = Plano(0);
@@ -418,7 +441,7 @@ public class SalvamentoTestes(ITestOutputHelper saida)
         var carregada = IdaEVolta(colonia);
         Passar(colonia, 4); Passar(carregada, 4);
         Assert.Empty(carregada.Quedas);
-        Assert.Equal(4, carregada.Itens.Sum(i => i.Quantidade));
+        Assert.Equal(12, carregada.Itens.Sum(i => i.Quantidade));
         Assert.NotEmpty(Dados(carregada).Sobras);
         Iguais(Materiais(colonia), Materiais(carregada));
         IdaEVolta(carregada);
@@ -429,11 +452,12 @@ public class SalvamentoTestes(ITestOutputHelper saida)
     {
         var colonia = Plano(0);
         colonia.IniciarCalendario();
-        var inicio = (long)colonia.Calendario!.InicioDaNoite(7) * 20;
+        var inicio = (long)colonia.Calendario!.InicioDaNoite(4) * 20;
         colonia.Calendario.Restaurar(0, inicio);
         colonia.Tick();
         Assert.Equal(1, colonia.OndaAtual!.Entraram);
         var carregada = IdaEVolta(colonia);
+        Assert.Equal((330f, 330f, 13f), (carregada.Ocos[0].Vida, carregada.Ocos[0].VidaCheia, carregada.Ocos[0].Dano));
         var pendente = carregada.OndaAtual!.ProximaEntradaTick;
         Passar(carregada, 14.95);
         Assert.Equal(1, carregada.OndaAtual.Entraram);
@@ -460,7 +484,7 @@ public class SalvamentoTestes(ITestOutputHelper saida)
         Assert.NotNull(estrado); Assert.NotNull(bancada); Assert.NotNull(armeiro);
         colonia.Encomendar(armeiro, 0);
         colonia.CriarItem("base:lenha", Centro(116, 123), 16);
-        colonia.CriarItem("base:fibra", Centro(116, 125), 16);
+        colonia.CriarItem("base:fibra", Centro(116, 125), 80);
         colonia.CriarItem("base:barra_ferro", Centro(116, 127), 4);
         colonia.CriarItem(Colonia.Colonia.BlocoDePedra, Centro(116, 129), 12);
         var obras = new List<Tarefa>();
@@ -484,7 +508,7 @@ public class SalvamentoTestes(ITestOutputHelper saida)
         // A represa altera o rio antes da captura, que deve guardar o leito e a vazão resultantes.
         mapa.Mundo.Definir(barragem.X, barragem.Y, barragem.Z, Base.Blocos.IndiceDe("base:pedra_talhada"));
         var calendario = colonia.Calendario!;
-        calendario.Restaurar(0, (long)calendario.InicioDaNoite(7) * 20);
+        calendario.Restaurar(0, (long)calendario.InicioDaNoite(4) * 20);
         Passar(colonia, 3);
         Assert.NotNull(colonia.OndaAtual); Assert.NotEmpty(colonia.Ocos);
         Assert.Contains(obras, o => o.Estado != EstadoTarefa.Concluida);
@@ -605,6 +629,377 @@ public class SalvamentoTestes(ITestOutputHelper saida)
             ruim[i] ^= 0x5a;
             Assert.Throws<FormatException>(() => Partidas.LerCabecalho(new MemoryStream(ruim)));
         }
+    }
+
+    [Fact]
+    public void Partida_da_versao_1_abre_com_as_quantidades_convertidas()
+    {
+        var colonia = Plano(1, false);
+        var estrado = colonia.CriarPosto("base:estrado", Em(20, 20))!;
+        colonia.CriarItem("base:cascalho", Em(12, 12), 7);
+        colonia.CriarItem("base:fibra", Em(14, 12), 3);
+        colonia.CriarItem("base:lenha", Em(16, 12), 2);
+        var antigo = Alterar(Salvar(colonia), d => d with
+        {
+            Cabecalho = d.Cabecalho with { Versao = 1 },
+            Postos = [d.Postos[0] with { Receita = "base:bloco_pedra" }],
+            ProximoId = d.ProximoId + 1,
+            Tarefas = [new TarefaSalva("e" + d.ProximoId, "Produzir", d.Postos[0].Canto, null, null, null, null, true, "Livre", "Nenhum", null, d.Postos[0].Id,
+                "talhando bloco", "Produzir", false, null, null, 0, null, 0)],
+        });
+        var aberta = Carregar(antigo);
+        Assert.Equal((44, 15, 2), (Quanto("base:cascalho"), Quanto("base:fibra"), Quanto("base:lenha")));
+        Assert.Empty(aberta.Tarefas);
+        Assert.Equal(estrado.Tipo, Assert.Single(aberta.Postos).Tipo);
+        for (var i = 0; i < 60 * 20; i++) aberta.Tick();
+        Assert.Equal(44, Quanto("base:cascalho"));
+
+        int Quanto(string tipo) => aberta.Itens.Where(i => i.Tipo == tipo).Sum(i => i.Quantidade);
+    }
+
+    /// <summary>Volta a partida para a versão 2, em que porta, cama e escudo pediam 1 tora no lugar de 4 tábuas.</summary>
+    private static byte[] NaVersao2(Colonia.Colonia colonia) => Alterar(Salvar(colonia), d => d with
+    {
+        Cabecalho = d.Cabecalho with { Versao = 2 },
+        Itens = d.Itens.Select(i => i.Tipo == "base:tabua" ? i with { Tipo = "base:lenha", Quantidade = i.Quantidade / 4 } : i).ToArray(),
+    });
+
+    [Theory]
+    [InlineData("base:porta_madeira", true)]
+    [InlineData("base:porta_ferragens", false)]
+    [InlineData("base:portao_reforcado", true)]
+    [InlineData("base:cama", false)]
+    public void Obra_da_versao_2_continua_de_onde_parou_em_qualquer_momento(string tipo, bool girado)
+    {
+        var colonia = Plano(2, false);
+        var obra = colonia.CriarPosto(tipo, Em(20, 20), girado)!;
+        var x = 12;
+        foreach (var (item, quantos) in obra.Tipo.Custo!) colonia.CriarItem(item, Em(x++, 12), quantos);
+        // Toras de outra pilha não têm a ver com a obra e continuam toras.
+        colonia.CriarItem("base:lenha", Em(30, 30), 3);
+        var (nasMaos, antesDePegar, noLugar) = (false, false, false);
+        for (var i = 0; i < 90 * 20 && !obra.Pronto; i++)
+        {
+            colonia.Tick();
+            if (i % 10 != 0 || obra.Pronto) continue;
+            var levando = colonia.Tarefas.Where(t => t.Tipo == TipoTarefa.Levar && t.Item!.Tipo == "base:tabua").ToArray();
+            nasMaos |= levando.Any(t => t.Item!.Carregador is not null);
+            antesDePegar |= levando.Any(t => t.Ativa && t.Item!.Carregador is null);
+            noLugar |= obra.Entradas.Any(c => colonia.ItemEm(c)?.Tipo == "base:tabua");
+
+            var aberta = Carregar(NaVersao2(colonia));
+            // O que ainda estava no chão continua tora: aqui ela é serrada, para a obra poder terminar.
+            foreach (var monte in aberta.Itens.Where(m => m.Tipo == "base:lenha" && m.Celula != Em(30, 30)).ToArray())
+                aberta.CriarItem("base:tabua", Em(26, 26), monte.Quantidade * 4);
+            for (var k = 0; k < 90 * 20 && !aberta.Postos[0].Pronto; k++) aberta.Tick();
+            Assert.True(aberta.Postos[0].Pronto, $"parou com a partida salva no passo {i}");
+            Assert.Equal(0, aberta.Itens.Where(m => m.Tipo == "base:tabua").Sum(m => m.Quantidade));
+            Assert.Equal(3, aberta.ItemEm(Em(30, 30))!.Quantidade);
+        }
+        Assert.True(obra.Pronto);
+        Assert.Equal((true, true, true), (nasMaos, antesDePegar, noLugar));
+    }
+
+    [Fact]
+    public void Escudo_encomendado_na_versao_2_aproveita_as_toras_da_bancada()
+    {
+        var colonia = Plano(1, false);
+        var armeiro = colonia.CriarPosto("base:armeiro", Em(20, 20))!;
+        armeiro.Pronto = true;
+        colonia = Carregar(Salvar(colonia));
+        armeiro = colonia.Postos[0];
+        colonia.Encomendar(armeiro, 1, 1);
+        colonia.CriarItem("base:tabua", Em(14, 12), 8);
+        Ate(colonia, () => armeiro.Entradas.Any(c => colonia.ItemEm(c) is { Tipo: "base:tabua", Quantidade: 8 }));
+        var aberta = Carregar(NaVersao2(colonia));
+        aberta.CriarItem("base:barra_ferro", Em(14, 12), 1);
+        Ate(aberta, () => aberta.Itens.Any(i => i.Tipo == "base:escudo"));
+        Assert.Equal("base:escudo", Assert.Single(aberta.Itens).Tipo);
+    }
+
+    /// <summary>Um estrado e um armazém da versão 3, de 2x2 células, com material em cima.</summary>
+    private static byte[] NaVersao3(Colonia.Colonia colonia, params PostoSalvo[] postos) => Alterar(Salvar(colonia), d => d with
+    {
+        Cabecalho = d.Cabecalho with { Versao = 3 },
+        Postos = postos.Select((p, i) => p with { Id = "e" + (d.ProximoId + i) }).ToArray(),
+        ProximoId = d.ProximoId + postos.Length,
+    });
+
+    private static PostoSalvo Antigo(string tipo, Celula canto, bool pronto = true) => new("", tipo, canto, pronto, false, false, 0, false, null, 0, false, [], null, false);
+
+    [Fact]
+    public void Estrado_e_armazem_da_versao_3_crescem_para_onde_ha_espaco()
+    {
+        var colonia = Plano(2, false);
+        var pedra = Base.Blocos.IndiceDe("base:pedra");
+        // Encostado num muro à direita e atrás: só cabe para a esquerda e para a frente.
+        for (var i = 0; i < 32; i++) colonia.Mundo.Definir(22, 8, i, pedra);
+        colonia.CriarItem("base:cascalho", Em(20, 20), 90);
+        colonia.CriarItem("base:cascalho", Em(12, 28), 10);
+        colonia.CriarItem("base:bloco_pedra", Em(20, 21), 4);
+        colonia.CriarItem("base:minerio_ferro", Em(11, 10), 30);
+        var aberta = Carregar(NaVersao3(colonia, Antigo("base:estrado", Em(20, 20)), Antigo("base:armazem", Em(10, 10))));
+        Assert.Equal(2, aberta.Postos.Count);
+        Assert.All(aberta.Postos, p => Assert.Equal((4, 4, true), (p.Largura, p.Profundidade, p.Pronto)));
+        Assert.Equal((Em(18, 20), Em(10, 10)), (aberta.Postos[0].Canto, aberta.Postos[1].Canto));
+        for (var i = 0; i < 120 * 20; i++) aberta.Tick();
+        Assert.Equal((0, 8, 30), (Quanto("base:cascalho"), Quanto("base:bloco_pedra"), Quanto("base:minerio_ferro")));
+        Assert.All(aberta.Itens, i => Assert.Equal(i.Tipo, aberta.ItemGuardadoEm(i.Celula)));
+
+        int Quanto(string tipo) => aberta.Itens.Where(i => i.Tipo == tipo).Sum(i => i.Quantidade);
+    }
+
+    [Fact]
+    public void Armazem_da_versao_3_sem_espaco_devolve_as_toras_e_o_que_guardava()
+    {
+        var colonia = Plano(1, false);
+        var pedra = Base.Blocos.IndiceDe("base:pedra");
+        foreach (var (x, z) in ((int, int)[])[(9, 9), (12, 12), (9, 12), (12, 9)]) colonia.Mundo.Definir(x, 8, z, pedra);
+        colonia.CriarItem("base:fibra", Em(11, 11), 30);
+        var aberta = Carregar(NaVersao3(colonia, Antigo("base:armazem", Em(10, 10))));
+        Assert.Empty(aberta.Postos);
+        Assert.Equal(["base:fibra 30", "base:lenha 4"], aberta.Itens.Select(i => $"{i.Tipo} {i.Quantidade}").Order());
+        aberta.Tick();
+        IdaEVolta(aberta);
+    }
+
+    [Fact]
+    public void Peca_pela_metade_da_versao_3_devolve_a_pedra_e_termina_com_uma()
+    {
+        var colonia = Plano(1, false);
+        Assert.Equal(Motivo.Nenhum, colonia.Pedir(colonia.Planejar("base:duplo", Em(20, 20), Em(20, 20))));
+        var aberta = Carregar(Alterar(Salvar(colonia), d => d with
+        {
+            Cabecalho = d.Cabecalho with { Versao = 3 },
+            Tarefas = d.Tarefas.Select(t => t with { Entregues = 1 }).ToArray(),
+        }));
+        Assert.Equal((0, 1), (aberta.Tarefas[0].Entregues, Assert.Single(aberta.Itens).Quantidade));
+        Ate(aberta, () => aberta.Tarefas.Count == 0);
+        Assert.Single(aberta.Mundo.Pecas);
+        Assert.Empty(aberta.Itens);
+    }
+
+    [Fact]
+    public void Casulo_no_meio_do_crescimento_continua_do_mesmo_segundo()
+    {
+        var colonia = Colonia_com_casulo(out var casulo);
+        Ate(colonia, () => casulo.Crescido > 40f, 180);
+        var aberta = Carregar(Salvar(colonia));
+        var outro = aberta.Postos.Single(p => p.Tipo.Id == "base:casulo");
+        Assert.Equal(casulo.Crescido, outro.Crescido);
+        Passar(aberta, 195);
+        Assert.Equal(2, aberta.Gelmos.Count);
+        Passar(aberta, 10);
+        Assert.Equal(3, aberta.Gelmos.Count);
+    }
+
+    [Theory]
+    [InlineData("base:cama", 5f)]
+    [InlineData("base:casulo", -1f)]
+    public void Crescimento_que_nao_faz_sentido_e_recusado(string tipo, float crescido)
+    {
+        var colonia = Colonia_com_casulo(out _);
+        var ruim = Alterar(Salvar(colonia), d => d with { Postos = d.Postos.Select(p => p.Tipo == tipo ? p with { Crescido = crescido } : p).ToArray() });
+        Assert.Throws<FormatException>(() => Carregar(ruim));
+    }
+
+    /// <summary>Dois Gelmos, três camas, uma árvore-mãe e um casulo prontos, com material para um nascimento.</summary>
+    private static Colonia.Colonia Colonia_com_casulo(out Posto casulo)
+    {
+        var colonia = Plano(2, false);
+        colonia.CriarPosto("base:coracao", Em(20, 14));
+        casulo = colonia.CriarPosto("base:casulo", Em(20, 20))!;
+        casulo.Pronto = true;
+        for (var i = 0; i < 3; i++) colonia.CriarPosto("base:cama", Em(4 + i * 2, 4))!.Pronto = true;
+        colonia = Carregar(Salvar(colonia));
+        casulo = colonia.Postos.Single(p => p.Tipo.Id == "base:casulo");
+        colonia.CriarItem("base:cascalho", Em(12, 20), 12);
+        colonia.CriarItem("base:lasca_coracao", Em(14, 20));
+        colonia.CriarItem("base:batata_geodo", Em(16, 24), 16);
+        return colonia;
+    }
+
+    /// <summary>Volta a partida para a versão 4, em que o casulo era uma forja de 2 pedras e 2 barras de cobre.</summary>
+    private static byte[] NaVersao4(Colonia.Colonia colonia) => Alterar(Salvar(colonia), d => d with
+    {
+        Cabecalho = d.Cabecalho with { Versao = 4 },
+        Postos = d.Postos.Select(p => p.Tipo == "base:casulo" ? p with { Tipo = "base:forja", Receita = "moldando Gelmo" } : p).ToArray(),
+        Itens = d.Itens.Select(i => i.Tipo switch
+        {
+            "base:lenha" => i with { Tipo = "base:bloco_pedra" },
+            "base:fibra" => i with { Tipo = "base:barra_cobre", Quantidade = Math.Max(1, i.Quantidade / 10) },
+            _ => i,
+        }).ToArray(),
+        Tarefas = d.Tarefas.Select(t => t.Descricao == "plantando semente" ? t with { Descricao = "moldando Gelmo" } : t).ToArray(),
+    });
+
+    [Fact]
+    public void Forja_pronta_da_versao_4_vira_casulo_sem_perder_material_em_nenhum_momento()
+    {
+        var colonia = Colonia_com_casulo(out var casulo);
+        var (abastecida, moldando) = (false, false);
+        for (var i = 0; i < 90 * 20 && casulo.Crescido is null; i++)
+        {
+            colonia.Tick();
+            if (i % 10 != 0 || casulo.Crescido is not null) continue;
+            abastecida |= casulo.Entradas.Any(c => colonia.ItemEm(c) is not null);
+            var molda = colonia.Tarefas.Any(t => t is { Tipo: TipoTarefa.Produzir, Ativa: true });
+            moldando |= molda;
+            var aberta = Carregar(NaVersao4(colonia));
+            var novo = aberta.Postos.Single(p => p.Tipo.Id == "base:casulo");
+            Assert.Equal((casulo.Canto, true), (novo.Canto, novo.Pronto));
+            Iguais(new() { ["base:batata_geodo"] = 16, ["base:cascalho"] = 12, ["base:lasca_coracao"] = 1, ["base:bloco_pedra"] = 2, ["base:barra_cobre"] = 2 }, Materiais(aberta));
+            Assert.DoesNotContain(aberta.Itens, m => m.Tipo is "base:bloco_pedra" or "base:barra_cobre" && aberta.ItemGuardadoEm(m.Celula) is not null);
+            if (i % 200 != 0 && !molda) continue;
+            Ate(aberta, () => novo.Crescido is not null);
+            Assert.Equal(12, aberta.Comida);
+        }
+        Assert.Equal((true, true), (abastecida, moldando));
+    }
+
+    [Fact]
+    public void Forja_em_obra_da_versao_4_vira_obra_de_casulo_e_solta_o_que_recebeu()
+    {
+        var colonia = Plano(2, false);
+        colonia.CriarPosto("base:coracao", Em(20, 14));
+        var obra = colonia.CriarPosto("base:casulo", Em(20, 20))!;
+        colonia.CriarItem("base:lenha", Em(12, 12), 2);
+        colonia.CriarItem("base:fibra", Em(14, 12), 20);
+        var (entregue, montando) = (false, false);
+        for (var i = 0; i < 90 * 20 && !obra.Pronto; i++)
+        {
+            colonia.Tick();
+            if (i % 10 != 0 || obra.Pronto) continue;
+            entregue |= obra.Entradas.Any(c => colonia.ItemEm(c) is not null);
+            montando |= colonia.Tarefas.Any(t => t is { Tipo: TipoTarefa.Produzir, Ativa: true });
+            var aberta = Carregar(NaVersao4(colonia));
+            var nova = aberta.Postos.Single(p => p.Tipo.Id == "base:casulo");
+            Assert.False(nova.Pronto);
+            Iguais(new() { ["base:bloco_pedra"] = 2, ["base:barra_cobre"] = 2 }, Materiais(aberta));
+            Assert.All(nova.Entradas, c => Assert.Null(aberta.ItemEm(c)));
+            aberta.CriarItem("base:lenha", Em(12, 30), 2);
+            aberta.CriarItem("base:fibra", Em(14, 30), 20);
+            Ate(aberta, () => nova.Pronto);
+            Iguais(new() { ["base:bloco_pedra"] = 2, ["base:barra_cobre"] = 2 }, Materiais(aberta));
+        }
+        Assert.Equal((true, true, true), (obra.Pronto, entregue, montando));
+    }
+
+    /// <summary>Volta o calendário para a versão 5: 13 minutos de dia, 2 de entardecer e 5 de noite.</summary>
+    private static byte[] NaVersao5(Colonia.Colonia colonia, double minuto, OndaSalva? onda = null) => Alterar(Salvar(colonia), d => d with
+    {
+        Cabecalho = d.Cabecalho with { Versao = 5, Dia = (int)(minuto / 20) + 1 },
+        UltimoDia = (int)(minuto / 20) + 1,
+        DeslocamentoCalendario = (long)(minuto * 60 * 20) - d.Tick,
+        Onda = onda,
+    });
+
+    [Fact]
+    public void Ondas_vencidas_sao_salvas_e_sem_elas_valem_as_noites_que_passaram()
+    {
+        var colonia = Plano(0);
+        colonia.IniciarCalendario();
+        while (colonia.Calendario!.Dia < 9) colonia.PularParaProximoEntardecer();
+        Assert.Equal((8, 15), (IdaEVolta(colonia).OndasVencidas, IdaEVolta(colonia).LimiteDeGelmos));
+        Assert.Equal(8, Carregar(Alterar(Salvar(colonia), d => d with { OndasVencidas = null })).OndasVencidas);
+        // A última onda ainda não terminou: um Oco foge com o Coração.
+        Assert.Equal(7, Carregar(Alterar(Salvar(colonia), d => d with { OndasVencidas = 7 })).OndasVencidas);
+        Assert.Throws<FormatException>(() => Carregar(Alterar(Salvar(colonia), d => d with { OndasVencidas = 10 })));
+    }
+
+    [Theory]
+    [InlineData(5, 1, FaseDoDia.Dia, 10)]
+    [InlineData(16, 1, FaseDoDia.Dia, 15)]
+    [InlineData(30, 1, FaseDoDia.Dia, 15)]
+    [InlineData(54.5, 1, FaseDoDia.Dia, 15)]
+    [InlineData(56, 1, FaseDoDia.Noite, 12)]
+    [InlineData(61, 2, FaseDoDia.Dia, 9)]
+    [InlineData(76, 2, FaseDoDia.Dia, 9)]
+    [InlineData(99.5, 2, FaseDoDia.Noite, 12.0 - 239.95 / 60)]
+    [InlineData(101, 3, FaseDoDia.Dia, 8)]
+    public void Calendario_da_versao_5_abre_no_dia_da_onda_seguinte(double minuto, int dia, FaseDoDia fase, double ateOAtaque)
+    {
+        var colonia = Plano(1);
+        colonia.IniciarCalendario();
+        Passar(colonia, 10);
+        var aberta = Carregar(NaVersao5(colonia, minuto));
+        Assert.Equal((dia, fase), (aberta.Calendario!.Dia, aberta.Calendario.Fase));
+        if (fase == FaseDoDia.Dia) Assert.Equal(ateOAtaque * 60, aberta.Calendario.SegundosAteProximoAtaque, 3);
+        else Assert.Equal(aberta.Calendario.Dia + 1, aberta.Calendario.ProximaNoiteDeAtaque);
+        aberta.Tick();
+        IdaEVolta(aberta);
+    }
+
+    [Fact]
+    public void Ataque_em_andamento_na_versao_5_continua_com_os_mesmos_ocos()
+    {
+        var colonia = Plano(0);
+        colonia.IniciarCalendario();
+        // Noite 7 antiga, a terceira onda: 1 entrou, e o segundo chega 15 s depois do começo da noite.
+        const long noite = (6 * 20 + 15) * 60 * 20;
+        var borda = new EntradaSalva("Norte", Em(24, 0));
+        var aberta = Carregar(NaVersao5(colonia, 6 * 20 + 15 + 5 / 60.0, new OndaSalva(7, 3, [borda, new EntradaSalva("Sul", Em(24, 47))], 1, noite + 300, false, null)));
+        Assert.Equal((3, 3, 3, 1), (aberta.Calendario!.Dia, aberta.OndaAtual!.Noite, aberta.OndaAtual.Quantidade, aberta.OndaAtual.Entraram));
+        Passar(aberta, 9.9);
+        Assert.Empty(aberta.Ocos);
+        Passar(aberta, 0.2);
+        Assert.Equal(2, aberta.OndaAtual.Entraram);
+        Assert.Single(aberta.Ocos);
+        Passar(aberta, 16);
+        Assert.Equal(3, aberta.OndaAtual.Entraram);
+    }
+
+    /// <summary>A bancada da versão 6 guardava até 8 cordas onde agora fica quem trabalha.</summary>
+    private static byte[] NaVersao6(Colonia.Colonia colonia) => Alterar(Salvar(colonia), d => d with { Cabecalho = d.Cabecalho with { Versao = 6 } });
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Bancada_da_versao_6_solta_as_cordas_guardadas_e_continua(bool trabalhando)
+    {
+        var colonia = Plano(1, false);
+        colonia.CriarPosto("base:bancada", Em(20, 20))!.Pronto = true;
+        colonia = Carregar(Salvar(colonia));
+        colonia.CriarItem("base:fibra", Em(18, 21), 60);
+        if (trabalhando) Ate(colonia, () => colonia.Gelmos[0] is { Trabalho: > 2f, Tarefa.Tipo: TipoTarefa.Produzir });
+        var aberta = Carregar(Alterar(NaVersao6(colonia), d => d with
+        {
+            ProximoId = d.ProximoId + 1,
+            Itens = [.. d.Itens, new ItemSalvo("e" + d.ProximoId, "base:corda", 5, Em(21, 21), null, null, true)],
+        }));
+        var monte = Assert.Single(aberta.Itens, i => i.Tipo == "base:corda");
+        Assert.Equal((5, false), (monte.Quantidade, aberta.ItemGuardadoEm(monte.Celula) == "base:corda"));
+        Assert.NotEqual(Em(21, 21), monte.Celula);
+        Assert.Equal(0f, aberta.Gelmos[0].Trabalho);
+        Ate(aberta, () => aberta.Itens.Where(i => i.Tipo == "base:corda").Sum(i => i.Quantidade) == 9, 150);
+        Assert.Equal(0, aberta.Itens.Where(i => i.Tipo == "base:fibra").Sum(i => i.Quantidade));
+        IdaEVolta(aberta);
+    }
+
+    [Fact]
+    public void Obra_de_bancada_da_versao_6_termina_com_a_madeira_ja_entregue()
+    {
+        var colonia = Plano(1, false);
+        colonia.CriarPosto("base:bancada", Em(20, 20));
+        // O primeiro lugar da obra era o da frente, à esquerda.
+        colonia.CriarItem("base:lenha", Em(30, 30), 3);
+        var aberta = Carregar(Alterar(NaVersao6(colonia), d => d with { Itens = d.Itens.Select(i => i with { Celula = Em(20, 21) }).ToArray() }));
+        Ate(aberta, () => aberta.Postos[0].Pronto);
+        Assert.Empty(aberta.Itens);
+    }
+
+    [Fact]
+    public void Peca_na_maquina_continua_la_depois_de_salvar()
+    {
+        var colonia = Plano(1, false);
+        colonia.CriarPosto("base:bancada", Em(20, 20))!.Pronto = true;
+        colonia = Carregar(Salvar(colonia));
+        colonia.CriarItem("base:fibra", Em(18, 21), 15);
+        Ate(colonia, () => colonia.ItemEm(Em(20, 20)) is not null);
+        var aberta = IdaEVolta(colonia);
+        Assert.Equal("base:corda", aberta.ItemEm(Em(20, 20))!.Tipo);
+        Ate(aberta, () => aberta.ItemEm(Em(20, 20)) is null);
+        Assert.Single(aberta.Itens);
     }
 
     [Fact]

@@ -1,69 +1,87 @@
 [
   {
-    "id": "base:estrado", "nome": "estrado", "vagas": 2,
-    "lugares": [["base:cascalho", "base:cascalho"], ["base:bloco_pedra", "base:bloco_pedra"]],
-    "receita": { "entra": { "base:cascalho": 4 }, "sai": "base:bloco_pedra", "segundos": 4, "acao": "talhando bloco" }
+    "id": "base:estrado", "nome": "estrado", "guarda": true, "lado": 2,
+    "lugares": [["base:cascalho", "base:cascalho"], ["base:bloco_pedra", "base:bloco_pedra"]]
+  },
+  {
+    "id": "base:armazem", "nome": "armazém", "guarda": true, "lado": 2,
+    "lugares": [["base:cascalho", "base:minerio_ferro"], ["base:minerio_cobre", "base:fibra"]],
+    "custo": { "base:lenha": 4 }, "montagem": 6
+  },
+  {
+    "id": "base:deposito_madeira", "nome": "depósito de madeira", "guarda": true,
+    "lugares": [["base:lenha", "base:tabua"], ["base:lenha", "base:tabua"]],
+    "custo": { "base:lenha": 2 }, "montagem": 5
+  },
+  {
+    "id": "base:serraria", "nome": "serraria",
+    "lugares": [["1", "#", ">"], ["1", "x", ">"]],
+    "custo": { "base:lenha": 4, "base:bloco_pedra": 1 }, "montagem": 8,
+    "receita": { "entra": { "base:lenha": 1 }, "sai": "base:tabua", "quantidade": 4, "segundos": 6, "acao": "serrando tora" }
   },
   {
     "id": "base:bancada", "nome": "bancada",
-    "lugares": [["#", "#"], ["base:fibra", "base:corda"]],
+    "lugares": [["*", "#"], ["1", "x"]],
     "custo": { "base:lenha": 3 }, "montagem": 5,
-    "receita": { "entra": { "base:fibra": 3 }, "sai": "base:corda", "segundos": 8, "acao": "trançando corda" }
+    "receitas": [
+      { "entra": { "base:fibra": 15 }, "sai": "base:corda", "segundos": 8, "acao": "trançando corda" },
+      { "entra": { "base:fibra": 20 }, "sai": "base:tecido", "segundos": 12, "acao": "tecendo" }
+    ]
   },
   {
     "id": "base:fornalha", "nome": "fornalha",
     "lugares": [["#", ">"], ["1", "2"]],
-    "custo": { "base:bloco_pedra": 4, "base:lenha": 2 }, "montagem": 8,
+    "custo": { "base:bloco_pedra": 2, "base:lenha": 2 }, "montagem": 8,
     "receitas": [
-      { "entra": { "base:minerio_cobre": 2, "base:lenha": 1 }, "sai": "base:barra_cobre", "segundos": 15, "acao": "fundindo cobre" },
-      { "entra": { "base:minerio_ferro": 2, "base:lenha": 1 }, "sai": "base:barra_ferro", "segundos": 20, "acao": "fundindo ferro" }
+      { "entra": { "base:minerio_cobre": 10, "base:lenha": 1 }, "sai": "base:barra_cobre", "segundos": 15, "acao": "fundindo cobre" },
+      { "entra": { "base:minerio_ferro": 10, "base:lenha": 1 }, "sai": "base:barra_ferro", "segundos": 20, "acao": "fundindo ferro" }
     ]
   },
   {
     "id": "base:armeiro", "nome": "bancada do armeiro", "sobEncomenda": true,
     "lugares": [["#", "#", ">"], ["1", "2", "."]],
-    "custo": { "base:lenha": 4, "base:bloco_pedra": 2, "base:barra_ferro": 1 }, "montagem": 8,
+    "custo": { "base:lenha": 4, "base:bloco_pedra": 1, "base:barra_ferro": 1 }, "montagem": 8,
     "receitas": [
       { "entra": { "base:barra_ferro": 2, "base:lenha": 1 }, "sai": "base:espada", "segundos": 20, "acao": "forjando espada" },
-      { "entra": { "base:barra_ferro": 1, "base:lenha": 2 }, "sai": "base:escudo", "segundos": 15, "acao": "montando escudo" },
+      { "entra": { "base:barra_ferro": 1, "base:tabua": 8 }, "sai": "base:escudo", "segundos": 15, "acao": "montando escudo" },
       { "entra": { "base:barra_ferro": 1, "base:barra_cobre": 1 }, "sai": "base:capacete", "segundos": 15, "acao": "forjando capacete" },
-      { "entra": { "base:barra_ferro": 3, "base:fibra": 2 }, "sai": "base:armadura", "segundos": 30, "acao": "montando armadura" }
+      { "entra": { "base:barra_ferro": 3, "base:fibra": 10 }, "sai": "base:armadura", "segundos": 30, "acao": "montando armadura" }
     ]
   },
   {
     "id": "base:fogueira", "nome": "fogueira com mesa", "refeicao": 1.25,
     "lugares": [["base:batata_geodo", "#", "base:batata_geodo"], ["@", "#", "@"], ["@", "#", "@"], ["@", "#", "@"]],
-    "custo": { "base:cascalho": 8, "base:lenha": 3 }, "montagem": 8
+    "custo": { "base:cascalho": 25, "base:lenha": 3 }, "montagem": 8
   },
   {
-    "id": "base:coracao", "nome": "Coração", "fixo": true,
+    "id": "base:coracao", "nome": "árvore-mãe", "fixo": true,
     "lugares": [["#", "#", "#"], ["#", "#", "#"], ["#", "base:lasca_coracao", "#"]],
-    "gera": { "item": "base:lasca_coracao", "segundos": 240 }
+    "gera": { "item": "base:lasca_coracao", "segundos": 720 }
   },
   {
     "id": "base:cama", "nome": "cama",
     "lugares": [["="], ["="]],
-    "custo": { "base:lenha": 2, "base:fibra": 3 }, "montagem": 4
+    "custo": { "base:tabua": 8, "base:fibra": 15 }, "montagem": 4
   },
   {
-    "id": "base:forja", "nome": "forja",
+    "id": "base:casulo", "nome": "casulo", "perto": { "posto": "base:coracao", "distancia": 8 },
     "lugares": [["#", "#", "#"], ["base:batata_geodo", "base:cascalho", "base:lasca_coracao"]],
-    "custo": { "base:bloco_pedra": 4, "base:barra_cobre": 2 }, "montagem": 10,
-    "receita": { "entra": { "base:batata_geodo": 4, "base:cascalho": 4, "base:lasca_coracao": 1 }, "nasce": true, "segundos": 20, "acao": "moldando Gelmo" }
+    "custo": { "base:lenha": 2, "base:fibra": 20 }, "montagem": 10,
+    "receita": { "entra": { "base:batata_geodo": 4, "base:cascalho": 12, "base:lasca_coracao": 1 }, "nasce": true, "segundos": 5, "cresce": 240, "acao": "plantando semente" }
   },
   {
     "id": "base:porta_madeira", "nome": "porta de madeira", "porta": { "altura": 2, "resistencia": 100 },
     "lugares": [["."], ["|"], ["."]],
-    "custo": { "base:lenha": 4 }, "montagem": 5
+    "custo": { "base:tabua": 16 }, "montagem": 5
   },
   {
     "id": "base:porta_ferragens", "nome": "porta com ferragens", "porta": { "altura": 2, "resistencia": 250 },
     "lugares": [["."], ["|"], ["."]],
-    "custo": { "base:lenha": 4, "base:barra_ferro": 1, "base:barra_cobre": 1 }, "montagem": 7
+    "custo": { "base:tabua": 16, "base:barra_ferro": 1, "base:barra_cobre": 1 }, "montagem": 7
   },
   {
     "id": "base:portao_reforcado", "nome": "portão reforçado", "porta": { "altura": 3, "resistencia": 600 },
     "lugares": [[".", "."], ["|", "|"], [".", "."]],
-    "custo": { "base:lenha": 4, "base:barra_ferro": 4 }, "montagem": 10
+    "custo": { "base:tabua": 16, "base:barra_ferro": 4 }, "montagem": 10
   }
 ]

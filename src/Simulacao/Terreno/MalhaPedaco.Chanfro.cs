@@ -1,4 +1,5 @@
 using System.Numerics;
+using Simulacao.Colonia;
 using Simulacao.Conteudo;
 
 namespace Simulacao.Terreno;
@@ -36,7 +37,7 @@ public sealed partial class MalhaPedaco
 
     private void Chanfrar(Mundo mundo, CatalogoBlocos catalogo, TipoBloco tipo, (int X, int Y, int Z) c, Vector3 origem)
     {
-        var tom = Tom(c.X, c.Y, c.Z);
+        var tom = Tom(tipo, new Celula(c.X, c.Y, c.Z));
         float Brilho(Vector3 n, Vector3 sinais) => tom * Luz(mundo, n, (sinais + Vector3.One) / 2f, (c.X + (int)n.X, c.Y + (int)n.Y, c.Z + (int)n.Z));
 
         // As 12 quinas: um plano inclinado entre as duas faces.
@@ -78,12 +79,33 @@ public sealed partial class MalhaPedaco
     /// <summary>Junta um triângulo ou quadrado, virando-o se preciso para a frente ficar do lado da normal.</summary>
     private void Poligono(Vector3 origem, Vector3 normal, int textura, ReadOnlySpan<Vector3> pontos, ReadOnlySpan<float> brilho)
     {
+        if (_recolhendo)
+        {
+            var face = GuardarFace(normal, pontos);
+            // Um contorno comprido tem quinas demais para uma face só: cada triângulo leva as que estão perto dele.
+            if (pontos.Length > 4)
+            {
+                for (var i = 1; i < pontos.Length - 1; i++)
+                {
+                    _recortes.Add(new Recorte(face, Vertices.Count, 3));
+                    Leque(origem, normal, textura, [pontos[0], pontos[i], pontos[i + 1]], [brilho[0], brilho[i], brilho[i + 1]]);
+                }
+                return;
+            }
+            _recortes.Add(new Recorte(face, Vertices.Count, pontos.Length));
+        }
+        Leque(origem, normal, textura, pontos, brilho);
+    }
+
+    private void Leque(Vector3 origem, Vector3 normal, int textura, ReadOnlySpan<Vector3> pontos, ReadOnlySpan<float> brilho)
+    {
         var inicio = Vertices.Count;
         for (var i = 0; i < pontos.Length; i++)
         {
             Vertices.Add(origem + pontos[i]);
             Normais.Add(normal);
             TexturaEBrilho.Add(new Vector2(textura, brilho[i]));
+            NaPeca.Add(new Vector4(0f, 0f, 0f, _semente));
         }
         var virar = Vector3.Dot(Vector3.Cross(pontos[1] - pontos[0], pontos[2] - pontos[0]), normal) > 0f;
         for (var i = 1; i < pontos.Length - 1; i++)

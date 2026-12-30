@@ -63,6 +63,8 @@ public sealed partial class Colonia
         }
         foreach (var peca in pecas)
         foreach (var parte in peca.Celulas)
+            // Só se enche o vão embaixo de uma face de baixo cheia: a curva do arco e a mão-francesa ficam no ar.
+            if (peca.FechaPara(parte, 0, -1, 0))
             for (var c = parte with { Y = parte.Y - 1 }; c.Y >= 1 && Mundo.Contem(c.X, c.Y, c.Z) && !_navegacao.Cheio(c.X, c.Y, c.Z) && ocupadas.Add(c); c = c with { Y = c.Y - 1 })
             {
                 // O que já está marcado para construir serve de base do mesmo jeito.
@@ -102,7 +104,30 @@ public sealed partial class Colonia
     private Motivo Conferir(Peca peca)
     {
         if (!Mundo.Cabe(peca)) return Motivo.NaoCabe;
-        return peca.Celulas.Any(Tomado) ? Motivo.DestinoOcupado : Motivo.Nenhum;
+        if (peca.Celulas.Any(Tomado)) return Motivo.DestinoOcupado;
+        foreach (var c in peca.Celulas)
+        {
+            if (AmeiaEm(c with { Y = c.Y - 1 })) return Motivo.NadaEmCima;
+            var acima = c with { Y = c.Y + 1 };
+            if (peca.Forma.Ameia is not null && (_navegacao.Cheio(acima.X, acima.Y, acima.Z) || ConstruirEm(acima) is not null)) return Motivo.NadaEmCima;
+        }
+        if (peca.Presa is { } presa)
+        {
+            var c = peca.Ancora;
+            if (!FechaPara(new Celula(c.X + presa.X, c.Y, c.Z + presa.Z), -presa.X, -presa.Z)) return Motivo.SemMuroAtras;
+        }
+        return Motivo.Nenhum;
+    }
+
+    /// <summary>Há uma ameia, de pé ou marcada para construir, nesta célula?</summary>
+    private bool AmeiaEm(Celula c) => Mundo.PecaEm(c)?.Forma.Ameia is not null || ConstruirEm(c)?.Peca?.Forma.Ameia is not null;
+
+    /// <summary>A célula tem, ou vai ter, uma face cheia virada para o lado (x, z)? Cubo e terreno fecham todas.</summary>
+    private bool FechaPara(Celula c, int x, int z)
+    {
+        if (ConstruirEm(c) is { } obra) return obra.Peca?.FechaPara(c, x, 0, z) ?? true;
+        if (!_navegacao.Cheio(c.X, c.Y, c.Z)) return false;
+        return Mundo.PecaEm(c)?.FechaPara(c, x, 0, z) ?? true;
     }
 
     /// <summary>Lugar livre no mapa, mas já em uso por um posto, uma ponte ou outra ordem do jogador.</summary>

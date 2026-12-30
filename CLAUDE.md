@@ -1,7 +1,7 @@
 # Projeto: Pedravento (nome provisório), jogo de construção de castelos
 
 Visual e números: `docs/visao.md`. Mecânicas, regras contra travamento e ordem de construção: `docs/mecanicas.md`.
-Povo, história e inimigos: `docs/identidade-forja-de-cristal.md`.
+Povo, história e inimigos: `docs/identidade-forja-de-cristal.md`. Facções, árvore-mãe e fungo (ideia em validação): `docs/faccoes-e-nucleo.md`.
 
 Mistura de Castle Story (construir bloco a bloco e defender) com Timberborn
 (gerenciar uma colônia e sua produção). O jogador comanda trabalhadores que mineram,
@@ -68,8 +68,21 @@ e o que vier depois da etapa atual em `docs/mecanicas.md`.
 - `tests/Simulacao.Testes`: testes. `mods/base`: conteúdo do jogo base. `ferramentas`: geradores de texturas e do Gelmo.
 - `godot`: visual. `Cenario` (terreno, água, plantas, peças), `Colonia` (Gelmos e Ocos), `Interface` (controles,
   câmera e painéis), `Shaders` e `modelos`. A cena `Principal.tscn` e `Principal.cs` ficam na raiz.
+  A interface é montada por código: `Estilo` (cores, molduras, ícones), `PainelTopo`, `BarraDeOrdens` e `JanelaBancada`. Pausa e velocidade usam
+  `Engine.TimeScale`: o que deve andar com o jogo pausado usa `Relogio.Real` no lugar do `delta`.
   Mover um script exige levar o `.uid` junto e corrigir o caminho na cena ou no `GD.Load`.
 - Compilar: `dotnet build Jogo.sln`. Testar: `dotnet test tests/Simulacao.Testes`.
 - Texturas do mod base: `dotnet run ferramentas/GerarTexturas.cs -- mods/base/texturas`.
+- Sons do mod base: `dotnet run ferramentas/GerarSons.cs -- mods/base/sons`. Quem os toca é `godot/Som/Sons.cs`.
 - Modelo do Gelmo (Blender 5.3): `blender --background --factory-startup --python ferramentas/gelmo.py -- godot/modelos/gelmo.glb docs/imagens/gelmo-animacoes.png`.
+- Conjunto do cavaleiro: `blender --background --factory-startup --python ferramentas/cavaleiro.py -- godot/modelos/cavaleiro.glb`.
+- Shoiko e cesto: o mesmo comando, com `ferramentas/mochilas.py` e `godot/modelos/shoiko.glb`; depois, com `godot/modelos/cesto.glb`.
+- Molde dos recheios (caixa, cesto e montes): o mesmo comando, com `ferramentas/recheios.py` e `godot/modelos/recheios.glb`.
+- Estrado, caixas, pedras e toras: o mesmo comando, com `ferramentas/armazem.py` e `godot/modelos/armazem.glb`.
+- Serraria, serra, tábuas e estacas: o mesmo comando, com `ferramentas/madeira.py` e `godot/modelos/madeira.glb`.
+- Bancada de corda e tecido: o mesmo comando, com `ferramentas/corda.py` e `godot/modelos/bancada.glb`. Fotos e vídeo: `-- pasta [corda|tecido|lado|estados|giro|medidas|video-corda|video-tecido]`.
+  A manivela do jogo segue a animação `manivela` do Gelmo: as medidas `MANIVELA_*` ficam em `gelmo.py`, e a correia de `VisualBancada.cs` repete as de `corda.py`.
+- Árvore-mãe e semente: o mesmo comando, com `ferramentas/arvore.py` e `godot/modelos/arvore.glb`; o casulo, com `godot/modelos/casulo.glb`.
+- Ícones da interface: `blender --background --factory-startup --python ferramentas/icones.py -- mods/base/interface/icones [nome,nome]`. O nome do arquivo vem do id:
+  item `tabua.png`, forma `forma_duplo.png`, posto `posto_serraria.png`. A maquete aprovada é `docs/interface/index.html`.
 - Rodar: compilar e depois `godot --path godot`.

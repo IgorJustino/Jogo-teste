@@ -48,7 +48,25 @@ public sealed class Peca
             var ponta = Girar(new Celula(0, 0, -1), rot, false);
             Ponta = (Celulas[0], (ponta.X, ponta.Z));
         }
+        if (forma.MaoFrancesa is not null)
+        {
+            var presa = Girar(new Celula(0, 0, 1), rot, false);
+            Presa = (presa.X, presa.Z);
+        }
+        foreach (var (face, x, y, z) in Lados)
+            if (forma.SoNoApoio.HasFlag(face)) _soNoApoio.Add(Girar(new Celula(x, y, z), rot, espelho));
     }
+
+    /// <summary>Na mão-francesa, o lado do muro em que ela se prende. Null nas outras formas.</summary>
+    public (int X, int Z)? Presa { get; }
+
+    /// <summary>A face da célula no sentido (x, z) é a que prende a mão-francesa no muro?</summary>
+    public bool PresaPara(int x, int z) => Presa == (x, z);
+
+    private readonly List<Celula> _soNoApoio = [];
+
+    /// <summary>A face do lado (x, y, z) do mapa tapa por completo o vizinho no desenho? Só se for cheia e não for só de apoio.</summary>
+    public bool TapaPara(Celula celula, int x, int y, int z) => FechaPara(celula, x, y, z) && (_soNoApoio.Count == 0 || !_soNoApoio.Contains(new Celula(x, y, z)));
 
     /// <summary>No meio-arco, a célula da curva e para que lado a ponta olha. Null nas outras formas.</summary>
     public (Celula Celula, (int X, int Z) Lado)? Ponta { get; }

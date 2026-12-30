@@ -1,9 +1,9 @@
 [
   { "id": "base:pinheiro", "nome": "pinheiro", "coleta": "cortar", "acao": "cortando pinheiro", "solta": "base:lenha", "quantidade": 4, "segundos": 5, "crescimento": 600, "espaco": 3 },
   { "id": "base:carvalho", "nome": "carvalho", "coleta": "cortar", "acao": "cortando carvalho", "solta": "base:lenha", "quantidade": 6, "segundos": 7, "crescimento": 900, "espaco": 5 },
-  { "id": "base:rocha", "nome": "rocha", "coleta": "minerar", "acao": "minerando rocha", "solta": "base:cascalho", "quantidade": 6, "segundos": 3 },
-  { "id": "base:arbusto", "nome": "arbusto", "coleta": "colher", "acao": "colhendo fibra", "solta": "base:fibra", "quantidade": 3, "segundos": 2 },
-  { "id": "base:tufo", "nome": "tufo de capim", "coleta": "colher", "acao": "colhendo fibra", "solta": "base:fibra", "quantidade": 1, "segundos": 1 },
+  { "id": "base:rocha", "nome": "rocha", "coleta": "minerar", "acao": "minerando rocha", "solta": "base:cascalho", "quantidade": 18.75, "segundos": 3 },
+  { "id": "base:arbusto", "nome": "arbusto", "coleta": "colher", "acao": "colhendo fibra", "solta": "base:fibra", "quantidade": 15, "segundos": 2 },
+  { "id": "base:tufo", "nome": "tufo de capim", "coleta": "colher", "acao": "colhendo fibra", "solta": "base:fibra", "quantidade": 5, "segundos": 1 },
   { "id": "base:batateira", "nome": "pé de batata-geodo", "coleta": "alimento", "acao": "colhendo batata-geodo", "solta": "base:batata_geodo", "quantidade": 2, "segundos": 3, "rebrota": 480 },
   { "id": "base:batateira_plantada", "nome": "batata-geodo", "coleta": "alimento", "acao": "colhendo batata-geodo", "solta": "base:batata_geodo", "quantidade": 3, "segundos": 3, "rebrota": 480, "semente": "base:batata_geodo", "agua": 6 }
 ]

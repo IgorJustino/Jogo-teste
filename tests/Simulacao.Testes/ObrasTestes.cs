@@ -41,20 +41,19 @@ public class ObrasTestes
     private string BlocoEm(Celula c) => Base.Blocos[_mundo.Obter(c.X, c.Y, c.Z)].Id;
 
     [Fact]
-    public void Cavar_pedra_rende_4_e_montes_vao_ate_8()
+    public void Cavar_2_pedras_rende_25_e_montes_vao_ate_100()
     {
         _colonia.CriarGelmo("A", Em(5, 5));
-        for (var x = 10; x < 13; x++) Assert.NotNull(_colonia.PedirCavar(Em(x, 10, Chao - 1)));
+        for (var x = 10; x < 15; x++) Assert.NotNull(_colonia.PedirCavar(Em(x, 10, Chao - 1)));
         Assert.Null(_colonia.PedirCavar(Em(10, 10, Chao - 1)));
-        Passar(_colonia, 30);
+        Passar(_colonia, 50);
         Assert.Empty(_colonia.Tarefas);
-        Assert.Equal(12, Total(_colonia, Colonia.Colonia.Cascalho));
-        Assert.All(_colonia.Itens, i => Assert.InRange(i.Quantidade, 1, 8));
-        Assert.Equal(2, _colonia.Itens.Count);
+        Assert.Equal(62, Total(_colonia, Colonia.Colonia.Cascalho));
+        Assert.All(_colonia.Itens, i => Assert.InRange(i.Quantidade, 1, 100));
     }
 
     [Fact]
-    public void Terra_rende_1_cascalho_a_cada_4_blocos()
+    public void Terra_rende_3_cascalhos_a_cada_4_blocos()
     {
         _colonia.CriarGelmo("A", Em(5, 5));
         for (var x = 10; x < 18; x++)
@@ -64,11 +63,11 @@ public class ObrasTestes
         }
         Passar(_colonia, 40);
         Assert.Empty(_colonia.Tarefas);
-        Assert.Equal(2, Total(_colonia, Colonia.Colonia.Cascalho));
+        Assert.Equal(6, Total(_colonia, Colonia.Colonia.Cascalho));
     }
 
     [Fact]
-    public void Rocha_externa_rende_6_por_volume_e_acaba()
+    public void Rocha_externa_rende_por_volume_e_acaba()
     {
         var colonia = Criar(new Planta("base:rocha", 10.5f, Chao, 10.5f, 0, 2f));
         Planta? removida = null;
@@ -76,46 +75,80 @@ public class ObrasTestes
         colonia.CriarGelmo("A", Em(5, 5));
         Assert.NotNull(colonia.PedirColeta(Em(10, 10)));
         Passar(colonia, 15);
-        Assert.Equal(12, Total(colonia, Colonia.Colonia.Cascalho));
+        Assert.Equal(38, Total(colonia, Colonia.Colonia.Cascalho));
         Assert.NotNull(removida);
         Assert.Null(colonia.PedirColeta(Em(10, 10)));
     }
 
     [Fact]
-    public void Gelmo_leva_4_por_viagem()
+    public void Gelmo_leva_25_por_viagem()
     {
         var gelmo = _colonia.CriarGelmo("A", Em(5, 5));
-        var monte = _colonia.CriarItem(Colonia.Colonia.Cascalho, Em(8, 5), 7);
+        var monte = _colonia.CriarItem(Colonia.Colonia.Cascalho, Em(8, 5), 40);
         _colonia.OrdenarPegar(gelmo, monte);
         Passar(_colonia, 3);
-        Assert.Equal(4, gelmo.Item!.Quantidade);
-        Assert.Equal(3, monte.Quantidade);
+        Assert.Equal(25, gelmo.Item!.Quantidade);
+        Assert.Equal(15, monte.Quantidade);
     }
 
     [Fact]
-    public void Estrado_e_abastecido_e_4_cascalhos_viram_1_bloco()
+    public void Caixa_com_100_cascalhos_vira_uma_pilha_de_4_pedras()
     {
         _colonia.CriarGelmo("A", Em(5, 5));
-        _colonia.CriarItem(Colonia.Colonia.Cascalho, Em(12, 5), 8);
-        _colonia.CriarItem(Colonia.Colonia.Cascalho, Em(12, 8), 3);
+        // 90 não enchem a caixa: nada muda.
+        _colonia.CriarItem(Colonia.Colonia.Cascalho, Em(12, 5), 90);
         var estrado = _colonia.CriarPosto("base:estrado", Em(5, 8))!;
         Assert.Null(_colonia.CriarPosto("base:estrado", Em(6, 8)));
+        Passar(_colonia, 60);
+        Assert.Equal((90, 0), (Total(_colonia, Colonia.Colonia.Cascalho), Total(_colonia, Colonia.Colonia.BlocoDePedra)));
+        Assert.Single(_colonia.Itens);
+
+        // A última viagem leva só o que falta, e o resto começa outra caixa.
+        _colonia.CriarItem(Colonia.Colonia.Cascalho, Em(12, 8), 30);
         Passar(_colonia, 90);
-        Assert.Equal(2, Total(_colonia, Colonia.Colonia.BlocoDePedra));
-        Assert.Equal(3, Total(_colonia, Colonia.Colonia.Cascalho));
-        Assert.All(_colonia.Itens, i => Assert.Contains(i.Celula, i.Tipo == Colonia.Colonia.Cascalho ? estrado.Entradas : estrado.Saidas));
+        Assert.Equal((20, 4), (Total(_colonia, Colonia.Colonia.Cascalho), Total(_colonia, Colonia.Colonia.BlocoDePedra)));
+        // As pedras saem da caixa para os lugares delas, e a caixa fica livre.
+        Assert.All(_colonia.Itens, i => Assert.Equal(i.Tipo, _colonia.ItemGuardadoEm(i.Celula)));
+        Assert.All(_colonia.Itens, i => Assert.Contains(i.Celula, estrado.Saidas));
+        Assert.Empty(_colonia.Tarefas);
     }
 
     [Fact]
-    public void Estrado_cheio_para_com_motivo_e_nao_perde_cascalho()
+    public void Estrado_cheio_nao_perde_cascalho()
     {
-        _colonia.CriarGelmo("A", Em(5, 5));
-        for (var i = 0; i < 6; i++) _colonia.CriarItem(Colonia.Colonia.Cascalho, Em(10 + i, 5), 8);
+        for (var i = 0; i < 3; i++) _colonia.CriarGelmo("M" + i, Em(5 + i, 5));
+        for (var i = 0; i < 6; i++) _colonia.CriarItem(Colonia.Colonia.Cascalho, Em(10 + i, 5), 100);
         _colonia.CriarPosto("base:estrado", Em(5, 8));
+        Passar(_colonia, 400);
+        // Os dois lugares de pedra enchem e sobram pedras nas caixas; o resto espera no chão.
+        var pedras = Total(_colonia, Colonia.Colonia.BlocoDePedra);
+        Assert.InRange(pedras, 12, 16);
+        Assert.Equal(600, Total(_colonia, Colonia.Colonia.Cascalho) + pedras * 25);
+        Assert.All(_colonia.Gelmos, g => Assert.Null(g.Item));
+    }
+
+    [Fact]
+    public void Armazem_recolhe_cada_material_na_caixa_dele()
+    {
+        for (var i = 0; i < 3; i++) _colonia.CriarGelmo("M" + i, Em(3 + i, 3));
+        var armazem = _colonia.CriarPosto("base:armazem", Em(8, 8))!;
+        _colonia.CriarItem("base:lenha", Em(6, 6), 4);
+        foreach (var (tipo, x, quantos) in ((string, int, int)[])[("base:cascalho", 14, 100), ("base:minerio_ferro", 16, 100), ("base:minerio_cobre", 18, 55), ("base:fibra", 20, 35)])
+            _colonia.CriarItem(tipo, Em(x, 14), quantos);
+        _colonia.CriarItem("base:minerio_ferro", Em(16, 18), 30);
         Passar(_colonia, 300);
-        Assert.Equal(8, Total(_colonia, Colonia.Colonia.BlocoDePedra));
-        Assert.Equal(16, Total(_colonia, Colonia.Colonia.Cascalho));
-        Assert.Contains(_colonia.Tarefas, t => t.Motivo == Motivo.EstradoCheio);
+        Assert.True(armazem.Pronto);
+        // Sem estrado por perto, as pedras ficam no lugar da caixa.
+        Assert.Equal(("base:bloco_pedra", 4), Em(8, 8) is var c && _colonia.ItemEm(c) is { } p ? (p.Tipo, p.Quantidade) : default);
+        Assert.Equal((100, 55, 35), (_colonia.ItemEm(Em(11, 8))!.Quantidade, _colonia.ItemEm(Em(8, 11))!.Quantidade, _colonia.ItemEm(Em(11, 11))!.Quantidade));
+        Assert.Equal((130, 0), (Total(_colonia, "base:minerio_ferro"), Total(_colonia, "base:cascalho")));
+
+        // Gastas as pedras, o lugar volta a receber cascalho.
+        for (var i = 0; i < 4; i++) Assert.NotNull(_colonia.PedirConstruir(Em(20 + i, 24)));
+        Passar(_colonia, 120);
+        _colonia.CriarItem("base:cascalho", Em(14, 14), 10);
+        Passar(_colonia, 40);
+        Assert.Equal(("base:cascalho", 10), (_colonia.ItemEm(Em(8, 8))!.Tipo, _colonia.ItemEm(Em(8, 8))!.Quantidade));
     }
 
     [Fact]
@@ -207,7 +240,7 @@ public class ObrasTestes
 
         for (var i = 0; i < 900 * 20 && _colonia.Tarefas.Count > 0; i++) _colonia.Tick();
         Assert.Empty(_colonia.Tarefas);
-        Assert.Equal(320, Total(_colonia, Colonia.Colonia.Cascalho));
+        Assert.Equal(1000, Total(_colonia, Colonia.Colonia.Cascalho));
 
         _colonia.OrdenarIr(_colonia.Gelmos, Em(25, 25));
         Passar(_colonia, 60);
@@ -286,10 +319,10 @@ public class AceitacaoObrasTestes(ITestOutputHelper saida)
         Celula Sortear(int raio) => NoChao(128 + sorteio.Next(-raio, raio), 128 + sorteio.Next(-raio, raio));
 
         for (var i = 0; i < 50; i++) colonia.CriarGelmo("M" + i, Sortear(18));
-        for (var i = 0; i < 6; i++) Assert.NotNull(colonia.CriarPosto("base:estrado", NoChao(120 + i * 3, 128)));
-        // O castelo pede 132 blocos, ou 528 cascalhos; a pedreira só atravessa terra e rende 64.
-        // Sobram até 3 em cada lugar dos estrados, por isso a folga.
-        for (var i = 0; i < 75; i++) colonia.CriarItem(Colonia.Colonia.Cascalho, NoChao(118 + i % 15, 119 + i / 15), 8);
+        for (var i = 0; i < 6; i++) Assert.NotNull(colonia.CriarPosto("base:estrado", NoChao(119 + i * 5, 124)));
+        // O castelo pede 132 blocos, ou 3300 cascalhos; a pedreira quase só atravessa terra.
+        // Sobra até uma caixa incompleta em cada lugar dos estrados, por isso a folga.
+        for (var i = 0; i < 75; i++) colonia.CriarItem(Colonia.Colonia.Cascalho, NoChao(118 + i % 15, 119 + i / 15), 75);
 
         // Pedreira de 8x8x4, castelo oco de 12x12x3 e transportes: 500 tarefas ao todo.
         var tarefas = new List<Tarefa>();

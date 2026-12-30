@@ -29,14 +29,27 @@ public sealed partial class MalhaPedaco
     /// <summary>X é a posição da textura no catálogo; Y é o brilho, de 0 a 1.</summary>
     public List<Vector2> TexturaEBrilho { get; } = [];
 
+    /// <summary>
+    /// Lugar do vértice dentro da peça, para o visual desenhar a borda só onde ela acaba: X e Y na face, em blocos;
+    /// Z é a largura da face mais 8 vezes a altura; W é a semente da peça, de 0 a 1, que também varia o matiz.
+    /// Sem borda, X, Y e Z são zero; fora da pedra talhada, W também. Com Z negativo, a face é de uma peça que não é caixa:
+    /// X e Y são o lugar no plano dela, as bordas estão em Quinas e Z sem o sinal é o tamanho do chanfro, sendo 1 o do bloco.
+    /// </summary>
+    public List<Vector4> NaPeca { get; } = [];
+
     public List<int> Indices { get; } = [];
+
+    // A do bloco que está sendo desenhado.
+    private float _semente;
 
     public void Montar(Mundo mundo, CatalogoBlocos catalogo, PosicaoPedaco pedaco)
     {
         Vertices.Clear();
         Normais.Clear();
         TexturaEBrilho.Clear();
+        NaPeca.Clear();
         Indices.Clear();
+        foreach (var lista in Quinas) lista.Clear();
 
         const int lado = Mundo.LadoPedaco;
         for (var ly = 0; ly < lado; ly++)
@@ -49,38 +62,67 @@ public sealed partial class MalhaPedaco
 
             var tipo = catalogo[bloco];
             var peca = mundo.PecaEm(new Celula(x, y, z));
-            if (peca?.Subida is not null)
+            _semente = tipo.BordaDaPeca ? Semente(peca?.Ancora ?? new Celula(x, y, z)) : 0f;
+            if (tipo.BordaDaPeca && peca is not null && TemQuinasProprias(peca))
             {
-                Escada(mundo, tipo, peca, new Vector3(lx, ly, lz));
-                continue;
+                ComecarQuinas(new Vector3(lx, ly, lz));
+                Desenhar(mundo, catalogo, tipo, peca, (x, y, z), (lx, ly, lz));
+                TerminarQuinas(mundo, peca, new Celula(x, y, z));
             }
-            if (peca?.Forma.Coluna is not null)
-            {
-                Coluna(mundo, tipo, peca, new Celula(x, y, z), new Vector3(lx, ly, lz));
-                continue;
-            }
-            if (peca?.Ponta is { } ponta && ponta.Celula == new Celula(x, y, z))
-            {
-                Arco(mundo, tipo, peca, ponta.Celula, new Vector3(lx, ly, lz));
-                continue;
-            }
-            foreach (ref readonly var face in Faces.AsSpan())
-            {
-                int fx = x + (int)face.Normal.X, fy = y + (int)face.Normal.Y, fz = z + (int)face.Normal.Z;
-                // O fundo do mapa nunca é visto.
-                if (fy < 0 || Tapa(mundo, fx, fy, fz, -face.Normal)) continue;
-
-                var textura = face.Normal.Y > 0 ? tipo.Topo : face.Normal.Y < 0 ? tipo.Fundo : tipo.Lado;
-                if (peca is not null)
-                {
-                    AdicionarComJunta(mundo, peca, face, (x, y, z), new Vector3(lx, ly, lz), (fx, fy, fz), textura, Tom(peca.Ancora.X, peca.Ancora.Y, peca.Ancora.Z));
-                    continue;
-                }
-                var desenho = tipo.Chanfro > 0f ? Encolher(mundo, face, (x, y, z), tipo.Chanfro) : face;
-                Adicionar(mundo, face, desenho, new Vector3(lx, ly, lz), (fx, fy, fz), textura, Tom(x, y, z));
-            }
-            if (tipo.Chanfro > 0f && peca is null) Chanfrar(mundo, catalogo, tipo, (x, y, z), new Vector3(lx, ly, lz));
+            else Desenhar(mundo, catalogo, tipo, peca, (x, y, z), (lx, ly, lz));
         }
+        if (Quinas[0].Count > 0)
+            foreach (var lista in Quinas)
+                while (lista.Count < Vertices.Count) lista.Add(default);
+    }
+
+    /// <summary>Desenha uma célula cheia: x, y, z é o lugar no mapa; lx, ly, lz, no pedaço.</summary>
+    private void Desenhar(Mundo mundo, CatalogoBlocos catalogo, TipoBloco tipo, Peca? peca, (int, int, int) noMapa, (int, int, int) noPedaco)
+    {
+        var (x, y, z) = noMapa;
+        var (lx, ly, lz) = noPedaco;
+        if (peca?.Subida is not null)
+        {
+            Escada(mundo, tipo, peca, new Vector3(lx, ly, lz));
+            return;
+        }
+        if (peca?.Forma.Coluna is not null)
+        {
+            Coluna(mundo, tipo, peca, new Celula(x, y, z), new Vector3(lx, ly, lz));
+            return;
+        }
+        if (peca is { Forma: var forma } && (forma.Ameia is not null || forma.Parapeito is not null || forma.MaoFrancesa is not null))
+        {
+            var c = new Celula(x, y, z);
+            var origem = new Vector3(lx, ly, lz);
+            if (forma.Ameia is not null) Ameia(mundo, tipo, peca, c, origem);
+            else if (forma.Parapeito is not null) Parapeito(mundo, tipo, peca, c, origem);
+            else MaoFrancesa(mundo, tipo, peca, c, origem);
+            return;
+        }
+        if (peca?.Ponta is { } ponta && ponta.Celula == new Celula(x, y, z))
+        {
+            Arco(mundo, tipo, peca, ponta.Celula, new Vector3(lx, ly, lz));
+            return;
+        }
+        foreach (ref readonly var face in Faces.AsSpan())
+        {
+            int fx = x + (int)face.Normal.X, fy = y + (int)face.Normal.Y, fz = z + (int)face.Normal.Z;
+            // O fundo do mapa nunca é visto.
+            if (fy < 0 || Tapa(mundo, fx, fy, fz, -face.Normal)) continue;
+
+            var textura = face.Normal.Y > 0 ? tipo.Topo : face.Normal.Y < 0 ? tipo.Fundo : tipo.Lado;
+            if (peca is not null)
+            {
+                Adicionar(mundo, face, face, new Vector3(lx, ly, lz), (fx, fy, fz), textura, Tom(tipo, peca.Ancora));
+                Localizar(tipo, peca, new Celula(x, y, z), face);
+                continue;
+            }
+            var desenho = tipo.Chanfro > 0f ? Encolher(mundo, face, (x, y, z), tipo.Chanfro) : face;
+            Adicionar(mundo, face, desenho, new Vector3(lx, ly, lz), (fx, fy, fz), textura, Tom(tipo, new Celula(x, y, z)));
+            Localizar(tipo, null, new Celula(x, y, z), face);
+        }
+        if (tipo.Chanfro > 0f && peca is null) Chanfrar(mundo, catalogo, tipo, (x, y, z), new Vector3(lx, ly, lz));
     }
 
     private void Adicionar(Mundo mundo, in Face face, in Face desenho, Vector3 origem, (int X, int Y, int Z) frente, int textura, float tom)
@@ -111,6 +153,34 @@ public sealed partial class MalhaPedaco
         Indices.Add(inicio + (desvio + 3) % 4);
     }
 
+    /// <summary>Diz onde os quatro vértices recém-criados ficam na face da peça inteira. A direção é a da textura no terreno.</summary>
+    private void Localizar(TipoBloco tipo, Peca? peca, Celula c, in Face face)
+    {
+        if (!tipo.BordaDaPeca || _recolhendo)
+        {
+            // Na metade maciça do meio-arco, a face segue junto com as da curva.
+            if (_recolhendo) _recortes.Add(new Recorte(GuardarFace(face.Normal, [face.A, face.B, face.C, face.D]), Vertices.Count - 4, 4));
+            for (var i = 0; i < 4; i++) NaPeca.Add(new Vector4(0f, 0f, 0f, _semente));
+            return;
+        }
+        Celula de = c, ate = c;
+        if (peca is not null)
+            for (var i = 0; i < peca.Celulas.Count; i++)
+            {
+                var p = peca.Celulas[i];
+                de = new Celula(Math.Min(de.X, p.X), Math.Min(de.Y, p.Y), Math.Min(de.Z, p.Z));
+                ate = new Celula(Math.Max(ate.X, p.X), Math.Max(ate.Y, p.Y), Math.Max(ate.Z, p.Z));
+            }
+        var lado = new Vector3(ate.X - de.X + 1, ate.Y - de.Y + 1, ate.Z - de.Z + 1);
+        var tamanho = face.Normal.Y != 0 ? new Vector2(lado.X, lado.Z) : new Vector2(face.Normal.X != 0 ? lado.Z : lado.X, lado.Y);
+        foreach (var canto in (ReadOnlySpan<Vector3>)[face.A, face.B, face.C, face.D])
+        {
+            var p = canto + new Vector3(c.X - de.X, c.Y - de.Y, c.Z - de.Z);
+            var (u, v) = face.Normal.Y != 0 ? (p.X, p.Z) : (face.Normal.X != 0 ? p.Z : p.X, lado.Y - p.Y);
+            NaPeca.Add(new Vector4(u, v, tamanho.X + 8f * tamanho.Y, _semente));
+        }
+    }
+
     /// <summary>Oclusão de ambiente: escurece o canto cercado por blocos, o que dá leitura aos degraus.</summary>
     private static float Luz(Mundo mundo, Vector3 normal, Vector3 canto, (int X, int Y, int Z) frente)
     {
@@ -128,9 +198,11 @@ public sealed partial class MalhaPedaco
     }
 
     // Pequena diferença de tom, para dar para contar os blocos sem desenhar contorno.
-    private static float Tom(int x, int y, int z)
-    {
-        var h = unchecked((uint)(x * 73856093 ^ y * 19349663 ^ z * 83492791));
-        return 0.94f + (h >> 8 & 15) / 15f * 0.06f;
-    }
+    // A pedra talhada varia o dobro, para o muro não parecer uma placa só; no terreno, isso viraria um xadrez.
+    private static float Tom(TipoBloco tipo, Celula c) =>
+        1f - (1f - (Sorte(c.X, c.Y, c.Z) >> 8 & 15) / 15f) * (tipo.BordaDaPeca ? 0.12f : 0.06f);
+
+    private static float Semente(Celula c) => (Sorte(c.X, c.Y, c.Z) >> 12 & 1023) / 1024f;
+
+    private static uint Sorte(int x, int y, int z) => unchecked((uint)(x * 73856093 ^ y * 19349663 ^ z * 83492791));
 }

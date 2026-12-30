@@ -6,8 +6,9 @@ namespace Simulacao.Conteudo;
 /// <remarks>
 /// Dureza é o tempo de escavação em segundos. Quantidade pode ser fração: 0,25 solta um item a cada quatro blocos.
 /// Chanfro é quanto a quina exposta é cortada, em blocos; zero deixa o cubo reto, como em todo o terreno.
+/// BordaDaPeca pede ao visual que marque onde cada pedra acaba, com um chanfro só na luz.
 /// </remarks>
-public sealed record TipoBloco(string Id, string Nome, int Topo, int Lado, int Fundo, float Dureza = 1f, string? Solta = null, float Quantidade = 0f, float Chanfro = 0f);
+public sealed record TipoBloco(string Id, string Nome, int Topo, int Lado, int Fundo, float Dureza = 1f, string? Solta = null, float Quantidade = 0f, float Chanfro = 0f, bool BordaDaPeca = false);
 
 /// <summary>
 /// Traduz identificadores de texto ("base:pedra") para números pequenos, que é o que o
@@ -24,7 +25,7 @@ public sealed class CatalogoBlocos
     private readonly List<string> _texturas = [];
 
     private sealed record BlocoJson(string? Id, string? Nome, string? Textura, string? Topo, string? Lado, string? Fundo,
-        float Dureza = 1f, string? Solta = null, float Quantidade = 0f, float Chanfro = 0f);
+        float Dureza = 1f, string? Solta = null, float Quantidade = 0f, float Chanfro = 0f, bool BordaDaPeca = false);
 
     public TipoBloco this[byte indice] => _tipos[indice];
 
@@ -57,7 +58,7 @@ public sealed class CatalogoBlocos
                 Textura(mod, bloco.Id, bloco.Topo ?? bloco.Textura),
                 Textura(mod, bloco.Id, bloco.Lado ?? bloco.Textura),
                 Textura(mod, bloco.Id, bloco.Fundo ?? bloco.Textura),
-                bloco.Dureza, bloco.Solta, bloco.Quantidade, bloco.Chanfro));
+                bloco.Dureza, bloco.Solta, bloco.Quantidade, bloco.Chanfro, bloco.BordaDaPeca));
         }
     }
 

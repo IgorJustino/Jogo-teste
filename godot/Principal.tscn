@@ -12,7 +12,8 @@
 sky_top_color = Color(0.435, 0.639, 0.780, 1)
 sky_horizon_color = Color(0.949, 0.788, 0.627, 1)
 ground_horizon_color = Color(0.949, 0.788, 0.627, 1)
-ground_bottom_color = Color(0.561, 0.639, 0.722, 1)
+ground_bottom_color = Color(0.420, 0.416, 0.345, 1)
+ground_curve = 0.1
 
 [sub_resource type="Sky" id="ceu"]
 sky_material = SubResource("ceu_material")
@@ -20,9 +21,10 @@ sky_material = SubResource("ceu_material")
 [sub_resource type="Environment" id="ambiente"]
 background_mode = 2
 sky = SubResource("ceu")
-ambient_light_source = 2
-ambient_light_color = Color(0.561, 0.639, 0.722, 1)
-ambient_light_energy = 0.8
+ambient_light_source = 3
+ambient_light_color = Color(0.416, 0.392, 0.314, 1)
+ambient_light_sky_contribution = 0.5
+ambient_light_energy = 1.4
 fog_enabled = true
 fog_mode = 0
 fog_light_color = Color(0.890, 0.780, 0.659, 1)
@@ -45,8 +47,8 @@ environment = SubResource("ambiente")
 
 [node name="Sol" type="DirectionalLight3D" parent="."]
 rotation_degrees = Vector3(-25, -20, 0)
-light_color = Color(1.000, 0.824, 0.631, 1)
-light_energy = 2.8
+light_color = Color(1.000, 0.835, 0.655, 1)
+light_energy = 2.7
 light_angular_distance = 1.0
 shadow_enabled = true
 shadow_blur = 1.5

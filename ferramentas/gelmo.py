@@ -15,13 +15,23 @@ import bmesh
 import bpy
 import numpy as np
 from mathutils import Matrix, Vector
+from mathutils.bvhtree import BVHTree
 
 QUADROS_POR_SEGUNDO = 60
+# O modelo é desenhado com 1,47 de altura e sai com 1,7 bloco: tudo cresce por igual.
+ESCALA = 1.7 / 1.47
+# Os braços foram desenhados para um corpo magro; a barriga os empurra para fora.
+AFASTAR_BRACOS = 0.085
+ALONGAR_BRACOS = 0.1
+OSSOS_DO_BRACO = ("ombro", "braco", "antebraco", "mao", "dedos", "pontas", "polegar")
 PELE, PALPEBRA, BARBA, CRISTAL = "e07c36", "b8562a", "5f8040", "ff9a2e"
+SULCO = "c9500f"  # Entre os gomos da semente.
 PEDRA, PEDRA_ESCURA, PUNHO = "96979b", "85868c", "787a81"
 METAL, REBITE = "4f535b", "b9bcc2"
-CHAPA = "7b7f87"
 OLHO, MADEIRA = "17130f", "7a5638"
+MUSGO, MIOLO = "8a9a3c", "f2c84b"
+GRAMA = ("6d9a3f", "5a8a3a")
+FLORES = ("f08db4", "d9443f", "5a8fe6")
 
 # nome: (pai, cabeça, ponta). Os que terminam em _d são espelhados para _e.
 OSSOS = {
@@ -33,7 +43,7 @@ OSSOS = {
     "cabeca": ("pescoco", (0, 0, 0.97), (0, 0, 1.42)),
     "barba": ("cabeca", (0, 0.23, 1.02), (0, 0.29, 0.92)),
     "barba_ponta": ("barba", (0, 0.29, 0.92), (0, 0.3, 0.78)),
-    "carga": ("peito", (0, 0.53, 0.6), (0, 0.53, 0.7)),
+    "carga": ("peito", (0, -0.3, 0.95), (0, -0.3, 1.05)),
     "sobrancelha_d": ("cabeca", (0.04, 0.27, 1.23), (0.2, 0.2, 1.22)),
     "barba_d": ("cabeca", (0.13, 0.2, 1.02), (0.17, 0.24, 0.86)),
     "ombro_d": ("peito", (0.12, 0, 0.82), (0.285, -0.005, 0.795)),
@@ -49,6 +59,15 @@ OSSOS = {
 }
 
 
+def alongar(z):
+    """Estica o braço e o antebraço para baixo, sem mudar o ombro nem o tamanho da mão."""
+    return z - ALONGAR_BRACOS / 2 * (min(1, max(0, (0.795 - z) / 0.135)) + min(1, max(0, (0.66 - z) / 0.14)))
+
+
+OSSOS = {nome: (pai, *[(x + AFASTAR_BRACOS, y, alongar(z)) for x, y, z in (a, b)]) if nome[:-2] in OSSOS_DO_BRACO else (pai, a, b)
+         for nome, (pai, a, b) in OSSOS.items()}
+
+
 def linear(hexa):
     cor = [int(hexa[i:i + 2], 16) / 255 for i in (0, 2, 4)]
     return np.array([c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4 for c in cor])
@@ -62,19 +81,33 @@ def tom(hexa, claro):
 
 # ---- Malha ----
 
+TIPOS = {PELE: 0, PALPEBRA: 0, BARBA: 1, MUSGO: 3, MIOLO: 4, **{cor: 4 for cor in FLORES}, **{cor: 4.3 for cor in GRAMA}}
+
+
 class Parte:
     """Junta pedaços de malha com cor por vértice e os ossos que podem mover cada pedaço."""
 
     def __init__(self, nome):
         self.nome, self.pontos, self.faces, self.suaves, self.cores, self.ossos = nome, [], [], [], [], []
+        self.vincos, self.tipos = set(), []
 
-    def juntar(self, bm, hexa, ossos, suave=True, contraste=0.22):
+    def juntar(self, bm, hexa, ossos, suave=True, contraste=0.22, vinco=180, pintura=None):
+        """Vinco: dobra, em graus, a partir da qual a aresta fica marcada numa parte suave. Pintura: função que troca a cor num ponto, ou devolve None."""
+        if AFASTAR_BRACOS and all(o[:-2] in OSSOS_DO_BRACO for o in ossos):
+            for v in bm.verts:
+                v.co.x += math.copysign(AFASTAR_BRACOS, v.co.x)
+                v.co.z = alongar(v.co.z)
         bm.normal_update()
         base = len(self.pontos)
-        bm.verts.ensure_lookup_table()
+        bm.verts.index_update()
         for v in bm.verts:
             self.pontos.append(v.co.copy())
             self.ossos.append(ossos)
+            # Que textura vai ali: 0 pele, 1 pelo, 2 pedra, 3 musgo, 4 liso (4.3 na grama solta), 5 peça gasta.
+            self.tipos.append(TIPOS.get(hexa, 2))
+        for a in bm.edges:
+            if vinco < 180 and len(a.link_faces) == 2 and a.calc_face_angle(0) > math.radians(vinco):
+                self.vincos.add(frozenset(base + v.index for v in a.verts))
         for f in bm.faces:
             self.faces.append([base + v.index for v in f.verts])
             self.suaves.append(suave)
@@ -84,7 +117,7 @@ class Parte:
                 if not suave:
                     altura = round(altura * 1.5) / 1.5
                 perto_do_chao = 0.72 + 0.28 * min(1, max(0, v.co.z / 0.9))
-                self.cores.append(tom(hexa, altura * contraste - contraste * 0.35) * (perto_do_chao if contraste else 1))
+                self.cores.append(tom(pintura and pintura(v.co) or hexa, altura * contraste - contraste * 0.35) * (perto_do_chao if contraste else 1))
         bm.free()
 
     def triangulos(self):
@@ -178,6 +211,16 @@ def pedra(centro, raio, semente, divisoes=2, cortes=22, fundo=(0.78, 0.94)):
     return bm
 
 
+def seixo(centro, raio, semente, divisoes=3, cortes=9, fundo=(0.84, 0.96)):
+    """Pedra rolada: a mesma pedra talhada, com poucos cortes e as quinas gastas."""
+    bm = pedra((0, 0, 0), (1, 1, 1), semente, divisoes, cortes, fundo)
+    for _ in range(3):
+        bmesh.ops.smooth_vert(bm, verts=bm.verts, factor=0.5, use_axis_x=True, use_axis_y=True, use_axis_z=True)
+    maior = max(v.co.length for v in bm.verts)
+    bm.transform(Matrix.Translation(centro) @ Matrix.Diagonal((*(r / maior for r in raio), 1)))
+    return bm
+
+
 def aparar(bm, ponto, normal):
     """Corta o que está atrás do plano e tampa o buraco."""
     bmesh.ops.bisect_plane(bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:], plane_co=ponto, plane_no=normal, clear_inner=True)
@@ -197,8 +240,43 @@ def lasca(base, altura, raio):
     return bm
 
 
-def fundir(pedacos, alvo, voxel=0.022, alisar=10):
-    """Une os volumes numa pele só, como gelatina, e reduz até perto do total de triângulos."""
+def amendoa(centro, tamanho, gomos=5, aneis=11, por_gomo=4):
+    """Semente em pé, larga embaixo, com gomos que torcem de leve. Devolve a malha e a função que diz se um ponto está no sulco."""
+    centro = Vector(centro)
+
+    def fresta(a, h):
+        """De 0, no meio do gomo, a 1, no fundo do sulco."""
+        d = ((a - 0.45 * h) * gomos / math.tau) % 1
+        return max(0, 1 - min(d, 1 - d) / 0.22)
+
+    bm, voltas = bmesh.new(), []
+    for i in range(1, aneis):
+        h = math.cos(math.pi * i / aneis)
+        volta = []
+        for k in range(gomos * por_gomo):
+            a = k * math.tau / (gomos * por_gomo) + 0.45 * h
+            r = math.sqrt(1 - h * h) * (1 - 0.32 * h) * 0.64 * (1 - 0.13 * fresta(a, h) ** 2)
+            volta.append(bm.verts.new(centro + Vector((math.cos(a) * r, math.sin(a) * r, h + 0.14 * h ** 3)) * tamanho))
+        voltas.append(volta)
+    cima, baixo = (bm.verts.new(centro + Vector((0, 0, h)) * tamanho) for h in (1.16, -1.1))
+    for a, b in zip(voltas, voltas[1:]):
+        for k in range(len(a)):
+            bm.faces.new((a[k], b[k], b[(k + 1) % len(a)], a[(k + 1) % len(a)]))
+    for k in range(gomos * por_gomo):
+        n = (k + 1) % (gomos * por_gomo)
+        bm.faces.new((cima, voltas[0][k], voltas[0][n]))
+        bm.faces.new((baixo, voltas[-1][n], voltas[-1][k]))
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+
+    def no_sulco(p):
+        q = (Vector(p) - centro) / tamanho
+        return fresta(math.atan2(q.y, q.x), max(-1, min(1, q.z / 1.08))) > 0.5
+    return bm, no_sulco
+
+
+def fundir(pedacos, alvo, voxel=0.022, alisar=10, esculpir=None, simetrico=True):
+    """Une os volumes numa pele só, como gelatina, e reduz até perto do total de triângulos.
+    Esculpir: função (ponto, normal) que devolve o ponto novo, aplicada na malha fina, antes de reduzir."""
     malha = bpy.data.meshes.new("fusao")
     junto = bmesh.new()
     for bm in pedacos:
@@ -215,10 +293,17 @@ def fundir(pedacos, alvo, voxel=0.022, alisar=10):
     refaz.mode, refaz.voxel_size = "VOXEL", voxel
     alisa = obj.modifiers.new("alisa", "SMOOTH")
     alisa.factor, alisa.iterations = 0.6, alisar
+    if esculpir:
+        fina = bpy.data.meshes.new_from_object(obj.evaluated_get(bpy.context.evaluated_depsgraph_get()))
+        novos = [esculpir(v.co.copy(), v.normal.copy()) for v in fina.vertices]
+        for v, co in zip(fina.vertices, novos):
+            v.co = co
+        obj.modifiers.clear()
+        obj.data = fina
     total = sum(len(p.vertices) - 2 for p in obj.evaluated_get(bpy.context.evaluated_depsgraph_get()).data.polygons)
     reduz = obj.modifiers.new("reduz", "DECIMATE")
     reduz.ratio = min(1, alvo / total)
-    reduz.use_symmetry, reduz.symmetry_axis = True, "X"
+    reduz.use_symmetry, reduz.symmetry_axis = simetrico, "X"
     pronto = bpy.data.meshes.new_from_object(obj.evaluated_get(bpy.context.evaluated_depsgraph_get()))
     bm = bmesh.new()
     bm.from_mesh(pronto)
@@ -230,63 +315,61 @@ def espelhar(p, lado):
     return (p[0] * lado, p[1], p[2])
 
 
-# Anéis (y, z, largura, fundo), de baixo para cima: o corpo de gelatina e a caldeira que ele veste.
-BARRIL = [(0, 0.25, 0.15, 0.14), (0, 0.29, 0.22, 0.2), (0.005, 0.42, 0.265, 0.245), (0.005, 0.55, 0.275, 0.255), (0, 0.68, 0.255, 0.235), (0, 0.79, 0.215, 0.2), (0.01, 0.88, 0.17, 0.165), (0.02, 0.96, 0.14, 0.14)]
-CALDEIRA = [(0, 0.3, 0.25, 0.235), (0.005, 0.38, 0.287, 0.272), (0.005, 0.47, 0.304, 0.289), (0.005, 0.56, 0.308, 0.293), (0.005, 0.65, 0.302, 0.287), (0.005, 0.73, 0.29, 0.273), (0.005, 0.81, 0.267, 0.252), (0.008, 0.88, 0.228, 0.222), (0.01, 0.925, 0.19, 0.19)]
-# Furo do braço, visto de lado: centro (y, z) e raio.
-FURO, RAIO_FURO = (-0.005, 0.785), 0.1
+# Anéis (y, z, largura, fundo) do corpo, de baixo para cima: barriga grande, que cai para a frente, e ombros redondos que emendam no pescoço.
+CORPO = [(0, 0.2, 0.17, 0.15), (0.01, 0.25, 0.265, 0.245), (0.035, 0.33, 0.345, 0.33), (0.06, 0.44, 0.383, 0.375), (0.06, 0.55, 0.38, 0.372), (0.042, 0.66, 0.35, 0.335), (0.02, 0.77, 0.307, 0.283), (0.008, 0.87, 0.255, 0.23), (0.02, 0.97, 0.2, 0.185)]
 CABECA, RAIO_CABECA = Vector((0, 0.045, 1.13)), Vector((0.232, 0.22, 0.225))
-OLHO_LUGAR, OLHO_RAIO, JANELA = (0.097, 1.155), Vector((0.037, 0.024, 0.048)), 0.55
+OLHO_LUGAR, OLHO_RAIO, CINTO = (0.097, 1.155), Vector((0.037, 0.024, 0.048)), 0.4
+# Cavidade do cristal, no peito, logo abaixo da barba.
+CAVA, RAIO_CAVA = 0.628, 0.088
 TRONCO = ["quadril", "barriga", "peito"]
 
 
-def na_caldeira(z):
-    """(y, largura, fundo) da caldeira numa altura."""
-    return tuple(float(np.interp(z, [a[1] for a in CALDEIRA], [a[k] for a in CALDEIRA])) for k in (0, 2, 3))
+def na_barriga(z):
+    """(y, largura, fundo) do corpo numa altura."""
+    return tuple(float(np.interp(z, [a[1] for a in CORPO], [a[k] for a in CORPO])) for k in (0, 2, 3))
 
 
-def lado_da_caldeira(y, z, folga=0.0):
-    """Ponto da chapa no lado direito, visto em (y, z)."""
-    meio, largura, fundo = na_caldeira(z)
-    return Vector((largura * math.sqrt(max(0, 1 - ((y - meio) / fundo) ** 2)) + folga, y, z))
+def monte(d, largura):
+    """1 no centro, caindo macio até 0."""
+    return math.exp(-(d / largura) ** 2)
 
 
-def chapa(lados=20):
-    """Chapa da caldeira, aberta em cima e embaixo, com um furo redondo para cada braço."""
-    bm = bmesh.new()
-    voltas = [[bm.verts.new((math.sin(f) * w, y + math.cos(f) * p, z)) for f in (k * math.tau / lados for k in range(lados))] for y, z, w, p in CALDEIRA]
-    for a, b in zip(voltas, voltas[1:]):
-        for k in range(lados):
-            bm.faces.new((a[k], a[(k + 1) % lados], b[(k + 1) % lados], b[k]))
-    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+def esculpir_corpo(co, normal):
+    """Volume e dobras: peitoral, cavidade do cristal, pneus, costas e joelhos."""
+    x, y, z = co
+    lado, frente = abs(x), suave(y, 0.0, 0.18)
+    sobe = 0.02 * monte(math.hypot(lado - 0.165, (z - 0.69) * 1.25), 0.1) * frente
+    # Dobra sob o peito, funda nos lados e apagada perto do cristal.
+    dobra = 0.605 - 0.35 * max(0, lado - 0.12) ** 1.5 + 0.02 * math.cos(lado * 9)
+    sobe -= 0.017 * monte(z - dobra, 0.013) * frente * suave(lado, 0.09, 0.27)
+    # O cinto aperta e a carne sobra em volta.
+    if z < 0.7:
+        sobe -= 0.016 * monte(z - CINTO, 0.03)
+        sobe += 0.012 * monte(z - CINTO - 0.075, 0.035)
+    if y < 0.05:
+        atras = suave(-y, -0.05, 0.12)
+        sobe -= 0.02 * monte(x, 0.022) * suave(z, 0.48, 0.58) * suave(z, 0.9, 0.8) * atras
+        for altura, forca in ((0.665, 0.014), (0.555, 0.016)):
+            sobe -= forca * monte(z - altura + 0.12 * lado, 0.012) * suave(lado, 0.05, 0.13) * atras
+    if z < 0.3:
+        sobe -= 0.01 * monte(z - 0.215, 0.011)
+    co = co + normal * sobe
+    if y > 0.15 and z < 0.9:
+        d = math.hypot(x, z - CAVA) / RAIO_CAVA
+        co += normal * 0.02 * monte(d - 1.22, 0.24)
+        co.y -= 0.088 * suave(d, 1.02, 0.6)
+    return co
 
-    def ao_furo(p):
-        return Vector((p.y - FURO[0], p.z - FURO[1]))
 
-    dentro = [f for f in bm.faces if abs(f.calc_center_median().x) > 0.1 and ao_furo(f.calc_center_median()).length < RAIO_FURO]
-    borda = {v for f in dentro for v in f.verts if any(g not in dentro for g in v.link_faces)}
-    bmesh.ops.delete(bm, geom=dentro, context="FACES")
-    # A borda recortada vira um círculo, que o anel do furo cobre.
-    for v in borda:
-        d = ao_furo(v.co).normalized() * RAIO_FURO
-        p = lado_da_caldeira(FURO[0] + d.x, FURO[1] + d.y)
-        v.co = Vector((math.copysign(p.x, v.co.x), p.y, p.z))
-    return bm
+def esculpir_barba(co, normal):
+    """Mechas grossas, que se abrem do meio para os lados."""
+    leque = co.x / (0.55 + 1.1 * max(0, 1.05 - co.z))
+    return co + normal * (0.0085 * math.sin(leque * 115 + 4 * math.sin(co.z * 13)) + 0.003 * math.sin(leque * 240 + co.z * 20))
 
 
-def anel_do_furo(lado, partes=12):
-    """Moldura do furo, que acompanha a curva da chapa."""
-    bm = bmesh.new()
-    voltas = []
-    for f in (k * math.tau / partes for k in range(partes)):
-        voltas.append([bm.verts.new(espelhar(lado_da_caldeira(FURO[0] + math.cos(f) * RAIO_FURO * r, FURO[1] + math.sin(f) * RAIO_FURO * r, folga), lado)) for r, folga in ((0.9, -0.02), (0.92, 0.018), (1.13, 0.016), (1.18, -0.012))])
-    for a, b in zip(voltas, voltas[1:] + voltas[:1]):
-        for k in range(3):
-            bm.faces.new((a[k], a[k + 1], b[k + 1], b[k]))
-    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
-    if sum(f.normal.x * lado for f in bm.faces) < 0:
-        bmesh.ops.reverse_faces(bm, faces=bm.faces)
-    return bm
+def cor_da_cava(co):
+    d = math.hypot(co.x, co.z - CAVA) / RAIO_CAVA
+    return "4a1d10" if co.y > 0.15 and d < 0.9 else "8f4420" if co.y > 0.15 and d < 1.06 else None
 
 
 def no_rosto(x, z, folga=0.0):
@@ -295,35 +378,139 @@ def no_rosto(x, z, folga=0.0):
     return Vector((x, CABECA.y + RAIO_CABECA.y * math.sqrt(max(0, 1 - d.length_squared)) + folga, z))
 
 
+def gorro(lados=26):
+    """Gorro de pedra rolada: uma cúpula meio irregular, com a beira boleada e virada para dentro."""
+    perfil = [(0.86, 0.012), (0.95, -0.012), (1.0, 0.004)] + [(math.cos(math.radians(a)), 0.245 * math.sin(math.radians(a))) for a in (12, 26, 41, 56, 71, 83)]
+    bm = bmesh.new()
+    voltas = []
+    for r, sobe in perfil:
+        volta = []
+        for f in (k * math.tau / lados for k in range(lados)):
+            torto = 1 + 0.016 * math.sin(2 * f + 0.8) + 0.013 * math.sin(3 * f + sobe * 14)
+            x, y = math.sin(f) * 0.277 * r * torto, math.cos(f) * 0.268 * r * torto
+            volta.append(bm.verts.new((x, 0.012 + y, 1.2 + sobe + 0.28 * y * max(0, 1 - 1.35 * max(0, sobe) / 0.245))))
+        voltas.append(volta)
+    for a, b in zip(voltas, voltas[1:]):
+        for k in range(lados):
+            bm.faces.new((a[(k + 1) % lados], a[k], b[k], b[(k + 1) % lados]))
+    bm.faces.new(voltas[-1][::-1])
+    bm.normal_update()
+    if sum(f.normal.z for f in bm.faces) < 0:
+        bmesh.ops.reverse_faces(bm, faces=bm.faces)
+    return bm
+
+
+def musgo(chao, origem, rumo, tamanho, semente, alvo=170, altura=0.026):
+    """Placa fofa de musgo sobre uma superfície: gomos sorteados que seguem a curva dela e se fundem.
+    Chao: a árvore de faces da superfície. A placa nasce onde o raio que sai da origem, no rumo dado, a encontra."""
+    sorte, rumo = random.Random(semente), Vector(rumo).normalized()
+    u = rumo.orthogonal().normalized()
+    w, gomos = rumo.cross(u), []
+    giro = sorte.uniform(0, math.tau)
+    for k in range(9):
+        # Um gomo no meio e os outros em volta, uns mais longe, para a beira sair recortada.
+        a = giro + k * math.tau / 8
+        longe = 0 if k == 8 else tamanho * sorte.uniform(0.5, 0.82)
+        onde, normal, _, _ = chao.ray_cast(Vector(origem) + (u * math.cos(a) + w * math.sin(a)) * longe, rumo)
+        if onde is None:
+            continue
+        if normal.dot(rumo) > 0:
+            normal = -normal
+        r = tamanho * (0.72 if k == 8 else sorte.uniform(0.36, 0.5))
+        gomo = bola((0, 0, 0), (r, r, altura * sorte.uniform(0.85, 1.25)), 3)
+        gomo.transform(Matrix.Translation(onde) @ normal.to_track_quat("Z", "Y").to_matrix().to_4x4())
+        gomos.append(gomo)
+    return fundir(gomos, alvo, min(0.011, tamanho * 0.14), 5, simetrico=False)
+
+
+def flor(raio, petalas=5):
+    """Flor aberta para +Z: pétalas redondas em volta do meio, fechada por trás."""
+    bm = bmesh.new()
+    meio, tras, volta = bm.verts.new((0, 0, 0.1 * raio)), bm.verts.new((0, 0, -0.12 * raio)), []
+    for k in range(petalas):
+        for passo, r in ((0, 0.5), (0.14, 0.86), (0.34, 1.04), (0.66, 1.04), (0.86, 0.86)):
+            a = (k + passo) * math.tau / petalas
+            volta.append(bm.verts.new((math.cos(a) * r * raio, math.sin(a) * r * raio, 0.28 * r * raio)))
+    for a, b in zip(volta, volta[1:] + volta[:1]):
+        bm.faces.new((meio, a, b))
+        bm.faces.new((tras, b, a))
+    return bm
+
+
+def folha_de_grama(comprimento, largura):
+    """Lâmina gordinha que cai para -Z, com a ponta virada para fora, em +Y."""
+    bm = bmesh.new()
+    aneis = [[bm.verts.new((x * largura * l, y + f * largura * l, -z * comprimento)) for x, f in ((-1, 0), (0, 0.7), (1, 0))]
+             for y, z, l in ((0, 0, 0.7), (0.008, 0.45, 1), (0.012, 0.8, 0.6))]
+    ponta = bm.verts.new((0, 0.022, -comprimento))
+    bm.faces.new(aneis[0])
+    for a, b in zip(aneis, aneis[1:]):
+        for k in range(3):
+            bm.faces.new((a[k], b[k], b[(k + 1) % 3], a[(k + 1) % 3]))
+    for k in range(3):
+        bm.faces.new((aneis[-1][k], ponta, aneis[-1][(k + 1) % 3]))
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    return bm
+
+
 def modelar():
     random.seed(7)
     corpo, solido, olhos, faixa, cristal, martelo = (Parte(n) for n in ("Corpo", "Solido", "Olhos", "Faixa", "Cristal", "Martelo"))
     lados = ((1, "_d"), (-1, "_e"))
 
     # Tronco, cabeça, nariz e pernas numa pele só.
-    volumes = [loft(BARRIL), bola(CABECA, RAIO_CABECA, 3), bola((0, 0.255, 1.095), (0.072, 0.068, 0.06), 3)]
+    volumes = [loft(CORPO), bola(CABECA, RAIO_CABECA, 3), bola((0, 0.255, 1.095), (0.072, 0.068, 0.06), 3)]
     for lado, _ in lados:
-        volumes += [tubo([(0.125 * lado, 0, 0.4), (0.135 * lado, 0, 0.22), (0.14 * lado, 0, 0.07)], [0.12, 0.112, 0.105], 12),
+        volumes += [tubo([(0.125 * lado, 0, 0.4), (0.135 * lado, 0, 0.22), (0.14 * lado, 0, 0.07)], [0.138, 0.13, 0.118], 12),
                     bola((0.14 * lado, 0.045, 0.075), (0.105, 0.155, 0.075), 3)]
-    pele = fundir(volumes, 975)
-    # O que a caldeira esconde não precisa existir.
-    escondido = [f for f in pele.faces if all(0.38 < v.co.z < 0.67 for v in f.verts)]
-    bmesh.ops.delete(pele, geom=escondido, context="FACES")
-    corpo.juntar(pele, PELE, TRONCO + ["pescoco", "cabeca"] + [o + s for o in ("coxa", "canela", "pe") for _, s in lados])
+    pele = fundir(volumes, 2300, 0.0125, 24, esculpir_corpo)
+    costas = BVHTree.FromBMesh(pele)
+    corpo.juntar(pele, PELE, TRONCO + ["pescoco", "cabeca"] + [o + s for o in ("coxa", "canela", "pe") for _, s in lados], pintura=cor_da_cava)
 
-    # Barba, bigode e sobrancelhas. A barba para acima da janela, para o cristal aparecer.
+    # Barba, bigode e sobrancelhas. A barba para no alto da barriga, para o cristal aparecer.
     fios = []
     for x, comprimento, y in ((0, 0.31, 0.2), (-0.09, 0.285, 0.18), (0.09, 0.285, 0.18), (-0.17, 0.23, 0.13), (0.17, 0.23, 0.13)):
         y, z = y + CABECA.y, CABECA.z - 0.08
         fios.append(tubo([(x * 0.85, y - 0.07, z), (x * 1.2, y + 0.02, z - comprimento * 0.35), (x * 1.15, y + 0.03, z - comprimento * 0.7), (x * 0.9, y + 0.045, z - comprimento)], [0.088, 0.098, 0.076, 0.026], 10))
     for lado, _ in lados:
         fios.append(tubo([espelhar(p, lado) for p in ((0.015, 0.29, 1.035), (0.1, 0.29, 1.015), (0.185, 0.235, 1.01), (0.25, 0.19, 1.055))], [0.045, 0.054, 0.042, 0.014], 10))
-    corpo.juntar(fundir(fios, 430, 0.016, 4), BARBA, ["barba", "barba_ponta", "cabeca", "barba_d", "barba_e"])
+    barba, ossos_da_barba = fundir(fios, 1200, 0.011, 16, esculpir_barba), ["barba", "barba_ponta", "cabeca", "barba_d", "barba_e"]
+    gramado, sorte = BVHTree.FromBMesh(barba), random.Random(5)
+    corpo.juntar(barba, BARBA, ossos_da_barba)
+
+    def na_barba(graus, z):
+        """Ponto e direção de quem olha a barba de fora, num ângulo a partir da frente."""
+        a = math.radians(graus)
+        fora = Vector((math.sin(a), math.cos(a), 0))
+        onde, normal, _, _ = gramado.ray_cast(Vector((0, 0.1, z)) + fora * 0.6, -fora)
+        return (None, None) if onde is None else (onde, (normal if normal.dot(fora) > 0 else -normal).lerp(fora, 0.45).normalized())
+
+    # A barba é um gramado: lâminas soltas por cima das mechas e flores miúdas.
+    for k in range(44):
+        onde, fora = na_barba(sorte.uniform(-82, 82), sorte.uniform(0.8, 1.05))
+        if onde is None:
+            continue
+        lamina = folha_de_grama(sorte.uniform(0.06, 0.085), sorte.uniform(0.011, 0.015))
+        lamina.transform(Matrix.Translation(onde - fora * 0.004) @ Matrix.Rotation(math.atan2(-fora.x, fora.y) + sorte.uniform(-0.2, 0.2), 4, "Z") @ Matrix.Rotation(sorte.uniform(-0.3, 0.3), 4, "Y") @ Matrix.Rotation(sorte.uniform(-0.05, 0.15), 4, "X"))
+        corpo.juntar(lamina, GRAMA[k % 2], ossos_da_barba, contraste=0.12)
+    for k, (graus, z, raio) in enumerate(((-7, 0.835, 0.03), (13, 0.915, 0.027), (-25, 0.93, 0.031), (31, 0.85, 0.029), (-43, 0.86, 0.026), (43, 0.965, 0.03), (-1, 0.985, 0.023), (-56, 0.975, 0.029), (63, 0.89, 0.026), (-74, 0.9, 0.025), (78, 0.985, 0.024), (-17, 0.775, 0.022), (20, 0.785, 0.024))):
+        onde, fora = na_barba(graus, z)
+        if onde is None:
+            continue
+        lugar = Matrix.Translation(onde + fora * 0.012) @ fora.to_track_quat("Z", "Y").to_matrix().to_4x4() @ Matrix.Rotation(k * 0.7, 4, "Z")
+        raio *= 1.22
+        petalas, miolo = flor(raio), bola((0, 0, raio * 0.2), (raio * 0.36, raio * 0.36, raio * 0.26), 1)
+        for bm, cor in ((petalas, FLORES[k % 3]), (miolo, MIOLO)):
+            bm.transform(lugar)
+            corpo.juntar(bm, cor, ossos_da_barba, contraste=0.1)
+    # Musgo nas costas, do lado de um ombro e embaixo do outro.
+    for origem, tamanho, semente in (((-0.13, -0.9, 0.76), 0.125, 3), ((0.17, -0.9, 0.56), 0.115, 8), ((0.05, -0.9, 0.83), 0.055, 15)):
+        corpo.juntar(musgo(costas, origem, (0, 1, 0), tamanho, semente), MUSGO, TRONCO)
     for lado, s in lados:
-        corpo.juntar(tubo([espelhar(p, lado) for p in ((0.025, 0.268, 1.2), (0.09, 0.272, 1.225), (0.165, 0.222, 1.215), (0.222, 0.165, 1.17))], [0.03, 0.04, 0.034, 0.012], 7), BARBA, ["sobrancelha" + s])
+        corpo.juntar(tubo([espelhar(p, lado) for p in ((0.025, 0.268, 1.2), (0.09, 0.272, 1.225), (0.165, 0.222, 1.215), (0.222, 0.165, 1.17))], [0.03, 0.04, 0.034, 0.012], 10), BARBA, ["sobrancelha" + s])
         # Braço, e mão de luva: os dedos são uma peça só e o polegar fecha contra ela.
-        corpo.juntar(tubo([espelhar(p, lado) for p in ((0.15, 0, 0.8), (0.25, -0.005, 0.8), (0.325, -0.004, 0.755), (0.363, 0, 0.66), (0.371, 0.01, 0.59), (0.375, 0.02, 0.52))],
-                          [0.07, 0.08, 0.08, 0.074, 0.07, 0.066]), PELE, ["ombro" + s, "braco" + s, "antebraco" + s, "mao" + s])
+        corpo.juntar(tubo([espelhar(p, lado) for p in ((0.15, 0, 0.8), (0.25, -0.005, 0.8), (0.325, -0.004, 0.755), (0.348, -0.003, 0.712), (0.359, -0.001, 0.682), (0.363, 0, 0.66), (0.366, 0.003, 0.638), (0.368, 0.007, 0.612), (0.371, 0.01, 0.585), (0.375, 0.02, 0.52))],
+                          [0.1, 0.108, 0.101, 0.096, 0.092, 0.09, 0.0875, 0.084, 0.079, 0.07], 14), PELE, ["ombro" + s, "braco" + s, "antebraco" + s, "mao" + s])
         dedos = tubo([(0, 0.03, 0.5), (0, 0.032, 0.44), (0, 0.035, 0.38), (0, 0.04, 0.335)], [0.043, 0.045, 0.043, 0.034], 10)
         for v in dedos.verts:
             v.co.y = 0.032 + (v.co.y - 0.032) * 1.75
@@ -335,55 +522,50 @@ def modelar():
             bmesh.ops.reverse_faces(mao, faces=mao.faces)
         corpo.juntar(mao, PELE, ["mao" + s, "dedos" + s, "pontas" + s, "polegar" + s])
         # Punhos: malha separada, para o jogo poder trocar a cor conforme a função.
-        faixa.juntar(tubo([espelhar(p, lado) for p in ((0.368, 0.004, 0.63), (0.373, 0.014, 0.58), (0.375, 0.02, 0.535))], [0.082, 0.09, 0.086], 10), PUNHO, ["antebraco" + s])
-        solido.juntar(pedra((0.14 * lado, 0.125, 0.071), (0.108, 0.1, 0.074), 70 + lado, 1, 0), PEDRA_ESCURA, ["pe" + s], False)
+        faixa.juntar(tubo([espelhar(p, lado) for p in ((0.369, 0.005, 0.615), (0.37, 0.007, 0.608), (0.373, 0.013, 0.578), (0.375, 0.017, 0.549), (0.375, 0.018, 0.542))], [0.082, 0.094, 0.099, 0.093, 0.08], 14), PUNHO, ["antebraco" + s], vinco=50)
+        biqueira = aparar(bola((0.14 * lado, 0.118, 0.034), (0.113, 0.112, 0.086), 3), (0, 0, 0), (0, 0, 1))
+        solido.juntar(biqueira, PEDRA_ESCURA, ["pe" + s], vinco=50)
 
-    # Gorro de pedra, mais baixo na nuca, e a crista.
-    gorro = aparar(pedra((0, 0.012, 1.19), (0.283, 0.275, 0.262), 41, 2, 26, (0.8, 0.94)), (0, 0.012, 1.2), (0, -0.28, 1))
-    solido.juntar(gorro, PEDRA, ["cabeca"], False)
-    solido.juntar(pedra((0, 0.0, 1.415), (0.075, 0.19, 0.062), 44, 1, 8, (0.88, 0.98)), PEDRA_ESCURA, ["cabeca"], False)
+    # Gorro de pedra rolada, mais baixo na nuca, com a beira boleada, e a crista.
+    touca = gorro()
+    topo = BVHTree.FromBMesh(touca)
+    solido.juntar(touca, PEDRA, ["cabeca"])
+    for de, tamanho, semente in (((0.62, 0.5, 0.62), 0.105, 4), ((-0.55, -0.25, 0.75), 0.125, 9), ((0.35, -0.75, 0.42), 0.095, 21), ((-0.72, 0.42, 0.36), 0.06, 30)):
+        solido.juntar(musgo(topo, Vector((0, 0, 1.2)) + Vector(de), -Vector(de), tamanho, semente, 150), MUSGO, ["cabeca"])
+    solido.juntar(seixo((0, 0.0, 1.412), (0.07, 0.18, 0.058), 44, 2, 4), PEDRA_ESCURA, ["cabeca"])
 
-    # Caldeira de metal, com um anel em cada furo, e os aros com rebites.
-    solido.juntar(chapa(), CHAPA, TRONCO, True, 0.16)
-    for lado, _ in lados:
-        solido.juntar(anel_do_furo(lado), METAL, TRONCO, False)
+    # Cinto com fivela de pedra.
+    y, largura, fundo = na_barriga(CINTO)
+    cinta = aro(largura - 0.004, fundo - 0.004, 0.04, 32)
+    cinta.transform(Matrix.Translation((0, y, CINTO)))
+    solido.juntar(cinta, METAL, TRONCO)
+    solido.juntar(seixo((0, y + fundo + 0.004, CINTO), (0.075, 0.03, 0.052), 23, 3, 6), PEDRA, TRONCO)
 
-    def rebite(ponto, ossos):
-        bm = bmesh.new()
-        bmesh.ops.create_icosphere(bm, subdivisions=1, radius=0.013)
-        bmesh.ops.dissolve_limit(bm, angle_limit=math.radians(50), verts=bm.verts, edges=bm.edges)
-        bm.transform(Matrix.Translation(ponto))
-        solido.juntar(bm, REBITE, ossos, False, 0.12)
-
-    for z in (0.33, 0.915):
-        y, largura, fundo = na_caldeira(z)
-        cinta = aro(largura + 0.012, fundo + 0.012, 0.03, 20)
-        cinta.transform(Matrix.Translation((0, y, z)))
-        solido.juntar(cinta, METAL, TRONCO, False)
-        for k in range(8):
-            a = (k + 0.5) * math.tau / 8
-            rebite((math.sin(a) * (largura + 0.027), y + math.cos(a) * (fundo + 0.027), z), TRONCO)
-
-    # Janela com o cristal, de pé na frente da caldeira.
-    y, _, fundo = na_caldeira(JANELA)
-    frente = Matrix.Translation((0, y + fundo, JANELA)) @ Matrix.Rotation(math.radians(-90), 4, "X")
-    moldura = aro(0.107, 0.107, 0.036, 16)
-    moldura.transform(frente)
-    solido.juntar(moldura, METAL, TRONCO, False)
-    fundo_escuro = bmesh.new()
-    bmesh.ops.create_circle(fundo_escuro, cap_ends=True, segments=12, radius=0.104)
-    fundo_escuro.transform(frente @ Matrix.Translation((0, 0, 0.014)))
-    if sum(f.normal.y for f in fundo_escuro.faces) < 0:
-        bmesh.ops.reverse_faces(fundo_escuro, faces=fundo_escuro.faces)
-    solido.juntar(fundo_escuro, "241a14", TRONCO, False, 0)
-    for x, altura, raio in ((0, 0.165, 0.038), (-0.047, 0.108, 0.026), (0.049, 0.122, 0.027)):
-        cristal.juntar(lasca((x, y + fundo + 0.022, JANELA - 0.085), altura, raio), "ffffff", TRONCO, False)
-
-    # Cano da caldeira, nas costas.
-    solido.juntar(tubo([(0.12, -0.2, 0.62), (0.13, -0.285, 0.68), (0.13, -0.3, 0.76), (0.13, -0.3, 0.98)], [0.04] * 4, 7), METAL, ["barriga", "peito"], False)
-    bocal = aro(0.045, 0.045, 0.026, 8)
-    bocal.transform(Matrix.Translation((0.13, -0.3, 0.975)))
-    solido.juntar(bocal, REBITE, ["peito"], False)
+    # Cristais que nascem no fundo da cavidade do peito, com pedras em volta.
+    y, _, fundo = na_barriga(CAVA)
+    raiz = Matrix.Translation((0, y + fundo - 0.072, CAVA - 0.05)) @ Matrix.Rotation(math.radians(-33), 4, "X")
+    if PEITO == "semente":
+        # A mesma semente da árvore-mãe, aninhada na cavidade.
+        bm, no_sulco = amendoa((0, y + fundo - 0.022, CAVA - 0.006), 0.073)
+        cristal.juntar(bm, SULCO, TRONCO, contraste=0, pintura=lambda p: SULCO if no_sulco(p) else CRISTAL)
+    for x, z, vira, altura, raio in () if PEITO == "semente" else ((0, 0.01, 0, 0.155, 0.034), (-0.034, 0, -20, 0.108, 0.025), (0.036, 0, 22, 0.12, 0.026), (-0.014, 0.036, -8, 0.085, 0.022), (0.02, 0.036, 12, 0.075, 0.021)):
+        ponta = lasca((0, 0, 0), altura, raio)
+        ponta.transform(raiz @ Matrix.Translation((x, z, 0)) @ Matrix.Rotation(math.radians(vira), 4, "Y"))
+        cristal.juntar(ponta, "ffffff", TRONCO, False)
+    sorte = random.Random(12)
+    for k in range(10):
+        a = (k + sorte.uniform(-0.12, 0.12)) * math.tau / 10
+        r, tam = RAIO_CAVA * 1.1, sorte.uniform(0.9, 1.15)
+        x, z = math.sin(a) * r, CAVA + math.cos(a) * r
+        yy, w, f = na_barriga(z)
+        pedrinha = seixo((0, 0, 0), (0.036 * tam, 0.03, 0.025 * tam), 80 + k, 2, 4)
+        # Deitada ao longo da borda, meio enterrada na pele.
+        pedrinha.transform(Matrix.Translation((x, yy + f * math.sqrt(1 - (x / w) ** 2) - 0.002, z)) @ Matrix.Rotation(a, 4, "Y"))
+        if k in (1, 2, 5, 7, 8):
+            # O musgo escorre pela pedra e pega um pouco da pele em volta.
+            solta = BVHTree.FromBMesh(pedrinha)
+            solido.juntar(musgo(solta, (x * 1.06, 0.9, z + 0.008), (0, -1, 0), 0.03, 50 + k, 100, 0.013), MUSGO, TRONCO)
+        solido.juntar(pedrinha, PEDRA if k % 3 else PEDRA_ESCURA, TRONCO)
 
     # Olhos com ponto de luz e pálpebra pesada. Malha separada, porque piscam.
     for lado, _ in lados:
@@ -404,6 +586,8 @@ def modelar():
     return corpo, solido, olhos, faixa, cristal, martelo
 
 
+# O que brilha no peito: "semente", como a da árvore-mãe (docs/faccoes-e-nucleo.md), ou "cristal", o antigo.
+PEITO = "semente"
 # Pontos de cada pálpebra na malha dos olhos: (primeiro, último, centro do olho).
 PALPEBRAS = []
 # O mesmo para o ponto de luz de cada olho.
@@ -426,6 +610,9 @@ def criar_objeto(parte, armadura, material):
     malha = bpy.data.meshes.new(parte.nome)
     malha.from_pydata(parte.pontos, [], parte.faces)
     malha.polygons.foreach_set("use_smooth", parte.suaves)
+    malha.attributes.new("tipo", "FLOAT", "POINT").data.foreach_set("value", [float(x) for x in parte.tipos])
+    marcas = malha.attributes.new("sharp_edge", "BOOLEAN", "EDGE")
+    marcas.data.foreach_set("value", [frozenset(a.vertices) in parte.vincos for a in malha.edges])
     cores = malha.color_attributes.new("Cor", "FLOAT_COLOR", "CORNER")
     cores.data.foreach_set("color", np.hstack([np.clip(np.array(parte.cores), 0, 1), np.ones((len(parte.cores), 1))]).ravel())
     malha.materials.append(material)
@@ -444,7 +631,7 @@ def criar_objeto(parte, armadura, material):
             # O barril fica firme: as pernas só puxam embaixo, e a cabeça só em cima.
             for n in pesos:
                 if n[:-2] in ("coxa", "canela", "pe"):
-                    pesos[n] *= suave(p.z, 0.36, 0.24)
+                    pesos[n] *= suave(p.z, 0.4, 0.2)
                 elif n in ("pescoco", "cabeca"):
                     pesos[n] *= suave(p.z, 0.8, 0.95)
                 else:
@@ -471,6 +658,163 @@ def criar_material(nome, alfa=1.0, emissao=None):
         pele.inputs["Emission Color"].default_value = (*linear(emissao), 1)
         pele.inputs["Emission Strength"].default_value = 0.45
     return material
+
+
+def pintar_textura(objeto, tamanho, armadura):
+    """Abre a malha num plano e assa nela duas imagens: a cor (manchas, sardas, fios, grãos e sombra das dobras)
+    e o relevo fino. A cor por vértice continua valendo; a imagem só a multiplica."""
+    cena, malha = bpy.context.scene, objeto.data
+    em_triangulos(malha)
+    motor = cena.render.engine
+    # Braços abertos, para a sombra deles não ficar pintada no corpo.
+    anima = armadura.animation_data
+    guardada = (anima.action, anima.action_slot) if anima and anima.action else None
+    if guardada:
+        anima.action = None
+    for osso in armadura.pose.bones:
+        osso.matrix_basis = Matrix.Identity(4)
+    for lado, s in ((1, "_d"), (-1, "_e")):
+        osso = armadura.pose.bones["braco" + s]
+        repouso = osso.bone.matrix_local.to_3x3()
+        osso.matrix_basis = (repouso.inverted() @ Matrix.Rotation(math.radians(-75 * lado), 3, "Y") @ repouso).to_4x4()
+    bpy.context.view_layer.update()
+    for o in bpy.context.selected_objects:
+        o.select_set(False)
+    objeto.select_set(True)
+    bpy.context.view_layer.objects.active = objeto
+    malha.uv_layers.new(name="UV")
+    bpy.ops.object.mode_set(mode="EDIT")
+    bpy.ops.mesh.select_all(action="SELECT")
+    bpy.ops.uv.smart_project(angle_limit=math.radians(66), island_margin=0.006)
+    bpy.ops.object.mode_set(mode="OBJECT")
+
+    molde = bpy.data.materials.new("molde")
+    molde.use_nodes = True
+    nos, liga = molde.node_tree.nodes, molde.node_tree.links.new
+    nos.clear()
+    lugar = nos.new("ShaderNodeTexCoord").outputs["Object"]
+
+    def conta(operacao, a, b, limita=False):
+        no = nos.new("ShaderNodeMath")
+        no.operation, no.use_clamp = operacao, limita
+        for entrada, valor in zip(no.inputs, (a, b)):
+            if isinstance(valor, (int, float)):
+                entrada.default_value = valor
+            else:
+                liga(valor, entrada)
+        return no.outputs[0]
+
+    def faixa(valor, de, ate, sai_de=0.0, sai_ate=1.0):
+        no = nos.new("ShaderNodeMapRange")
+        no.interpolation_type = "SMOOTHSTEP"
+        liga(valor, no.inputs["Value"])
+        for nome, v in (("From Min", de), ("From Max", ate), ("To Min", sai_de), ("To Max", sai_ate)):
+            no.inputs[nome].default_value = v
+        return no.outputs["Result"]
+
+    def esticado(x, y, z):
+        no = nos.new("ShaderNodeMapping")
+        no.inputs["Scale"].default_value = (x, y, z)
+        liga(lugar, no.inputs["Vector"])
+        return no.outputs["Vector"]
+
+    def ruido(escala, detalhe=2.0, onde=None):
+        no = nos.new("ShaderNodeTexNoise")
+        no.inputs["Scale"].default_value, no.inputs["Detail"].default_value = escala, detalhe
+        liga(onde or lugar, no.inputs["Vector"])
+        return no.outputs["Factor"] if "Factor" in no.outputs else no.outputs[0]
+
+    def celulas(escala):
+        no = nos.new("ShaderNodeTexVoronoi")
+        no.inputs["Scale"].default_value = escala
+        liga(lugar, no.inputs["Vector"])
+        return no.outputs["Distance"]
+
+    def misturar(fator, a, b):
+        return conta("ADD", conta("MULTIPLY", a, conta("SUBTRACT", 1.0, fator)), conta("MULTIPLY", b, fator))
+
+    tipo = nos.new("ShaderNodeAttribute")
+    tipo.attribute_name = "tipo"
+    pelo, pedra_, verde, liso, gasto = (conta("COMPARE", tipo.outputs["Fac"], k) for k in (1.0, 2.0, 3.0, 4.0, 5.0))
+    for no in nos:
+        if no.type == "MATH" and no.operation == "COMPARE":
+            no.inputs[2].default_value = 0.4
+    # Pele: manchas largas, sardas em grupos e couro com poros.
+    sardas = conta("MULTIPLY", faixa(celulas(21), 0.3, 0.2), faixa(ruido(4.5), 0.5, 0.6))
+    cor_pele = conta("SUBTRACT", faixa(ruido(6, 3), 0.32, 0.68, 0.74, 1.0), conta("MULTIPLY", sardas, 0.2))
+    alto_pele = conta("ADD", conta("MULTIPLY", faixa(celulas(52), 0.05, 0.5), 0.2), conta("MULTIPLY", ruido(11, 5), 1.05))
+    alto_pele = conta("ADD", alto_pele, conta("MULTIPLY", sardas, 0.25))
+    # Pelo: fios compridos, de cima para baixo.
+    fios = conta("ADD", conta("MULTIPLY", ruido(1, 3, esticado(75, 75, 6)), 0.65), conta("MULTIPLY", ruido(1, 2, esticado(24, 24, 3)), 0.35))
+    cor_pelo, alto_pelo = faixa(fios, 0.34, 0.66, 0.5, 1.0), conta("MULTIPLY", fios, 4.0)
+    # Pedra: grão, lascas claras e furinhos.
+    furos = faixa(celulas(30), 0.26, 0.12)
+    cor_pedra = conta("SUBTRACT", faixa(ruido(13, 5), 0.3, 0.7, 0.66, 1.0), conta("MULTIPLY", furos, 0.22))
+    alto_pedra = conta("SUBTRACT", conta("MULTIPLY", ruido(16, 6), 2.6), conta("MULTIPLY", furos, 0.8))
+
+    # Musgo: tufos miúdos, claros na ponta.
+    tufos = conta("ADD", conta("MULTIPLY", faixa(celulas(44), 0.65, 0.0), 0.3), conta("MULTIPLY", ruido(24, 5), 0.8))
+    cor_musgo, alto_musgo = faixa(tufos, 0.3, 0.85, 0.66, 1.0), conta("MULTIPLY", tufos, 2.4)
+    cor = misturar(verde, misturar(pedra_, misturar(pelo, cor_pele, cor_pelo), cor_pedra), cor_musgo)
+    cor = misturar(liso, cor, 1.0)
+    alto = misturar(verde, misturar(pedra_, misturar(pelo, alto_pele, alto_pelo), alto_pedra), alto_musgo)
+    alto = misturar(liso, alto, 0.0)
+    # Equipamento: manchas de uso e amassados leves.
+    cor = misturar(gasto, cor, faixa(ruido(11, 5), 0.32, 0.66, 0.7, 1.0))
+    alto = misturar(gasto, alto, conta("MULTIPLY", ruido(26, 5), 1.0))
+    sombra = nos.new("ShaderNodeAmbientOcclusion")
+    sombra.inputs["Distance"].default_value, sombra.samples = 0.075, 16
+    cor = conta("MULTIPLY", cor, faixa(sombra.outputs["AO"], 0.15, 0.95, 0.42, 1.0))
+    # O escuro puxa para o quente: na pele, sombra vira laranja queimado, e não cinza.
+    quente = nos.new("ShaderNodeCombineColor")
+    liga(conta("POWER", cor, 0.75), quente.inputs[0])
+    liga(cor, quente.inputs[1])
+    liga(conta("POWER", cor, 1.25), quente.inputs[2])
+    emite, saida = nos.new("ShaderNodeEmission"), nos.new("ShaderNodeOutputMaterial")
+    liga(quente.outputs[0], emite.inputs["Color"])
+    relevo, fosco = nos.new("ShaderNodeBump"), nos.new("ShaderNodeBsdfDiffuse")
+    relevo.inputs["Strength"].default_value, relevo.inputs["Distance"].default_value = 1.0, 0.0065
+    liga(alto, relevo.inputs["Height"])
+    liga(relevo.outputs["Normal"], fosco.inputs["Normal"])
+
+    material, imagens = malha.materials[0], []
+    malha.materials[0] = molde
+    cena.render.engine = "CYCLES"
+    cena.cycles.samples, cena.cycles.device = 6, "CPU"
+    alvo = nos.new("ShaderNodeTexImage")
+    nos.active = alvo
+    for nome, tipo_, saindo in (("cor", "EMIT", emite), ("relevo", "NORMAL", fosco)):
+        imagem = bpy.data.images.new(f"{objeto.name.lower()}-{nome}", tamanho, tamanho)
+        if nome == "relevo":
+            imagem.colorspace_settings.name = "Non-Color"
+        alvo.image = imagem
+        liga(saindo.outputs[0], saida.inputs["Surface"])
+        bpy.ops.object.bake(type=tipo_, margin=8)
+        imagens.append(imagem)
+    malha.materials[0] = material
+    bpy.data.materials.remove(molde)
+    cena.render.engine = motor
+    for s in ("_d", "_e"):
+        armadura.pose.bones["braco" + s].matrix_basis = Matrix.Identity(4)
+    if guardada:
+        anima.action = guardada[0]
+        if guardada[1]:
+            anima.action_slot = guardada[1]
+
+    nos, liga = material.node_tree.nodes, material.node_tree.links.new
+    base = next(n for n in nos if n.type == "BSDF_PRINCIPLED")
+    vertices = next(n for n in nos if n.type == "VERTEX_COLOR")
+    cor, relevo = nos.new("ShaderNodeTexImage"), nos.new("ShaderNodeTexImage")
+    cor.image, relevo.image = imagens
+    vezes, normal = nos.new("ShaderNodeMix"), nos.new("ShaderNodeNormalMap")
+    vezes.data_type, vezes.blend_type = "RGBA", "MULTIPLY"
+    vezes.inputs["Factor"].default_value = 1
+    liga(vertices.outputs["Color"], vezes.inputs[6])
+    liga(cor.outputs["Color"], vezes.inputs[7])
+    liga(vezes.outputs[2], base.inputs["Base Color"])
+    liga(relevo.outputs["Color"], normal.inputs["Color"])
+    liga(normal.outputs["Normal"], base.inputs["Normal"])
+    return imagens
 
 
 def ensinar_a_piscar(olhos):
@@ -579,6 +923,43 @@ class Pose:
             self.giros["canela" + s] = giro_coxa.inverted() @ giro_canela
             self.giros["pe" + s] = giro_canela.inverted() @ giro_pe
 
+    def ate(self, osso):
+        """Lugar de um osso na pose atual, em relação ao repouso. Não conta o que foi esticado."""
+        fila, atual = [], self.armadura.data.bones[osso]
+        while atual:
+            fila.insert(0, atual)
+            atual = atual.parent
+        m = Matrix.Identity(4)
+        for b in fila:
+            lugar = Vector(self.mudancas.get(b.name, [0, [0, 0, 0]])[1])
+            m = m @ Matrix.Translation(b.head_local + lugar) @ self.matriz(b.name).to_4x4() @ Matrix.Translation(-b.head_local)
+        return m
+
+    def alcancar(self, lado, ponto, giro, cotovelo):
+        """Dobra o braço para a palma chegar ao ponto com o giro dado, como apoiar faz com a perna.
+        cotovelo: para que lado ele aponta. O tronco e o ombro já precisam estar no lugar. Devolve quanto faltou."""
+        s = "_d" if lado > 0 else "_e"
+        braco, antebraco, mao = (self.armadura.data.bones[n + s] for n in ("braco", "antebraco", "mao"))
+        base = self.ate("ombro" + s)
+        pega = Vector((lado * PALMA.x, PALMA.y, PALMA.z))
+        punho = ponto - giro @ (pega - mao.head_local)
+        ombro = base @ braco.head_local
+        a, b = (antebraco.head_local - braco.head_local).length, (mao.head_local - antebraco.head_local).length
+        linha = punho - ombro
+        d = min(linha.length, (a + b) * 0.995)
+        rumo = linha.normalized()
+        polo = (cotovelo - rumo * cotovelo.dot(rumo)).normalized()
+        x = (a * a - b * b + d * d) / (2 * d)
+        dobra = ombro + rumo * x + polo * math.sqrt(max(0, a * a - x * x))
+        pai = base.to_3x3()
+        # Cada osso gira o mínimo para apontar para o seguinte; assim o braço não torce.
+        r_braco = pai @ (antebraco.head_local - braco.head_local).rotation_difference(pai.inverted() @ (dobra - ombro)).to_matrix()
+        r_ante = r_braco @ (mao.head_local - antebraco.head_local).rotation_difference(r_braco.inverted() @ (ombro + rumo * d - dobra)).to_matrix()
+        self.giros["braco" + s] = pai.inverted() @ r_braco
+        self.giros["antebraco" + s] = r_braco.inverted() @ r_ante
+        self.giros["mao" + s] = r_ante.inverted() @ giro
+        return linha.length - d
+
     def gravar(self, quadro):
         for osso in self.armadura.pose.bones:
             _, lugar, escala = self.mudancas.get(osso.name, ([0, 0, 0], [0, 0, 0], [1, 1, 1]))
@@ -588,6 +969,10 @@ class Pose:
             osso.scale = escala
             for canal in ("rotation_quaternion", "location", "scale"):
                 osso.keyframe_insert(canal, frame=quadro)
+
+
+# O meio da mão fechada, com o braço direito em repouso.
+PALMA = Vector((0.33 + AFASTAR_BRACOS, 0.03, alongar(0.452)))
 
 
 def onda(t, fase=0.0, voltas=1):
@@ -635,7 +1020,9 @@ def ciclo(t, *pontos):
 
 
 # Passo: velocidade no jogo (blocos/s), duração do ciclo, parte do ciclo com o pé no chão, onde o pé toca e quanto sobe.
-PASSOS = {"andar": (2.5, 0.5, 0.35, 0.18, 0.12), "carregar": (1.8, 0.5, 0.5, 0.19, 0.06)}
+PASSOS = {"andar": (2.5, 0.5, 0.35, 0.18, 0.12), "andar_mochila": (1.8, 0.56, 0.5, 0.17, 0.055)}
+# A velocidade é a do jogo, em blocos; num Gelmo maior, o mesmo avanço é um passo menor no modelo.
+PASSOS = {nome: (passo[0] / ESCALA, *passo[1:]) for nome, passo in PASSOS.items()}
 
 
 def pe_no_passo(t, passo):
@@ -715,42 +1102,56 @@ def andar(p, t):
     passada(p, t, passo, 0.115)
 
 
-def bracos_com_carga(p, pesa):
+def na_pele(graus, altura, folga=0.03):
+    """Ponto sobre o tronco: 0 grau é a frente, 180 as costas. Devolve o lugar e a normal."""
+    a = math.radians(graus)
+    meio, lado, fundo = (np.interp(altura, [l[1] for l in CORPO], [l[k] for l in CORPO]) for k in (0, 2, 3))
+    fora = Vector((math.sin(a) * fundo, math.cos(a) * lado, 0.12 if altura > 0.7 else 0)).normalized()
+    return Vector((math.sin(a) * lado, meio + math.cos(a) * fundo, altura)) + fora * folga, fora
+
+
+def segurar_alcas(p, cai, lateral):
+    """As duas mãos nas alças, no peito. O shoiko ou o cesto pende do osso da carga, no alto das costas, e balança atrasado."""
+    p.girar("carga", x=cai, y=lateral)
+    base = p.ate("peito")
     for lado, s in ((1, "_d"), (-1, "_e")):
-        p.girar("braco" + s, x=26 - 5 * pesa, y=-lado * 10)
-        p.girar("antebraco" + s, x=62 + 2 * pesa, z=lado * 12)
-        p.girar("mao" + s, x=-8)
-        fechar_mao(p, lado, 0.12)
+        p.girar("ombro" + s, y=-lado * 3)
+        # A mão sobe para dentro, com a palma virada para o peito e os dedos em volta da alça.
+        sobe = Vector((-lado * 0.45, 0.75, 0.3)).normalized()
+        eixo = Vector((lado * 0.62, 0.12, 0.75))
+        eixo = (eixo - sobe * eixo.dot(sobe)).normalized()
+        giro = Matrix((eixo.cross(-sobe), eixo, -sobe)).transposed()
+        FALTOU.append(p.alcancar(lado, base @ na_pele(56 * lado, 0.655, 0.045)[0], base.to_3x3() @ giro, Vector((lado * 0.42, -0.45, -1))))
+        fechar_mao(p, lado, 0.9)
 
 
-def parado_carga(p, t):
-    """Parado com algo nas mãos: pés no chão, joelhos soltos e uma ajeitada na carga."""
+def parado_mochila(p, t):
+    """Parado com o peso nas costas: curvado, e de vez em quando dá um tranco para ajeitar a carga."""
     respira = onda(t, 0, 2)
     ajeita = ciclo(t, (0, 0), (0.5, 0), (0.56, -0.8), (0.62, 1), (0.7, -0.25), (0.78, 0))
-    p.mover("quadril", y=-0.012, z=-0.026 + 0.003 * respira + 0.012 * ajeita)
-    p.girar("quadril", x=4)
-    p.esticar("barriga", 0.985 + 0.018 * respira + 0.03 * ajeita)
-    p.girar("peito", x=6 + 1.2 * respira + 3 * ajeita)
-    p.girar("cabeca", x=-6 - 1.2 * onda(t, -0.05, 2), z=7 * onda(t, 0.1))
-    balancar_barba(p, 2 * onda(t, -0.1, 2) + 5 * ajeita, 2 * onda(t, 0.05))
-    bracos_com_carga(p, -0.8 * ajeita - 0.2 * respira)
-    em_pe(p, 0.155, 0.02)
+    p.mover("quadril", y=0.035, z=-0.04 + 0.003 * respira + 0.02 * ajeita)
+    p.girar("quadril", x=-7 + ajeita)
+    p.esticar("barriga", 0.975 + 0.016 * respira + 0.03 * ajeita)
+    p.girar("peito", x=-6 + respira + 3 * ajeita)
+    p.girar("cabeca", x=10 - respira, z=8 * onda(t, 0.1))
+    balancar_barba(p, 5 + 2 * onda(t, -0.1, 2) + 5 * ajeita, 2 * onda(t, 0.05))
+    segurar_alcas(p, -0.3 * respira - ajeita, 0.3 * onda(t, 0.1))
+    em_pe(p, 0.165, 0.03)
 
 
-def carregar(p, t):
-    passo = PASSOS["carregar"]
-    corpo, cabeca, barba = (baque(t, passo, a) for a in (0, ATRASO_CABECA, ATRASO_BARBA))
-    lateral = math.cos((t - 0.22) * math.tau)
-    giro = math.cos(t * math.tau)
-    p.mover("quadril", x=0.026 * lateral, y=-0.012, z=-0.045 - 0.02 * corpo)
-    # Inclina para trás, para equilibrar o peso na frente, e ginga largo.
-    p.girar("quadril", x=2 - 2 * corpo, y=-6 * lateral, z=5 * giro)
-    p.esticar("barriga", 0.965 - 0.055 * corpo)
-    p.girar("peito", x=5 - 4 * corpo, y=6 * lateral, z=-6 * giro)
-    p.girar("cabeca", x=-3 - 5 * cabeca, y=-2 * lateral)
-    balancar_barba(p, 8 * barba, 5 * math.cos((t - ATRASO_BARBA / passo[1]) * math.tau))
-    bracos_com_carga(p, cabeca)
-    passada(p, t, passo, 0.13)
+def andar_mochila(p, t):
+    passo = PASSOS["andar_mochila"]
+    corpo, cabeca, barba, peso = (baque(t, passo, a) for a in (0, ATRASO_CABECA, ATRASO_BARBA, 0.05))
+    lateral, giro = math.cos((t - 0.22) * math.tau), math.cos(t * math.tau)
+    p.mover("quadril", x=0.028 * lateral, y=0.04, z=-0.045 - 0.022 * corpo)
+    # Curva para a frente, para equilibrar o peso nas costas, e ginga largo.
+    p.girar("quadril", x=-8 - 1.5 * corpo, y=-5 * lateral, z=6 * giro)
+    p.esticar("barriga", 0.96 - 0.05 * corpo)
+    p.girar("peito", x=-7 - 2 * corpo, y=4 * lateral, z=-8 * giro)
+    p.girar("cabeca", x=12 - 4 * cabeca, y=-2 * lateral, z=3 * giro)
+    balancar_barba(p, 5 + 8 * barba, 4 * giro)
+    segurar_alcas(p, 0.9 * peso, 0.9 * math.cos((t - 0.32) * math.tau))
+    passada(p, t, passo, 0.135)
 
 
 def talhar(p, t):
@@ -779,7 +1180,81 @@ def talhar(p, t):
     em_pe(p, 0.165, 0.05)
 
 
-ANIMACOES = {"parado": (parado, 5.0), "andar": (andar, PASSOS["andar"][1]), "parado_carga": (parado_carga, 3.6), "carregar": (carregar, PASSOS["carregar"][1]), "talhar": (talhar, 0.9)}
+# A serra corre numa reta ao lado da barriga: quanto ela fica à direita do meio da célula, a altura do punho e o vai e vem.
+# Em blocos, porque o cavalete não cresce com o Gelmo.
+SERRA_X, SERRA_Z, SERRA_PUXADA, SERRA_EMPURRADA = 0.22, 0.67, 0.28, 0.5
+SERRADAS = 3
+FALTOU = []
+
+
+def serrada(t):
+    """0 com a serra puxada, 1 com ela empurrada. Empurra com força e volta mais solta."""
+    t %= 1
+    f = t / 0.46 if t < 0.46 else 1 - (t - 0.46) / 0.54
+    return f * f * (3 - 2 * f)
+
+
+def serrar(p, t):
+    """Três serradas por volta. O peso do corpo passa de um pé para o outro e o braço só acompanha."""
+    u = t * SERRADAS
+    mao, corpo, cabeca, barba = (serrada(u + atraso) for atraso in (0, 0.05, -0.07, -0.13))
+    # Uma serrada é um pouco mais curta que as outras, para não parecer máquina.
+    curta = 0.5 - 0.5 * math.cos(t * math.tau)
+    vai, forca = 2 * corpo - 1, math.sin(math.pi * min(1, (u % 1) / 0.46))
+    p.mover("quadril", x=-0.12 + 0.012 * vai, y=-0.02 + 0.055 * vai, z=-0.05 - 0.014 * forca)
+    p.girar("quadril", x=-3 - 3 * vai, z=9 + 5 * vai)
+    p.girar("barriga", x=-2 - 2 * vai, z=3 + 3 * vai)
+    p.girar("peito", x=-7 - 6 * vai, y=2 * vai, z=5 + 9 * vai)
+    p.girar("cabeca", x=2 + 5 * (2 * cabeca - 1), y=3, z=-24 - 12 * (2 * cabeca - 1))
+    balancar_barba(p, 5 * (1 - 2 * barba), 2 - 4 * barba)
+    p.girar("ombro_d", y=-4, z=4 + 8 * vai)
+    y = SERRA_PUXADA + (SERRA_EMPURRADA - SERRA_PUXADA) * (mao * (1 - 0.12 * curta) + 0.06 * curta)
+    giro = Matrix.Rotation(math.radians(90 - 7 + 3 * mao), 3, "X")
+    FALTOU.append(p.alcancar(1, Vector((SERRA_X, y, SERRA_Z)) / ESCALA, giro, Vector((0.55, -0.8, -0.35))))
+    fechar_mao(p, 1, 1)
+    # O outro braço fica junto do corpo, com a mão na barriga: ao lado dele está a pilha de toras.
+    p.girar("ombro_e", z=-3 * vai)
+    barriga = p.ate("barriga")
+    FALTOU.append(p.alcancar(-1, barriga @ Vector((-0.36, 0.3, 0.6)), barriga.to_3x3() @ Matrix.Rotation(math.radians(-35), 3, "Z") @ Matrix.Rotation(math.radians(60), 3, "X"), Vector((-0.45, -1, -0.3))))
+    fechar_mao(p, -1, 0.45)
+    for lado, s in ((1, "_d"), (-1, "_e")):
+        p.girar("sobrancelha" + s, y=lado * (7 + 7 * forca))
+    p.apoiar([(1, -0.02, -0.12, 0, 0, True), (-1, 0.28, 0.1, 0, 0, True)])
+
+
+# Centro e raio do círculo da manivela, em blocos, vistos do lugar do Gelmo. A bancada de corda usa as mesmas medidas.
+MANIVELA_X, MANIVELA_Y, MANIVELA_Z, MANIVELA_R = 0.175, 0.58, 0.77, 0.17
+
+
+def girar_manivela(p, t):
+    """Uma volta da manivela, no sentido do relógio para quem gira. O ângulo é o da manivela: a mão nunca se solta dela.
+    O corpo empurra para baixo com o peso e sobe com as pernas, um pouco atrasado em relação à mão."""
+    a = t * math.tau
+    lado, alto = math.sin(a - 0.35), math.cos(a - 0.35)
+    p.mover("quadril", x=-0.03 + 0.03 * lado, y=0.02 + 0.012 * alto, z=-0.045 + 0.022 * alto)
+    p.girar("quadril", x=-3 + 1.5 * alto, y=2.5 * lado, z=5 + 3 * lado)
+    p.girar("barriga", x=-2 + 2 * alto, y=2 * lado)
+    p.girar("peito", x=-9 + 4 * alto, y=4 * lado, z=11 + 4 * lado)
+    p.girar("cabeca", x=3 - 4 * math.cos(a - 0.8), y=-3 * math.sin(a - 0.8), z=-14 - 5 * lado)
+    balancar_barba(p, 5 * math.sin(a - 1.1), 4 * math.cos(a - 1.1))
+    p.girar("ombro_d", y=-5 * alto, z=16 + 4 * lado)
+    punho = Vector((MANIVELA_X + MANIVELA_R * math.sin(a), MANIVELA_Y, MANIVELA_Z + MANIVELA_R * math.cos(a))) / ESCALA
+    # Os dedos fecham em volta do punho, que aponta para a frente; o pulso balança pouco.
+    giro = Matrix.Rotation(math.radians(48 - 10 * math.cos(a)), 3, "Y") @ Matrix.Rotation(math.radians(22), 3, "X")
+    FALTOU.append(p.alcancar(1, punho, giro, Vector((1, -0.35, -0.45))))
+    fechar_mao(p, 1, 1)
+    # A outra mão segura a barriga: ela não deixa o braço chegar à mesa.
+    p.girar("ombro_e", z=-3 * lado)
+    barriga = p.ate("barriga")
+    FALTOU.append(p.alcancar(-1, barriga @ Vector((-0.375, 0.275, 0.605)), barriga.to_3x3() @ Matrix.Rotation(math.radians(-35), 3, "Z") @ Matrix.Rotation(math.radians(60), 3, "X"), Vector((-0.45, -1, -0.3))))
+    fechar_mao(p, -1, 0.45)
+    for lado_, s in ((1, "_d"), (-1, "_e")):
+        p.girar("sobrancelha" + s, y=lado_ * (6 - 4 * alto))
+    p.apoiar([(1, 0.17, -0.06, 0, 0, True), (-1, 0.19, 0.1, 0, 0, True)])
+
+
+ANIMACOES = {"parado": (parado, 5.0), "andar": (andar, PASSOS["andar"][1]), "parado_mochila": (parado_mochila, 3.6),
+             "andar_mochila": (andar_mochila, PASSOS["andar_mochila"][1]), "talhar": (talhar, 0.9), "serrar": (serrar, 3.0), "manivela": (girar_manivela, 2.0)}
 
 
 def conferir(armadura, acoes):
@@ -832,6 +1307,41 @@ def animar(armadura):
 
 # ---- Saída ----
 
+def em_triangulos(malha):
+    """O relevo assado só vale para a mesma divisão em triângulos que o jogo vai usar."""
+    bm = bmesh.new()
+    bm.from_mesh(malha)
+    bmesh.ops.triangulate(bm, faces=bm.faces)
+    bm.to_mesh(malha)
+    bm.free()
+
+
+def versao_leve(objeto, alvo):
+    """Cópia com menos triângulos, para a câmera longe. Usa as mesmas texturas, e deixa de fora a grama solta."""
+    leve = objeto.copy()
+    leve.name = objeto.name + "Longe"
+    leve.data = objeto.data.copy()
+    leve.data.name = leve.name
+    bpy.context.collection.objects.link(leve)
+    bm = bmesh.new()
+    bm.from_mesh(leve.data)
+    tipo = bm.verts.layers.float["tipo"]
+    bmesh.ops.delete(bm, geom=[v for v in bm.verts if 4.2 < v[tipo] < 4.5], context="VERTS")
+    bm.to_mesh(leve.data)
+    bm.free()
+    reduz = leve.modifiers.new("reduz", "DECIMATE")
+    reduz.ratio = alvo / sum(len(p.vertices) - 2 for p in leve.data.polygons)
+    for o in bpy.context.selected_objects:
+        o.select_set(False)
+    leve.select_set(True)
+    bpy.context.view_layer.objects.active = leve
+    bpy.ops.object.modifier_move_to_index(modifier="reduz", index=0)
+    bpy.ops.object.modifier_apply(modifier="reduz")
+    em_triangulos(leve.data)
+    print(f"LEVE {leve.name}: {sum(len(p.vertices) - 2 for p in leve.data.polygons)} triângulos")
+    return leve
+
+
 def exportar(caminho, objetos):
     for o in bpy.context.selected_objects:
         o.select_set(False)
@@ -841,7 +1351,7 @@ def exportar(caminho, objetos):
         trilha.mute = False
     os.makedirs(os.path.dirname(caminho), exist_ok=True)
     bpy.ops.export_scene.gltf(filepath=caminho, export_format="GLB", use_selection=True, export_yup=True, export_animations=True,
-                              export_animation_mode="NLA_TRACKS", export_skins=True, export_def_bones=False, export_cameras=False, export_lights=False)
+                              export_animation_mode="NLA_TRACKS", export_skins=True, export_def_bones=False, export_tangents=True, export_vertex_color="ACTIVE", export_cameras=False, export_lights=False)
     for trilha in objetos[0].animation_data.nla_tracks:
         trilha.mute = True
 
@@ -876,7 +1386,7 @@ def fotografar(caminho, armadura, acoes, martelo):
     cena.camera = camera
     linhas = []
     vistas = {"frente": (1.75, 2.75, 1.45), "lado": (3.4, 0.05, 0.75)}
-    linhas_da_folha = (("parado", "frente"), ("andar", "frente"), ("andar", "lado"), ("parado_carga", "frente"), ("carregar", "lado"), ("talhar", "frente"))
+    linhas_da_folha = (("parado", "frente"), ("andar", "frente"), ("andar", "lado"), ("parado_mochila", "frente"), ("andar_mochila", "lado"), ("talhar", "frente"))
     for nome, vista in linhas_da_folha:
         acao, encaixe, total = acoes[nome]
         camera.location = vistas[vista]
@@ -902,6 +1412,36 @@ def fotografar(caminho, armadura, acoes, martelo):
     saida.save()
 
 
+def versao_miuda(objetos, alvo):
+    """O Gelmo inteiro numa malha só, sem esqueleto e sem textura, para quando ele tem poucos pontos de altura na tela."""
+    copias = []
+    for objeto in objetos:
+        copia = objeto.copy()
+        copia.data = objeto.data.copy()
+        copia.modifiers.clear()
+        copia.parent = None
+        copia.matrix_world = Matrix.Identity(4)
+        bpy.context.collection.objects.link(copia)
+        copias.append(copia)
+    with bpy.context.temp_override(active_object=copias[0], object=copias[0], selected_objects=copias, selected_editable_objects=copias):
+        bpy.ops.object.join()
+    miudo = copias[0]
+    miudo.name = miudo.data.name = "GelmoMiudo"
+    miudo.vertex_groups.clear()
+    while len(miudo.data.materials) > 1:
+        miudo.data.materials.pop()
+    miudo.data.polygons.foreach_set("material_index", [0] * len(miudo.data.polygons))
+    reduz = miudo.modifiers.new("Reduz", "DECIMATE")
+    reduz.ratio = alvo / sum(len(f.vertices) - 2 for f in miudo.data.polygons)
+    miudo.data = bpy.data.meshes.new_from_object(miudo.evaluated_get(bpy.context.evaluated_depsgraph_get()))
+    miudo.modifiers.clear()
+    miudo.data.materials.clear()
+    miudo.data.materials.append(criar_material("Miudo"))
+    miudo.scale = (ESCALA,) * 3
+    print("MIUDO", sum(len(f.vertices) - 2 for f in miudo.data.polygons), "triângulos")
+    return miudo
+
+
 def principal():
     argumentos = [os.path.abspath(a) for a in sys.argv[sys.argv.index("--") + 1:]]
     bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -910,18 +1450,23 @@ def principal():
     partes = modelar()
     materiais = [criar_material("Corpo"), criar_material("Solido"), criar_material("Olhos"), criar_material("Faixa"), criar_material("Cristal", 1, CRISTAL), criar_material("Martelo")]
     objetos = [criar_objeto(p, armadura, m) for p, m in zip(partes, materiais)]
-    pontos = np.array([p for parte in partes[:5] for p in parte.pontos])
+    armadura.scale = (ESCALA,) * 3
+    pontos = np.array([p for parte in partes[:5] for p in parte.pontos]) * ESCALA
     tamanho = pontos.max(axis=0) - pontos.min(axis=0)
     print(f"GELMO {sum(p.triangulos() for p in partes)} triângulos {[(p.nome, p.triangulos()) for p in partes]}; {len(armadura.data.bones)} ossos; "
           f"largura {tamanho[0]:.2f}, fundo {tamanho[1]:.2f}, altura {pontos.max(axis=0)[2]:.2f}, pé em {pontos.min(axis=0)[2]:.3f}")
     ensinar_a_piscar(objetos[2])
     acoes = animar(armadura)
     conferir(armadura, acoes)
-    exportar(argumentos[0], [armadura] + objetos)
+    print(f"FALTOU {max(FALTOU, default=0):.4f}")
+    for objeto, tamanho_da_imagem in ((objetos[0], 1024), (objetos[1], 512), (objetos[3], 256)):
+        pintar_textura(objeto, tamanho_da_imagem, armadura)
+    exportar(argumentos[0], [armadura] + objetos + [versao_leve(objetos[0], 1500), versao_leve(objetos[1], 700), versao_miuda(objetos[:2] + [objetos[3]], 600)])
     if len(argumentos) > 2:
         bpy.ops.wm.save_as_mainfile(filepath=argumentos[2])
     if len(argumentos) > 1:
         fotografar(argumentos[1], armadura, acoes, objetos[5])
 
 
-principal()
+if __name__ == "__main__":
+    principal()

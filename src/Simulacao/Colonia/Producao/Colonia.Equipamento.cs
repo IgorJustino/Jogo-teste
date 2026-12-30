@@ -1,13 +1,37 @@
 namespace Simulacao.Colonia;
 
-// Equipamento não é carga: sai dos itens soltos e continua no corpo durante o trabalho e o desmaio.
+// Equipamento não é carga: sai dos itens soltos e continua no corpo durante o desmaio.
+// Com peça de combate no corpo, o Gelmo só luta: anda, come, descansa e troca de peça, mas não trabalha nem carrega.
 public sealed partial class Colonia
 {
     /// <summary>Ordem direta de buscar e vestir. Uma reserva de outra tarefa faz o pedido esperar com motivo.</summary>
     public Tarefa OrdenarVestir(Gelmo gelmo, Item item) => Ordenar(gelmo, TipoTarefa.Vestir, item.Celula, item);
 
-    /// <summary>Ordem direta de tirar a peça deste lugar do corpo e deixá-la no chão.</summary>
-    public Tarefa OrdenarTirar(Gelmo gelmo, string lugar)
+    /// <summary>Verdadeiro com qualquer peça de combate no corpo; ferramentas não contam.</summary>
+    public bool SoLuta(Gelmo gelmo)
+    {
+        foreach (var item in gelmo._equipamentos.Values)
+            if (!_tiposDeItem![item.Tipo].Equipamento!.Ferramenta) return true;
+        return false;
+    }
+
+    /// <summary>Há trabalho livre no quadro, mas toda a colônia está equipada para a luta.</summary>
+    public bool TrabalhoSemNinguem =>
+        _gelmos.Count > 0 && _gelmos.TrueForAll(SoLuta) &&
+        _tarefas.Exists(t => t.Dono is null && t.Estado == EstadoTarefa.Livre && Nivel(t) != (int)Prioridade.Parada);
+
+    private static bool EhTrabalho(TipoTarefa tipo) => tipo is TipoTarefa.Pegar or TipoTarefa.Levar or >= TipoTarefa.Cavar;
+
+    /// <summary>Salvamentos antigos podem ter um Gelmo equipado no meio de um trabalho: a tarefa volta ao quadro e a carga, ao chão.</summary>
+    private void PararTrabalhoDeQuemSoLuta()
+    {
+        foreach (var gelmo in _gelmos)
+            if (SoLuta(gelmo) && (gelmo.Tarefa is { } tarefa && EhTrabalho(tarefa.Tipo) || gelmo.Item is not null && gelmo.Tarefa?.Tipo != TipoTarefa.Comer))
+                LargarTudo(gelmo);
+    }
+
+    /// <summary>Ordem direta de tirar a peça deste lugar do corpo e deixá-la no chão. Sem lugar, tira todas.</summary>
+    public Tarefa OrdenarTirar(Gelmo gelmo, string? lugar = null)
     {
         var tarefa = Ordenar(gelmo, TipoTarefa.Tirar, gelmo.Celula);
         tarefa.LugarDoCorpo = lugar;
@@ -30,7 +54,7 @@ public sealed partial class Colonia
         return Math.Min(1f, defesa);
     }
 
-    /// <summary>Soma das frações de lentidão ao andar, limitada a 100%. Não altera trabalho, golpes, nado ou queda.</summary>
+    /// <summary>Soma das frações de lentidão ao andar, limitada a 100%. Não altera golpes, nado ou queda.</summary>
     public float LentidaoDe(Gelmo gelmo)
     {
         var lentidao = 0f;

@@ -47,11 +47,16 @@ public sealed class Posto
     /// <summary>O primeiro item que falta para trabalhar e quantos, ou null se há material.</summary>
     public (string Tipo, int Quantidade)? Falta { get; internal set; }
 
-    /// <summary>Por que a forja não molda ninguém agora, mesmo com material. Enquanto vale, ela não é abastecida.</summary>
+    /// <summary>Por que o casulo não recebe outra semente agora, mesmo com material. Enquanto vale, ele não é abastecido.</summary>
     public Motivo Impedimento { get; internal set; }
 
     /// <summary>Segundos acumulados para o próximo item, nos postos que geram sozinhos.</summary>
     public float Gerado { get; internal set; }
+    /// <summary>Há quantos segundos o Gelmo deste casulo cresce, ou null se nada foi plantado.</summary>
+    public float? Crescido { get; internal set; }
+
+    /// <summary>Quanto já cresceu, de 0 a 1. Com 1, falta só poder abrir.</summary>
+    public float Crescimento => Crescido is { } segundos && Receita.Cresce > 0f ? Math.Min(1f, segundos / Receita.Cresce) : 0f;
     public bool Urgente { get; internal set; }
     public bool EmUso { get; internal set; }
 
@@ -59,6 +64,9 @@ public sealed class Posto
     public IReadOnlyList<Celula> Entradas { get; internal set; } = [];
     public IReadOnlyList<Celula> Saidas { get; internal set; } = [];
     public IReadOnlyList<Celula> Assentos { get; internal set; } = [];
+
+    /// <summary>Onde fica quem trabalha no posto pronto, ou null se basta estar ao lado.</summary>
+    public Celula? LugarDoTrabalhador { get; internal set; }
 
     internal Posto(int id, TipoPosto tipo, Celula canto)
     {
@@ -75,6 +83,13 @@ public sealed class Posto
             var lugar = Girado ? Tipo.Lugares[x][z] : Tipo.Lugares[z][x];
             if (!Pronto || lugar != TipoPosto.Canteiro) yield return (new Celula(Canto.X + x, Canto.Y, Canto.Z + z), lugar);
         }
+    }
+
+    /// <summary>O meio do lugar a que a célula pertence, em blocos.</summary>
+    public (float X, float Z) MeioDoLugar(Celula c)
+    {
+        var lado = Tipo.Lado;
+        return (Canto.X + ((c.X - Canto.X) / lado + 0.5f) * lado, Canto.Z + ((c.Z - Canto.Z) / lado + 0.5f) * lado);
     }
 
     internal IEnumerable<Celula> Vao() => Celulas().Where(c => c.Lugar == TipoPosto.Vao).Select(c => c.Celula);

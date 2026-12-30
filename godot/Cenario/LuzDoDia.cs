@@ -9,8 +9,8 @@ public sealed class LuzDoDia
     private readonly DirectionalLight3D _sol;
     private readonly VisualTerreno _terreno;
     private readonly Godot.Environment _ambiente;
-    private readonly Color _corDoSol, _corAmbiente, _corNevoa;
-    private readonly float _energiaDoSol, _energiaAmbiente;
+    private readonly Color _corDoSol, _luzAmbiente, _corNevoa;
+    private readonly float _energiaDoSol, _parteDoCeu;
     private readonly Vector3 _rotacaoDoSol;
     private const float EntreAjustes = 0.2f;
     private const float HaloDaNoite = 0.6f;
@@ -38,7 +38,8 @@ public sealed class LuzDoDia
         // Com o ponto branco padrão, 1, o dia fica lavado e a noite, clara demais.
         _ambiente.TonemapWhite = 8f;
         (_corDoSol, _energiaDoSol) = (sol.LightColor, sol.LightEnergy);
-        (_corAmbiente, _energiaAmbiente, _corNevoa) = (_ambiente.AmbientLightColor, _ambiente.AmbientLightEnergy, _ambiente.FogLightColor);
+        (_luzAmbiente, _corNevoa) = (_ambiente.AmbientLightColor.SrgbToLinear() * _ambiente.AmbientLightEnergy, _ambiente.FogLightColor);
+        _parteDoCeu = _ambiente.AmbientLightSkyContribution;
         _ceu = _ambiente.Sky?.SkyMaterial as ProceduralSkyMaterial;
         if (_ceu is not null)
             (_topo, _horizonte, _chao, _horizonteDoChao) = (_ceu.SkyTopColor, _ceu.SkyHorizonColor, _ceu.GroundBottomColor, _ceu.GroundHorizonColor);
@@ -71,8 +72,12 @@ public sealed class LuzDoDia
         _sol.LightColor = _corDoSol.Lerp(new Color("ff984e"), _laranja).Lerp(new Color("809bdb"), _escuridao);
         _sol.LightEnergy = Mathf.Lerp(_energiaDoSol, 0.38f, _escuridao);
         _sol.Rotation = _rotacaoDoSol + new Vector3(Mathf.DegToRad(_escuridao), 0f, 0f);
-        _ambiente.AmbientLightColor = _corAmbiente.Lerp(new Color("839ac6"), _escuridao);
-        _ambiente.AmbientLightEnergy = Mathf.Lerp(_energiaAmbiente, 0.65f, _escuridao);
+        // Cor e força misturadas juntas: a do dia é escura e forte, a da noite, clara e fraca, e em separado o entardecer clarearia.
+        var luz = _luzAmbiente.Lerp(new Color("839ac6").SrgbToLinear() * 0.65f, _escuridao);
+        _ambiente.AmbientLightColor = new Color(luz, 1f).LinearToSrgb();
+        _ambiente.AmbientLightEnergy = 1f;
+        // De noite a luz ambiente é só a cor acima: a do céu escuro apagaria tudo.
+        _ambiente.AmbientLightSkyContribution = Mathf.Lerp(_parteDoCeu, 0f, _escuridao);
         _ambiente.FogLightColor = _corNevoa.Lerp(new Color("ffb77e"), _laranja).Lerp(new Color("344565"), _escuridao);
         if (_ceu is null) return;
         _ceu.SkyTopColor = _topo.Lerp(new Color("111e38"), _escuridao);

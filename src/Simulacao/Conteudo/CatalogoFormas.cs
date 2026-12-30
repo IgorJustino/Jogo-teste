@@ -30,14 +30,30 @@ public sealed record PerfilDeArco(IReadOnlyList<(float Z, float Vao)> Curva);
 public sealed record PerfilDeColuna(float Fuste, float Placa);
 
 /// <summary>
+/// Ameia, com a frente para o norte: caixa cheia até Caixa; acima, o beiral avança Beiral para fora. O topo é um
+/// plano que vai de Fora, na borda do beiral, a Dentro, na face de trás. Com Cumeeira, o topo tem duas águas, com a
+/// cumeeira no meio da espessura e Dentro na face de trás. No Canto, o beiral sai também para o oeste e o topo
+/// desce para o canto de fora. O que passa da célula é só desenho.
+/// </summary>
+public sealed record PerfilDeAmeia(float Caixa, float Beiral, float Fora, float Dentro, float? Cumeeira = null, bool Canto = false);
+
+/// <summary>Parapeito, com a frente para o norte: parede de Parede de espessura até Reta, e daí a consola curva até a largura toda, com uma Faixa reta no topo.</summary>
+public sealed record PerfilDeParapeito(float Parede, float Reta, float Faixa);
+
+/// <summary>Mão-francesa presa pelo sul, com a ponta para o norte: placa de Espessura; por baixo, a curva vai do VaoNaPonta, na ponta, ao chão, aos CurvaAte do comprimento.</summary>
+public sealed record PerfilDeMaoFrancesa(float Espessura, float VaoNaPonta, float CurvaAte);
+
+/// <summary>
 /// Formato de uma peça de construção, separado do material de que ela é feita. Celulas são as que a peça
 /// ocupa a partir da âncora (0, 0, 0); Custo é em blocos do material. Cheias são os lados que fecham a célula
 /// por completo, por onde passa o apoio: as faces cheias em todas as células. Quando cada célula tem as suas,
 /// elas estão em CheiasPorCelula, na ordem de Celulas. Escada só existe nas formas por onde se sobe.
+/// SoNoApoio são faces cheias para o apoio que, no desenho, não tapam o vizinho: a peça encosta nele só em parte.
 /// </summary>
 public sealed record TipoForma(string Id, string Nome, IReadOnlyList<Celula> Celulas, int Custo, Faces Cheias,
     bool AndavelEmCima, bool Rotaciona, bool Espelha, PerfilDeEscada? Escada,
-    IReadOnlyList<Faces>? CheiasPorCelula = null, PerfilDeArco? Arco = null, PerfilDeColuna? Coluna = null)
+    IReadOnlyList<Faces>? CheiasPorCelula = null, PerfilDeArco? Arco = null, PerfilDeColuna? Coluna = null,
+    Faces SoNoApoio = Faces.Nenhuma, PerfilDeAmeia? Ameia = null, PerfilDeParapeito? Parapeito = null, PerfilDeMaoFrancesa? MaoFrancesa = null)
 {
     /// <summary>As faces cheias da célula de número <paramref name="celula"/>, na ordem de Celulas.</summary>
     public Faces CheiasDe(int celula) => CheiasPorCelula?[celula] ?? Cheias;
@@ -67,7 +83,8 @@ public sealed class CatalogoFormas
 
     private sealed record FormaJson(string? Id, string? Nome, int[]?[]? Celulas, int Custo, JsonElement? Cheias,
         bool AndavelEmCima = false, bool Rotaciona = false, bool Espelha = false, string? Navegacao = null, PerfilDeEscada? Perfil = null,
-        ArcoJson? Arco = null, PerfilDeColuna? Coluna = null);
+        ArcoJson? Arco = null, PerfilDeColuna? Coluna = null, JsonElement? SoNoApoio = null, PerfilDeAmeia? Ameia = null,
+        PerfilDeParapeito? Parapeito = null, PerfilDeMaoFrancesa? MaoFrancesa = null);
 
     private sealed record ArcoJson(float[]?[]? Curva);
 
@@ -160,10 +177,46 @@ public sealed class CatalogoFormas
             Exigir(perfil.Degraus >= 1 && Math.Abs(perfil.Degraus * perfil.Espelho - 1f) < 0.001f, "degraus vezes espelho deve dar 1, a altura da célula.");
         }
 
+        var desenhos = (forma.Perfil is null ? 0 : 1) + (forma.Arco is null ? 0 : 1) + (forma.Coluna is null ? 0 : 1) + (forma.Ameia is null ? 0 : 1) +
+            (forma.Parapeito is null ? 0 : 1) + (forma.MaoFrancesa is null ? 0 : 1);
+        Exigir(desenhos <= 1, "uma forma tem um desenho só: escada, arco, coluna, ameia, parapeito ou mão-francesa.");
+
+        var soNoApoio = Faces.Nenhuma;
+        if (forma.SoNoApoio is { } apoio)
+        {
+            Exigir(apoio.ValueKind == JsonValueKind.Array, "soNoApoio é uma lista de faces.");
+            soNoApoio = LerFaces(apoio);
+            Exigir((soNoApoio & ~cheias) == 0, "as faces de soNoApoio precisam estar entre as cheias de todas as células.");
+        }
+
+        if (forma.Ameia is { } ameia)
+        {
+            Exigir(!forma.AndavelEmCima, "ninguém pisa na ameia; tire andavelEmCima.");
+            Exigir(ameia.Caixa is > 0f and < 1f && ameia.Beiral is >= 0f and < 0.5f && ameia.Fora > ameia.Caixa && ameia.Dentro >= 1f,
+                "a ameia tem caixa entre 0 e 1, beiral abaixo de 0,5, a borda de fora acima da caixa e a de dentro em 1 ou mais.");
+            Exigir(ameia.Cumeeira is null || (ameia.Cumeeira > ameia.Dentro && ameia.Cumeeira > ameia.Fora), "a cumeeira fica acima das duas bordas.");
+            Exigir(!(ameia.Canto && ameia.Cumeeira is not null), "a ameia de canto tem um plano só, sem cumeeira.");
+            Exigir(celulas.All(c => c.Y == 0 && c.Z == 0) && (!ameia.Canto || celulas.Length == 1), "a ameia se estende ao longo do muro, no x; a de canto ocupa uma célula.");
+        }
+        if (forma.Parapeito is { } parapeito)
+        {
+            Exigir(!forma.AndavelEmCima, "ninguém pisa no parapeito; tire andavelEmCima.");
+            Exigir(parapeito.Parede is > 0f and < 1f && parapeito.Reta is > 0f and < 1f && parapeito.Faixa is >= 0f && parapeito.Reta + parapeito.Faixa < 1f,
+                "o parapeito tem parede e trecho reto entre 0 e 1, e a faixa do topo cabe acima do trecho reto.");
+            Exigir(celulas.All(c => c.Y == 0 && c.Z == 0), "o parapeito se estende ao longo do muro, no x.");
+        }
+        if (forma.MaoFrancesa is { } mao)
+        {
+            Exigir(!forma.AndavelEmCima, "ninguém pisa na mão-francesa; tire andavelEmCima.");
+            Exigir(celulas.Length == 1, "a mão-francesa ocupa uma célula.");
+            Exigir(cheias.HasFlag(Faces.Sul), "a mão-francesa se prende pela face sul, que deve ser cheia.");
+            Exigir(mao.Espessura is > 0f and < 1f && mao.VaoNaPonta is > 0f and < 1f && mao.CurvaAte is > 0f and <= 1f,
+                "a mão-francesa tem espessura, vão na ponta e fim da curva entre 0 e 1.");
+        }
+
         PerfilDeArco? arco = null;
         if (forma.Arco is { } arcoLido)
         {
-            Exigir(forma.Perfil is null && forma.Coluna is null, "uma forma tem um desenho só: escada, arco ou coluna.");
             Exigir(celulas.Length == 2 && celulas.Contains(new Celula(0, 0, 1)), "o meio-arco ocupa [0, 0, 0], com a curva, e [0, 0, 1], maciça.");
             Exigir(!forma.Espelha, "o meio-arco é simétrico; tire espelha.");
             Exigir(arcoLido.Curva is { Length: >= 2 } && arcoLido.Curva.All(p => p is { Length: 2 }), "a curva precisa de pelo menos dois pontos [z, vão].");
@@ -178,13 +231,12 @@ public sealed class CatalogoFormas
         }
         if (forma.Coluna is { } coluna)
         {
-            Exigir(forma.Perfil is null, "uma forma tem um desenho só: escada, arco ou coluna.");
             Exigir(celulas.Length == 1, "a coluna ocupa uma célula; empilhe para subir.");
             Exigir(coluna.Fuste is > 0f and <= 1f && coluna.Placa is > 0f and < 0.5f, "o fuste vai de 0 a 1 e a placa fica abaixo de 0,5.");
         }
 
         return new TipoForma(id, forma.Nome!, celulas, forma.Custo, cheias, forma.AndavelEmCima, forma.Rotaciona, forma.Espelha, forma.Perfil,
-            porCelula, arco, forma.Coluna);
+            porCelula, arco, forma.Coluna, soNoApoio, forma.Ameia, forma.Parapeito, forma.MaoFrancesa);
     }
 
     private static bool Ligadas(Celula[] celulas)

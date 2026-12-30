@@ -18,7 +18,8 @@ public class PecaTestes
     {
         var catalogos = Catalogos.Carregar(Path.Combine(AppContext.BaseDirectory, "mods"), "base");
         catalogos.Formas.CarregarJson("base", """
-            [{ "id": "base:teste_l", "nome": "L", "celulas": [[0,0,0],[0,0,1],[1,0,1],[0,1,0]], "custo": 4, "cheias": ["baixo"], "rotaciona": true, "espelha": true }]
+            [{ "id": "base:teste_l", "nome": "L", "celulas": [[0,0,0],[0,0,1],[1,0,1],[0,1,0]], "custo": 4, "cheias": ["baixo"], "rotaciona": true, "espelha": true },
+             { "id": "base:teste_caro", "nome": "Caro", "celulas": [[0,0,0],[0,0,1]], "custo": 2, "cheias": ["cima", "baixo", "norte", "sul", "leste", "oeste"], "rotaciona": true }]
             """);
         return catalogos;
     }
@@ -128,7 +129,7 @@ public class PecaTestes
         Ate(() => _colonia.Tarefas.Count == 0);
         Assert.Empty(_mundo.Pecas);
         Assert.Equal((CatalogoBlocos.Ar, CatalogoBlocos.Ar), (_mundo.Obter(12, 8, 12), _mundo.Obter(12, 8, 13)));
-        Assert.Equal(2, Blocos());
+        Assert.Equal(1, Blocos());
     }
 
     [Fact]
@@ -155,18 +156,19 @@ public class PecaTestes
         for (var i = 0; i < 4; i++) _colonia.Tick();
         Assert.Equal(Motivo.AguardaCamada, embaixo.Motivo);
         Ate(() => _colonia.Tarefas.Count == 0);
-        Assert.Equal(2, Blocos());
+        Assert.Equal(1, Blocos());
     }
 
     [Fact]
-    public void Peca_sem_apoio_cai_sem_deixar_pedaco_e_devolve_os_blocos()
+    public void Peca_sem_apoio_cai_sem_deixar_pedaco_e_devolve_o_custo()
     {
         _colonia.ColocarPeca("base:duplo", Talhada, Em(12, 12, 12));
         _colonia.Tick();
         Assert.Empty(_mundo.Pecas);
         Assert.Equal(2, _colonia.Quedas.Count);
         Ate(() => _colonia.Quedas.Count == 0);
-        Assert.Equal(2, Blocos());
+        // As duas metades são uma pedra só.
+        Assert.Equal(1, Blocos());
     }
 
     [Fact]
@@ -297,11 +299,22 @@ public class PecaTestes
         Assert.Equal(Motivo.Nenhum, _colonia.Pedir(_colonia.Planejar(forma, inicio, fim, rot)));
 
     [Fact]
-    public void Duplo_gasta_dois_blocos_e_aparece_inteiro()
+    public void Uma_pedra_faz_um_duplo_inteiro()
     {
         _colonia.CriarItem(Colonia.Colonia.BlocoDePedra, Em(8, 8), 1);
         _colonia.CriarGelmo("A", Em(9, 9));
         Pedir("base:duplo", Em(14, 14), Em(14, 14), 3);
+        Ate(() => _colonia.Tarefas.Count == 0);
+        Assert.Equal([Em(14, 14), Em(15, 14)], Assert.Single(_mundo.Pecas).Celulas);
+        Assert.Equal(0, Blocos());
+    }
+
+    [Fact]
+    public void Peca_de_custo_2_espera_os_dois_blocos_e_aparece_inteira()
+    {
+        _colonia.CriarItem(Colonia.Colonia.BlocoDePedra, Em(8, 8), 1);
+        _colonia.CriarGelmo("A", Em(9, 9));
+        Pedir("base:teste_caro", Em(14, 14), Em(14, 14), 3);
         var tarefa = Assert.Single(_colonia.Tarefas);
         Ate(() => tarefa.Entregues == 1);
         for (var i = 0; i < 100; i++) _colonia.Tick();
@@ -320,7 +333,7 @@ public class PecaTestes
     {
         _colonia.CriarItem(Colonia.Colonia.BlocoDePedra, Em(8, 8), 1);
         _colonia.CriarGelmo("A", Em(9, 9));
-        Pedir("base:duplo", Em(14, 14), Em(14, 14));
+        Pedir("base:teste_caro", Em(14, 14), Em(14, 14));
         var tarefa = _colonia.Tarefas[0];
         Ate(() => tarefa.Entregues == 1);
         Assert.Equal(Motivo.DestinoOcupado, _colonia.Planejar("base:duplo", Em(14, 15), Em(14, 15)).Motivo);
@@ -563,7 +576,7 @@ public class PecaTestes
     {
         _colonia.CriarItem(Colonia.Colonia.BlocoDePedra, Em(8, 8), 2);
         _colonia.CriarGelmo("A", Em(9, 9));
-        Pedir("base:duplo", Em(14, 14), Em(14, 14), 1);
+        Pedir("base:teste_caro", Em(14, 14), Em(14, 14), 1);
         Ate(() => _colonia.Tarefas[0].Entregues == 1);
         var volta = Partidas.Carregar(Partidas.Capturar(_colonia, DateTimeOffset.UnixEpoch, ["base"]).Gravar(), ComL, ["base"]).Colonia;
         Assert.Equal((1, 1), (volta.Tarefas[0].Entregues, volta.Tarefas[0].Peca!.Rot));
@@ -673,15 +686,230 @@ public class PecaTestes
         Assert.Equal((0, 1), (Faces(8, -1f), Faces(6, 1f)));
     }
 
-    [Fact]
-    public void Duplo_mostra_uma_junta_escura_no_meio_e_continua_fechado()
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    [InlineData(2)]
+    [InlineData(3)]
+    public void Duplo_e_uma_pedra_so_com_borda_apenas_onde_a_peca_acaba(int rot)
     {
+        var mundo = new Mundo(16, 16, 16);
+        mundo.Colocar(Nova("base:duplo", Em(7, 7), rot));
         var malha = new MalhaPedaco();
-        malha.MontarSozinha(Base.Blocos, ComL.Formas["base:duplo"], Base.Blocos.IndiceDe(Talhada));
+        malha.Montar(mundo, Base.Blocos, default);
         Fechada(malha);
-        var escuros = Enumerable.Range(0, malha.Vertices.Count).Where(i => malha.TexturaEBrilho[i].Y < 0.4f).ToList();
-        Assert.Equal(4 * 2 * 4, escuros.Count);
-        Assert.All(escuros, i => Assert.InRange(malha.Vertices[i].Z, 0.46f, 0.54f));
+        Assert.Equal(malha.Vertices.Count, malha.NaPeca.Count);
+        // Nenhuma junta: o tom é um só.
+        Assert.Single(malha.TexturaEBrilho.Select(t => t.Y).Distinct());
+        Assert.Single(malha.NaPeca.Select(p => p.W).Distinct());
+        var menor = malha.Vertices.Aggregate(System.Numerics.Vector3.Min);
+        var maior = malha.Vertices.Aggregate(System.Numerics.Vector3.Max);
+        for (var i = 0; i < malha.Vertices.Count; i++)
+        {
+            var (v, n, p) = (malha.Vertices[i], malha.Normais[i], malha.NaPeca[i]);
+            var (u, w, largo, alto) = n.Y != 0 ? (v.X - menor.X, v.Z - menor.Z, maior.X - menor.X, maior.Z - menor.Z)
+                : n.X != 0 ? (v.Z - menor.Z, maior.Y - v.Y, maior.Z - menor.Z, 1f) : (v.X - menor.X, maior.Y - v.Y, maior.X - menor.X, 1f);
+            Assert.Equal(new System.Numerics.Vector4(u, w, largo + 8 * alto, p.W), p);
+        }
+    }
+
+    [Fact]
+    public void Lateral_do_arco_tem_o_mesmo_brilho_em_qualquer_altura()
+    {
+        float[] Brilhos(int y)
+        {
+            var mundo = new Mundo(16, 32, 16);
+            var arco = new Peca(1, ComL.Formas["base:meio_arco"], Base.Blocos.IndiceDe(Talhada), new Celula(7, y, 7));
+            mundo.Colocar(arco);
+            var malha = new MalhaPedaco();
+            malha.Montar(mundo, Base.Blocos, default);
+            // Cada altura sorteia outro tom; dividir pelo mais claro deixa só o sombreado.
+            var claro = malha.TexturaEBrilho.Max(t => t.Y);
+            return [.. malha.TexturaEBrilho.Select(t => MathF.Round(t.Y / claro, 4))];
+        }
+        Assert.Equal(Brilhos(1), Brilhos(12));
+    }
+
+    [Fact]
+    public void Tom_da_pedra_talhada_varia_mais_que_o_do_terreno()
+    {
+        (float Menor, float Maior) Tons(string bloco)
+        {
+            var mundo = new Mundo(16, 16, 16);
+            // Blocos soltos, para nenhum escurecer o canto do outro.
+            for (var x = 1; x < 16; x += 3) for (var z = 1; z < 16; z += 3) for (var y = 1; y < 16; y += 3) mundo.Definir(x, y, z, Base.Blocos.IndiceDe(bloco));
+            var malha = new MalhaPedaco();
+            malha.Montar(mundo, Base.Blocos, default);
+            return (malha.TexturaEBrilho.Min(t => t.Y), malha.TexturaEBrilho.Max(t => t.Y));
+        }
+        var (talhada, terra) = (Tons(Talhada), Tons("base:terra"));
+        Assert.InRange(talhada.Menor, 0.8799f, 0.9f);
+        Assert.InRange(terra.Menor, 0.9399f, 0.95f);
+        Assert.True(talhada.Maior <= 1f && terra.Maior <= 1f);
+    }
+
+    [Fact]
+    public void So_a_pedra_talhada_reta_tem_borda_e_vizinhas_tem_sementes_diferentes()
+    {
+        var mundo = new Mundo(16, 16, 16);
+        mundo.Definir(3, 8, 3, Base.Blocos.IndiceDe("base:terra"));
+        mundo.Definir(7, 8, 3, Base.Blocos.IndiceDe(Talhada));
+        mundo.Definir(8, 8, 3, Base.Blocos.IndiceDe(Talhada));
+        mundo.Colocar(Nova("base:escada", Em(3, 10)));
+        var malha = new MalhaPedaco();
+        malha.Montar(mundo, Base.Blocos, default);
+        Assert.Equal(malha.Vertices.Count, malha.NaPeca.Count);
+        Assert.All(Enumerable.Range(0, malha.Vertices.Count), i => Assert.Equal(malha.Vertices[i].X >= 7f, malha.NaPeca[i].Z == 9f));
+        Assert.Equal(2, malha.NaPeca.Where(p => p.Z > 0f).Select(p => p.W).Distinct().Count());
+    }
+
+    /// <summary>As quinas que a malha entregou ao vértice, no plano da face dele.</summary>
+    private static List<(System.Numerics.Vector2 A, System.Numerics.Vector2 B)> QuinasDe(MalhaPedaco malha, int vertice)
+    {
+        var lista = new List<(System.Numerics.Vector2, System.Numerics.Vector2)>();
+        foreach (var canal in malha.Quinas)
+        {
+            var q = canal[vertice];
+            if (q.X != 0f) lista.Add((MalhaPedaco.Desempacotar(q.X), MalhaPedaco.Desempacotar(q.Y)));
+            if (q.Z != 0f) lista.Add((MalhaPedaco.Desempacotar(q.Z), MalhaPedaco.Desempacotar(q.W)));
+        }
+        return lista;
+    }
+
+    private static bool NaQuina(MalhaPedaco malha, int vertice)
+    {
+        var p = new System.Numerics.Vector2(malha.NaPeca[vertice].X, malha.NaPeca[vertice].Y);
+        return QuinasDe(malha, vertice).Any(q =>
+        {
+            var ab = q.B - q.A;
+            var t = Math.Clamp(System.Numerics.Vector2.Dot(p - q.A, ab) / ab.LengthSquared(), 0f, 1f);
+            return System.Numerics.Vector2.Distance(p, q.A + ab * t) < 0.003f;
+        });
+    }
+
+    [Theory]
+    [InlineData("base:escada")]
+    [InlineData("base:coluna")]
+    [InlineData("base:meio_arco")]
+    [InlineData("base:ameia")]
+    [InlineData("base:ameia_dupla")]
+    [InlineData("base:ameia_canto")]
+    [InlineData("base:parapeito")]
+    [InlineData("base:mao_francesa")]
+    public void Peca_que_nao_e_caixa_tem_quinas_em_todo_giro(string forma)
+    {
+        for (var rot = 0; rot < (ComL.Formas[forma].Rotaciona ? 4 : 1); rot++)
+        {
+            var mundo = new Mundo(16, 16, 16);
+            mundo.Colocar(new Peca(1, ComL.Formas[forma], ComL.Blocos.IndiceDe(Talhada), new Celula(7, 7, 7), rot));
+            var malha = new MalhaPedaco();
+            malha.Montar(mundo, ComL.Blocos, default);
+            Assert.Equal(malha.Vertices.Count, malha.NaPeca.Count);
+            Assert.All(malha.Quinas, q => Assert.Equal(malha.Vertices.Count, q.Count));
+            Assert.All(malha.NaPeca, p => Assert.True(p.Z < 0f && p.X >= 0f && p.Y >= 0f));
+            for (var i = 0; i < malha.Indices.Count; i += 3)
+            {
+                int a = malha.Indices[i], b = malha.Indices[i + 1];
+                // O shader lê as quinas sem interpolar: os vértices do triângulo têm de concordar.
+                Assert.All(malha.Quinas, q => Assert.Equal(q[a], q[b]));
+                float noMundo = System.Numerics.Vector3.Distance(malha.Vertices[a], malha.Vertices[b]);
+                Assert.Equal(noMundo, System.Numerics.Vector2.Distance(new(malha.NaPeca[a].X, malha.NaPeca[a].Y), new(malha.NaPeca[b].X, malha.NaPeca[b].Y)), 3);
+            }
+            // Toda ponta de cima da peça solta é quina.
+            var topo = malha.Vertices.Max(v => v.Y);
+            Assert.All(Enumerable.Range(0, malha.Vertices.Count).Where(i => malha.Vertices[i].Y > topo - 0.001f), i => Assert.True(NaQuina(malha, i)));
+        }
+    }
+
+    [Fact]
+    public void Emenda_dentro_da_peca_nao_e_quina()
+    {
+        // A quina curta do degrau tem 0,25; as emendas entre as faixas da lateral, na altura toda, não podem aparecer.
+        var malha = new MalhaPedaco();
+        malha.MontarSozinha(ComL.Blocos, ComL.Formas["base:escada"], ComL.Blocos.IndiceDe(Talhada));
+        for (var i = 0; i < malha.Vertices.Count; i++)
+        {
+            var v = malha.Vertices[i];
+            // No chão, no meio da lateral, só existe a quina de baixo: nenhuma sobe dali.
+            if (MathF.Abs(malha.Normais[i].X) < 0.9f || v.Y > -0.499f || MathF.Abs(v.Z) > 0.49f) continue;
+            var p = new System.Numerics.Vector2(malha.NaPeca[i].X, malha.NaPeca[i].Y);
+            Assert.DoesNotContain(QuinasDe(malha, i), q => MathF.Abs(q.A.X - q.B.X) < 0.003f && MathF.Abs(q.A.X - p.X) < 0.003f && MathF.Min(q.A.Y, q.B.Y) < p.Y + 0.01f);
+        }
+
+        // Na pilha de colunas, a junta entre duas é quina das duas; o encontro do fuste com a base não é.
+        var mundo = new Mundo(16, 16, 16);
+        for (var y = 5; y <= 6; y++) mundo.Colocar(new Peca(y, ComL.Formas["base:coluna"], ComL.Blocos.IndiceDe(Talhada), new Celula(4, y, 4)));
+        malha.Montar(mundo, ComL.Blocos, default);
+        var fuste = Enumerable.Range(0, malha.Vertices.Count).Where(i => malha.Normais[i].Y == 0f && Math.Abs(malha.Vertices[i].X - 4.5f) < 0.45f && Math.Abs(malha.Vertices[i].Z - 4.5f) < 0.45f).ToArray();
+        bool Deitada(int i, float y) => QuinasDe(malha, i).Any(q => MathF.Abs(q.A.Y - q.B.Y) < 0.003f && MathF.Abs(q.A.Y - malha.NaPeca[i].Y - (y - malha.Vertices[i].Y)) < 0.003f);
+        Assert.Equal(64, fuste.Length);
+        Assert.All(fuste, i => Assert.True(Deitada(i, 6f)));
+        Assert.All(fuste, i => Assert.False(Deitada(i, 5.2f) || Deitada(i, 6.8f)));
+    }
+
+    [Fact]
+    public void Quinas_reaproveitadas_sao_iguais_as_achadas_na_hora()
+    {
+        // Peças iguais em lugares e vizinhanças diferentes, antes e depois de um vizinho esconder faces.
+        var mundo = new Mundo(16, 16, 16);
+        var id = 0;
+        foreach (var forma in new[] { "base:escada", "base:coluna", "base:meio_arco", "base:ameia_dupla", "base:parapeito", "base:mao_francesa" })
+        {
+            for (var k = 0; k < 2; k++) mundo.Colocar(new Peca(++id, ComL.Formas[forma], ComL.Blocos.IndiceDe(Talhada), new Celula(2 + id, 1 + id, 3 + k * 7)));
+        }
+        var usada = new MalhaPedaco();
+        for (var volta = 0; volta < 2; volta++)
+        {
+            usada.Montar(mundo, ComL.Blocos, default);
+            usada.Montar(mundo, ComL.Blocos, default);
+            var nova = new MalhaPedaco();
+            nova.Montar(mundo, ComL.Blocos, default);
+            Assert.Equal(nova.NaPeca, usada.NaPeca);
+            for (var i = 0; i < nova.Quinas.Length; i++) Assert.Equal(nova.Quinas[i], usada.Quinas[i]);
+            foreach (var peca in mundo.Pecas.ToArray())
+                if (peca.Celulas[0] is var c && mundo.Obter(c.X + 1, c.Y, c.Z) == 0) mundo.Definir(c.X + 1, c.Y, c.Z, ComL.Blocos.IndiceDe(Talhada));
+        }
+    }
+
+    [Fact]
+    public void Pedaco_sem_essas_pecas_nao_gasta_memoria_com_quinas()
+    {
+        var mundo = new Mundo(16, 16, 16);
+        mundo.Colocar(Nova("base:duplo", Em(7, 7)));
+        var malha = new MalhaPedaco();
+        malha.Montar(mundo, Base.Blocos, default);
+        Assert.All(malha.Quinas, Assert.Empty);
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    [InlineData(2)]
+    [InlineData(3)]
+    public void Duplo_corta_cada_face_pela_diagonal_mais_clara(int rot)
+    {
+        // Cada combinação de até três vizinhos mais altos muda quais cantos do topo escurecem.
+        var volta = (from x in Enumerable.Range(4, 7) from z in Enumerable.Range(4, 7) select new Celula(x, 9, z)).ToArray();
+        var malha = new MalhaPedaco();
+        var tortas = 0;
+        for (var semente = 0; semente < 150; semente++)
+        {
+            var mundo = new Mundo(16, 16, 16);
+            mundo.Colocar(Nova("base:duplo", Em(7, 7), rot));
+            foreach (var c in volta.OrderBy(c => (c.X * 7919 + c.Z * 104729 + semente * 6151 + c.X * c.Z * semente) % 997).Take(12))
+                if (mundo.Obter(c.X, 8, c.Z) == 0) mundo.Definir(c.X, 9, c.Z, Base.Blocos.IndiceDe(Talhada));
+            malha.Montar(mundo, Base.Blocos, default);
+            for (var i = 0; i < malha.Indices.Count; i += 6)
+            {
+                var q = malha.Indices.Skip(i).Take(6).ToArray();
+                float Brilho(int v) => malha.TexturaEBrilho[v].Y;
+                // Os dois triângulos dividem q[0] e q[2]; os outros dois cantos são q[1] e q[5].
+                float corte = Brilho(q[0]) + Brilho(q[2]), outra = Brilho(q[1]) + Brilho(q[5]);
+                Assert.True(corte >= outra - 1e-4f, $"rot {rot}, semente {semente}: {corte} < {outra}");
+                if (corte > outra + 1e-4f) tortas++;
+            }
+        }
+        Assert.True(tortas > 100);
     }
 
     // ---- Rachaduras e chanfro ----

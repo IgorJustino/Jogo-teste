@@ -7,7 +7,7 @@ namespace Simulacao.Testes;
 
 public class ArmeiroTestes(ITestOutputHelper saida)
 {
-    private const string Espada = "base:espada", Escudo = "base:escudo", Barra = "base:barra_ferro", Lenha = "base:lenha";
+    private const string Espada = "base:espada", Escudo = "base:escudo", Barra = "base:barra_ferro", Lenha = "base:lenha", Tabua = "base:tabua";
     private const string Capacete = "base:capacete", Armadura = "base:armadura", Cobre = "base:barra_cobre", Fibra = "base:fibra";
     private readonly Mundo _mundo = new(48, 32, 48);
     private static Celula Em(int x, int z, int y = 8) => new(x, y, z);
@@ -101,7 +101,8 @@ public class ArmeiroTestes(ITestOutputHelper saida)
         Assert.Equal((Barra, 2), posto.Falta);
         colonia.CriarItem(Espada, posto.Saidas[0]);
         colonia.CriarItem(Barra, Em(8, 8), 3);
-        colonia.CriarItem(Lenha, Em(8, 9), 3);
+        colonia.CriarItem(Lenha, Em(8, 9));
+        colonia.CriarItem(Tabua, Em(9, 8), 8);
         Passar(colonia, 5);
         Assert.Equal(Motivo.EstradoCheio, posto.Impedimento);
         Assert.Equal(1, primeira.Restante);
@@ -128,9 +129,10 @@ public class ArmeiroTestes(ITestOutputHelper saida)
         Assert.Equal((4, 4, 0), (Total(colonia, Barra), Total(colonia, Lenha), Total(colonia, Espada)));
         Assert.Empty(posto.Entradas);
         Assert.Empty(colonia.Reservas.Donos);
+        colonia.CriarItem(Tabua, Em(9, 8), 10);
         var novo = colonia.Encomendar(posto, 1);
         Ate(colonia, () => novo.Restante == 0);
-        Assert.Equal((3, 2, 1), (Total(colonia, Barra), Total(colonia, Lenha), Total(colonia, Escudo)));
+        Assert.Equal((3, 4, 2, 1), (Total(colonia, Barra), Total(colonia, Lenha), Total(colonia, Tabua), Total(colonia, Escudo)));
     }
 
     [Fact]
@@ -157,15 +159,16 @@ public class ArmeiroTestes(ITestOutputHelper saida)
         var posto = Montar(colonia);
         colonia.CriarItem(Barra, Em(8, 8), 4);
         colonia.CriarItem(Lenha, Em(8, 9), 4);
+        colonia.CriarItem(Tabua, Em(9, 8), 16);
         var primeiro = colonia.Encomendar(posto, 1, 2);
         var depois = colonia.Encomendar(posto, 0);
         Ate(colonia, () => colonia.Gelmos.Any(g => g.Trabalhando && g.Tarefa?.Posto == posto));
         Assert.Equal(1, posto.Entradas.Sum(c => colonia.ItemEm(c) is { Tipo: Barra } i ? i.Quantidade : 0));
-        Assert.Equal(2, posto.Entradas.Sum(c => colonia.ItemEm(c) is { Tipo: Lenha } i ? i.Quantidade : 0));
+        Assert.Equal(8, posto.Entradas.Sum(c => colonia.ItemEm(c) is { Tipo: Tabua } i ? i.Quantidade : 0));
         colonia.CancelarEncomenda(posto, primeiro);
         Assert.Same(depois, Assert.Single(posto.Encomendas));
         Ate(colonia, () => depois.Restante == 0);
-        Assert.Equal((2, 3, 1, 0), (Total(colonia, Barra), Total(colonia, Lenha), Total(colonia, Espada), Total(colonia, Escudo)));
+        Assert.Equal((2, 3, 16, 1, 0), (Total(colonia, Barra), Total(colonia, Lenha), Total(colonia, Tabua), Total(colonia, Espada), Total(colonia, Escudo)));
     }
 
     [Fact]
@@ -178,7 +181,7 @@ public class ArmeiroTestes(ITestOutputHelper saida)
         Ate(colonia, () => posto.Pronto);
         Assert.Equal(1, pedido.Restante);
         colonia.CriarItem(Barra, Em(8, 8));
-        colonia.CriarItem(Lenha, Em(8, 9), 2);
+        colonia.CriarItem(Tabua, Em(8, 9), 8);
         Ate(colonia, () => pedido.Restante == 0);
         Assert.Equal(1, Total(colonia, Escudo));
     }
@@ -195,13 +198,14 @@ public class ArmeiroTestes(ITestOutputHelper saida)
         colonia.CancelarEncomenda(posto, espada, 2);
         Assert.Equal(1, espada.Restante);
         colonia.CriarItem(Barra, Em(8, 8), 3);
-        colonia.CriarItem(Lenha, Em(8, 9), 3);
+        colonia.CriarItem(Lenha, Em(8, 9));
+        colonia.CriarItem(Tabua, Em(9, 8), 8);
         Ate(colonia, () => posto.Encomendas.Count == 0);
         Assert.Equal((1, 1), (Total(colonia, Espada), Total(colonia, Escudo)));
     }
 
     [Fact]
-    public void Vestir_trocar_tirar_e_trabalhar_sem_contar_a_peca_como_carga()
+    public void Vestir_trocar_e_tirar_devolve_o_gelmo_ao_trabalho()
     {
         var colonia = Criar();
         var gelmo = colonia.Gelmos[0];
@@ -215,20 +219,73 @@ public class ArmeiroTestes(ITestOutputHelper saida)
         Assert.Contains(antiga, colonia.Itens);
         Vestir(colonia, gelmo, Escudo);
         var cavar = colonia.PedirCavar(Em(8, 8, 7))!;
-        Ate(colonia, () => cavar.Estado == EstadoTarefa.Concluida);
-        Assert.Equal(2, gelmo.Equipamentos.Count);
-        var lenha = colonia.CriarItem(Lenha, gelmo.Celula, 2);
+        var lenha = colonia.CriarItem(Lenha, Em(9, 9), 2);
         var levar = colonia.PedirTransporte(lenha, Em(16, 16));
-        Ate(colonia, () => levar.Estado == EstadoTarefa.Concluida);
-        Assert.Equal(2, colonia.ItemEm(Em(16, 16))!.Quantidade);
-        Assert.Equal(2, gelmo.Equipamentos.Count);
+        Passar(colonia, 30);
+        // Equipado, não assume nada: as tarefas seguem livres para outro Gelmo, com aviso na tela.
+        Assert.Null(gelmo.Tarefa);
+        Assert.Null(gelmo.Item);
+        Assert.Equal((EstadoTarefa.Livre, EstadoTarefa.Livre), (cavar.Estado, levar.Estado));
+        Assert.True(colonia.TrabalhoSemNinguem);
         var tirar = colonia.OrdenarTirar(gelmo, "mao_d");
         Ate(colonia, () => tirar.Estado == EstadoTarefa.Concluida);
         Assert.False(gelmo.Equipamentos.ContainsKey("mao_d"));
+        Passar(colonia, 5);
+        // Ainda com o escudo: continua só lutando.
+        Assert.Equal((EstadoTarefa.Livre, EstadoTarefa.Livre), (cavar.Estado, levar.Estado));
+        colonia.OrdenarTirar(gelmo);
+        Ate(colonia, () => cavar.Estado == EstadoTarefa.Concluida && levar.Estado == EstadoTarefa.Concluida);
+        Assert.Equal(2, colonia.ItemEm(Em(16, 16))!.Quantidade);
+        Assert.False(colonia.TrabalhoSemNinguem);
         Assert.Contains(nova, colonia.Itens);
         Assert.Same(nova, colonia.ItemEm(nova.Celula));
         Assert.Equal(8f, colonia.GolpeDe(gelmo));
         Assert.Empty(colonia.Reservas.Donos);
+    }
+
+    [Fact]
+    public void Equipado_recusa_carregar_com_motivo_mas_anda_come_e_o_colega_trabalha()
+    {
+        var colonia = Criar(2);
+        var (guarda, colega) = (colonia.Gelmos[0], colonia.Gelmos[1]);
+        Vestir(colonia, guarda, Capacete);
+        var pegar = colonia.OrdenarPegar(guarda, colonia.CriarItem(Lenha, Em(10, 10)));
+        Assert.Equal((EstadoTarefa.Bloqueada, Motivo.Equipado), (pegar.Estado, pegar.Motivo));
+        Assert.Contains(pegar, colonia.Tarefas);
+        var cavar = colonia.PedirCavar(Em(8, 8, 7))!;
+        Assert.False(colonia.TrabalhoSemNinguem);
+        Ate(colonia, () => cavar.Executor is not null);
+        Assert.Same(colega, cavar.Executor);
+        colonia.OrdenarIr([guarda], Em(20, 20));
+        Ate(colonia, () => guarda.Celula == Em(20, 20));
+        guarda.Saciedade = 20f;
+        colonia.CriarItem("base:batata_geodo", Em(22, 20), 2);
+        Ate(colonia, () => guarda.Saciedade > 30f);
+        Assert.Single(guarda.Equipamentos);
+    }
+
+    [Fact]
+    public void Tirar_tudo_deixa_cada_peca_no_chao()
+    {
+        var colonia = Criar();
+        var gelmo = colonia.Gelmos[0];
+        foreach (var tipo in (string[])[Espada, Escudo, Capacete, Armadura]) Vestir(colonia, gelmo, tipo);
+        var tirar = colonia.OrdenarTirar(gelmo);
+        Ate(colonia, () => tirar.Estado == EstadoTarefa.Concluida);
+        Assert.Empty(gelmo.Equipamentos);
+        Assert.False(colonia.SoLuta(gelmo));
+        Assert.Equal(4, colonia.Itens.Select(i => i.Celula).Distinct().Count());
+        Assert.All(colonia.Itens, i => Assert.Same(i, colonia.ItemEm(i.Celula)));
+    }
+
+    [Fact]
+    public void Martelo_e_ferramenta_e_nao_impede_o_trabalho()
+    {
+        var colonia = Criar();
+        Vestir(colonia, colonia.Gelmos[0], "base:martelo");
+        var cavar = colonia.PedirCavar(Em(8, 8, 7))!;
+        Ate(colonia, () => cavar.Estado == EstadoTarefa.Concluida);
+        Assert.Single(colonia.Gelmos[0].Equipamentos);
     }
 
     [Fact]
@@ -298,8 +355,8 @@ public class ArmeiroTestes(ITestOutputHelper saida)
         if (comEscudo) Vestir(colonia, gelmo, Escudo);
         var oco = colonia.ChamarOco()!;
         colonia.OrdenarAtacar([gelmo], oco);
-        Ate(colonia, () => oco.Vida < Oco.VidaCheia);
-        Assert.Equal(Oco.VidaCheia - 16f, oco.Vida);
+        Ate(colonia, () => oco.Vida < Oco.VidaComum);
+        Assert.Equal(Oco.VidaComum - 16f, oco.Vida);
         Ate(colonia, () => gelmo.Vida < 100f);
         Assert.Equal(100f - esperado, gelmo.Vida);
     }
@@ -338,7 +395,7 @@ public class ArmeiroTestes(ITestOutputHelper saida)
         Assert.Equal(2, capacete.Entra.Count);
         Assert.Equal(2, armadura.Entra.Count);
         Assert.Equal((1, 1), (capacete.Entra[Barra], capacete.Entra[Cobre]));
-        Assert.Equal((3, 2), (armadura.Entra[Barra], armadura.Entra[Fibra]));
+        Assert.Equal((3, 10), (armadura.Entra[Barra], armadura.Entra[Fibra]));
         foreach (var receita in posto.Tipo.Opcoes)
         {
             Assert.Equal(receita.Entra.Keys.First(), TipoPosto.ItemDoLugar("1", receita));
@@ -346,7 +403,7 @@ public class ArmeiroTestes(ITestOutputHelper saida)
         }
         colonia.CriarItem(Barra, Em(8, 8), 4);
         colonia.CriarItem(Cobre, Em(8, 9));
-        colonia.CriarItem(Fibra, Em(8, 7), 2);
+        colonia.CriarItem(Fibra, Em(8, 7), 10);
         var primeiro = colonia.Encomendar(posto, 2);
         var segundo = colonia.Encomendar(posto, 3);
         Ate(colonia, () => primeiro.Restante == 0);
@@ -394,34 +451,16 @@ public class ArmeiroTestes(ITestOutputHelper saida)
     }
 
     [Theory]
-    [InlineData(false, false)]
-    [InlineData(true, false)]
-    [InlineData(false, true)]
-    [InlineData(true, true)]
-    public void Armadura_reduz_so_o_andar_em_dez_porcento_e_tirar_restaura(bool comCarga, bool comFome)
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Armadura_reduz_so_o_andar_em_dez_porcento_e_tirar_restaura(bool comFome)
     {
         var colonia = Criar();
         var gelmo = colonia.Gelmos[0];
         Vestir(colonia, gelmo, Capacete);
-        if (comCarga)
-        {
-            var pegar = colonia.OrdenarPegar(gelmo, colonia.CriarItem(Lenha, gelmo.Celula));
-            Ate(colonia, () => pegar.Estado == EstadoTarefa.Concluida);
-        }
         gelmo.Saciedade = comFome ? 20f : 100f;
         var normal = MedirPasso(colonia, gelmo);
-        var carga = gelmo.Item;
-        if (carga is not null)
-        {
-            var largar = colonia.OrdenarLargar(gelmo, gelmo.Celula);
-            Ate(colonia, () => largar.Estado == EstadoTarefa.Concluida);
-        }
         Vestir(colonia, gelmo, Armadura);
-        if (carga is not null)
-        {
-            var pegar = colonia.OrdenarPegar(gelmo, carga);
-            Ate(colonia, () => pegar.Estado == EstadoTarefa.Concluida);
-        }
         var lenta = MedirPasso(colonia, gelmo);
         Assert.Equal(normal * 0.9f, lenta, 4);
         var tirar = colonia.OrdenarTirar(gelmo, "peito");
@@ -440,6 +479,18 @@ public class ArmeiroTestes(ITestOutputHelper saida)
         var json = """[{"id":"teste:peca","nome":"peça","cor":"#ffffff","forma":"bloco","equipamento":{"lugar":"peito","lentidao":VALOR}}]""".Replace("VALOR", valor);
         var erro = Assert.Throws<FormatException>(() => itens.CarregarJson("teste", json));
         Assert.Contains("lentidão", erro.Message);
+    }
+
+    [Theory]
+    [InlineData("""{"peca":"","cores":["#ffffff"]}""")]
+    [InlineData("""{"peca":"Redondo"}""")]
+    [InlineData("""{"peca":"Redondo","cores":[]}""")]
+    [InlineData("""{"peca":"Redondo","cores":["verde"]}""")]
+    public void Catalogo_recusa_recheio_sem_peca_ou_com_cor_errada(string recheio)
+    {
+        var json = """[{"id":"teste:fruta","nome":"fruta","cor":"#ffffff","forma":"geodo","recheio":VALOR}]""".Replace("VALOR", recheio);
+        var erro = Assert.Throws<FormatException>(() => new CatalogoItens().CarregarJson("teste", json));
+        Assert.Contains("recheio", erro.Message);
     }
 
     [Fact]
@@ -470,22 +521,16 @@ public class ArmeiroTestes(ITestOutputHelper saida)
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public void Armadura_nao_muda_o_ritmo_do_trabalho_nem_dos_golpes(bool comArmadura)
+    public void Armadura_nao_muda_o_ritmo_dos_golpes(bool comArmadura)
     {
         var colonia = Criar();
         var gelmo = colonia.Gelmos[0];
         Vestir(colonia, gelmo, Espada);
         if (comArmadura) Vestir(colonia, gelmo, Armadura);
-        var cavar = colonia.PedirCavar(Em(8, 8, 7))!;
-        Ate(colonia, () => gelmo.Trabalhando && gelmo.Tarefa == cavar);
-        var trabalho = gelmo.Trabalho;
-        colonia.Tick();
-        Assert.Equal(Colonia.Colonia.DuracaoDoTick, gelmo.Trabalho - trabalho, 5);
-        Ate(colonia, () => cavar.Estado == EstadoTarefa.Concluida);
         colonia.CriarPosto("base:coracao", Em(23, 23));
         var oco = colonia.ChamarOco()!;
         colonia.OrdenarAtacar([gelmo], oco);
-        Ate(colonia, () => oco.Vida < Oco.VidaCheia);
+        Ate(colonia, () => oco.Vida < Oco.VidaComum);
         var primeiroGolpe = colonia.Agora;
         var vida = oco.Vida;
         Ate(colonia, () => oco.Vida < vida);

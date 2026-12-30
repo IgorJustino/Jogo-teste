@@ -15,10 +15,11 @@ public class FormaTestes
     }
 
     [Fact]
-    public void O_mod_base_traz_inteiro_duplo_escada_meio_arco_e_coluna()
+    public void O_mod_base_traz_as_formas_de_pedra()
     {
         var formas = Base.Tudo.Formas;
-        Assert.Equal(["base:coluna", "base:duplo", "base:escada", "base:inteiro", "base:meio_arco"], formas.Todas.Keys.Order(StringComparer.Ordinal));
+        Assert.Equal(["base:ameia", "base:ameia_canto", "base:ameia_dupla", "base:coluna", "base:duplo", "base:escada", "base:inteiro",
+            "base:mao_francesa", "base:meio_arco", "base:parapeito"], formas.Todas.Keys.Order(StringComparer.Ordinal));
 
         var inteiro = formas["base:inteiro"];
         Assert.Equal([new Celula(0, 0, 0)], inteiro.Celulas);
@@ -27,7 +28,7 @@ public class FormaTestes
 
         var duplo = formas["base:duplo"];
         Assert.Equal([new Celula(0, 0, 0), new Celula(0, 0, 1)], duplo.Celulas);
-        Assert.Equal((2, TodasAsFaces, true, true), (duplo.Custo, duplo.Cheias, duplo.AndavelEmCima, duplo.Rotaciona));
+        Assert.Equal((1, TodasAsFaces, true, true), (duplo.Custo, duplo.Cheias, duplo.AndavelEmCima, duplo.Rotaciona));
 
         var escada = formas["base:escada"];
         Assert.Equal((1, Faces.Baixo | Faces.Sul, false, true), (escada.Custo, escada.Cheias, escada.AndavelEmCima, escada.Rotaciona));
@@ -38,7 +39,7 @@ public class FormaTestes
     public void Meio_arco_e_coluna_tem_faces_cheias_por_celula()
     {
         var arco = Base.Tudo.Formas["base:meio_arco"];
-        Assert.Equal((2, true, true), (arco.Custo, arco.AndavelEmCima, arco.Rotaciona));
+        Assert.Equal((1, true, true), (arco.Custo, arco.AndavelEmCima, arco.Rotaciona));
         Assert.Equal(Faces.Cima | Faces.Norte, arco.CheiasDe(0));
         Assert.Equal(Faces.Cima | Faces.Baixo | Faces.Sul | Faces.Leste | Faces.Oeste, arco.CheiasDe(1));
         Assert.Equal(Faces.Cima, arco.Cheias);

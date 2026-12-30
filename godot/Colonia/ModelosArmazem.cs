@@ -1,0 +1,164 @@
+using System.Collections.Generic;
+using Godot;
+using Simulacao.Conteudo;
+
+namespace Jogo;
+
+/// <summary>
+/// Estrado, madeira e pilhas de material. O arquivo armazem.glb é gerado por ferramentas/armazem.py e o madeira.glb por
+/// ferramentas/madeira.py; aqui as peças deles são empilhadas conforme a quantidade, e cada camada cruza a de baixo.
+/// </summary>
+public static class ModelosArmazem
+{
+    /// <summary>Altura do piso do estrado: o que se guarda nele é desenhado a partir daí.</summary>
+    public const float Piso = 0.11f;
+
+    /// <summary>Toras, tábuas e serraria ficam na metade do tamanho do arquivo. Pedra, estrado e caixote ficam no tamanho real.</summary>
+    public const float Escala = 0.5f;
+    private const float AltoDoModelo = 0.2f;
+
+    private static readonly (Dictionary<string, Mesh> Malhas, Dictionary<string, Transform3D> Lugares) Arquivo = Abrir("armazem", "madeira");
+    private static readonly Dictionary<string, Mesh> Pecas = Arquivo.Malhas;
+    private static readonly HashSet<Mesh> ComEstrado = [];
+    private static readonly Dictionary<(int, int), ArrayMesh> Estrados = [];
+    private static readonly Dictionary<(string Item, int Quantidade), ArrayMesh> Prontas = [];
+
+    /// <summary>Plataforma do tamanho pedido, feita de estrados de cerca de 2x2, com a origem no canto.</summary>
+    public static ArrayMesh Estrado(int largura, int profundidade)
+    {
+        if (Estrados.TryGetValue((largura, profundidade), out var pronto)) return pronto;
+        var (colunas, linhas) = (Mathf.Max(1, largura / 2), Mathf.Max(1, profundidade / 2));
+        var (l, p) = ((float)largura / colunas, (float)profundidade / linhas);
+        var partes = new List<(Mesh, Transform3D)>();
+        for (var z = 0; z < linhas; z++)
+            for (var x = 0; x < colunas; x++)
+                partes.Add((Pecas["Estrado"], new Transform3D(Basis.FromScale(new Vector3(l / 2f, Piso / AltoDoModelo, p / 2f)), new Vector3((x + 0.5f) * l, 0f, (z + 0.5f) * p))));
+        ComEstrado.Add(pronto = Juntar(partes));
+        return Estrados[(largura, profundidade)] = pronto;
+    }
+
+    /// <summary>Um estrado de cada lado e o cavalete no meio, com a origem no canto.</summary>
+    public static ArrayMesh Serraria { get; } = Juntar(
+    [
+        (Pecas["Estrado"], new Transform3D(Basis.FromScale(new Vector3(0.5f, Piso / AltoDoModelo, 1f)), new Vector3(0.5f, 0f, 1f))),
+        (Pecas["Estrado"], new Transform3D(Basis.FromScale(new Vector3(0.5f, Piso / AltoDoModelo, 1f)), new Vector3(2.5f, 0f, 1f))),
+        (Pecas["Cavalete"], new Transform3D(Basis.FromScale(Vector3.One * Escala), new Vector3(1.5f, 0f, 1.5f))),
+    ]);
+
+    /// <summary>Estrado com estacas dos lados, que seguram as toras.</summary>
+    public static ArrayMesh DepositoDeMadeira { get; } = Juntar([(Estrado(2, 2), Transform3D.Identity), .. Estacas()]);
+
+    public static Mesh Tora => Pecas["Tora0"];
+    public static Mesh ToraSerrada => Pecas["ToraSerrada"];
+
+    /// <summary>A serra e o lugar dela na mão direita, no espaço de repouso do Gelmo.</summary>
+    public static (Mesh Malha, Transform3D NaMao) Serra => (Pecas["Serra"], Arquivo.Lugares["Serra"]);
+
+    /// <summary>O que se guarda neste posto fica em cima de um estrado.</summary>
+    public static bool TemEstrado(Mesh? posto) => posto is not null && (posto == Serraria || posto == DepositoDeMadeira || ComEstrado.Contains(posto));
+
+    /// <summary>Uma peça do armazém ou da serraria, pelo nome que ela tem no arquivo.</summary>
+    public static Mesh Peca(string nome) => Pecas[nome];
+
+    private static IEnumerable<(Mesh, Transform3D)> Estacas()
+    {
+        foreach (var x in (float[])[0f, 2f])
+            foreach (var z in (float[])[0.1f, 1f, 1.9f])
+                yield return (Pecas["Estaca"], new Transform3D(Basis.FromScale(Vector3.One * Escala), new Vector3(x, 0f, z)));
+    }
+
+    /// <summary>Caixote de um lugar de 2x2, com a origem no meio do fundo.</summary>
+    public static Mesh Caixote => Pecas["Caixote"];
+
+    // Altura do recheio em cada nível: um quarto, metade, três quartos e cheio.
+    private static readonly float[] Niveis = [0.33f, 0.66f, 0.99f, 1.32f];
+
+    /// <summary>Nos postos, este item fica dentro de um caixote.</summary>
+    public static bool EmCaixa(TipoItem tipo) => tipo.Recheio is { Caixa: true };
+
+    /// <summary>A que altura do fundo do caixote fica o recheio, em quatro níveis, num lugar de 2x2.</summary>
+    public static float AlturaDoRecheio(TipoItem tipo, int quantidade) =>
+        Niveis[Mathf.Clamp((quantidade * 4 + tipo.Pilha - 1) / tipo.Pilha, 1, 4) - 1];
+
+    /// <summary>Os itens que formam camadas ficam alinhados com o estrado; os outros são largados de qualquer jeito.</summary>
+    public static bool EmCamadas(string forma) => forma is "bloco" or "tora" or "tabua" or "barra";
+
+    /// <summary>O desenho de tantos itens num lugar, com a origem no chão, ou nulo se a forma não muda com a quantidade.</summary>
+    public static ArrayMesh? Pilha(TipoItem tipo, int quantidade)
+    {
+        if (!EmCamadas(tipo.Forma)) return ModelosRecheio.Monte(tipo, quantidade);
+        if (Prontas.TryGetValue((tipo.Id, quantidade), out var pronta)) return pronta;
+
+        var partes = new List<(Mesh, Transform3D)>();
+        // A pedra tem o mesmo tamanho em todo lugar: no muro, no chão, no estrado e na mochila.
+        // Meia largura entre vizinhos, meia altura da peça e quanto cada camada sobe, já no tamanho final.
+        var (afastado, meio, sobe) = tipo.Forma switch
+        {
+            "bloco" => (0.5f, 0.5f, 1f),
+            "tora" => (0.47f * Escala, 0.44f * Escala, 0.86f * Escala),
+            "tabua" => (0.5f * Escala, 0.111f * Escala, 0.222f * Escala),
+            _ => (0.15f, 0.065f, 0.13f),
+        };
+        for (var i = 0; i < quantidade; i++)
+        {
+            var (camada, lado) = (i / 2, i % 2 == 0 ? -afastado : afastado);
+            // Sozinha na camada, a peça fica no meio.
+            if (i % 2 == 0 && i == quantidade - 1) lado = 0f;
+            var giro = new Basis(Vector3.Up, camada % 2 * Mathf.Pi / 2f);
+            var lugar = giro * new Vector3(0f, 0f, lado) + Vector3.Up * (meio + camada * sobe);
+            var malha = tipo.Forma switch { "bloco" => Pecas["Pedra" + i % 2], "tora" => Pecas["Tora" + i % 2], "tabua" => Pecas["Tabua" + i % 2], _ => Barra(new Color(tipo.Cor)) };
+            partes.Add((malha, new Transform3D(tipo.Forma is "barra" or "bloco" ? giro : giro.Scaled(Vector3.One * Escala), lugar)));
+        }
+        return Prontas[(tipo.Id, quantidade)] = Juntar(partes);
+    }
+
+    private static ArrayMesh Barra(Color cor)
+    {
+        var m = new ConstrutorMalha();
+        m.Caixa(Vector3.Zero, new Vector3(0.66f, 0.13f, 0.24f), cor.Darkened(0.2f), cor.Lightened(0.15f));
+        return m.Terminar();
+    }
+
+    /// <summary>Uma malha só, com uma superfície por material: a pilha inteira custa poucas chamadas de desenho.</summary>
+    public static ArrayMesh Juntar(List<(Mesh Malha, Transform3D Lugar)> partes)
+    {
+        var grupos = new List<(Material? Material, SurfaceTool Uniao)>();
+        foreach (var (malha, lugar) in partes)
+            for (var i = 0; i < malha.GetSurfaceCount(); i++)
+            {
+                var material = malha.SurfaceGetMaterial(i);
+                var grupo = grupos.FindIndex(g => g.Material == material);
+                if (grupo < 0)
+                {
+                    grupo = grupos.Count;
+                    grupos.Add((material, new SurfaceTool()));
+                }
+                grupos[grupo].Uniao.AppendFrom(malha, i, lugar);
+            }
+        var pronta = new ArrayMesh();
+        foreach (var (material, uniao) in grupos)
+        {
+            uniao.SetMaterial(material);
+            uniao.Commit(pronta);
+        }
+        return pronta;
+    }
+
+    /// <summary>As malhas e os lugares, por nome, de arquivos da pasta de modelos. Os lugares incluem os pontos sem malha.</summary>
+    public static (Dictionary<string, Mesh> Malhas, Dictionary<string, Transform3D> Lugares) Abrir(params string[] arquivos)
+    {
+        var (malhas, lugares) = (new Dictionary<string, Mesh>(), new Dictionary<string, Transform3D>());
+        foreach (var arquivo in arquivos)
+        {
+            var modelo = GD.Load<PackedScene>($"res://modelos/{arquivo}.glb").Instantiate();
+            foreach (var no in modelo.FindChildren("*", "Node3D", true, false))
+            {
+                if (no is not Node3D ponto) continue;
+                lugares.Add(no.Name, ponto.Transform);
+                if (no is MeshInstance3D m) malhas.Add(m.Name, m.Mesh);
+            }
+            modelo.Free();
+        }
+        return (malhas, lugares);
+    }
+}

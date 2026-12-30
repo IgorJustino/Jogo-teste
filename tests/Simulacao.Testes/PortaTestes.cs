@@ -76,6 +76,20 @@ public class PortaTestes
     }
 
     [Fact]
+    public void Porta_fica_pronta_com_tabuas_em_montes_de_tamanhos_diferentes()
+    {
+        var colonia = Criar(1);
+        var porta = colonia.CriarPosto("base:porta_madeira", Em(10, 14))!;
+        // 4 + 8 deixam espaço só para meia viagem: a porta não pode ficar esperando para sempre.
+        colonia.CriarItem("base:tabua", Em(12, 8), 4);
+        Passar(colonia, 15);
+        colonia.CriarItem("base:tabua", Em(12, 8), 14);
+        Passar(colonia, 60);
+        Assert.True(porta.Pronto);
+        Assert.Equal(2, colonia.Itens.Sum(i => i.Quantidade));
+    }
+
+    [Fact]
     public void Trancada_ninguem_passa_o_motivo_aparece_e_destrancar_resolve()
     {
         var colonia = Criar();
@@ -161,11 +175,11 @@ public class PortaTestes
         var colonia = Criar();
         Dividir(10);
         var porta = Montar(colonia, "base:porta_ferragens", Em(10, Muro - 1));
-        var estrado = colonia.CriarPosto("base:estrado", Em(10, Muro - 2))!;
-        Assert.NotNull(estrado);
+        var bancada = colonia.CriarPosto("base:bancada", Em(10, Muro - 2))!;
+        Assert.NotNull(bancada);
         colonia.RemoverPosto(porta);
-        // O estrado continua dono do lugar que um dia foi canteiro da porta.
-        Assert.Null(colonia.CriarPosto("base:estrado", Em(10, Muro - 1)));
-        Assert.Contains(estrado, colonia.Postos);
+        // A bancada continua dona do lugar que um dia foi canteiro da porta.
+        Assert.Null(colonia.CriarPosto("base:bancada", Em(10, Muro - 1)));
+        Assert.Contains(bancada, colonia.Postos);
     }
 }

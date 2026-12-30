@@ -88,7 +88,7 @@ internal sealed class BuscadorDeCaminhos
 
             foreach (var (vizinho, passo) in vizinhos[.._navegacao.Vizinhos(celula, vizinhos, _atual.ComCarga)])
             {
-                var custo = _custo[indice] + passo;
+                var custo = _custo[indice] + passo + _navegacao.Desvio(vizinho);
                 var i = Indice(vizinho);
                 if (_marca[i] != _buscaAtual) _visitados.Add(i);
                 else if (_custo[i] <= custo) continue;

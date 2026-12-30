@@ -4,8 +4,9 @@ Escala: 1 bloco = 1 m = 1 unidade Godot.
 
 1. **Clima:** acolhedor de dia, tenso à noite. Ciclo de 20 min: 13 dia, 2 entardecer, 5 noite.
    À noite, só tochas e janelas dão luz quente (raio 8).
-2. **Luz:** fim de tarde. Sol a 25° do horizonte, cor #FFD2A1, sombras suaves.
-   Céu #6FA3C7 no topo e #F2C9A0 no horizonte. Luz ambiente #8FA3B8.
+2. **Luz:** fim de tarde. Sol a 25° do horizonte, cor #FFD5A7, força 2,7, sombras suaves.
+   Céu #6FA3C7 no topo e #F2C9A0 no horizonte. Luz ambiente #6A6450, força 1,4, metade dela vinda do céu.
+   Medida no muro: #B8A07D no sol e #4C453A na sombra, que fica com uns 45% do brilho; embaixo do horizonte, #6B6A58, a luz rebatida do chão. O horizonte segue claro porque aparece no fim do mapa.
    Névoa exponencial #E3C7A8, densidade 0.002 (cerca de 33% a 200 m).
 3. **Estilo:** textura pintada à mão, simples, sem contorno. 128 px por bloco, rugosidade 0.8 a 1.0,
    sem metal exceto ferramentas. Exceção: gelatina, cristal e bronze. 3 a 4 tons por material.
@@ -21,12 +22,13 @@ Escala: 1 bloco = 1 m = 1 unidade Godot.
 6. **Pedras e plantas:** rochas de 1 a 2 blocos, cerca de 150, junto às encostas.
    Arbustos de 0,8 bloco, cerca de 400, na borda dos bosques.
    Flores #D9A441 e #B5546A, em grupos de 5 a 8, só perto da água.
-7. **Quem são:** Gelmos, povo de gelatina vestido com uma caldeira cinza, de barba verde e um cristal numa janela.
+7. **Quem são:** Gelmos, povo barrigudo de pele laranja e musgo, com barba de grama florida e um cristal numa cavidade do peito.
    Aparência, cores e história em `identidade-forja-de-cristal.md`.
-8. **Corpo:** 1,5 bloco de altura, 0,9 de largura com os braços. Robusto e caricato. Cabeça = 1/3 da altura,
-   mãos grandes, pernas curtas. Até 4.000 triângulos, cerca de 30 ossos, cor nos vértices.
+8. **Corpo:** 1,7 bloco de altura, 1,3 de largura com os braços. Robusto e caricato. Cabeça = 1/3 da altura,
+   mãos grandes, pernas curtas. Até 11.000 triângulos de perto e 2.900 a mais de
+   30 blocos da câmera, cerca de 30 ossos, cor nos vértices e textura de cor e relevo.
    Modelo próprio, gerado por `ferramentas/gelmo.py`; animações em `imagens/gelmo-animacoes.png`.
-9. **Roupa:** gorro de pedra, caldeira cinza e punhos. Cor dos punhos + ferramenta = função:
+9. **Roupa:** gorro de pedra, cinto cinza e punhos. Cor dos punhos + ferramenta = função:
    lenhador verde #4F7A4A, pedreiro azul #4A6C8C, construtor ocre #C98A2E, guarda vinho #8C3B3B.
 10. **Jeito:** animados, um pouco atrapalhados. Andam a 2,5 blocos/s, 1,8 com carga.
     Animações: parado, andar, carregar, cortar, minerar, construir, tropeçar (2% das viagens) e comemorar.

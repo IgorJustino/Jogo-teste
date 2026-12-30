@@ -7,7 +7,8 @@ namespace Simulacao.Terreno;
 /// Diz quais blocos se sustentam. Cada bloco guarda a distância até um apoio firme: sobre outro
 /// bloco, herda a distância dele; em balanço, é a do vizinho mais 1. Acima do alcance, ele cai.
 /// O apoio só passa entre duas células se as duas faces que se tocam forem cheias: a de uma peça vem
-/// da forma dela, e cubos e terreno fecham todas. Células da mesma peça sempre se ligam.
+/// da forma dela, e cubos e terreno fecham todas. Células da mesma peça sempre se ligam. A mão-francesa passa o
+/// apoio do muro em que se prende sem somar balanço: o que fica em cima dela conta como apoiado no muro.
 /// </summary>
 public sealed class Estabilidade
 {
@@ -64,8 +65,8 @@ public sealed class Estabilidade
     public const int CustoDaPonta = 2;
 
     /// <summary>
-    /// Quanto custa o apoio passar da célula para a vizinha no sentido (dx, dy, dz): 0 de cima para baixo, 1 de lado,
-    /// <see cref="CustoDaPonta"/> pela ponta de um meio-arco, e -1 se não passa. Sem peças, sempre passa. As peças
+    /// Quanto custa o apoio passar da célula para a vizinha no sentido (dx, dy, dz): 0 de cima para baixo e entre a
+    /// mão-francesa e o muro, 1 de lado, <see cref="CustoDaPonta"/> pela ponta de um meio-arco, e -1 se não passa. Sem peças, sempre passa. As peças
     /// dadas valem no lugar das do mapa, para prever obras que ainda não foram feitas.
     /// </summary>
     public int Passagem(int x, int y, int z, int dx, int dy, int dz, Peca? daqui, Peca? dali)
@@ -76,6 +77,7 @@ public sealed class Estabilidade
         if (a == b) return lateral;
         Celula ca = new(x, y, z), cb = new(x + dx, y + dy, z + dz);
         if (!(a?.FechaPara(ca, dx, dy, dz) ?? true) || !(b?.FechaPara(cb, -dx, -dy, -dz) ?? true)) return -1;
+        if (lateral == 1 && (a?.PresaPara(dx, dz) == true || b?.PresaPara(-dx, -dz) == true)) return 0;
         return a?.PontaPara(ca, dx, dz) == true || b?.PontaPara(cb, -dx, -dz) == true ? CustoDaPonta : lateral;
     }
 
@@ -110,21 +112,23 @@ public sealed class Estabilidade
     /// </summary>
     private void AoMudarBloco(int x, int yInicial, int z)
     {
+        // A mão-francesa fica um passo além do bloco em que se prende, sem somar balanço: olha-se um bloco mais longe.
+        var raio = Alcance + (_mundo.TemMaoFrancesa ? 1 : 0);
         _mudaram.Clear();
         _mudaram.Add((x, z));
         for (var y = yInicial; y < _mundo.Altura && _mudaram.Count > 0; y++)
         {
             _regiao.Clear();
             foreach (var (mx, mz) in _mudaram)
-                for (var dz = -Alcance; dz <= Alcance; dz++)
-                for (var dx = -(Alcance - Math.Abs(dz)); dx <= Alcance - Math.Abs(dz); dx++)
+                for (var dz = -raio; dz <= raio; dz++)
+                for (var dx = -(raio - Math.Abs(dz)); dx <= raio - Math.Abs(dz); dx++)
                     if (_mundo.Contem(mx + dx, y, mz + dz))
                         _regiao.TryAdd((mx + dx, mz + dz), Distancia(mx + dx, y, mz + dz));
 
             foreach (var (rx, rz) in _regiao.Keys)
                 _distancias[Indice(rx, y, rz)] = Cheio(rx, y, rz) ? DeBaixo(rx, y, rz) : SemApoio;
 
-            for (var passo = 0; passo < Alcance; passo++)
+            for (var passo = 0; passo < raio; passo++)
                 foreach (var (rx, rz) in _regiao.Keys)
                 {
                     if (!Cheio(rx, y, rz)) continue;

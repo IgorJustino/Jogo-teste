@@ -39,7 +39,8 @@ public sealed partial class Colonia
     public Tarefa? PedirConstruir(Celula lugar)
     {
         if (!_navegacao.Mundo.Contem(lugar.X, lugar.Y, lugar.Z) || _navegacao.Cheio(lugar.X, lugar.Y, lugar.Z) || _lugares.ContainsKey(lugar) ||
-            _navegacao.TemPonte(lugar) || _navegacao.TemPonte(lugar with { Y = lugar.Y - 1 }) || _postos.Exists(p => p.NoVao(lugar))) return null;
+            _navegacao.TemPonte(lugar) || _navegacao.TemPonte(lugar with { Y = lugar.Y - 1 }) || _postos.Exists(p => p.NoVao(lugar)) ||
+            AmeiaEm(lugar with { Y = lugar.Y - 1 })) return null;
         return RegistrarObra(TipoTarefa.Construir, lugar);
     }
 

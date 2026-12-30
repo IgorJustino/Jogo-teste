@@ -16,6 +16,9 @@ public sealed class Queda
     public float AlturaAnterior { get; internal set; }
     internal float Velocidade { get; set; }
 
+    /// <summary>Quantos blocos de material solta ao bater. Numa peça, uma célula solta tudo e as outras, nada.</summary>
+    internal int Material { get; init; } = 1;
+
     /// <summary>Quanto já caiu, em blocos.</summary>
     public float Tombo { get; internal set; }
 }
@@ -48,7 +51,7 @@ public sealed partial class Colonia
             _quedas.RemoveAt(i);
             var lugar = new Celula(queda.X, (int)queda.Altura, queda.Z);
             BlocoCaiu?.Invoke(lugar.Centro);
-            SoltarMaterial(queda.Bloco, lugar);
+            if (queda.Material > 0) SoltarMaterial(queda.Bloco, lugar, queda.Material);
             foreach (var gelmo in _gelmos)
                 if (gelmo.Celula.X == lugar.X && gelmo.Celula.Z == lugar.Z && Math.Abs(gelmo.Celula.Y - lugar.Y) <= 1) Atordoar(gelmo);
         }
@@ -78,10 +81,18 @@ public sealed partial class Colonia
             ColherPlanta(acima);
         }
 
-        if (Mundo.PecaEm(c) is { } peca) Mundo.Tirar(peca);
+        var material = 1;
+        if (Mundo.PecaEm(c) is { } peca)
+        {
+            material = peca.Forma.Custo;
+            Mundo.Tirar(peca);
+        }
         else Mundo.Definir(c.X, c.Y, c.Z, Conteudo.CatalogoBlocos.Ar);
         foreach (var parte in partes)
-            _quedas.Add(new Queda { Id = _proximoId++, Bloco = bloco, X = parte.X, Z = parte.Z, Altura = parte.Y, AlturaAnterior = parte.Y });
+        {
+            _quedas.Add(new Queda { Id = _proximoId++, Bloco = bloco, X = parte.X, Z = parte.Z, Altura = parte.Y, AlturaAnterior = parte.Y, Material = material });
+            material = 0;
+        }
     }
 
     /// <summary>Avança a queda um tick. Devolve true quando bate no chão.</summary>

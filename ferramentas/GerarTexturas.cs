@@ -7,6 +7,8 @@ using System.IO.Compression;
 
 const int Bloco = 128;
 const int Lado = Bloco * 4;
+const string CorTalhada = "#857F74";
+const float ForcaTalhada = 0.04f;
 var pasta = args[0];
 
 var grama = new Tela(Lado, 1, "#7A8B3C");
@@ -55,24 +57,18 @@ var neve = new Tela(Lado, 4, "#E8EEF2");
 neve.Manchas(["#DFE7ED", "#E8EEF2", "#F0F4F6"], 3);
 neve.Salvar(pasta, "neve");
 
-// Alvenaria dos Gelmos: fiadas de meio bloco, junta desencontrada e marcas de cinzel. Eles talham
-// com cristal, e às vezes uma lasca fica presa na junta: é a parte que brilha.
-var talhada = new Tela(Lado, 5, "#9A968C");
-talhada.Alvenaria(Bloco, Bloco / 2, true, ["#8D897F", "#96928A", "#9F9B90", "#A8A296"]);
-// Dois fios em cada quarto da imagem, sem encostar na borda dele: o terreno sorteia quais aparecem.
-talhada.FioDeCristal([(78, 128), (128, 128), (128, 192), (166, 192)]);
-talhada.FioDeCristal([(192, 112), (192, 64), (232, 64)]);
-talhada.FioDeCristal([(320, 74), (320, 128), (424, 128)]);
-talhada.FioDeCristal([(384, 152), (384, 192), (448, 192), (448, 232)]);
-talhada.FioDeCristal([(64, 328), (64, 384), (128, 384), (128, 438)]);
-talhada.FioDeCristal([(136, 320), (192, 320), (192, 372)]);
-talhada.FioDeCristal([(300, 448), (384, 448), (384, 392)]);
-talhada.FioDeCristal([(400, 320), (448, 320), (448, 376)]);
+// Pedra dos Gelmos: cor quase lisa, com nuvens fracas e marcas de desgaste, como camadas finas que se soltaram. As bordas não estão aqui: quem as desenha é o
+// terreno.gdshader, que sabe onde cada peça acaba e escolhe um pedaço diferente desta imagem para cada uma.
+var talhada = new Tela(Lado, 5, CorTalhada);
+talhada.Nuvens(ForcaTalhada, 6);
+talhada.Desgaste(7, 0.05f);
+talhada.Desgaste(11, 0.035f);
 talhada.Salvar(pasta, "pedra_talhada");
 
-// Por cima, uma laje por bloco: é onde se anda e se conta a grade.
-var laje = new Tela(Lado, 8, "#9A968C");
-laje.Alvenaria(Bloco, Bloco, false, ["#948F86", "#9A968C", "#A09C92"]);
+var laje = new Tela(Lado, 8, CorTalhada);
+laje.Nuvens(ForcaTalhada, 6);
+laje.Desgaste(7, 0.05f);
+laje.Desgaste(11, 0.035f);
 laje.Salvar(pasta, "pedra_talhada_topo");
 
 // Um desenho por bloco. O tom é a hora em que cada ponto racha: preto no primeiro golpe, branco nunca.
@@ -200,55 +196,33 @@ sealed class Tela
         }
     }
 
-    /// <summary>Pedras assentadas em fiadas. Desencontrada: a junta anda meia pedra a cada fiada.</summary>
-    public void Alvenaria(int comprimento, int altura, bool desencontrada, string[] tons)
+    /// <summary>Clareia e escurece em áreas grandes, sem borda. forca: quanto o brilho muda, para mais e para menos.</summary>
+    public void Nuvens(float forca, int celulas)
     {
-        for (var fiada = 0; fiada < _lado / altura; fiada++)
-        for (var n = 0; n < _lado / comprimento; n++)
-        {
-            var x0 = n * comprimento + (desencontrada && fiada % 2 == 1 ? comprimento / 2 : 0);
-            // De vez em quando, duas pedras curtas no lugar de uma comprida.
-            if (desencontrada && _sorteio.Next(5) == 0)
-            {
-                PedraTalhada(x0, fiada * altura, comprimento / 2, altura, tons);
-                PedraTalhada(x0 + comprimento / 2, fiada * altura, comprimento / 2, altura, tons);
-            }
-            else PedraTalhada(x0, fiada * altura, comprimento, altura, tons);
-        }
+        var a = Ruido(celulas); var b = Ruido(celulas * 2);
+        var v = new float[_lado * _lado];
+        for (var i = 0; i < v.Length; i++) v[i] = a(i % _lado, i / _lado) * 0.75f + b(i % _lado, i / _lado) * 0.25f;
+        float menor = v.Min(), maior = v.Max();
+        for (var i = 0; i < v.Length; i++)
+        for (var k = 0; k < 3; k++) _rgb[i * 3 + k] *= 1 + forca * ((v[i] - menor) / (maior - menor) * 2 - 1);
     }
 
-    private void PedraTalhada(int x0, int y0, int largura, int altura, string[] tons)
+    /// <summary>Camadas finas gastas: um contorno torto, nítido do lado de fora e com uma sombra que some para dentro. A média não muda.</summary>
+    public void Desgaste(int celulas, float forca)
     {
-        var tom = Cor(tons[_sorteio.Next(tons.Length)]);
-        float[] claro = Cor("#C2BCAD"), escuro = Cor("#716C62"), junta = Cor("#5E5A52");
-        for (var y = 0; y < altura; y++) for (var x = 0; x < largura; x++) Pintar(x0 + x, y0 + y, tom, 1);
-
-        // Cinzel: riscos curtos e paralelos, num ângulo próprio de cada pedra. Claro em cima, sombra embaixo.
-        var angulo = (_sorteio.Next(2) == 0 ? 0.6f : -0.6f) + (_sorteio.NextSingle() - 0.5f) * 0.5f;
-        for (var i = 0; i < largura * altura / 260; i++)
+        var a = Ruido(celulas); var b = Ruido(celulas * 3); var onde = Ruido(celulas / 2 + 1);
+        var v = new float[_lado * _lado];
+        for (var i = 0; i < v.Length; i++)
         {
-            int x = x0 + 9 + _sorteio.Next(largura - 18), y = y0 + 9 + _sorteio.Next(altura - 18);
-            var comprido = 5f + _sorteio.NextSingle() * 5f;
-            var ang = angulo + (_sorteio.NextSingle() - 0.5f) * 0.25f;
-            Elipse(x + 1, y + 2, 1.7f, comprido, ang, escuro, 0.32f);
-            Elipse(x, y, 1.6f, comprido, ang, claro, 0.34f);
+            int x = i % _lado, y = i / _lado;
+            var d = a(x, y) * 0.8f + b(x, y) * 0.2f - 0.52f;
+            // Em partes do contorno a marca se apaga, para não virar uma ilha fechada.
+            var firme = Suave((onde(x, y) - 0.3f) / 0.35f);
+            v[i] = d <= 0 ? 0 : -Suave(d / 0.012f) * MathF.Exp(-d / 0.09f) * firme;
         }
-
-        // Quinas lascadas à mão: a borda entra e sai um pouco, e os cantos são cortados.
-        float f1 = _sorteio.NextSingle() * 6, f2 = _sorteio.NextSingle() * 6, corte = 5f + _sorteio.NextSingle() * 6f;
-        for (var y = 0; y < altura; y++)
-        for (var x = 0; x < largura; x++)
-        {
-            var onda = 0.9f * MathF.Sin(x * 0.13f + f1) + 0.9f * MathF.Sin(y * 0.17f + f2);
-            float esq = x + 0.5f, dir = largura - esq, cima = y + 0.5f, baixo = altura - cima;
-            var lateral = MathF.Min(esq, dir); var vertical = MathF.Min(cima, baixo);
-            var borda = MathF.Min(MathF.Min(lateral, vertical), (lateral + vertical - corte) * 0.7f) + onda;
-            // Abaulada: o meio recebe luz, a beirada perde.
-            Pintar(x0 + x, y0 + y, claro, 0.16f * Suave((borda - 8) / 16f));
-            var luz = cima < baixo && cima <= lateral + 3 || esq < dir && esq < vertical;
-            Pintar(x0 + x, y0 + y, luz ? claro : escuro, (luz ? 0.62f : 0.6f) * (1 - Suave((borda - 3.5f) / 5f)));
-            Pintar(x0 + x, y0 + y, junta, 1 - Suave((borda - 1.6f) / 1.6f));
-        }
+        var media = v.Average();
+        for (var i = 0; i < v.Length; i++)
+        for (var k = 0; k < 3; k++) _rgb[i * 3 + k] *= 1 + forca * 2 * (v[i] - media);
     }
 
     public void Rachaduras(int bloco)
@@ -283,26 +257,6 @@ sealed class Tela
                 (x, y, hora, raio) = (x + MathF.Cos(curva), y + MathF.Sin(curva), hora + 0.0085f, raio - 0.02f);
             }
             if (raio > 1.6f && _sorteio.Next(2) == 0) Fenda(bx, by, bloco, x, y, curva + (_sorteio.Next(2) == 0 ? 0.9f : -0.9f), hora + 0.05f, raio * 0.7f);
-        }
-    }
-
-    /// <summary>Lasca de cristal presa na junta, seguindo os pontos dados. É a única parte que emite luz.</summary>
-    public void FioDeCristal((int X, int Y)[] pontos)
-    {
-        for (var i = 1; i < pontos.Length; i++)
-        {
-            var (a, b) = (pontos[i - 1], pontos[i]);
-            var passos = Math.Max(Math.Abs(b.X - a.X), Math.Abs(b.Y - a.Y));
-            for (var p = 0; p <= passos; p++)
-            {
-                float x = float.Lerp(a.X, b.X, (float)p / passos), y = float.Lerp(a.Y, b.Y, (float)p / passos);
-                // De 5 a 10 px de espessura: mais grosso no meio de cada trecho e fino nas pontas, como um veio que escorreu.
-                var raio = 2.7f + 2.1f * MathF.Sin(MathF.PI * p / passos) + 0.2f * MathF.Sin(p * 0.5f);
-                // O contorno também conta como cristal, para sumir junto onde o terreno não o sorteia.
-                Elipse((int)x, (int)y, raio + 1.5f, raio + 1.5f, 0, Cor("#3E7C90"), 0.5f, 1f);
-                Elipse((int)x, (int)y, raio, raio, 0, Cor("#7FE3FF"), 0.8f, 1f);
-                Elipse((int)x - 1, (int)y - 1, raio * 0.4f, raio * 0.4f, 0, Cor("#E4FAFF"), 0.7f);
-            }
         }
     }
 

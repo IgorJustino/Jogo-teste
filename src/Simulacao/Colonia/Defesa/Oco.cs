@@ -5,7 +5,9 @@ namespace Simulacao.Colonia;
 /// <summary>Armadura vazia que vem roubar o Coração.</summary>
 public sealed class Oco
 {
-    public const float VidaCheia = 250f;
+    /// <summary>Do Oco chamado fora das ondas. Nas ondas, a vida e o golpe vêm de invasoes.json.</summary>
+    public const float VidaComum = 250f;
+    public const float GolpeComum = 10f;
 
     public required int Id { get; init; }
 
@@ -15,7 +17,11 @@ public sealed class Oco
     public Celula Celula { get; internal set; }
     public Vector3 Posicao { get; internal set; }
     public Vector3 PosicaoAnterior { get; internal set; }
-    public float Vida { get; internal set; } = VidaCheia;
+    public float Vida { get; internal set; } = VidaComum;
+    public float VidaCheia { get; init; } = VidaComum;
+
+    /// <summary>Quanto tira de um Gelmo sem armadura. Muros e portas levam sempre o mesmo dano.</summary>
+    public float Dano { get; init; } = GolpeComum;
     public bool ComCoracao { get; internal set; }
     public bool DaOnda { get; init; }
     public bool Escoltando { get; internal set; }

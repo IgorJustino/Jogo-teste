@@ -17,12 +17,15 @@ public partial class CameraEstrategia : Camera3D
     private Vector3 _foco;
     private float _giro = Mathf.Pi / 4f;
     private float _inclinacao = 0.45f;
-    private float _distancia = 45f;
-    private float _distanciaDesejada = 45f;
+    // Lente de 50° na vertical: mais fechada que o padrão de 75°, achata menos os blocos de perto.
+    private const float Lente = 50f;
+    private float _distancia = 30f;
+    private float _distanciaDesejada = 30f;
 
     public void Iniciar(Mundo mundo)
     {
         _mundo = mundo;
+        Fov = Lente;
         _foco = new Vector3(mundo.Largura / 2f, 0, mundo.Profundidade / 2f);
         _foco.Y = AlturaDoFoco();
         Posicionar();
@@ -64,7 +67,8 @@ public partial class CameraEstrategia : Camera3D
     public override void _Process(double delta)
     {
         if (_mundo is null) return;
-        var dt = (float)delta;
+        // Tempo de verdade: a câmera anda igual com o jogo pausado ou acelerado.
+        var dt = (float)Relogio.Real;
 
         _giro += Eixo(Key.Q, Key.E) * VelocidadeDeGiro * dt;
 

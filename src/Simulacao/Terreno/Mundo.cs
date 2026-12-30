@@ -18,6 +18,8 @@ public sealed class Mundo
     private readonly HashSet<PosicaoPedaco> _alterados = [];
     private readonly Dictionary<Celula, Peca> _pecas = [];
     private int _escadas;
+    private int _naoPisaveis;
+    private int _maosFrancesas;
 
     /// <summary>Avisa a posição de cada bloco trocado durante o jogo.</summary>
     public event Action<int, int, int>? BlocoMudou;
@@ -77,6 +79,15 @@ public sealed class Mundo
     /// </summary>
     public (int X, int Z)? SubidaSob(Celula c) => _escadas == 0 ? null : PecaEm(c with { Y = c.Y - 1 })?.Subida;
 
+    /// <summary>Dá para ficar em pé em cima da célula, se ela for cheia? Não nas ameias, nos parapeitos e nas mãos-francesas.</summary>
+    public bool Pisavel(Celula c) => _naoPisaveis == 0 || PecaEm(c) is not { } peca || !NaoPisavel(peca.Forma);
+
+    /// <summary>Há alguma mão-francesa no mapa? O apoio dela pede um passo a mais no cálculo.</summary>
+    public bool TemMaoFrancesa => _maosFrancesas > 0;
+
+    // A escada tem navegação própria: por ela se sobe, e o que vale em cima dela é decidido lá.
+    private static bool NaoPisavel(TipoForma forma) => !forma.AndavelEmCima && forma.Escada is null;
+
     /// <summary>Todas as peças do mapa, cada uma uma vez.</summary>
     public IEnumerable<Peca> Pecas => _pecas.Where(p => p.Key == p.Value.Ancora).Select(p => p.Value);
 
@@ -98,6 +109,8 @@ public sealed class Mundo
         if (PecaEm(peca.Ancora) != peca) throw new InvalidOperationException($"A peça '{peca.Forma.Id}' não está em {peca.Ancora}.");
         foreach (var c in peca.Celulas) _pecas.Remove(c);
         if (peca.Subida is not null) _escadas--;
+        if (NaoPisavel(peca.Forma)) _naoPisaveis--;
+        if (peca.Presa is not null) _maosFrancesas--;
         foreach (var c in peca.Celulas) Gravar(c.X, c.Y, c.Z, CatalogoBlocos.Ar);
     }
 
@@ -113,6 +126,8 @@ public sealed class Mundo
     {
         foreach (var c in peca.Celulas) _pecas.Add(c, peca);
         if (peca.Subida is not null) _escadas++;
+        if (NaoPisavel(peca.Forma)) _naoPisaveis++;
+        if (peca.Presa is not null) _maosFrancesas++;
     }
 
     /// <summary>Preenche um trecho de coluna sem avisar mudanças. Só para gerar o mapa; termine com <see cref="MarcarTudo"/>.</summary>

@@ -33,7 +33,7 @@ public partial class PainelSalvamentos : CanvasLayer
         _confirmacao.CancelButtonText = "Cancelar";
         _confirmacao.Confirmed += () => { if (_apagar is { } caminho) apagar(caminho); _apagar = null; };
         AddChild(_aviso);
-        _aviso.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.CenterBottom, Control.LayoutPresetMode.Minsize, 28);
+        _aviso.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.CenterBottom, Control.LayoutPresetMode.Minsize, 280);
         _aviso.AddThemeColorOverride("font_outline_color", Colors.Black);
         _aviso.AddThemeConstantOverride("outline_size", 6);
         Carregar = carregar;
@@ -79,7 +79,7 @@ public partial class PainelSalvamentos : CanvasLayer
     public override void _Process(double delta)
     {
         if (_tempoDoAviso <= 0) return;
-        _tempoDoAviso -= delta;
+        _tempoDoAviso -= Relogio.Real;
         if (_tempoDoAviso <= 0) _aviso.Visible = false;
     }
 }

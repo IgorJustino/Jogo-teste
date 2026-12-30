@@ -40,7 +40,7 @@ public sealed partial class Colonia
             _postos.Concat(_semChao).Select(p => new PostoSalvo(Identidade(p.Id), p.Tipo.Id, p.Canto, p.Pronto,
                 p.Girado, p.Trancada, p.Dano, p.SemCristal, p.Tipo.Opcoes.Count > 0 ? NomeDaReceita(p.Tipo.Opcoes[p.Escolhida]) : null,
                 p.Gerado, p.Urgente, p.Encomendas.Select(e => new PedidoSalvo(Identidade(e.Id), NomeDaReceita(p.Tipo.Opcoes[e.Receita]), e.Restante)).ToArray(),
-                p.Ponte is { } ponte ? RetratoDaPonte(ponte) : null, _semChao.Contains(p))).ToArray(),
+                p.Ponte is { } ponte ? RetratoDaPonte(ponte) : null, _semChao.Contains(p), p.Crescido)).ToArray(),
             _pontes.Select(RetratoDaPonte).ToArray(),
             _tarefas.Select(t => new TarefaSalva(Identidade(t.Id), t.Tipo.ToString(), t.Destino,
                 t.Assento is { } a ? (LugarSalvo)a : null, Referencia(t.Item?.Id), t.LugarDoCorpo, Referencia(t.Dono?.Id), t.Automatica,
@@ -48,19 +48,19 @@ public sealed partial class Colonia
                 t.Categoria.ToString(), t.Urgente, t.Especie, double.IsNegativeInfinity(t.UltimoTeste) ? null : t.UltimoTeste, t.ProximoTeste,
                 // Depois de pronta, a peça já está no mapa.
                 t.Peca is { } peca && t.Estado != EstadoTarefa.Concluida ? RetratoDaPeca(peca) : null, t.Entregues)).ToArray(),
-            _ocos.Select(o => new OcoSalvo(Identidade(o.Id), o.Saida, o.Celula, o.Posicao, o.Vida, o.ComCoracao, o.DaOnda, o.Tempo, o.Perdido, o.ProximaBusca)).ToArray(),
-            _quedas.Select(q => new QuedaSalva(Identidade(q.Id), _catalogos.Blocos[q.Bloco].Id, q.X, q.Z, q.Altura, q.Velocidade, q.Tombo)).ToArray(),
+            _ocos.Select(o => new OcoSalvo(Identidade(o.Id), o.Saida, o.Celula, o.Posicao, o.Vida, o.ComCoracao, o.DaOnda, o.Tempo, o.Perdido, o.ProximaBusca, o.VidaCheia, o.Dano)).ToArray(),
+            _quedas.Select(q => new QuedaSalva(Identidade(q.Id), _catalogos.Blocos[q.Bloco].Id, q.X, q.Z, q.Altura, q.Velocidade, q.Tombo, q.Material)).ToArray(),
             _danos.Select(d => new DanoSalvo(d.Key, d.Value)).ToArray(),
             _usoDaEscada.Select(e => new EscadaSalva(e.Key, e.Value)).ToArray(),
             Enum.GetValues<Categoria>().Select(c => new PrioridadeSalva(c.ToString(), PrioridadeDe(c).ToString())).ToArray(),
             _sobraDaQueda.Select(s => new SobraSalva(s.Key, s.Value)).ToArray(),
             OndaAtual is { } o ? new(o.Noite, o.Quantidade, o.Entradas.Select(e => new EntradaSalva(e.Borda.ToString(), e.Celula)).ToArray(),
                 o.Entraram, o.ProximaEntradaTick, o.Cancelada, o.Motivo) : null, camera,
-            Mundo.Pecas.Select(RetratoDaPeca).ToArray());
+            Mundo.Pecas.Select(RetratoDaPeca).ToArray(), Calendario is null ? null : OndasVencidas);
         return new RetratoPartida(dados, Mundo.CopiarBlocos());
     }
 
-    internal static Colonia Restaurar(DadosPartida d, Catalogos catalogos)
+    internal static Colonia Restaurar(DadosPartida d, Catalogos catalogos, bool antiga = false)
     {
         static void Exigir(bool certo, string erro)
         {
@@ -163,7 +163,7 @@ public sealed partial class Colonia
             CelulaValida(p.Canto);
             var ponte = p.Ponte is { } plano ? Ponte(plano) : null;
             Exigir(ponte is null || p.Tipo == "base:ponte", "tipo do plano de ponte inválido");
-            var tipo = ponte is null ? catalogos.Postos[p.Tipo] : new TipoPosto("base:ponte", "ponte", [[Corda]], new Receita([], null, 0f, ""),
+            var tipo = ponte is null ? antiga ? NaVersao3(catalogos.Postos[p.Tipo]) : catalogos.Postos[p.Tipo] : new TipoPosto("base:ponte", "ponte", [[Corda]], new Receita([], null, 0f, ""),
                 new Dictionary<string, int> { [Corda] = ponte.Cordas }, Comprimento(ponte.A, ponte.B) * MontagemPorBloco);
             int Receita(string? nome)
             {
@@ -175,6 +175,12 @@ public sealed partial class Colonia
             Numero(p.Dano, "dano do posto", 0, 1e6); Numero(p.Gerado, "geração do posto");
             var posto = new Posto(Id(p.Id), tipo, p.Canto) { Girado = p.Girado, Pronto = p.Pronto, Trancada = p.Trancada,
                 Dano = p.Dano, SemCristal = p.SemCristal, Escolhida = Receita(p.Receita), Gerado = p.Gerado, Urgente = p.Urgente, Ponte = ponte };
+            if (p.Crescido is { } crescido)
+            {
+                Numero(crescido, "crescimento do casulo");
+                Exigir(posto.Pronto && posto.Receita.Cresce > 0f, "posto que não é casulo com um Gelmo crescendo");
+                posto.Crescido = Math.Min(crescido, posto.Receita.Cresce);
+            }
             foreach (var pedido in p.Encomendas)
             {
                 Exigir(tipo.SobEncomenda && pedido.Restante > 0, "encomenda inválida");
@@ -234,10 +240,11 @@ public sealed partial class Colonia
         {
             CelulaValida(o.Celula); CelulaValida(o.Saida); PontoValido(o.Posicao);
             Exigir(o.Saida.X == 0 || o.Saida.Z == 0 || o.Saida.X == m.Largura - 1 || o.Saida.Z == m.Profundidade - 1, "saída do Oco fora da borda");
-            Numero(o.Vida, "vida do Oco", 0.001, Oco.VidaCheia); Numero(o.Tempo, "tempo do Oco");
+            Numero(o.VidaCheia, "vida cheia do Oco", 0.001, 1_000_000); Numero(o.Vida, "vida do Oco", 0.001, o.VidaCheia); Numero(o.Dano, "golpe do Oco", 0, 1_000_000);
+            Numero(o.Tempo, "tempo do Oco");
             Numero(o.Perdido, "tempo perdido"); Numero(o.ProximaBusca, "próxima busca");
             var oco = new Oco { Id = Id(o.Id), Saida = o.Saida, Celula = o.Celula, Posicao = o.Posicao, PosicaoAnterior = o.Posicao,
-                Vida = o.Vida, ComCoracao = o.ComCoracao, DaOnda = o.DaOnda, Tempo = o.Tempo, Perdido = o.Perdido,
+                Vida = o.Vida, VidaCheia = o.VidaCheia, Dano = o.Dano, ComCoracao = o.ComCoracao, DaOnda = o.DaOnda, Tempo = o.Tempo, Perdido = o.Perdido,
                 ProximaBusca = o.ProximaBusca, Pesquisa = new BuscaDoOco(colonia.PassosDoOco) };
             ocos.Add(o.Id, oco); colonia._ocos.Add(oco);
         }
@@ -256,7 +263,7 @@ public sealed partial class Colonia
                 ValidadeDasReservas = colonia.Agora + ValidadeDaReserva,
                 Peca = t.Peca is { } peca ? Peca(peca) : null, Entregues = t.Entregues };
             Exigir(tarefa.Peca is null || (tarefa.Tipo == TipoTarefa.Construir && tarefa.Peca.Ancora == tarefa.Destino), "peça fora de uma obra");
-            Exigir(tarefa.Entregues >= 0 && tarefa.Entregues < (tarefa.Peca?.Forma.Custo ?? int.MaxValue), "blocos entregues inválidos");
+            Exigir(tarefa.Entregues >= 0 && tarefa.Entregues < (tarefa.Peca is { } comPeca ? Math.Max(comPeca.Forma.Custo, antiga ? 2 : 1) : int.MaxValue), "blocos entregues inválidos");
             Exigir(tarefa.Tipo is not (TipoTarefa.Levar or TipoTarefa.Pegar or TipoTarefa.Comer or TipoTarefa.Vestir) || tarefa.Item is not null, "falta item na tarefa");
             Exigir(tarefa.Tipo != TipoTarefa.Produzir || tarefa.Posto is not null, "falta posto na produção");
             Exigir(tarefa.Tipo != TipoTarefa.Plantar || tarefa.Especie is not null, "falta espécie no plantio");
@@ -283,9 +290,10 @@ public sealed partial class Colonia
         foreach (var q in d.Quedas)
         {
             CelulaValida(new(q.X, (int)q.Altura, q.Z)); Numero(q.Altura, "altura da queda", 0, m.Altura);
+            Exigir(q.Material is >= 0 and <= 64, "material da queda inválido");
             Numero(q.Velocidade, "velocidade da queda"); Numero(q.Tombo, "tombo");
             colonia._quedas.Add(new Queda { Id = Id(q.Id), Bloco = catalogos.Blocos.IndiceDe(q.Bloco), X = q.X, Z = q.Z,
-                Altura = q.Altura, AlturaAnterior = q.Altura, Velocidade = q.Velocidade, Tombo = q.Tombo });
+                Altura = q.Altura, AlturaAnterior = q.Altura, Velocidade = q.Velocidade, Tombo = q.Tombo, Material = q.Material });
         }
         foreach (var dano in d.Danos) { CelulaValida(dano.Celula); Numero(dano.Dano, "dano"); colonia._danos.Add(dano.Celula, dano.Dano); }
         foreach (var e in d.Escadas) { CelulaValida(e.Celula); Numero(e.Uso, "uso da escada", 0, colonia.Agora); nav.PorEscada(e.Celula); colonia._usoDaEscada.Add(e.Celula, e.Uso); }
@@ -294,9 +302,12 @@ public sealed partial class Colonia
         foreach (var s in d.Sobras) { _ = catalogos.Blocos.IndiceDe(s.Bloco); Numero(s.Quantidade, "sobra", 0, 1); colonia._sobraDaQueda.Add(s.Bloco, s.Quantidade); }
         if (d.DeslocamentoCalendario is { } deslocamento)
         {
-            Exigir(deslocamento >= 0 && deslocamento <= 1_000_000_000_000, "deslocamento do calendário inválido");
+            // O calendário pode andar atrás do tick: partidas antigas ganham um dia novo ao abrir.
+            Exigir(d.Tick + deslocamento >= 0 && deslocamento <= 1_000_000_000_000, "deslocamento do calendário inválido");
             colonia.IniciarCalendario(); colonia.Calendario!.Restaurar(d.Tick, deslocamento);
             Exigir(colonia.Calendario.Dia == d.Cabecalho.Dia && d.UltimoDia == colonia.Calendario.Dia, "dia do calendário não corresponde");
+            colonia.OndasVencidas = d.OndasVencidas ?? colonia.Calendario.OndasAteOntem;
+            Exigir(colonia.OndasVencidas >= 0 && colonia.OndasVencidas <= colonia.Calendario.OndasAteOntem + 1, "ondas vencidas fora dos limites");
         }
         if (d.Onda is { } onda)
         {
@@ -315,10 +326,66 @@ public sealed partial class Colonia
         return colonia;
     }
 
+    /// <summary>Até a versão 3, cada lugar do estrado e do armazém era uma célula só.</summary>
+    private static TipoPosto NaVersao3(TipoPosto tipo) => tipo.Lado == 1 ? tipo :
+        tipo with { Lado = 1, Lugares = tipo.Lugares.Select(l => l.Where(c => c != TipoPosto.Extensao).ToArray()).Where(l => l.Length > 0).ToArray() };
+
+    /// <summary>
+    /// Desde a versão 4, uma pedra faz uma peça inteira, e os lugares de quem guarda têm o tamanho dela.
+    /// Os estrados e armazéns antigos crescem em volta de onde estavam. Se não couberem, o que guardavam fica
+    /// no chão, junto com o que custaram.
+    /// </summary>
+    internal void AtualizarDaVersao3()
+    {
+        foreach (var tarefa in _tarefas.Where(t => t.Peca is { } peca && t.Entregues >= peca.Forma.Custo).ToArray())
+        {
+            CriarItem(BlocoDePedra, tarefa.Destino, tarefa.Entregues, true);
+            tarefa.Entregues = 0;
+        }
+        var antigos = _postos.Where(p => _catalogos!.Postos.GetValueOrDefault(p.Tipo.Id)?.Lado > p.Tipo.Lado).ToArray();
+        foreach (var antigo in antigos) Retirar(antigo, 0f);
+        foreach (var antigo in antigos)
+        {
+            var tipo = _catalogos!.Postos[antigo.Tipo.Id];
+            var novo = (from recuo in Enumerable.Range(0, (tipo.Largura - antigo.Largura + 1) * (tipo.Profundidade - antigo.Profundidade + 1))
+                let x = recuo % (tipo.Largura - antigo.Largura + 1)
+                let z = recuo / (tipo.Largura - antigo.Largura + 1)
+                select Colocar(new Posto(_proximoId++, tipo, antigo.Canto with { X = antigo.Canto.X - x, Z = antigo.Canto.Z - z }) { Pronto = antigo.Pronto, Urgente = antigo.Urgente }))
+                .FirstOrDefault(p => p is not null);
+            if (novo is not null || !antigo.Pronto) continue;
+            foreach (var (item, quantos) in tipo.Custo ?? []) CriarItem(item, antigo.Canto, quantos);
+        }
+    }
+
+    /// <summary>
+    /// Desde a versão 5, o Gelmo nasce num casulo. As forjas já foram abertas como casulos, no mesmo lugar e com o
+    /// material em cima. As prontas devolvem o que custaram; nas obras, o que já foi entregue vai para o chão ao lado.
+    /// </summary>
+    internal void AtualizarDaVersao4()
+    {
+        foreach (var posto in _postos.Where(p => p.Tipo.Id == Partidas.Casulo).ToArray())
+        {
+            if (!posto.Pronto)
+            {
+                DefinirLugares(posto);
+                continue;
+            }
+            CriarItem(BlocoDePedra, posto.Canto, 2);
+            CriarItem("base:barra_cobre", posto.Canto, 2);
+        }
+    }
+
+    /// <summary>A bancada mudou por dentro sem mudar de tamanho: o que estava num lugar que não serve mais vai para o chão ao lado.</summary>
+    internal void AtualizarDaVersao6()
+    {
+        foreach (var posto in _postos.Where(p => p.Tipo.Id == Partidas.Bancada).ToArray()) DefinirLugares(posto);
+    }
+
     private void RetomarAposCarga()
     {
         if (!_retomarAposCarga) return;
         _retomarAposCarga = false;
+        PararTrabalhoDeQuemSoLuta();
         foreach (var gelmo in _gelmos)
         {
             if (gelmo.Tarefa is not { } tarefa) continue;

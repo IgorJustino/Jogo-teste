@@ -21,13 +21,22 @@ Decisão: a função do Gelmo vem do equipamento que ele usa, não de uma profis
 
 **B. Pedra e estoque**
 - Cavar o chão ou minerar rocha externa gera cascalho.
-- Estrado 2x2: 4 cascalhos viram 1 bloco de pedra posicionável.
+- Estrado 4x4, com quatro lugares de 2x2: duas caixas de cascalho e dois lugares de pedra. A caixa que chega a 100 cascalhos vira ali mesmo uma pilha de 4 pedras, sem ninguém talhar;
+  depois os Gelmos levam as pedras para os lugares delas e a caixa volta. As pilhas mostram a quantidade, e cada camada de pedras, toras ou barras cruza a de baixo (só visual).
+- A pedra talhada mede 2x1x1 em todo lugar: no muro, no chão, no estrado, no armazém e na mochila. Num lugar cabem 2 por camada, em 2 camadas.
+- Tora é a antiga lenha: o id continua `base:lenha`, e ela ainda serve de combustível.
+- Serraria 3x2 (F7): custa 4 toras e 1 pedra. 1 tora vira 4 tábuas em 6 s; para com 32 tábuas esperando. Quem serra fica no lugar da frente do meio.
+- Depósito de madeira 2x2 (P): custa 2 toras. Dois lugares de toras (4 em cada) e dois de tábuas (16 em cada).
+- O que um posto produziu vai para onde se guarda quando já dá uma viagem cheia: 8 tábuas.
+- Armazém 4x4, com quatro lugares de 2x2: custa 4 toras. Quatro caixas: cascalho, ferro, cobre e fibra. A de cascalho também vira 4 pedras ao encher.
+- Lugar de posto que guarda cascalho, minério ou fibra tem uma caixa de 1,5 bloco de altura. Cabem 100, com 4 níveis de cheio à vista. Os Gelmos dão a volta nos lugares de guardar, e só passam por cima se não houver outro caminho.
 - Terra não vira bloco, mas solta um pouco de cascalho (ver economia da pedra). Cada estrado aceita os itens que o jogador escolher.
 
 **C. Construção**
 - Jogador desenha a planta; Gelmos trazem o material e montam de baixo para cima.
 - Blocos: inteiro, duplo, escada, arco, coluna, tábua, viga.
-  O formato fica em `mods/base/formas.json`, separado do material (`blocos.json`). Já se constroem: inteiro, duplo, escada, meio-arco e coluna (tecla B, de novo para trocar; R gira).
+  O formato fica em `mods/base/formas.json`, separado do material (`blocos.json`). Já se constroem: inteiro, duplo, escada, meio-arco, coluna, ameia (simples, dupla e de canto), parapeito e
+  mão-francesa (tecla B, de novo para trocar; R gira).
   `cheias` é uma lista de faces para a peça toda, ou uma lista por célula, na ordem de `celulas`.
   Peça de várias células é uma coisa só: gira, entra e sai inteira, e cavar qualquer parte devolve todos os blocos.
   Se gasta mais de um bloco, eles chegam um por viagem e a peça aparece inteira no último; cancelar devolve os que já chegaram.
@@ -40,26 +49,36 @@ Decisão: a função do Gelmo vem do equipamento que ele usa, não de uma profis
   Dois, ponta com ponta, fecham um arco sobre um vão de 2. Bloco embaixo da ponta não sustenta a peça.
   Coluna (1 bloco por segmento): fuste octogonal de 0,73, com base e capitel de 0,2 só onde a pilha começa e termina.
   Ocupa a célula inteira para a passagem; só se apoia em cima e embaixo.
-- Portas (a lenha é valor inicial). Gelmos passam sozinhos; os Ocos precisam derrubar.
+  Alto do muro: a frente (o lado de fora) fica no norte na rotação 0; ameia dupla e parapeito se estendem ao longo do muro, no x.
+  Ameia (1 pedra; dupla também, 1): caixa até 0,6, beiral de 0,19 para fora e topo inclinado de 0,75 a 1,43 (a dupla em duas
+  águas, com cumeeira a 1,09). O que passa da célula é só desenho, e o beiral só aparece com a célula da frente vazia.
+  Ninguém pisa nela, e nada vai em cima: a obra é recusada com "a ameia não aceita nada em cima".
+  A de canto tem beiral para os dois lados de fora. A cobertura contra flechas fica para quando houver arqueiros.
+  Parapeito (2 blocos): parede de 1/3 rente à fachada até 0,45, e daí uma consola curva para dentro até o topo cheio.
+  Ninguém pisa nele; o topo segura o que vai em cima.
+  Mão-francesa (1 bloco): placa de 1/3 presa pelas costas num muro ou na rocha, com a ponta para fora; sem muro atrás,
+  a obra é recusada com "a mão-francesa precisa de um muro atrás". O vão embaixo dela e da curva do arco não é preenchido.
+- Portas (as tábuas são valor inicial). Gelmos passam sozinhos; os Ocos precisam derrubar.
   Trancada, nem os Gelmos passam: quem precisava dela mostra "porta trancada no caminho", e ninguém monta escada para pular o muro.
   Ficam no nível do chão; o muro desenhado por cima pula o vão e fecha a verga.
-  - Madeira (1x2): 4 lenhas.
-  - Com ferragens (1x2): 4 lenhas, 1 barra de ferro e 1 de cobre.
-  - Portão reforçado (2x3): 4 lenhas e 4 barras de ferro.
+  - Madeira (1x2): 16 tábuas.
+  - Com ferragens (1x2): 16 tábuas, 1 barra de ferro e 1 de cobre.
+  - Portão reforçado (2x3): 16 tábuas e 4 barras de ferro.
 
 **D. Produção (valores iniciais)**
-- 3 fibras -> 1 corda (bancada)
-- 2 minérios de cobre + 1 lenha -> 1 barra de cobre (fornalha, 15 s)
-- 2 minérios de ferro + 1 lenha -> 1 barra de ferro (fornalha, 20 s)
+- 15 fibras -> 1 corda (bancada)
+- 20 fibras -> 1 tecido (bancada; ainda sem uso)
+- 10 minérios de cobre + 1 tora -> 1 barra de cobre (fornalha, 15 s)
+- 10 minérios de ferro + 1 tora -> 1 barra de ferro (fornalha, 20 s)
 - Depois: 1 barra de cobre + 1 cristal ciano -> 1 liga de cristal (fornalha; nome a decidir), para canhões, sentinelas e estágios do Coração
 - 2 cristais + 1 barra -> 1 núcleo de cristal (oficina)
 
 **E. Equipamento define a função**
 - Uma bancada por função (decisão); os custos entram junto com os primeiros Ocos:
   - Armeiro: espada, escudo, armadura e capacete. Principalmente ferro.
-  - Lanceiro: lança e roupa de fibra. Lenha, fibra e pouco metal.
-  - Arqueiro: arco. Lenha e corda.
-  - Besteiro: besta. Lenha, corda e ferro.
+  - Lanceiro: lança e roupa de fibra. Tora, fibra e pouco metal.
+  - Arqueiro: arco. Tora e corda.
+  - Besteiro: besta. Tora, corda e ferro.
 - Cavaleiro: espada + escudo, segura a linha.
 - Lanceiro: lança e roupa de fibra, a defesa barata do começo.
 - Arqueiro: arco, alcance 18, tiro rápido.
@@ -69,11 +88,11 @@ Decisão: a função do Gelmo vem do equipamento que ele usa, não de uma profis
 
 ### Bancada do armeiro: espada, escudo, capacete e armadura
 
-- Bancada do armeiro (3x2): 4 lenhas, 2 blocos de pedra e 1 barra de ferro. Marca-se com F2, como os outros postos.
-- Espada: 2 barras de ferro + 1 lenha, 20 s. Golpe 16, no lugar `mao_d`.
-- Escudo: 1 barra de ferro + 2 lenhas, 15 s. Evita 30% do dano recebido, no lugar `antebraco_e`.
+- Bancada do armeiro (3x2): 4 toras, 2 blocos de pedra e 1 barra de ferro. Marca-se com F2, como os outros postos.
+- Espada: 2 barras de ferro + 1 tora, 20 s. Golpe 16, no lugar `mao_d`.
+- Escudo: 1 barra de ferro + 8 tábuas, 15 s. Evita 30% do dano recebido, no lugar `antebraco_e`.
 - Capacete: 1 barra de ferro + 1 barra de cobre, 15 s. Evita 10% do dano recebido, no lugar `cabeca`.
-- Armadura: 3 barras de ferro + 2 fibras, 30 s. Evita 25% do dano recebido e reduz a velocidade de andar em 10%, no lugar `peito`.
+- Armadura: 3 barras de ferro + 10 fibras, 30 s. Evita 25% do dano recebido e reduz a velocidade de andar em 10%, no lugar `peito`.
 - Cada peça ocupa uma pilha e uma carga de 1. Custos, tempos, golpe, defesa, lentidão e lugar no corpo vêm dos JSONs do mod.
   O martelo habitual continua disponível para trabalhar e tem golpe 8; sua definição está em `itens.json`, sem receita ou entrega própria.
 - Clicar na bancada abre o painel com o custo, tempo e efeitos de cada peça (golpe, defesa e lentidão), mais e menos, quantidades pendentes e a fila em ordem de produção.
@@ -81,7 +100,7 @@ Decisão: a função do Gelmo vem do equipamento que ele usa, não de uma profis
   Mais acrescenta uma peça ao fim; menos cancela uma peça do último pedido pendente daquele tipo. Também se pode encomendar antes de a montagem acabar.
 - A bancada só recebe material e trabalha para o primeiro pedido da fila. Guarda apenas os ingredientes da próxima peça, inclusive
   quando a carga normal da viagem seria maior. As quatro receitas usam as mesmas duas entradas (`1` e `2`), adaptadas aos ingredientes do pedido atual.
-  Sem pedido, não puxa barras, lenha nem fibra. Os demais postos continuam com produção contínua.
+  Sem pedido, não puxa barras, tora nem fibra. Os demais postos continuam com produção contínua.
 - Cancelar devolve ao chão o material entregue e larga a carga em trânsito, liberando as reservas. O tempo de trabalho parcial se perde,
   mas os ingredientes só são gastos quando a peça fica pronta. O próximo pedido assume a bancada; cancelar não afeta peças já produzidas.
 - Uma peça cabe na saída. Cheia, a bancada espera com "saída cheia"; sem ingredientes, mostra o item e a quantidade que faltam.
@@ -90,20 +109,33 @@ Decisão: a função do Gelmo vem do equipamento que ele usa, não de uma profis
   das outras tarefas; se já estiver reservada, a ordem espera com "item já em uso". Peça desaparecida e caminho impossível também
   deixam a ordem visível com motivo, para tentar de novo ou cancelar com X.
 - Uma peça por lugar do corpo: vestir outra no mesmo lugar deixa a antiga no chão. F3 abre a lista de peças dos Gelmos selecionados;
-  escolher uma manda tirá-la e largá-la. Equipamento vestido mantém sua identidade, sai dos itens soltos e não ocupa a carga.
+  escolher uma manda tirá-la e largá-la, e "tirar tudo" larga o conjunto inteiro de uma vez. Equipamento vestido mantém sua identidade, sai dos itens soltos e não ocupa a carga.
 - O golpe vem da arma equipada (o maior golpe, se um mod permitir armas em lugares diferentes); sem arma, usa o martelo.
   As frações de defesa de todos os lugares se somam, limitadas a 100%, e multiplicam o dano recebido por `1 − defesa`.
   As quatro peças podem ser vestidas juntas: a espada dá golpe 16, e escudo, capacete e armadura somam 65% de defesa (cada golpe de 10 tira 3,5 de vida).
 - `equipamento.lentidao` é opcional (padrão 0), uma fração finita de 0 a 1 validada no catálogo. Soma entre peças, limitada a 100%,
-  e multiplica somente o deslocamento ao andar por `1 − lentidao`, inclusive ao carregar, subir escadas e perseguir na luta.
-  Combina com o ritmo da fome; não muda trabalho, intervalo dos golpes, nado nem queda. Tirar a peça restaura a velocidade imediatamente.
+  e multiplica somente o deslocamento ao andar por `1 − lentidao`, inclusive ao subir escadas e perseguir na luta.
+  Combina com o ritmo da fome; não muda intervalo dos golpes, nado nem queda. Tirar a peça restaura a velocidade imediatamente.
   A passada animada usa a velocidade realmente percorrida, acompanhando essa redução.
 - No teste de duelo em terreno plano, um Gelmo sozinho com o conjunto completo vence um Oco com **61,50 de vida** (11 golpes recebidos de 3,5),
   em vez dos aproximadamente 58 estimados. Os valores de vida, golpe, defesa e intervalo não foram alterados para ajustar o resultado.
-- Equipado, o Gelmo continua cavando, produzindo e carregando. Desmaiar mantém as peças no corpo. Na luta, a espada acompanha
-  o osso da mão e substitui o martelo; no trabalho, fica guardada junto ao quadril e o martelo trabalha como antes. O escudo acompanha o antebraço.
-  Capacete e armadura acompanham os ossos `cabeca` e `peito`. São desenhos originais por código: calota facetada com friso de cobre cobrindo o gorro de pedra,
-  sem pala sobre os olhos, e couraça com abertura frontal para a janela do cristal. No chão, o capacete fica em pé e a armadura deitada, com a mesma abertura.
+- Equipado, o Gelmo só luta. Com qualquer peça de combate no corpo ele não cava, constrói, produz, planta nem carrega; ainda anda, come,
+  descansa e troca de peça. As tarefas do quadro ficam livres para os colegas; se todos estiverem equipados, a lista de problemas avisa.
+  Mandá-lo pegar algo deixa a ordem esperando com "equipado só luta: tire o equipamento (F3)". Parado, aparece "de guarda".
+  Tirar a última peça o devolve ao trabalho. `equipamento.ferramenta: true` marca o que não impede o trabalho, como o martelo.
+  Isso vale também para devolver o Coração à árvore-mãe: alguém precisa estar sem equipamento.
+- Desmaiar mantém as peças no corpo. Na luta, a espada acompanha o osso da mão e substitui o martelo; fora dela, fica guardada
+  junto ao quadril. O escudo acompanha o antebraço.
+  Capacete e armadura acompanham os ossos `cabeca` e `peito`. São modelos originais, gerados por `ferramentas/cavaleiro.py`: elmo com crista vinho,
+  sem pala sobre os olhos, e couraça que fecha o peito. Como ela cobre o cristal, a pedra do medalhão passa a mostrar fome, tontura e ferimento.
+  No chão, o capacete fica em pé e as outras peças deitadas. Lanceiro, arqueiro e besteiro têm modelos aprovados (`docs/imagens/classes-posturas.png`), ainda fora do jogo.
+- Carga: pedra, toras e tábuas vão amarradas num shoiko, a armação de madeira japonesa; todo o resto vai num cesto de bambu. O que é solto enche o cesto em
+  3 fases (pouco, médio e cheio), e a caixa em 4. Item sem recheio (corda, barra, equipamento) aparece com o próprio modelo, na boca do cesto.
+- Molde dos recheios: material solto novo não precisa de modelo. Em `itens.json`, `"recheio": { "peca", "cores", "caixa", "brilho" }` escolhe a peça
+  (`Pedra`, `Folha`, `Cristal` ou `Redondo`, para batatas e frutas) e de 1 a 5 cores. `caixa: false` deixa o item fora do caixote; `brilho` faz a peça acender.
+  Peça nova é uma função em `ferramentas/recheios.py`.
+- Detalhe pela distância da câmera: até 30 blocos, modelo completo e animação em todo quadro; de 30 a 80, modelo leve e pose a cada 0,05 s; acima de 80,
+  uma malha única de 600 triângulos, sem esqueleto, que só balança. É malha, e não imagem 2D, para continuar certa vista de cima.
 
 **F. Colônia**
 - Necessidades: comida, sono, abrigo e ânimo (0 a 100).
@@ -132,9 +164,13 @@ Decisão: a função do Gelmo vem do equipamento que ele usa, não de uma profis
   Com dois pilares o arco fica de pé; tirando um, a célula maciça do outro lado fica a 4 e cai.
 - Pendência: desconto de balanço do arco (saída B) a decidir; ideia: o que fica em cima de um arco completo conta
   como apoiado a 0, para permitir pontes e aquedutos com arcos em série.
+- A mão-francesa passa o apoio do muro a que está presa sem somar balanço: o bloco em cima dela fica à mesma distância
+  do muro, e o balanço vai de 3 para 4 a partir dali. Presa num bloco já em balanço a 2, o de cima fica a 2.
+  Por convenção, contam como cheias o baixo do parapeito e a cima da mão-francesa, que encostam só em parte
+  (`soNoApoio`: valem para o apoio, mas não escondem a face do vizinho no desenho).
 - Mais longe que isso, a obra espera com o motivo "sem apoio"; o que já existe e perde o apoio cai.
 - Vale para o terreno também: um túnel largo demais desaba.
-- O bloco que cai vira material no chão: o talhado volta inteiro, a pedra vira 4 cascalhos.
+- O bloco que cai vira material no chão: a peça talhada volta inteira (1 pedra), a rocha vira 12,5 cascalhos em média.
 - Árvore ou rocha sobre o que caiu vira o material dela. Posto sem chão se desfaz e solta o conteúdo.
 - Quem estava em cima cai junto. O tombo é só simbólico, nunca punitivo (decisão): de 3 blocos ou mais, ou com um
   bloco na cabeça, o Gelmo fica tonto por 2,5 s e continua o que fazia, sem perder nada.
@@ -160,32 +196,45 @@ Decisão: a função do Gelmo vem do equipamento que ele usa, não de uma profis
 - Abaixo de 25 fica com fome: anda e trabalha 30% mais devagar, avisa, e o cristal do peito enfraquece. Zero não mata.
 - Sem comida ou sem caminho até ela, volta ao trabalho, mostra o motivo e procura de novo a cada 10 s.
 - A partida começa com 8 batatas.
-- Fogueira com mesa (3x4): custa 8 cascalhos e 3 lenhas. Seis assentos e lugar para 16 batatas, que a colônia abastece sozinha.
+- Fogueira com mesa (3x4): custa 25 cascalhos e 3 toras. Seis assentos e lugar para 16 batatas, que a colônia abastece sozinha.
   Quem pega a batata a até 30 blocos dela vai comer sentado, e a refeição rende 25% a mais.
   Sem mesa perto, sem assento livre ou sem caminho, come onde está.
 
 ## Coração, camas e nascimento (valores iniciais, a ajustar)
 
-- O Coração já está no mapa no começo, com uma lasca. Solta outra a cada 4 min e guarda até 2.
+- A partida começa com 3 Gelmos e a árvore-mãe, que guarda o Coração. Ela já tem uma semente; solta outra a cada 12 min e guarda até 2.
   Não se desmonta nem se cava embaixo dele; se o chão ceder, ele se assenta no lugar firme mais próximo.
-- Cama (1x2): 2 lenhas e 3 fibras. Conta quantos Gelmos cabem na colônia e serve para os feridos se recuperarem; ninguém dorme ainda.
-- Forja (3x2): 4 blocos de pedra e 2 barras de cobre. Com 4 batatas, 4 cascalhos e 1 lasca, um Gelmo molda outro em 20 s.
-- Só nasce alguém com cama livre e se sobrar ao menos 1 batata para cada um, já contando o novo.
-  Enquanto não dá, a forja mostra o motivo, não recebe material, e a batata que está nela pode ser comida.
+- Cama (1x2): 8 tábuas e 15 fibras. Conta quantos Gelmos cabem na colônia e serve para os feridos se recuperarem; ninguém dorme ainda.
+- Casulo (3x2): 2 toras e 20 fibras, a até 8 blocos livres da árvore-mãe. Com 4 batatas, 12 cascalhos e 1 semente, um Gelmo planta em 5 s;
+  o novo cresce sozinho por 4 min e o casulo abre. Os tempos e a distância ficam em `mods/base/postos.json` (`segundos`, `cresce`, `perto`).
+- Sem cama na hora de abrir, espera fechado. Sem o Coração na árvore, para e depois continua de onde estava.
+  Desmontado, devolve o custo e o que foi plantado; derrubado, devolve metade, mas nunca menos de 1 de cada, então a semente volta.
+- Só nasce alguém abaixo do limite da árvore-mãe, com cama livre e se sobrar ao menos 1 batata para cada um, já contando o novo e quem está crescendo.
+  Enquanto não dá, o casulo mostra o motivo, não recebe material, e a batata que está nele pode ser comida.
 
 ## O primeiro Oco (valores iniciais, a ajustar)
 
-- A partida começa no início do dia 1. O calendário deriva dos ticks: 13 minutos de dia, 2 de entardecer e 5 de noite.
+- A partida começa no início do dia 1. O calendário deriva dos ticks. O ciclo tem 12 minutos: 6 de dia, 2 de entardecer e 4 de noite.
+  O primeiro dia tem 13 minutos de luz e o segundo, 7 (`primeirosDias`), para o começo ser mais calmo.
   O relógio no alto mostra o dia, a fase e o tempo até o próximo ataque. A luz passa suavemente do dia conhecido para o laranja e o azul da noite;
   enquanto não há tochas, a iluminação ambiente permite jogar. O Environment é duplicado antes de mudar; o sol varia só um grau, sem chegar perto do horizonte.
-- Os ataques vêm nas noites 3, 5, 7, 9 e assim por diante: 1, 2, 3, 4 Ocos, mais um por ataque até o limite de 8.
-  O primeiro começa aos 55 minutos. Entram um a cada 15 segundos, contando do início da noite; nas noites 3 e 5 usam um lado, da 7 em diante usam dois.
+- Toda noite tem ataque: aos 15 minutos, aos 28 e depois a cada 12. Vem 1 Oco na 1ª onda, 8 na 8ª, 12 na 16ª, 16 na 25ª, 25 na 50ª e 30 da 70ª em diante;
+  entre esses pontos, a quantidade sobe aos poucos. Entram um a cada 15 segundos, contando do início da noite; nas ondas com mais de 8, o intervalo encolhe
+  para todos entrarem até a metade da noite. Até a 3ª onda usam um lado; da 4ª em diante, dois.
+- Os Ocos ficam mais fortes a cada onda (`vida` e `golpe` em `mods/base/invasoes.json`): vida 250 e golpe 10 na 1ª, 330 e 13 na 4ª, 390 e 15 na 6ª, 600 e 24 na 8ª,
+  850 e 32 na 16ª, 950 e 36 na 25ª, 1050 e 40 da 50ª em diante. O golpe em muros e portas não cresce, para o castelo valer cada vez mais.
+  O aviso da tarde mostra a vida e o golpe da onda. O Oco do F9 continua com 250 e 10.
+- Uma onda está vencida quando todos os Ocos dela entraram e caíram, ou quando amanhece; se um Oco ainda foge com o Coração, ela espera o desfecho.
+  O F10 pula a noite e também conta a onda: é só para teste.
+- A árvore-mãe sustenta 10 Gelmos; depois da onda 8, 15; da 16, 20; da 50, 23 (`limitesDeGelmos`). Ela cresce de tamanho junto. No limite, o casulo não recebe semente e diz qual onda falta.
+  Quem já nasceu nunca é tirado, mesmo numa partida antiga acima do limite.
+- Vencer a onda 25 é a vitória; 50 e 70 são desafio (`metas`). A tela de vitória para o tempo, e o jogador escolhe continuar ou recomeçar.
   Os tempos e a progressão estão em `mods/base/invasoes.json`, carregados e validados pelo catálogo.
 - Sessenta segundos antes, o aviso informa a quantidade e os lados. Norte é z menor, sul z maior, oeste x menor e leste x maior.
   A escolha é determinista por ataque, entre bordas com chão livre e água rasa, com o lado anunciado mantido até a entrada.
   Clicar no aviso mostra a entrada; em ataques por dois lados, cliques sucessivos alternam as bordas.
   Se não há bordas suficientes, a onda espera com o motivo visível até o amanhecer. Se o ponto anunciado estiver tampado ou ocupado,
-  entram pelo lugar livre mais perto na mesma borda; só a borda inteira fechada os faz esperar. Sempre há pelo menos 15 segundos entre chegadas; o que não entrar até o amanhecer é cancelado.
+  entram pelo lugar livre mais perto na mesma borda; só a borda inteira fechada os faz esperar. Quem se atrasa não entra junto com o seguinte: o intervalo entre chegadas sempre vale. O que não entrar até o amanhecer é cancelado.
 - No amanhecer, os Ocos da onda sem o cristal se desfazem em névoa e as entradas pendentes são canceladas.
   O portador continua fugindo até cair ou sair do mapa. F9 continua chamando um Oco de teste pela borda norte ou sul, de dia ou à noite,
   e esse Oco não se desfaz no amanhecer. Todos andam a 2 blocos/s e têm 250 de vida.
@@ -196,40 +245,43 @@ Decisão: a função do Gelmo vem do equipamento que ele usa, não de uma profis
   bloco talhado 360 cada, posto 150. Do que ele derruba, metade do material se perde. O dano fica; para consertar, desmonte e refaça.
 - Água funda o detém. Sem caminho por 60 s, a névoa se desfaz. Água rasa o atrasa pela metade.
 - Leva 4 s para arrancar o Coração e foge a 1,3 bloco/s, sem revidar. Se sair do mapa com ele, a partida acaba.
-  Derrotado, larga o cristal; os Gelmos o devolvem à caldeira sozinhos, com urgência. Vazia, ela não solta lascas.
+  Derrotado, larga o cristal; os Gelmos o devolvem à árvore-mãe sozinhos, com urgência. Vazia, ela não solta sementes, e os casulos param de crescer.
 - Um só Oco pode carregar o cristal, mesmo se dois terminarem de arrancar no mesmo tick. Os demais escoltam o portador,
   procuram lugares diferentes ao redor dele e enfrentam Gelmos a até 4 blocos dele ou que os ataquem.
   Se ele cai, voltam a buscar o cristal no chão. Reservam o próximo passo entre si e cedem passagem, inclusive na volta pela porta;
   a busca reutiliza seus buffers quando o alvo muda.
 - Gelmos a até 12 blocos largam o trabalho e lutam com o martelo (8 a cada 0,9 s). Se ele estiver arrancando ou levando
   o Coração, o alarme chega a 40 blocos. Ordem direta do jogador vem antes da luta; botão direito no Oco manda atacar.
-- Gelmo tem 100 de vida; o Oco tira 10 a cada 1,2 s. Em zero, desmaia por 15 s e vai para uma cama livre, onde se recupera
+- Gelmo tem 100 de vida; o Oco tira o golpe da onda (10 na 1ª) a cada 1,2 s. Em zero, desmaia por 15 s e vai para uma cama livre, onde se recupera
   em 40 s. Sem cama, descansa no chão e volta com 60 de vida. Ninguém morre.
 - Com martelo, um Gelmo sozinho perde e três vencem. Sozinho com espada ainda perde; com espada e escudo vence.
 
 ## Economia da pedra
 
-- 1 bloco talhado = 4 cascalhos. Um Gelmo talha no estrado em 4 s.
-- O Gelmo carrega 4 cascalhos; com cesto, 8 (o cesto depende dos equipamentos, etapa 6).
-- Cavar 1 bloco de pedra do chão: 4 cascalhos (rende 1 para 1).
-- Rocha externa: 6 cascalhos por bloco de volume (rende mais, mas acaba).
+- 1 item de pedra = 1 pedra de 2x1x1, a peça padrão. O cubo de 1x1x1 também custa 1.
+- 100 cascalhos = 4 pedras, quando a caixa enche. Cada pedra vale 25.
+- O Gelmo carrega 25 cascalhos, um cesto cheio.
+- Cavar 1 bloco de rocha do chão: 12,5 cascalhos em média. Duas células cavadas rendem uma pedra, que cobre duas células de muro.
+- Rocha externa: 18,75 cascalhos por bloco de volume (rende mais, mas acaba).
   Por enquanto, volume = escala da rocha no mapa.
-- Cavar terra: 1 cascalho a cada 4 blocos, em média.
-- Cascalhos caídos juntos viram um monte só, de até 8.
+- Cavar terra: 3 cascalhos a cada 4 blocos, em média.
+- Cascalhos caídos juntos viram um monte só, de até 100.
 
 ## Madeira, fibra e ferro (valores iniciais, a ajustar)
 
-- Pinheiro: 4 lenhas, 5 s. Carvalho: 6 lenhas, 7 s. Variam com o tamanho.
+- Pinheiro: 4 toras, 5 s. Carvalho: 6 toras, 7 s. Variam com o tamanho.
 - Plantar árvore não pede semente: o jogador marca a área, em grama ou terra, e os Gelmos plantam (3 s por árvore).
   Pinheiro cresce em 10 min, a 3 blocos de outra árvore; carvalho em 15 min, a 5 blocos.
   A muda não barra o caminho nem pode ser cortada; sob um teto, ela espera para crescer.
-- Arbusto: 3 fibras. Tufo de capim: 1 fibra.
-- Cobre: veios comuns e rasos, metade à vista nos paredões, em verde. 2 minérios por bloco.
-- Ferro: mais fundo, só um veio em cada quatro à vista. 2 minérios por bloco.
-- Bancada: custa 3 lenhas. 3 fibras viram 1 corda em 8 s.
-- Fornalha: custa 4 blocos de pedra e 2 lenhas. 2 minérios e 1 lenha viram 1 barra: cobre em 15 s, ferro em 20 s.
+- Arbusto: 15 fibras. Tufo de capim: 5 fibras.
+- Cobre: veios comuns e rasos, metade à vista nos paredões, em verde. 10 minérios por bloco.
+- Ferro: mais fundo, só um veio em cada quatro à vista. 10 minérios por bloco.
+- Bancada de corda e tecido (2x2): custa 3 toras. 15 fibras viram 1 corda em 8 s; 20 fibras viram 1 tecido em 12 s. O jogador escolhe qual.
+  Atrás fica a máquina, na frente à esquerda as folhas e à direita quem gira a manivela. A peça pronta fica na máquina, e a próxima só começa quando alguém a tira.
+  Ela vai para quem precisa ou, sem ninguém pedindo, para um monte ao lado. Com 8 no monte a bancada para com "saída cheia".
+- Fornalha: custa 2 pedras e 2 toras. 10 minérios e 1 tora viram 1 barra: cobre em 15 s, ferro em 20 s.
   O jogador escolhe o metal com um clique na fornalha; trocar devolve ao chão o material que não serve mais.
-- Carga por viagem: 2 lenhas ou barras; 4 fibras, cordas ou minérios.
+- Carga por viagem: 2 toras ou barras; 4 cordas; 20 fibras ou minérios; 25 cascalhos.
 - Desmontar um posto devolve o custo inteiro.
 
 ## Ponte de corda
@@ -241,7 +293,7 @@ Decisão: a função do Gelmo vem do equipamento que ele usa, não de uma profis
 
 ## Postos
 
-Estrado, bancada, bancada do armeiro, fornalha, fogueira, cama, forja, portas e Coração são o mesmo sistema ("posto"), descrito em `mods/base/postos.json`.
+Estrado, bancada, bancada do armeiro, fornalha, fogueira, cama, casulo, portas e árvore-mãe são o mesmo sistema ("posto"), descrito em `mods/base/postos.json`.
 Os demais números ficam em `blocos.json`, `itens.json` e `plantas.json`.
 `sobEncomenda: true` ativa a fila do jogador; ausente, conserva a produção contínua. Equipamentos usam
 `equipamento: { "lugar": "mao_d", "golpe": 16, "defesa": 0 }` em `itens.json`; defesa é uma fração de 0 a 1.
@@ -272,10 +324,10 @@ motivo visível; nenhuma reserva órfã.
 defende o castelo.
 
 ## Ordem de construção
-1. Terreno, 5 Gelmos e as ordens ir, pegar e largar.
+1. Terreno, 5 Gelmos (hoje 3) e as ordens ir, pegar e largar.
 2. Cavar, estrado e construir, já com o teste de travamento.
 3. Bancada, fornalha e corda.
-4. Batata-geodo selvagem, fome e comer no estoque; fogueira com mesa; Coração, camas e nascimento na forja;
+4. Batata-geodo selvagem, fome e comer no estoque; fogueira com mesa; Coração, camas e nascimento (na forja; hoje no casulo);
    plantação. Detalhes em `identidade-forja-de-cristal.md`.
 5. Água dinâmica.
 6. Equipamentos, armadilhas e invasões, com o roubo do Coração.

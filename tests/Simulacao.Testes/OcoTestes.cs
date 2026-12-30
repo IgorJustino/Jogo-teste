@@ -99,8 +99,8 @@ public class OcoTestes(ITestOutputHelper saida)
         var colonia = Criar(1);
         var gelmo = colonia.Gelmos[0];
         var cama = colonia.CriarPosto("base:cama", Em(30, 34))!;
-        colonia.CriarItem("base:lenha", Em(32, 36), 2);
-        colonia.CriarItem("base:fibra", Em(33, 36), 3);
+        colonia.CriarItem("base:tabua", Em(32, 36), 8);
+        colonia.CriarItem("base:fibra", Em(33, 36), 15);
         Ate(colonia, 60, () => cama.Pronto);
         colonia.OrdenarAtacar([gelmo], colonia.ChamarOco()!);
         Ate(colonia, 90, () => gelmo.Desmaiado);
@@ -149,7 +149,7 @@ public class OcoTestes(ITestOutputHelper saida)
         Assert.False(_coracao.SemCristal);
         Assert.DoesNotContain(colonia.Itens, i => i.Tipo == Colonia.Colonia.CristalDoCoracao);
         // De volta ao lugar, solta lascas de novo.
-        Passar(colonia, 250);
+        Passar(colonia, 730);
         Assert.True(colonia.Itens.Sum(i => i.Quantidade) > lascas);
         Assert.Empty(colonia.Tarefas);
     }
@@ -224,7 +224,7 @@ public class OcoTestes(ITestOutputHelper saida)
         colonia.OrdenarAtacar([a], oco);
         Assert.Same(oco, a.Inimigo);
         Assert.Null(b.Inimigo);
-        Ate(colonia, 40, () => oco.Vida < Oco.VidaCheia);
+        Ate(colonia, 40, () => oco.Vida < Oco.VidaComum);
         Assert.True(oco.Celula.Z < 20);
         colonia.OrdenarIr([a], Em(44, 44));
         Assert.Null(a.Inimigo);

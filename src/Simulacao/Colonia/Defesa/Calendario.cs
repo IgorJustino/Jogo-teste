@@ -12,16 +12,45 @@ public sealed class Calendario(TipoInvasoes regras)
     public long DeslocamentoTicks { get; private set; }
     public long Tick { get; private set; }
     public double Segundos => (Tick + DeslocamentoTicks) / (double)Colonia.TicksPorSegundo;
-    public int Dia => checked((int)(Segundos / Regras.CicloSegundos) + 1);
-    public double SegundosNoDia => Segundos % Regras.CicloSegundos;
-    public FaseDoDia Fase => SegundosNoDia < Regras.DiaSegundos ? FaseDoDia.Dia
-        : SegundosNoDia < Regras.DiaSegundos + (long)Regras.EntardecerSegundos ? FaseDoDia.Entardecer : FaseDoDia.Noite;
-    public double FracaoDaFase => Fase switch
+    public int Dia
     {
-        FaseDoDia.Dia => SegundosNoDia / Regras.DiaSegundos,
-        FaseDoDia.Entardecer => (SegundosNoDia - Regras.DiaSegundos) / Regras.EntardecerSegundos,
-        _ => (SegundosNoDia - Regras.DiaSegundos - Regras.EntardecerSegundos) / Regras.NoiteSegundos,
-    };
+        get
+        {
+            // Os primeiros dias têm duração própria; do seguinte em diante, todos são iguais.
+            var especiais = Regras.PrimeirosDias?.Length ?? 0;
+            for (var dia = 1; dia <= especiais; dia++)
+                if (Segundos < InicioDoDia(dia + 1)) return dia;
+            return checked((int)((Segundos - InicioDoDia(especiais + 1)) / Regras.CicloSegundos) + especiais + 1);
+        }
+    }
+    public double SegundosNoDia => Segundos - InicioDoDia(Dia);
+    public FaseDoDia Fase => FaseEm(SegundosNoDia - Claro(Dia));
+    public double FracaoDaFase
+    {
+        get
+        {
+            var claro = Claro(Dia);
+            var passou = SegundosNoDia;
+            return FaseEm(passou - claro) switch
+            {
+                FaseDoDia.Dia => passou / claro,
+                FaseDoDia.Entardecer => (passou - claro) / Regras.EntardecerSegundos,
+                _ => (passou - claro - Regras.EntardecerSegundos) / Regras.NoiteSegundos,
+            };
+        }
+    }
+
+    private FaseDoDia FaseEm(double depoisDoClaro) => depoisDoClaro < 0 ? FaseDoDia.Dia : depoisDoClaro < Regras.EntardecerSegundos ? FaseDoDia.Entardecer : FaseDoDia.Noite;
+
+    /// <summary>Segundos de luz deste dia, antes do entardecer.</summary>
+    private int Claro(int dia) => dia <= (Regras.PrimeirosDias?.Length ?? 0) ? Regras.PrimeirosDias![dia - 1] : Regras.DiaSegundos;
+
+    public long InicioDoDia(int dia)
+    {
+        var inicio = (dia - 1L) * Regras.CicloSegundos;
+        for (var i = 1; i < dia && i <= (Regras.PrimeirosDias?.Length ?? 0); i++) inicio += Claro(i) - Regras.DiaSegundos;
+        return inicio;
+    }
     public int ProximaNoiteDeAtaque
     {
         get
@@ -32,11 +61,33 @@ public sealed class Calendario(TipoInvasoes regras)
             return noite;
         }
     }
-    public double InicioDaNoite(int noite) => (noite - 1L) * Regras.CicloSegundos + Regras.DiaSegundos + Regras.EntardecerSegundos;
+    public long InicioDaNoite(int noite) => InicioDoDia(noite) + Claro(noite) + Regras.EntardecerSegundos;
     public double SegundosAteProximoAtaque => InicioDaNoite(ProximaNoiteDeAtaque) - Segundos;
     public bool TemAtaque(int noite) => noite >= Regras.PrimeiraNoite && (noite - Regras.PrimeiraNoite) % Regras.IntervaloNoites == 0;
-    public int Quantidade(int noite) => (int)Math.Min(Regras.QuantidadeMaxima,
-        Regras.QuantidadeInicial + (long)Math.Max(0, (noite - Regras.PrimeiraNoite) / Regras.IntervaloNoites) * Regras.AumentoPorAtaque);
+    /// <summary>Qual invasão é a desta noite: a primeira é 1.</summary>
+    public int Onda(int noite) => Math.Max(0, noite - Regras.PrimeiraNoite) / Regras.IntervaloNoites + 1;
+
+    /// <summary>Quantas noites de ataque já terminaram.</summary>
+    public int OndasAteOntem => Dia <= Regras.PrimeiraNoite ? 0 : Onda(Dia - 1);
+
+    public int Quantidade(int noite) => (int)NaOnda(noite, p => p.Ocos);
+    public float Vida(int noite) => MathF.Round((float)NaOnda(noite, p => p.Vida));
+    public float Golpe(int noite) => MathF.Round((float)NaOnda(noite, p => p.Golpe), 1);
+
+    private double NaOnda(int noite, Func<PontoDaOnda, double> valor)
+    {
+        var (onda, pontos) = (Onda(noite), Regras.Ondas);
+        for (var i = 1; i < pontos.Length; i++)
+        {
+            var (de, ate) = (pontos[i - 1], pontos[i]);
+            if (onda < ate.Onda) return valor(de) + (valor(ate) - valor(de)) * (onda - de.Onda) / (ate.Onda - de.Onda);
+        }
+        return valor(pontos[^1]);
+    }
+
+    /// <summary>Tempo entre uma chegada e outra. Nas ondas grandes ele encolhe, para todos entrarem até a metade da noite.</summary>
+    public long TicksEntreEntradas(int quantidade) =>
+        Math.Min((long)Regras.IntervaloEntradasSegundos * Colonia.TicksPorSegundo, (long)Regras.NoiteSegundos * Colonia.TicksPorSegundo / 2 / quantidade);
 
     internal void Atualizar(long tick) => Tick = tick;
 
@@ -44,8 +95,8 @@ public sealed class Calendario(TipoInvasoes regras)
 
     internal void PularParaEntardecer()
     {
-        var destino = (Dia - 1L) * Regras.CicloSegundos + Regras.DiaSegundos;
-        if (Fase != FaseDoDia.Dia) destino += Regras.CicloSegundos;
+        var dia = Fase == FaseDoDia.Dia ? Dia : Dia + 1;
+        var destino = InicioDoDia(dia) + Claro(dia);
         DeslocamentoTicks = destino * Colonia.TicksPorSegundo - Tick;
     }
 }

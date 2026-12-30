@@ -1,5 +1,8 @@
 # Identidade: Forja de Cristal
 
+> Desde 29/12/2026 o Gelmo nasce num casulo da árvore-mãe, e não na forja, e a lasca virou semente. Vale o que está em
+> `faccoes-e-nucleo.md` e `plano-casulo.md`; a história abaixo ainda precisa ser reescrita.
+
 Direção aprovada em 28/12/2026. Todos os nomes são provisórios e a disponibilidade deles não foi checada.
 
 ## Em uma frase
@@ -15,16 +18,17 @@ ofício vestindo o que os antigos deixaram. Desde então, cada novo Gelmo é mol
 Mistério para revelar aos poucos: os inimigos são as armaduras dos antigos ferreiros.
 
 ## Os Gelmos
-- 1,5 bloco de altura, 0,9 de largura com os braços. Largos, baixos, pernas curtas, mãos grandes.
+- 1,7 bloco de altura, 1,3 de largura com os braços. Largos, baixos, pernas curtas, mãos grandes.
 - Corpo de gelatina firme, laranja e opaca. Não são humanos.
-- Vestem uma caldeira de metal cinza, da cintura ao pescoço, com um furo de cada lado por onde saem
-  os braços. O cristal arde numa janela redonda na frente, e nas costas sai o cano.
+- São gordos e barrigudos, de pele laranja com dobras e textura, e só usam um cinto cinza. O cristal arde
+  numa cavidade funda no peito, com pedrinhas em volta. Musgo cresce nas costas, na touca e nessas pedras.
+- A barba é um gramado, com flores miúdas rosa, vermelhas e azuis.
 - Detalhes em cinza: gorro de pedra, punhos e ponta dos pés.
 - Barba grande e sobrancelhas verdes, que balançam. A barba nunca cobre o cristal.
 - Mão de luva: os dedos são uma peça só, e apenas o polegar é separado para abrir e fechar.
 - A cor dos punhos e a ferramenta mostram a função. Espada ou escudo: guarda; martelo: construtor. Sem isso,
   vale o último ofício: cortar, cavar ou construir. Cinza para quem produz, planta, colhe ou ainda não trabalhou.
-- O cristal da janela mostra o estado: brilho forte (bem), fraco (com fome ou cansado),
+- O cristal do peito mostra o estado: brilho forte (bem), fraco (com fome ou cansado),
   piscando (ferido).
 - Jeito: teimosos, orgulhosos do trabalho, um pouco desastrados. Ao tropeçar, achatam e voltam.
 
@@ -92,7 +96,7 @@ Quem é ferido desmaia e é levado para a cama; o prejuízo fica no castelo e no
 - Gelmos: laranja #E07C36, barba verde #5F8040, cristal âmbar #FF9A2E.
 - Coração e energia: ciano #7FE3FF.
 - Metal: bronze #A8733D, cobre #C9764A.
-- Detalhes dos Gelmos: pedra #96979B e #85868C, chapa da caldeira #7B7F87, aros #4F535B. Cinza claro, para não lembrar o ferro dos Ocos.
+- Detalhes dos Gelmos: pedra #96979B e #85868C, cinto #4F535B, musgo #8A9A3C, flores #F08DB4, #D9443F e #5A8FE6. Cinza claro, para não lembrar o ferro dos Ocos.
 - Pedra #85878A, madeira escura #4B3424.
 - Ocos: ferro escuro #3B3F4A, névoa roxa #7A5FA8.
 
@@ -100,10 +104,17 @@ Regra de leitura: luz quente é aliada, roxo frio é ameaça.
 
 ### Texturas: "pintado à mão com volume"
 Tudo é gerado por `ferramentas/GerarTexturas.cs`; nada vem de outro jogo.
-- **Pedra talhada:** alvenaria de meio bloco de altura, junta desencontrada, quinas lascadas e marcas de
-  cinzel num ângulo próprio de cada pedra. Por cima, uma laje por bloco.
-- **Assinatura:** os Gelmos talham com cristal, e às vezes uma lasca fica presa na junta. É um fio ciano
-  à vista de dia e aceso à noite, com um halo que cresce com a escuridão: de longe, no escuro, dá para saber que aquele muro é deles.
+- **Pedra talhada:** média #857F74, quase lisa, com nuvens fracas e marcas de camada gasta (`Desgaste`). Cada peça tem um tom de 0,88 a 1 e puxa até 2%
+  para o vermelho ou para o azul; no terreno o tom vai só de 0,94 a 1. A pedra guardada usa a mesma cor, em `armazem.py`. A peça principal é uma pedra única de 2×1×1, sem junta
+  no meio; o cubo fica para cantos, muros ímpares e buracos.
+- **Borda da pedra:** desenhada pelo `terreno.gdshader`, não pela imagem. A silhueta é reta; só a luz mostra um chanfro de 45° com
+  0,07 bloco, que engorda e afina ao longo da quina, e uma lasca em cada canto (0,1 bloco em 60% deles, até 0,25 nos outros).
+  A conta sai da posição no mundo, então as faces que dividem uma quina combinam. `"bordaDaPeca": true` em `blocos.json` liga.
+  `ferramentas/armazem.py` repete a conta na pedra guardada: mudou num, mude no outro.
+  Nas peças que não são caixas (arco, escada, coluna, ameias, parapeito e mão-francesa), `MalhaPedaco.Quinas.cs` acha as quinas
+  vivas e o shader desenha nelas o mesmo chanfro; emendas da própria peça, cantos para dentro e faixas de curva ficam lisos.
+  O chanfro é menor onde a pedra é fina: 55% na escada, 75% na coluna e na mão-francesa. Ali a lasca é sempre a pequena.
+- **Assinatura (fora do jogo por enquanto):** o fio de cristal ciano preso na junta vivia na imagem antiga e saiu com ela.
 - **Minério:** a pedra comum com até dois aglomerados de pepitas por bloco, fora do centro; cerca de 15% das faces não
   mostram nenhum. Ferro laranja; cobre com pátina verde.
 - **Pedra natural e minérios:** duas versões (`nome.png` e `nome_2.png`) com a mesma borda, sorteadas a cada 4x4 blocos.
@@ -111,6 +122,14 @@ Tudo é gerado por `ferramentas/GerarTexturas.cs`; nada vem de outro jogo.
 - **Quinas quadradas.** O terreno é sempre reto: escolha do desenvolvedor. Nos blocos construídos o chanfro
   existe, mas vem desligado; `"chanfro": 0.05` em `blocos.json` liga (máximo 0.2).
 - **Rachaduras:** crescem com o dano que o bloco levou dos Ocos, do primeiro golpe até quase cair.
+
+### Sons
+Tudo é gerado por `ferramentas/GerarSons.cs`, por síntese; nada foi gravado nem vem de outro jogo.
+- **Aliado é cristal:** ordens, postos prontos, nascimento e amanhecer usam sinos na mesma escala (ré pentatônica).
+- **Ameaça é trompa grave** com um semitom que não resolve: aviso de invasão e mãos no Coração.
+- **Trabalho soa pelo material:** pedra, madeira, terra, metal ou folhas, no instante em que o martelo bate.
+- **Ambiente:** pássaros de dia, grilos à noite, água e fogo vindos do lugar deles no mapa.
+- Variações: `nome_2.wav`, `nome_3.wav`, sorteadas a cada vez.
 
 ## O que muda no projeto atual
 - Cristais viram o centro do jogo. Em `mecanicas.md`, o mago vira artilheiro e o "núcleo mágico"

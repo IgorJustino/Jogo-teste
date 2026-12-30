@@ -8,7 +8,7 @@ Inventário feito antes da implementação. Constantes e regras vêm dos catálo
 | Colonia.Itens/Fome/Equipamento: catálogos, `_haFome`, `_haBloco`, índice do chão | Reconstruir. Salvar também itens vestidos e itens esgotados ainda referenciados por ordens. |
 | Colonia.Obras: plantas, obras, `_sobraDaQueda`, `_usoDaEscada` | Salvar plantas, sobras fracionárias e escadas com último uso; reconstruir índice de obras a partir das tarefas. Camadas decorrem dos destinos. |
 | Colonia.Plantio: `_mudas` (plantada, etapa, escala final), `_cultivos`, `_aCrescer`, `_sementes` | Salvar mudas; cultivos derivados da espécie, listas e cache reconstruídos. |
-| Colonia.Producao/Encomendas/Portas: postos e filas | Salvar identidade, tipo, canto, giro, montagem, receita pelo resultado/ação, tranca, dano, cristal, geração, urgência e encomendas em ordem. Entradas, saídas, assentos, montagem, falta, impedimento e em uso são derivados. `_lugares`, `_comTarefa`, `_aCaminho` reconstruídos. |
+| Colonia.Producao/Encomendas/Portas: postos e filas | Salvar identidade, tipo, canto, giro, montagem, receita pelo resultado/ação, tranca, dano, cristal, geração, crescimento do casulo, urgência e encomendas em ordem. Entradas, saídas, assentos, montagem, falta, impedimento e em uso são derivados. `_lugares`, `_comTarefa`, `_aCaminho` reconstruídos. |
 | Colonia.Pontes: pontes prontas e planos nos postos | Salvar pontas, células, cordas e identidade; reconstruir passagem. |
 | Colonia.Prioridades | Salvar cada categoria e prioridade pelo nome; pausa decorre delas e da urgência. |
 | Colonia.Nascimento: `_semChao`, `_nascimentos` | Salvar postos fixos sem chão; nascimentos são consumidos no mesmo tick, antes do retrato. |
@@ -26,6 +26,12 @@ Inventário feito antes da implementação. Constantes e regras vêm dos catálo
 | Visual | Câmera opcional; todos os nós e eventos são criados numa cena nova. |
 
 O retrato é feito entre ticks, na thread da simulação. A escrita recebe só cópias e pode rodar em segundo plano. A leitura limita o JSON descomprimido a 64 MiB, valida e monta uma colônia independente; não recebe a partida atual. Tipos JSON são fixos, com código de serialização gerado pelo .NET, sem escolha de tipos pelo arquivo. Conteúdo usa nomes; números locais na compactação dos blocos referem-se exclusivamente à tabela de nomes do próprio arquivo, nunca à ordem do catálogo.
+
+Versão 5: a forja virou casulo. Ao abrir uma partida da versão 4 ou anterior, a forja pronta vira casulo no mesmo lugar e as 2 pedras e 2 barras de cobre dela vão para o chão; a obra de forja vira obra de casulo e solta o que recebeu; quem montava ou moldava recomeça.
+
+Versão 6: o calendário mudou. Quem já enfrentou n ondas acorda no começo do dia da onda n+1; um ataque em andamento continua com os mesmos Ocos. Por isso o deslocamento do calendário pode ser negativo. Cada Oco guarda a vida cheia e o golpe dele; os de partidas antigas ficam com 250 e 10. As ondas vencidas são salvas; sem elas, valem as noites de ataque que já passaram.
+
+Versão 7: a bancada mudou por dentro, no mesmo 2x2. As cordas que estavam guardadas na frente à direita vão para o chão ao lado, porque ali agora fica quem trabalha; quem trançava recomeça no lugar novo, sem perder fibra; a obra de bancada recebe de novo a madeira que já tinha.
 
 API: `Partidas.Capturar(colonia, data, mods, nome, camera?)` → `RetratoPartida`; `Gravar(Stream)` ou `Gravar()` → bytes; `Partidas.Carregar(Stream/byte[], catalogos, modsDisponiveis)` → `PartidaCarregada`; `LerCabecalho(Stream)` para a lista. Fluxos continuam abertos. `Colonia.Mundo` e `Colonia.Plantas` permitem reconstruir o visual. Capturar exige catálogos e deve ocorrer entre ticks; gravação não consulta mais o estado vivo. `Carregar` lança `FormatException` em português.
 

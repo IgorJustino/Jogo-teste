@@ -15,23 +15,39 @@ public partial class BonecoGelmo : Node3D
     private const float PassoNormal = 2.5f;
     private const float PassoComCarga = 1.8f;
     private const float Transicao = 0.15f;
+    // Distância da câmera, em blocos, em que o corpo troca pela versão leve; a folga evita que ele fique trocando na divisa.
+    private const float TrocaPeloLeve = 30f;
+    private const float FolgaDaTroca = 2f;
+    // Daqui em diante o Gelmo tem menos de 25 pontos de altura numa tela de 1080.
+    private const float TrocaPeloMiudo = 80f;
+    // De longe a pose muda umas 20 vezes por segundo.
+    private const float PassoDeLonge = 0.05f;
     // Entre uma tarefa e outra há um ou dois ticks parado: não vale trocar de pose por isso.
     private const float EsperaParaParar = 0.12f;
+    // Momento da batida em "talhar": quadro 17 de 27, em gelmo.py.
+    private const double Batida = 17.0 / 27.0;
+    // Idas da serra em cada volta de "serrar" (SERRADAS, em gelmo.py).
+    private const double Serradas = 3.0;
 
     private static readonly Color CorDoCristal = new("ff9a2e");
     private static readonly PackedScene Modelo = GD.Load<PackedScene>("res://modelos/gelmo.glb");
 
     private static readonly StandardMaterial3D Solido = new() { VertexColorUseAsAlbedo = true, Roughness = 0.9f, CullMode = BaseMaterial3D.CullModeEnum.Disabled };
 
-    // As cores do equipamento vêm do código em sRGB; as do modelo do Blender já vêm lineares.
+    // Touca, cinto e pés: igual ao de cima, mas com a textura de pedra e musgo.
+    private static readonly StandardMaterial3D Pedra = new() { VertexColorUseAsAlbedo = true, Roughness = 0.9f, CullMode = BaseMaterial3D.CullModeEnum.Disabled };
+
+    private static readonly StandardMaterial3D Miudo = new() { VertexColorUseAsAlbedo = true, Roughness = 0.9f, CullMode = BaseMaterial3D.CullModeEnum.Disabled };
+
+    // Peça sem modelo do Blender: as cores vêm do código em sRGB; as do Blender já vêm lineares.
     private static readonly StandardMaterial3D Metal = new() { VertexColorUseAsAlbedo = true, VertexColorIsSrgb = true, Roughness = 0.6f, Metallic = 0.2f };
-    // Gelatina firme: opaca, com brilho macio na borda.
+    // Pele opaca e fosca, com um brilho macio só na borda.
     private static readonly StandardMaterial3D Pele = new()
     {
         VertexColorUseAsAlbedo = true,
-        Roughness = 0.5f,
+        Roughness = 0.7f,
         RimEnabled = true,
-        Rim = 0.35f,
+        Rim = 0.18f,
         RimTint = 0.7f,
     };
 
@@ -46,7 +62,6 @@ public partial class BonecoGelmo : Node3D
 
     private readonly StandardMaterial3D _cristal = new()
     {
-        AlbedoColor = CorDoCristal,
         VertexColorUseAsAlbedo = true,
         EmissionEnabled = true,
         Emission = CorDoCristal,
@@ -55,15 +70,27 @@ public partial class BonecoGelmo : Node3D
 
     private AnimationPlayer _animacao = null!;
     private MeshInstance3D _martelo = null!;
+    // Criada na primeira vez que o Gelmo serra.
+    private MeshInstance3D? _serra;
+    private MeshInstance3D _cristalDoPeito = null!;
     private MeshInstance3D _punhos = null!;
     private StandardMaterial3D _oficio = SemOficio;
     private BoneAttachment3D _carga = null!;
+    // Shoiko ou cesto, no espaço do Gelmo em repouso.
+    private Node3D _naMochila = null!;
+    private readonly MeshInstance3D _cargaDePerto = new(), _cargaDeLonge = new(), _cargaMiuda = new() { Visible = false };
+    private (string? Tipo, int Quantidade) _levando;
+    private Node3D _modelo = null!;
+    private MeshInstance3D _miudo = null!;
+    private float _atrasado;
     private Skeleton3D _esqueleto = null!;
     private CatalogoItens _catalogo = null!;
-    private sealed record Peca(Item Item, BoneAttachment3D Presilha, MeshInstance3D Modelo, BoneAttachment3D? Guarda, MeshInstance3D? Guardado);
+    // Só arma tem Guardado: a cópia que fica na cintura enquanto o Gelmo trabalha.
+    private sealed record Peca(Item Item, Node3D[] Partes, MeshInstance3D Modelo, MeshInstance3D? Guardado);
     private readonly Dictionary<string, Peca> _pecas = [];
     private readonly List<string> _tiradas = [];
     private readonly PesFirmes _pes = new() { Name = "PesFirmes" };
+    private Vector3 _naCintura;
     private float _tontura;
     private float _deitado;
     private float _naCama;
@@ -74,27 +101,40 @@ public partial class BonecoGelmo : Node3D
     private float _ateOPisco = 1f;
     private float _pisco = 1f;
     private float _semAndar = 1f;
+    private double _momento;
 
-    /// <summary>Onde fica o que o Gelmo leva nas mãos.</summary>
-    public Vector3 LugarDaCarga => _carga.GlobalPosition;
+    /// <summary>O martelo, ou a mão, chegou embaixo; ou a serra começou a ir.</summary>
+    public event System.Action? Bateu;
+
+    /// <summary>A boca do cesto, onde pousa o item que aparece com o próprio modelo.</summary>
+    public Transform3D BocaDoCesto => (_miudo.Visible ? _cargaMiuda.GlobalTransform : _naMochila.GlobalTransform) * ModelosCarga.BocaDoCesto;
 
     public void Iniciar(CatalogoItens catalogo) => _catalogo = catalogo;
 
     public override void _Ready()
     {
         var modelo = Modelo.Instantiate<Node3D>();
-        AddChild(modelo);
+        AddChild(_modelo = modelo);
         _animacao = (AnimationPlayer)modelo.FindChild("AnimationPlayer", true, false);
         foreach (var nome in _animacao.GetAnimationList()) _animacao.GetAnimation(nome).LoopMode = Animation.LoopModeEnum.Linear;
+        // Quem avança a animação é Detalhar, conforme a distância da câmera.
+        _animacao.CallbackModeProcess = AnimationMixer.AnimationCallbackModeProcess.Manual;
         // Cada um começa num ponto diferente, para a colônia não respirar em coro.
         _animacao.Play("parado");
         _animacao.Seek(GD.Randf() * _animacao.CurrentAnimationLength, true);
 
-        foreach (var (nome, material) in ((string, Material)[])[("Corpo", Pele), ("Solido", Solido), ("Olhos", Solido), ("Cristal", _cristal), ("Martelo", Solido)])
-            ((MeshInstance3D)modelo.FindChild(nome, true, false)).MaterialOverride = material;
+        foreach (var (nome, material) in ((string, Material)[])[("Corpo", Pele), ("CorpoLonge", Pele), ("Solido", Pedra), ("SolidoLonge", Pedra), ("Olhos", Solido), ("Cristal", _cristal), ("Martelo", Solido)])
+        {
+            var malha = (MeshInstance3D)modelo.FindChild(nome, true, false);
+            if (nome is "Corpo" or "Solido") Texturizar(malha, (StandardMaterial3D)material);
+            malha.MaterialOverride = material;
+            if (nome is "Corpo" or "Solido" || nome.EndsWith("Longe")) Alternar(malha, nome.EndsWith("Longe"));
+        }
         _martelo = (MeshInstance3D)modelo.FindChild("Martelo", true, false);
         _martelo.Visible = false;
+        _cristalDoPeito = (MeshInstance3D)modelo.FindChild("Cristal", true, false);
         _punhos = (MeshInstance3D)modelo.FindChild("Faixa", true, false);
+        foreach (var punho in (StandardMaterial3D[])[SemOficio, Lenhador, Pedreiro, Construtor, Guarda]) Texturizar(_punhos, punho);
         _punhos.MaterialOverride = _oficio;
 
         _olhos = (MeshInstance3D)modelo.FindChild("Olhos", true, false);
@@ -108,18 +148,56 @@ public partial class BonecoGelmo : Node3D
         esqueleto.AddChild(_pes);
         _pes.Iniciar(esqueleto);
         esqueleto.AddChild(_carga);
+        _naMochila = new Node3D { Transform = esqueleto.GetBoneGlobalRest(esqueleto.FindBone("carga")).AffineInverse(), Visible = false };
+        _carga.AddChild(_naMochila);
+        _naMochila.AddChild(_cargaDePerto);
+        _naMochila.AddChild(_cargaDeLonge);
+        Alternar(_cargaDePerto, false);
+        Alternar(_cargaDeLonge, true);
+
+        _miudo = (MeshInstance3D)modelo.FindChild("GelmoMiudo", true, false);
+        // No arquivo a escala do Gelmo fica no nó; aqui ela fica na malha de dentro, e o nó de fora só balança.
+        var tamanho = _miudo.Transform.Basis;
+        var corpo = new MeshInstance3D { Mesh = _miudo.Mesh, MaterialOverride = Miudo, Transform = new Transform3D(tamanho, Vector3.Zero) };
+        _cargaMiuda.Transform = new Transform3D(tamanho, Vector3.Zero);
+        _miudo.QueueFree();
+        _miudo = new MeshInstance3D { Visible = false };
+        _miudo.AddChild(corpo);
+        _miudo.AddChild(_cargaMiuda);
+        AddChild(_miudo);
+    }
+
+    /// <summary>Leva a imagem de cor e a de relevo, que vêm dentro do modelo, para o material do jogo.</summary>
+    private static void Texturizar(MeshInstance3D malha, StandardMaterial3D material)
+    {
+        if (material.AlbedoTexture is not null) return;
+        var importado = (BaseMaterial3D)malha.Mesh.SurfaceGetMaterial(0);
+        (material.AlbedoTexture, material.NormalEnabled, material.NormalTexture) = (importado.AlbedoTexture, true, importado.NormalTexture);
     }
 
     /// <summary>Recém-saído do molde: cresce num salto, como gelatina.</summary>
     public void Nascer() => _idade = 0f;
 
+    /// <summary>Trabalha no lugar marcado do posto: serrando ou girando a manivela.</summary>
+    public static bool NoPosto(Gelmo gelmo) =>
+        gelmo.Trabalhando && gelmo.Tarefa is { Tipo: TipoTarefa.Produzir, Posto.LugarDoTrabalhador: not null };
+
+    /// <summary>Em que ponto da volta está a mão que gira a manivela, de 0 a 1, ou nulo se ele não gira nada.</summary>
+    public float? Volta => _animacao.CurrentAnimation == "manivela" ? (float)(_animacao.CurrentAnimationPosition / _animacao.CurrentAnimationLength) : null;
+
+    /// <summary>Onde a manivela parou: a mão a pega ali quando o trabalho começa.</summary>
+    public float VoltaInicial { get; set; }
+
     public static bool NaCama(Gelmo gelmo) => gelmo.Deitado && gelmo.Tarefa?.Tipo == TipoTarefa.Descansar;
 
-    public void Atualizar(Gelmo gelmo, float delta)
+    /// <summary>Distância: da câmera até o Gelmo, em blocos.</summary>
+    public void Atualizar(Gelmo gelmo, float delta, float distancia)
     {
         MostrarEquipamento(gelmo);
         MostrarFuncao(gelmo);
+        MostrarCarga(gelmo);
         Animar(gelmo, delta);
+        Detalhar(distancia, delta);
         Piscar(delta);
 
         // Deita de costas e se levanta devagar.
@@ -127,9 +205,9 @@ public partial class BonecoGelmo : Node3D
         var tombo = Mathf.SmoothStep(0f, 1f, _deitado);
         // Na cama, sobe para o forro e avança, para a cabeça cair no travesseiro; desmaiado, fica no chão.
         _naCama = Mathf.MoveToward(_naCama, NaCama(gelmo) ? 1f : 0f, delta / 0.5f);
-        (Rotation, Position) = (Rotation with { X = tombo * Mathf.Pi / 2f }, new Vector3(0, tombo * (0.3f + 0.18f * _naCama), 1.2f * tombo * _naCama));
+        (Rotation, Position) = (Rotation with { X = tombo * Mathf.Pi / 2f }, new Vector3(0, tombo * (0.35f + 0.18f * _naCama), 1.33f * tombo * _naCama));
 
-        // O cristal enfraquece com a fome e pisca na tontura e quando ferido.
+        // A semente enfraquece com a fome e pisca na tontura e quando ferido.
         var brilho = Mathf.Clamp(gelmo.Saciedade / 45f, 0.12f, 1f);
         _ferida += delta;
         if (gelmo.Ferido && Mathf.Sin(_ferida * 5f) < 0f) brilho = 0f;
@@ -156,8 +234,8 @@ public partial class BonecoGelmo : Node3D
             var largura = Mathf.Min(1f / Mathf.Sqrt(altura), 1.3f) * Mathf.Min(1f, 0.4f + _idade * 3f);
             Scale = new Vector3(largura, altura, largura);
         }
-        _cristal.EmissionEnergyMultiplier = 0.9f * brilho;
-        _cristal.AlbedoColor = CorDoCristal.Darkened(0.65f * (1f - brilho));
+        _cristal.EmissionEnergyMultiplier = 0.45f * brilho;
+        _cristal.AlbedoColor = Colors.White.Darkened(0.65f * (1f - brilho));
     }
 
     private void MostrarEquipamento(Gelmo gelmo)
@@ -167,54 +245,107 @@ public partial class BonecoGelmo : Node3D
             if (!gelmo.Equipamentos.TryGetValue(lugar, out var item) || item != peca.Item) _tiradas.Add(lugar);
         foreach (var lugar in _tiradas)
         {
-            _pecas[lugar].Presilha.QueueFree();
-            _pecas[lugar].Guarda?.QueueFree();
+            foreach (var parte in _pecas[lugar].Partes) parte.QueueFree();
             _pecas.Remove(lugar);
         }
         foreach (var (lugar, item) in gelmo.Equipamentos)
         {
             if (_pecas.ContainsKey(lugar)) continue;
-            var osso = _esqueleto.FindBone(lugar);
-            if (osso < 0) continue;
-            var tipo = _catalogo[item.Tipo];
-            var arma = tipo.Equipamento!.Golpe > 0f;
-            var presilha = new BoneAttachment3D { BoneName = lugar };
-            _esqueleto.AddChild(presilha);
-            var malha = ModelosColonia.Equipamento(tipo);
-            var repouso = _esqueleto.GetBoneGlobalRest(osso);
-            // Corrige os eixos uma vez. Cabeça e peito usam centros no espaço de repouso do modelo, como em gelmo.py.
-            var posicao = tipo.Forma switch
-            {
-                "capacete" => new Vector3(0, 1.24f, -0.01f),
-                "armadura" => new Vector3(0, 0.7f, 0),
-                _ => repouso.Origin + (arma ? new Vector3(0, -0.075f, -0.025f) : new Vector3(-0.13f, -0.06f, -0.07f)),
-            };
-            var giro = arma ? new Basis(Vector3.Right, -Mathf.Pi / 2f) : Basis.Identity;
-            var modelo = new MeshInstance3D { Mesh = malha, MaterialOverride = Metal, Transform = repouso.AffineInverse() * new Transform3D(giro, posicao) };
-            presilha.AddChild(modelo);
-            BoneAttachment3D? guarda = null;
-            MeshInstance3D? guardado = null;
-            if (arma)
-            {
-                guarda = new BoneAttachment3D { BoneName = "quadril" };
-                _esqueleto.AddChild(guarda);
-                var quadril = _esqueleto.GetBoneGlobalRest(_esqueleto.FindBone("quadril"));
-                // No trabalho e ao carregar, a lâmina fica voltada para baixo ao lado da caldeira.
-                guardado = new MeshInstance3D
-                {
-                    Mesh = malha, MaterialOverride = Metal,
-                    Transform = quadril.AffineInverse() * new Transform3D(new Basis(Vector3.Forward, Mathf.Pi - 0.18f), quadril.Origin + new Vector3(0.33f, 0.3f, 0.2f)),
-                };
-                guarda.AddChild(guardado);
-            }
-            _pecas.Add(lugar, new Peca(item, presilha, modelo, guarda, guardado));
+            if (_esqueleto.FindBone(lugar) < 0) continue;
+            _pecas.Add(lugar, Vestir(item, lugar, _catalogo[item.Tipo]));
         }
+        // A armadura fecha o peito: quem mostra o estado do Gelmo passa a ser a pedra do medalhão.
+        _cristalDoPeito.Visible = !_pecas.ContainsKey("peito");
         foreach (var peca in _pecas.Values)
         {
             if (peca.Guardado is null) continue;
             peca.Modelo.Visible = gelmo.Inimigo is not null;
             peca.Guardado.Visible = gelmo.Inimigo is null;
+            // O saiote da armadura empurra a lâmina para fora.
+            peca.Guardado.Position = _naCintura + (_cristalDoPeito.Visible ? Vector3.Zero : new Vector3(0.12f, 0, 0));
         }
+    }
+
+    private Peca Vestir(Item item, string lugar, TipoItem tipo)
+    {
+        // O martelo já vem na mão do modelo: Animar decide quando ele aparece.
+        if (tipo.Forma == "martelo") return new Peca(item, [], _martelo, null);
+        if (ModelosCavaleiro.Peca(tipo.Forma) is not { } nome)
+        {
+            // Sem modelo próprio, a peça aparece na mão como aparece no chão.
+            var presa = Prender(lugar, ModelosColonia.Item(tipo), Metal, _esqueleto.GetBoneGlobalRest(_esqueleto.FindBone(lugar)));
+            return new Peca(item, [presa.GetParent<Node3D>()], presa, null);
+        }
+        if (nome == "Espada")
+        {
+            var (malha, material, naMao) = ModelosCavaleiro.Espada();
+            var arma = Prender(lugar, malha, material, naMao);
+            // No trabalho e ao carregar, a lâmina fica voltada para baixo ao lado da barriga.
+            var quadril = _esqueleto.GetBoneGlobalRest(_esqueleto.FindBone("quadril"));
+            var guardada = Prender("quadril", malha, material, new Transform3D(new Basis(Vector3.Forward, Mathf.Pi - 0.18f), quadril.Origin + new Vector3(0.42f, 0.2f, 0.24f)));
+            _naCintura = guardada.Position;
+            return new Peca(item, [arma.GetParent<Node3D>(), guardada.GetParent<Node3D>()], arma, guardada);
+        }
+        var partes = new List<Node3D>();
+        foreach (var parte in nome == "Couraca" ? (string[])[nome, nome + "Longe", "Pedra"] : [nome, nome + "Longe"])
+        {
+            var malha = ModelosCavaleiro.Vestida(parte);
+            if (parte == "Pedra") malha.MaterialOverride = _cristal;
+            else Alternar(malha, parte != nome);
+            // A sombra do corpo já tem quase o mesmo contorno da couraça.
+            if (parte is "Couraca" or "Pedra") malha.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
+            _esqueleto.AddChild(malha);
+            partes.Add(malha);
+        }
+        return new Peca(item, [.. partes], (MeshInstance3D)partes[0], null);
+    }
+
+    private void MostrarCarga(Gelmo gelmo)
+    {
+        var agora = gelmo.Item is { } item ? (item.Tipo, item.Quantidade) : default;
+        if (agora == _levando) return;
+        _levando = agora;
+        _naMochila.Visible = agora.Tipo is not null;
+        if (agora.Tipo is not null) (_cargaDePerto.Mesh, _cargaDeLonge.Mesh) = ModelosCarga.Montar(_catalogo[agora.Tipo], agora.Quantidade);
+        _cargaMiuda.Visible = _naMochila.Visible;
+        _cargaMiuda.Mesh = _cargaDeLonge.Mesh;
+    }
+
+    /// <summary>
+    /// Perto da câmera tudo se move em todo quadro. De longe a animação anda aos saltos, e de muito longe o esqueleto para:
+    /// uma malha só, de poucos triângulos, balança no lugar dele.
+    /// </summary>
+    private void Detalhar(float distancia, float delta)
+    {
+        var miudo = distancia > (_miudo.Visible ? TrocaPeloMiudo - FolgaDaTroca : TrocaPeloMiudo);
+        if (miudo != _miudo.Visible) (_miudo.Visible, _modelo.Visible, _pes.Active) = (miudo, !miudo, !miudo);
+        _atrasado += delta;
+        if (distancia > TrocaPeloLeve && _atrasado < PassoDeLonge) return;
+        // Mesmo com o esqueleto escondido, o relógio da animação continua: o som do trabalho depende dele.
+        _animacao.Advance(_atrasado);
+        _atrasado = 0f;
+        if (!miudo) return;
+        var fase = (float)(_animacao.CurrentAnimationPosition / _animacao.CurrentAnimationLength) * Mathf.Tau;
+        var mexe = _animacao.CurrentAnimation != "parado" && _animacao.CurrentAnimation != "parado_mochila";
+        _miudo.Position = new Vector3(0f, mexe ? 0.05f * Mathf.Abs(Mathf.Sin(fase)) : 0f, 0f);
+        _miudo.Rotation = new Vector3(0f, 0f, mexe ? 0.07f * Mathf.Sin(fase) : 0f);
+    }
+
+    /// <summary>Prende uma peça rígida a um osso, no lugar dado em relação ao Gelmo em repouso.</summary>
+    private MeshInstance3D Prender(string osso, Mesh malha, Material? material, Transform3D lugar)
+    {
+        var presilha = new BoneAttachment3D { BoneName = osso };
+        _esqueleto.AddChild(presilha);
+        var modelo = new MeshInstance3D { Mesh = malha, MaterialOverride = material, Transform = _esqueleto.GetBoneGlobalRest(_esqueleto.FindBone(osso)).AffineInverse() * lugar };
+        presilha.AddChild(modelo);
+        return modelo;
+    }
+
+    /// <summary>De perto aparece a malha completa; de longe, a leve.</summary>
+    private static void Alternar(MeshInstance3D malha, bool leve)
+    {
+        if (leve) (malha.VisibilityRangeBegin, malha.VisibilityRangeBeginMargin) = (TrocaPeloLeve, FolgaDaTroca);
+        else (malha.VisibilityRangeEnd, malha.VisibilityRangeEndMargin) = (TrocaPeloLeve, FolgaDaTroca);
     }
 
     /// <summary>O equipamento manda na cor; sem ele, vale o último ofício. Carregar, comer e descansar não mudam nada.</summary>
@@ -273,26 +404,49 @@ public partial class BonecoGelmo : Node3D
         var (nome, ritmo) = (anda, gelmo.Item is not null, trabalha) switch
         {
             // O pé recua na mesma velocidade em que o corpo avança, para não escorregar.
-            (true, true, _) => ("carregar", velocidade / PassoComCarga),
+            (true, true, _) => ("andar_mochila", velocidade / PassoComCarga),
             (true, false, _) => ("andar", velocidade / PassoNormal),
-            (false, false, true) => ("talhar", gelmo.ComFome ? 0.7f : 1f),
-            (false, true, _) => ("parado_carga", 1f),
+            // A manivela tem sempre a mesma velocidade: a máquina inteira anda com ela.
+            (false, false, true) when !luta && NoPosto(gelmo) && gelmo.Tarefa!.Posto!.Tipo.Maquina => ("manivela", 1f),
+            (false, false, true) => (!luta && NoPosto(gelmo) ? "serrar" : "talhar", gelmo.ComFome ? 0.7f : 1f),
+            (false, true, _) => ("parado_mochila", 1f),
             _ => ("parado", 1f),
         };
-        if (gelmo.Tonto) (nome, ritmo) = ("parado", 1.5f);
+        if (gelmo.Tonto) (nome, ritmo) = (gelmo.Item is null ? "parado" : "parado_mochila", 1.5f);
 
-        _pes.Andando = nome is "andar" or "carregar";
+        _pes.Andando = nome is "andar" or "andar_mochila";
         if (_animacao.CurrentAnimation != nome)
         {
             _animacao.Play(nome, Transicao);
+            // A serra já soa na primeira ida.
+            _momento = nome == "serrar" ? 1.0 : nome == "manivela" ? VoltaInicial : 0.0;
+            if (nome == "manivela") _animacao.Seek(VoltaInicial * _animacao.CurrentAnimationLength);
             // Cada um começa num ponto do ciclo, para a colônia não marchar em coro. O golpe começa do início.
-            if (nome != "talhar") _animacao.Seek(GD.Randf() * _animacao.CurrentAnimationLength);
+            else if (nome is not ("talhar" or "serrar")) _animacao.Seek(GD.Randf() * _animacao.CurrentAnimationLength);
         }
         _animacao.SpeedScale = ritmo;
+        var momento = nome is "talhar" or "serrar" or "manivela" ? _animacao.CurrentAnimationPosition / _animacao.CurrentAnimationLength : 0.0;
+        if (nome == "serrar") momento = momento * Serradas % 1.0;
+        if (nome == "serrar" ? momento < _momento : _momento < Batida && momento >= Batida) Bateu?.Invoke();
+        _momento = momento;
+        if (nome == "serrar" && _serra is null)
+        {
+            var (malha, naMao) = ModelosArmazem.Serra;
+            _serra = Prender("mao_d", malha, null, naMao);
+        }
+        if (_serra is not null) _serra.Visible = nome == "serrar";
+        // O martelo equipado sai da mão enquanto ela segura a serra ou a manivela.
+        var comMartelo = false;
+        var maosLivres = nome is not ("serrar" or "manivela");
+        if (_pecas.TryGetValue("mao_d", out var naMaoDireita) && naMaoDireita.Guardado is null)
+        {
+            comMartelo = naMaoDireita.Modelo == _martelo && maosLivres && gelmo.Item is null;
+            naMaoDireita.Modelo.Visible = maosLivres;
+        }
         // Colher e plantar são com as mãos.
         var armado = false;
         foreach (var peca in _pecas.Values) armado |= peca.Guardado is not null;
-        _martelo.Visible = (gelmo.Inimigo is not null && !armado) || nome == "talhar" && gelmo.Inimigo is null && gelmo.Tarefa is { Tipo: TipoTarefa.Cavar or TipoTarefa.Produzir or TipoTarefa.Construir or TipoTarefa.Coletar } tarefa &&
-            tarefa.Categoria is not (Categoria.Colher or Categoria.Alimento);
+        _martelo.Visible = comMartelo || (gelmo.Inimigo is not null && !armado) || nome == "talhar" && gelmo.Inimigo is null && gelmo.Tarefa is { Tipo: TipoTarefa.Cavar or TipoTarefa.Produzir or TipoTarefa.Construir or TipoTarefa.Coletar } tarefa &&
+            tarefa.Categoria is not (Categoria.Colher or Categoria.Alimento) && tarefa.Posto is not { Pronto: true, Receita.Nasce: true };
     }
 }

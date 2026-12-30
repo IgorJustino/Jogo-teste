@@ -167,6 +167,7 @@ public sealed partial class Colonia
         foreach (var gelmo in _gelmos) Atualizar(gelmo);
         AtualizarOcos();
         Gerar();
+        CrescerCasulos();
         Nascer();
 
         if (!_haConcluidas) return;
@@ -229,6 +230,9 @@ public sealed partial class Colonia
             return;
         }
 
+        // De guarda: as tarefas do quadro ficam livres para quem está sem equipamento.
+        if (SoLuta(gelmo)) return;
+
         while (MaisProxima(gelmo) is { } tarefa)
         {
             if (gelmo.Item is not null)
@@ -290,6 +294,7 @@ public sealed partial class Colonia
     private Motivo Impedimento(Gelmo gelmo, Tarefa tarefa)
     {
         if (gelmo.Desmaiado) return Motivo.Desmaiado;
+        if (EhTrabalho(tarefa.Tipo) && SoLuta(gelmo)) return Motivo.Equipado;
         if (tarefa.Tipo >= TipoTarefa.Cavar) return ImpedimentoDeObra(gelmo, tarefa);
         if (tarefa.Tipo == TipoTarefa.Vestir && _tiposDeItem?[tarefa.Item!.Tipo].Equipamento is null) return Motivo.NaoEVestivel;
         if (tarefa.Tipo is TipoTarefa.Pegar or TipoTarefa.Levar or TipoTarefa.Comer or TipoTarefa.Vestir)
@@ -323,7 +328,7 @@ public sealed partial class Colonia
         var livres = new List<Celula>();
         var haviaLugar = false;
         var obra = alvo == tarefa.Destino && tarefa.Tipo is TipoTarefa.Cavar or TipoTarefa.Construir && !BuscandoItem(gelmo, tarefa);
-        var raio = tarefa.Tipo is TipoTarefa.Ir or TipoTarefa.Descansar || tarefa.Assento is not null ? 0 : 1;
+        var raio = tarefa.Tipo is TipoTarefa.Ir or TipoTarefa.Descansar || tarefa.Assento is not null || (tarefa.Tipo == TipoTarefa.Produzir && tarefa.Destino == tarefa.Posto!.LugarDoTrabalhador) ? 0 : 1;
         // Dentro da água, a pedra é solta de cima e afunda até o lugar.
         var submersa = obra && tarefa.Tipo == TipoTarefa.Construir && (tarefa.Peca?.Celulas.Any(_navegacao.FundoDemais) ?? _navegacao.FundoDemais(alvo));
         var alturas = submersa ? AlcanceNaAgua : obra ? AlcanceVertical : raio;
@@ -437,10 +442,12 @@ public sealed partial class Colonia
     {
         if (tarefa.Tipo == TipoTarefa.Tirar)
         {
-            if (tarefa.LugarDoCorpo is not { } lugar || !gelmo.Equipamentos.ContainsKey(lugar)) Bloquear(tarefa, Motivo.SemEquipamento);
+            var lugar = tarefa.LugarDoCorpo;
+            if (lugar is null ? gelmo._equipamentos.Count == 0 : !gelmo._equipamentos.ContainsKey(lugar)) Bloquear(tarefa, Motivo.SemEquipamento);
             else
             {
-                Tirar(gelmo, lugar);
+                if (lugar is not null) Tirar(gelmo, lugar);
+                else foreach (var peca in gelmo._equipamentos.Keys.ToArray()) Tirar(gelmo, peca);
                 Concluir(tarefa);
             }
             return;

@@ -42,10 +42,18 @@ public partial class Principal
         else if (codigo == Key.F6)
         {
             if (_salvamentos.Aberto) _salvamentos.Fechar();
-            else { _salvamentos.Abrir(); ListarSalvamentos(); }
+            else MostrarSalvamentos();
         }
         else return;
         GetViewport().SetInputAsHandled();
+    }
+
+    public void SalvarAgora() => SolicitarSalvar(false);
+
+    public void MostrarSalvamentos()
+    {
+        _salvamentos.Abrir();
+        ListarSalvamentos();
     }
 
     private void ConferirAmanhecer()
@@ -167,7 +175,7 @@ public partial class Principal
             if (resultado.Lista is { } lista)
             {
                 _salvamentos.MostrarLista(lista);
-                _ultimoSalvamento = lista.FirstOrDefault(a => a.Cabecalho.Versao == Partidas.Versao)?.Caminho;
+                _ultimoSalvamento = lista.FirstOrDefault(a => a.Cabecalho.Versao is > 0 and <= Partidas.Versao)?.Caminho;
                 _invasao.OferecerCarregamento(_ultimoSalvamento is not null);
             }
             if (resultado.Partida is { } partida && !_fecharDepois && !_recomecarDepois)

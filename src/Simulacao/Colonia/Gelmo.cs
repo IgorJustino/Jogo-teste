@@ -82,5 +82,6 @@ public sealed class Gelmo
     internal HashSet<Celula> PosicoesRecusadas { get; } = [];
     internal double UltimoProgresso { get; set; }
     internal int EtapaDeSocorro { get; set; }
-    internal float Trabalho { get; set; }
+    /// <summary>Segundos já trabalhados na tarefa atual.</summary>
+    public float Trabalho { get; internal set; }
 }

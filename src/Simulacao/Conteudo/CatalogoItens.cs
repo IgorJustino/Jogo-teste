@@ -4,10 +4,18 @@ namespace Simulacao.Conteudo;
 
 /// <summary>Tipo de item definido por um mod. Cor no formato #rrggbb; Forma escolhe o modelo provisório.</summary>
 /// <remarks>Pilha é quantos cabem num lugar do chão; Carga é quantos um Gelmo leva por viagem. Alimento é quanto uma unidade mata da fome, de 0 a 100.</remarks>
-public sealed record TipoItem(string Id, string Nome, string Cor, string Forma, int Pilha = 1, int Carga = 1, float Alimento = 0f, Equipamento? Equipamento = null);
+public sealed record TipoItem(string Id, string Nome, string Cor, string Forma, int Pilha = 1, int Carga = 1, float Alimento = 0f, Equipamento? Equipamento = null, Vira? Vira = null, Recheio? Recheio = null);
+
+/// <summary>Como o item aparece solto dentro de uma vasilha: a peça do molde e as cores que se misturam nela, no formato #rrggbb.</summary>
+/// <remarks>As peças do jogo base são Pedra, Folha, Cristal e Redondo. Caixa: nos postos, o item fica num caixote. Brilho: a peça acende.</remarks>
+public sealed record Recheio(string Peca, string[] Cores, bool Caixa = true, bool Brilho = false);
+
+/// <summary>No que um lugar cheio deste item se transforma, nos postos que só guardam.</summary>
+public sealed record Vira(string Item, int Quantidade);
 
 /// <summary>Lugar no corpo (nome livre), golpe da arma e frações de dano evitado e de lentidão ao andar. Defesa e lentidão se somam entre peças.</summary>
-public sealed record Equipamento(string Lugar, float Golpe = 0f, float Defesa = 0f, float Lentidao = 0f);
+/// <remarks>Ferramenta: quem a usa continua trabalhando. Qualquer outra peça é de combate, e quem a veste só luta.</remarks>
+public sealed record Equipamento(string Lugar, float Golpe = 0f, float Defesa = 0f, float Lentidao = 0f, bool Ferramenta = false);
 
 public sealed class CatalogoItens
 {
@@ -34,8 +42,12 @@ public sealed class CatalogoItens
                 !float.IsFinite(equipamento.Golpe) || equipamento.Golpe < 0f || !float.IsFinite(equipamento.Defesa) || equipamento.Defesa is < 0f or > 1f ||
                 !float.IsFinite(equipamento.Lentidao) || equipamento.Lentidao is < 0f or > 1f || item.Pilha != 1 || item.Carga != 1))
                 throw new FormatException($"Item '{item.Id}': equipamento precisa de lugar, golpe não negativo, defesa e lentidão de 0 a 1, pilha e carga 1.");
+            if (item.Recheio is { } recheio && (string.IsNullOrWhiteSpace(recheio.Peca) || recheio.Cores is not { Length: >= 1 and <= 5 } || !recheio.Cores.All(EhCor)))
+                throw new FormatException($"Item '{item.Id}': recheio precisa de uma peça e de 1 a 5 cores no formato #rrggbb.");
             if (!_tipos.TryAdd(item.Id, item))
                 throw new FormatException($"Item repetido: '{item.Id}'.");
         }
     }
+
+    private static bool EhCor(string? cor) => cor is { Length: 7 } && cor[0] == '#' && cor.Skip(1).All(char.IsAsciiHexDigit);
 }

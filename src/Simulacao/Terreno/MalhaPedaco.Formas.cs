@@ -4,12 +4,9 @@ using Simulacao.Conteudo;
 
 namespace Simulacao.Terreno;
 
-// O que as peças têm de próprio no desenho: os degraus da escada e a junta no meio das compridas.
+// O que as peças têm de próprio no desenho: os degraus da escada, a curva do arco e a coluna.
 public sealed partial class MalhaPedaco
 {
-    private const float LarguraDaJunta = 0.035f;
-    private const float TomDaJunta = 0.3f;
-
     /// <summary>
     /// Desenha uma peça sozinha, sem rotação, com o meio da célula da âncora na origem.
     /// Serve para a prévia, para as obras marcadas e para as rachaduras.
@@ -33,23 +30,7 @@ public sealed partial class MalhaPedaco
         if (mundo.PecaEm(celula) is not { } peca) return true;
         int nx = (int)normal.X, ny = (int)normal.Y, nz = (int)normal.Z;
         // Entre duas células da mesma peça, o miolo fica escondido.
-        return peca.FechaPara(celula, nx, ny, nz) || mundo.PecaEm(new Celula(x + nx, y + ny, z + nz)) == peca;
-    }
-
-    /// <summary>Uma face da peça comprida, com metade da junta na borda em que ela continua.</summary>
-    private void AdicionarComJunta(Mundo mundo, Peca peca, in Face face, (int X, int Y, int Z) c, Vector3 origem, (int X, int Y, int Z) frente, int textura, float tom)
-    {
-        foreach (var eixo in Eixos)
-        foreach (var lado in (ReadOnlySpan<Vector3>)[eixo, -eixo])
-        {
-            if (Vector3.Dot(eixo, face.Normal) != 0f || mundo.PecaEm(new Celula(c.X + (int)lado.X, c.Y + (int)lado.Y, c.Z + (int)lado.Z)) != peca) continue;
-            Vector3 Pedra(Vector3 p) => Vector3.Dot(p - Vector3.One / 2f, lado) > 0f ? p - lado * LarguraDaJunta : p;
-            Vector3 Junta(Vector3 p) => Vector3.Dot(p - Vector3.One / 2f, lado) < 0f ? p + lado * (1f - LarguraDaJunta) : p;
-            Adicionar(mundo, face, new Face(face.Normal, Pedra(face.A), Pedra(face.B), Pedra(face.C), Pedra(face.D)), origem, frente, textura, tom);
-            Adicionar(mundo, face, new Face(face.Normal, Junta(face.A), Junta(face.B), Junta(face.C), Junta(face.D)), origem, frente, textura, tom * TomDaJunta);
-            return;
-        }
-        Adicionar(mundo, face, face, origem, frente, textura, tom);
+        return peca.TapaPara(celula, nx, ny, nz) || mundo.PecaEm(new Celula(x + nx, y + ny, z + nz)) == peca;
     }
 
     /// <summary>
@@ -59,7 +40,7 @@ public sealed partial class MalhaPedaco
     private void Arco(Mundo mundo, TipoBloco tipo, Peca peca, Celula c, Vector3 origem)
     {
         var (frente, direita) = Eixos2D(peca.Ponta!.Value.Lado);
-        var tom = Tom(peca.Ancora.X, peca.Ancora.Y, peca.Ancora.Z);
+        var tom = Tom(tipo, peca.Ancora);
         var curva = peca.Forma.Arco!.Curva;
         // Local: x para a direita de quem olha a ponta de fora, y para cima, z da ponta para trás.
         Vector3 Em(float x, float y, float z) => new Vector3(0.5f, y, 0.5f) + direita * (x - 0.5f) - frente * (z - 0.5f);
@@ -93,7 +74,8 @@ public sealed partial class MalhaPedaco
             pontos[n++] = Em(x, 1, 0);
             foreach (var (z, y) in curva) pontos[n++] = Em(x, y, z);
             pontos[n++] = Em(x, 0, 1);
-            for (var i = 0; i < n; i++) brilho[i] = tom * (0.85f + 0.15f * (pontos[i] - origem).Y);
+            // Escurece para baixo e para a ponta: atrás, encontra o tom da metade maciça.
+            for (var i = 0; i < n; i++) brilho[i] = tom * (1f - 0.15f * (1f - pontos[i].Y) * (Vector3.Dot(pontos[i] - new Vector3(0.5f), frente) + 0.5f));
             Poligono(origem, lado, tipo.Lado, pontos[..n], brilho[..n]);
         }
     }
@@ -112,7 +94,7 @@ public sealed partial class MalhaPedaco
     private void Coluna(Mundo mundo, TipoBloco tipo, Peca peca, Celula c, Vector3 origem)
     {
         var perfil = peca.Forma.Coluna!;
-        var tom = Tom(c.X, c.Y, c.Z);
+        var tom = Tom(tipo, c);
         bool Coberta(Vector3 n) => Tapa(mundo, c.X + (int)n.X, c.Y + (int)n.Y, c.Z + (int)n.Z, -n);
         bool Continua(int dy) => mundo.PecaEm(c with { Y = c.Y + dy })?.Forma.Coluna is not null;
         bool comBase = !Continua(-1), comCapitel = !Continua(1);
@@ -153,7 +135,7 @@ public sealed partial class MalhaPedaco
         var c = peca.Ancora;
         var (sx, sz) = peca.Subida!.Value;
         Vector3 frente = new(-sx, 0, -sz), direita = new(sz, 0, -sx);
-        var tom = Tom(c.X, c.Y, c.Z);
+        var tom = Tom(tipo, c);
         var degraus = peca.Forma.Escada!.Degraus;
 
         // Local: x para a direita de quem desce, y para cima, z no sentido da subida.

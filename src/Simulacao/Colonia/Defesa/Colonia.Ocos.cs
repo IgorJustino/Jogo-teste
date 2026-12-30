@@ -9,7 +9,6 @@ public sealed partial class Colonia
     private const float VelocidadeDoOco = 2f;
     private const float VelocidadeComOCristal = 1.3f;
     private const float IntervaloDoGolpe = 1.2f;
-    private const float GolpeEmGelmo = 10f;
     private const float GolpeEmObra = 12f;
     private const float ResistenciaPorDureza = 120f;
     private const float ResistenciaDePosto = 150f;
@@ -46,7 +45,7 @@ public sealed partial class Colonia
             var borda = (_ocosQueVieram + tentativa) % 2 == 0 ? BordaDoMapa.Norte : BordaDoMapa.Sul;
             if (AcharEntrada(borda) is not { } c) continue;
             _ocosQueVieram++;
-            return CriarOco(c, false);
+            return CriarOco(c, false, Oco.VidaComum, Oco.GolpeComum);
         }
         return null;
     }
@@ -87,7 +86,7 @@ public sealed partial class Colonia
         if (inimigo is not null && Junto(inimigo.Celula, oco.Celula))
         {
             oco.Perdido = 0f;
-            if (Golpear(oco, inimigo.Posicao)) Ferir(inimigo, GolpeEmGelmo);
+            if (Golpear(oco, inimigo.Posicao)) Ferir(inimigo, oco.Dano);
             return;
         }
 

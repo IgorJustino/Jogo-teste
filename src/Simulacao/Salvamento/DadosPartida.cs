@@ -31,7 +31,8 @@ internal sealed record ItemSalvo(string Id, string Tipo, int Quantidade, LugarSa
 internal sealed record PedidoSalvo(string Id, string Receita, int Restante);
 internal sealed record PonteSalva(string Id, LugarSalvo A, LugarSalvo B, LugarSalvo[] Celulas, int Cordas);
 internal sealed record PostoSalvo(string Id, string Tipo, LugarSalvo Canto, bool Pronto, bool Girado, bool Trancada,
-    float Dano, bool SemCristal, string? Receita, float Gerado, bool Urgente, PedidoSalvo[] Encomendas, PonteSalva? Ponte, bool SemChao);
+    float Dano, bool SemCristal, string? Receita, float Gerado, bool Urgente, PedidoSalvo[] Encomendas, PonteSalva? Ponte, bool SemChao,
+    float? Crescido = null);
 internal sealed record TarefaSalva(string Id, string Tipo, LugarSalvo Destino, LugarSalvo? Assento, string? Item, string? LugarDoCorpo,
     string? Dono, bool Automatica, string Estado, string Motivo, string? Executor, string? Posto, string? Descricao,
     string Categoria, bool Urgente, string? Especie, double? UltimoTeste, double ProximoTeste,
@@ -41,10 +42,11 @@ internal sealed record GelmoSalvo(string Id, string Nome, LugarSalvo Celula, Pon
     float Golpe, double DesmaiadoAte, double SemLutarAte, double ProximoDescanso, float VelocidadeDeQueda,
     float InicioDaQueda, bool Tonto, double TontoAte, float Saciedade, string MotivoDaFome, double ProximaRefeicao, float Trabalho);
 internal sealed record OcoSalvo(string Id, LugarSalvo Saida, LugarSalvo Celula, PontoSalvo Posicao, float Vida,
-    bool ComCoracao, bool DaOnda, float Tempo, float Perdido, double ProximaBusca);
+    bool ComCoracao, bool DaOnda, float Tempo, float Perdido, double ProximaBusca,
+    float VidaCheia = Colonia.Oco.VidaComum, float Dano = Colonia.Oco.GolpeComum);
 internal sealed record EntradaSalva(string Borda, LugarSalvo Celula);
 internal sealed record OndaSalva(int Noite, int Quantidade, EntradaSalva[] Entradas, int Entraram, long ProximaEntradaTick, bool Cancelada, string? Motivo);
-internal sealed record QuedaSalva(string Id, string Bloco, int X, int Z, float Altura, float Velocidade, float Tombo);
+internal sealed record QuedaSalva(string Id, string Bloco, int X, int Z, float Altura, float Velocidade, float Tombo, int Material = 1);
 internal sealed record DanoSalvo(LugarSalvo Celula, float Dano);
 internal sealed record EscadaSalva(LugarSalvo Celula, double Uso);
 internal sealed record PrioridadeSalva(string Categoria, string Prioridade);
@@ -53,11 +55,13 @@ internal sealed record SobraSalva(string Bloco, float Quantidade);
 internal sealed record PecaSalva(string Id, string Forma, string Material, LugarSalvo Ancora, int Rot, bool Espelho);
 
 // Pecas pode faltar: partidas salvas antes dos formatos de bloco continuam abrindo.
+// OndasVencidas também: sem ela, valem as noites de ataque que já passaram.
 internal sealed record DadosPartida(CabecalhoSalvo Cabecalho, MundoSalvo Mundo, AguaSalva Agua, long Tick, int ProximoId,
     long? DeslocamentoCalendario, int UltimoDia, int OcosQueVieram, bool Acabou, PlantaSalva[] Plantas,
     ItemSalvo[] Itens, GelmoSalvo[] Gelmos, PostoSalvo[] Postos, PonteSalva[] Pontes, TarefaSalva[] Tarefas,
     OcoSalvo[] Ocos, QuedaSalva[] Quedas, DanoSalvo[] Danos, EscadaSalva[] Escadas, PrioridadeSalva[] Prioridades,
-    SobraSalva[] Sobras, OndaSalva? Onda, CameraSalva? Camera, PecaSalva[]? Pecas = null);
+    SobraSalva[] Sobras, OndaSalva? Onda, CameraSalva? Camera, PecaSalva[]? Pecas = null,
+    int? OndasVencidas = null);
 
 [JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase, UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow,
     RespectNullableAnnotations = true, RespectRequiredConstructorParameters = true)]

@@ -20,10 +20,27 @@ public partial class Principal : Node3D
     private readonly VisualQuedas _quedas = new() { Name = "Quedas" };
     private double _acumulado;
     private LuzDoDia? _luz;
+    private int _velocidade = 1, _antesDaPausa = 1;
+
+    /// <summary>0 pausa, 1 é o normal, 2 e 3 aceleram. Vale para regras e animações; câmera e interface seguem o Relogio.</summary>
+    public int Velocidade
+    {
+        get => _velocidade;
+        set
+        {
+            if (value > 0) _antesDaPausa = value;
+            Engine.TimeScale = _velocidade = value;
+        }
+    }
+
+    public void Pausar() => Velocidade = _velocidade == 0 ? _antesDaPausa : 0;
 
     public override void _Ready()
     {
         var pastaDeMods = PastaDeMods();
+        Velocidade = 1;
+        Estilo.Iniciar(pastaDeMods);
+        GetWindow().Theme = Estilo.Tema;
         var catalogos = Catalogos.Carregar(pastaDeMods, "base");
         _catalogos = catalogos;
         var catalogo = catalogos.Blocos;
@@ -46,7 +63,10 @@ public partial class Principal : Node3D
         _colonia.PlantaRemovida += GetNode<VisualPlantas>("Plantas").Remover;
         _visual = GetNode<VisualColonia>("Colonia");
         _visual.Iniciar(_colonia, catalogos, VisualTerreno.CarregarTextura(pastaDeMods, "base:rachaduras"));
-        GetNode<Controles>("Controles").Iniciar(mapa.Mundo, _colonia, catalogos, _visual, camera);
+        var sons = new Sons { Name = "Sons" };
+        AddChild(sons);
+        sons.Iniciar(_colonia, _visual, camera, pastaDeMods);
+        GetNode<Controles>("Controles").Iniciar(mapa.Mundo, _colonia, catalogos, _visual, camera, sons, this);
 
         AddChild(_quedas);
         var invasao = new PainelInvasao { Name = "Invasao" };
@@ -67,9 +87,10 @@ public partial class Principal : Node3D
 
     public override void _Process(double delta)
     {
+        Relogio.Avancar();
         if (_colonia is null || _visual is null) return;
         AtualizarSalvamentos();
-        if (_salvamentos.Aberto || _fecharDepois || _recomecarDepois) return;
+        if (_salvamentos.Aberto || _invasao.Comemorando || _fecharDepois || _recomecarDepois) return;
         _acumulado = Mathf.Min(_acumulado + delta, MaximoDeTicksPorQuadro * Colonia.DuracaoDoTick);
         while (_acumulado >= Colonia.DuracaoDoTick)
         {

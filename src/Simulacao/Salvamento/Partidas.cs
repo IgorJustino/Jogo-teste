@@ -46,7 +46,8 @@ public sealed record PartidaCarregada(Colonia.Colonia Colonia, CabecalhoSalvo Ca
 
 public static class Partidas
 {
-    public const int Versao = 1;
+    public const int Versao = 7;
+    internal const string Casulo = "base:casulo", Bancada = "base:bancada";
     public const int LimiteDescomprimido = 64 * 1024 * 1024;
     private static readonly uint[] TabelaCrc = CriarTabelaCrc();
 
@@ -65,10 +66,21 @@ public static class Partidas
         try
         {
             var dados = Ler(origem);
+            if (dados.Cabecalho.Versao < 3) dados = DaVersao2(dados, catalogos);
             var disponiveis = modsDisponiveis.ToHashSet(StringComparer.Ordinal);
             foreach (var mod in dados.Cabecalho.Mods)
                 if (!disponiveis.Contains(mod)) throw new FormatException($"Falta o mod '{mod}' usado nesta partida.");
-            return new(Colonia.Colonia.Restaurar(dados, catalogos), dados.Cabecalho, dados.Camera);
+            var antiga = dados.Cabecalho.Versao < 4;
+            var comForja = dados.Cabecalho.Versao < 5;
+            if (comForja) dados = DaVersao4(dados, catalogos);
+            if (dados.Cabecalho.Versao < 6) dados = DaVersao5(dados, catalogos);
+            var bancadaAntiga = dados.Cabecalho.Versao < 7;
+            if (bancadaAntiga) dados = DaVersao6(dados);
+            var colonia = Colonia.Colonia.Restaurar(dados, catalogos, antiga);
+            if (antiga) colonia.AtualizarDaVersao3();
+            if (comForja) colonia.AtualizarDaVersao4();
+            if (bancadaAntiga) colonia.AtualizarDaVersao6();
+            return new(colonia, dados.Cabecalho with { Versao = Versao }, dados.Camera);
         }
         catch (Exception erro) when (erro is JsonException or IOException or ArgumentException or KeyNotFoundException or
             InvalidOperationException or OverflowException or NullReferenceException or IndexOutOfRangeException)
@@ -115,19 +127,148 @@ public static class Partidas
             if (!documento.RootElement.TryGetProperty("cabecalho", out var cabecalho) ||
                 !cabecalho.TryGetProperty("versao", out var versao) || !versao.TryGetInt32(out var numeroDaVersao))
                 throw new FormatException("Salvamento sem número de versão válido.");
-            if (numeroDaVersao != Versao)
-                throw new FormatException($"Versão de salvamento {numeroDaVersao} não suportada; este jogo lê a versão {Versao}.");
+            if (numeroDaVersao is < 1 or > Versao)
+                throw new FormatException($"Versão de salvamento {numeroDaVersao} não suportada; este jogo lê até a versão {Versao}.");
             var dados = JsonSerializer.Deserialize(conteudo, JsonPartida.Default.DadosPartida)
                 ?? throw new FormatException("Salvamento vazio.");
             if (string.IsNullOrWhiteSpace(dados.Cabecalho.Nome) || dados.Cabecalho.Nome.Length > 160 || dados.Cabecalho.Mods.Length == 0 ||
                 dados.Cabecalho.Mods.Any(string.IsNullOrWhiteSpace) || dados.Cabecalho.Mods.Distinct().Count() != dados.Cabecalho.Mods.Length)
                 throw new FormatException("Nome ou lista de mods inválida no salvamento.");
-            return dados;
+            return numeroDaVersao == 1 ? DaVersao1(dados) : dados;
         }
         catch (Exception erro) when (erro is IOException or InvalidDataException or JsonException or NullReferenceException or InvalidOperationException)
         {
             throw new FormatException("Salvamento truncado, corrompido ou com JSON inválido.", erro);
         }
+    }
+
+    /// <summary>
+    /// Na versão 1 cabiam 8 num lugar, e o estrado talhava 4 cascalhos por vez. As quantidades sobem na mesma
+    /// proporção das receitas, e o trabalho de talhar deixa de existir.
+    /// </summary>
+    private static DadosPartida DaVersao1(DadosPartida d)
+    {
+        const string estrado = "base:estrado";
+        var estrados = d.Postos.Where(p => p.Tipo == estrado).Select(p => p.Id).ToHashSet();
+        return d with
+        {
+            Cabecalho = d.Cabecalho with { Versao = 2 },
+            Itens = d.Itens.Select(i => i with
+            {
+                Quantidade = i.Tipo switch
+                {
+                    "base:cascalho" => (int)Math.Min(100L, (i.Quantidade * 25L + 3) / 4),
+                    "base:fibra" or "base:minerio_ferro" or "base:minerio_cobre" => (int)Math.Min(100L, i.Quantidade * 5L),
+                    _ => i.Quantidade,
+                },
+            }).ToArray(),
+            Postos = d.Postos.Select(p => p.Tipo == estrado ? p with { Receita = null } : p).ToArray(),
+            Tarefas = d.Tarefas.Where(t => t.Posto is null || !estrados.Contains(t.Posto)).ToArray(),
+        };
+    }
+
+    /// <summary>
+    /// Até a versão 2, portas, cama e escudo pediam toras. Cada tora já entregue a eles, ou a caminho nas mãos de
+    /// um Gelmo, vale as 4 tábuas que sairiam dela. As viagens que ainda não tinham pegado a tora são desmarcadas.
+    /// </summary>
+    private static DadosPartida DaVersao2(DadosPartida d, Catalogos catalogos)
+    {
+        const string tora = "base:lenha";
+        var lugares = new HashSet<Celula>();
+        foreach (var p in d.Postos)
+        {
+            var obra = !p.Pronto && p.Tipo is "base:porta_madeira" or "base:porta_ferragens" or "base:portao_reforcado" or "base:cama";
+            var escudo = p is { Pronto: true, Tipo: "base:armeiro", Receita: "base:escudo", Encomendas.Length: > 0 };
+            if (!obra && !escudo) continue;
+            var posto = new Posto(0, catalogos.Postos[p.Tipo], p.Canto) { Girado = p.Girado, Pronto = p.Pronto };
+            foreach (var (c, _) in posto.Celulas()) lugares.Add(c);
+        }
+        var toras = d.Itens.Where(i => i.Tipo == tora).ToDictionary(i => i.Id);
+        var trocadas = toras.Values.Where(i => i is { Solto: true, Carregador: null } && lugares.Contains(i.Celula)).Select(i => i.Id).ToHashSet();
+        var desmarcadas = new HashSet<string>();
+        var parados = new HashSet<string>();
+        foreach (var t in d.Tarefas)
+        {
+            if (t.Tipo != nameof(TipoTarefa.Levar) || t.Estado == nameof(EstadoTarefa.Concluida) || !lugares.Contains(t.Destino) ||
+                t.Item is not { } id || !toras.TryGetValue(id, out var item)) continue;
+            if (item.Carregador is not null) trocadas.Add(id);
+            else if (t.Automatica)
+            {
+                desmarcadas.Add(t.Id);
+                if (t.Executor is { } gelmo) parados.Add(gelmo);
+            }
+        }
+        return d with
+        {
+            Cabecalho = d.Cabecalho with { Versao = 3 },
+            Itens = d.Itens.Select(i => trocadas.Contains(i.Id) ? i with { Tipo = "base:tabua", Quantidade = i.Quantidade * 4 } : i).ToArray(),
+            Tarefas = d.Tarefas.Where(t => !desmarcadas.Contains(t.Id)).ToArray(),
+            Gelmos = d.Gelmos.Select(g => parados.Contains(g.Id) ? g with { Trabalho = 0f } : g).ToArray(),
+        };
+    }
+
+    /// <summary>
+    /// Até a versão 4, o Gelmo era moldado numa forja, do mesmo tamanho do casulo e com o mesmo material.
+    /// Montar e moldar são desmarcados, porque nada tinha sido gasto ainda. O custo muda em AtualizarDaVersao4.
+    /// </summary>
+    private static DadosPartida DaVersao4(DadosPartida d, Catalogos catalogos)
+    {
+        const string forja = "base:forja";
+        var forjas = d.Postos.Where(p => p.Tipo == forja).Select(p => p.Id).ToHashSet();
+        if (forjas.Count == 0) return d;
+        var acao = catalogos.Postos[Casulo].Receita!.Acao;
+        var desmarcadas = d.Tarefas.Where(t => t.Tipo == nameof(TipoTarefa.Produzir) && t.Posto is { } id && forjas.Contains(id)).ToArray();
+        var parados = desmarcadas.Select(t => t.Executor).ToHashSet();
+        return d with
+        {
+            Postos = d.Postos.Select(p => p.Tipo == forja ? p with { Tipo = Casulo, Receita = acao } : p).ToArray(),
+            Tarefas = d.Tarefas.Except(desmarcadas).ToArray(),
+            Gelmos = d.Gelmos.Select(g => parados.Contains(g.Id) ? g with { Trabalho = 0f } : g).ToArray(),
+        };
+    }
+
+    /// <summary>
+    /// Até a versão 5, o dia tinha 13 minutos de luz, 2 de entardecer e 5 de noite, com ataques nas noites 3, 5, 7...
+    /// Quem já enfrentou n ondas acorda no começo do dia da onda seguinte. Se um ataque está em andamento, ele
+    /// continua, com os mesmos Ocos, e passa a contar como o daquela noite.
+    /// </summary>
+    private static DadosPartida DaVersao5(DadosPartida d, Catalogos catalogos)
+    {
+        const long ticks = Colonia.Colonia.TicksPorSegundo, ciclo = 1200 * ticks, noite = 900 * ticks;
+        if (d.DeslocamentoCalendario is not { } deslocamento || catalogos.Invasoes is not { } regras) return d;
+        var antes = d.Tick + deslocamento;
+        if (antes is < 0 or > 1_000_000_000_000) throw new FormatException("Salvamento inválido: deslocamento do calendário inválido.");
+        var (dia, noDia) = ((int)(antes / ciclo) + 1, antes % ciclo);
+        // O primeiro dia é igual nos dois calendários.
+        if (dia == 1 && noDia < noite) return d;
+        var atacando = noDia >= noite && dia >= 3 && dia % 2 == 1;
+        var novo = Math.Max(0, (dia - 2) / 2) + 1;
+        var calendario = new Calendario(regras);
+        var depois = atacando ? calendario.InicioDaNoite(novo) * ticks + Math.Min(noDia - noite, regras.NoiteSegundos * ticks - 1) : calendario.InicioDoDia(novo) * ticks;
+        return d with
+        {
+            Cabecalho = d.Cabecalho with { Dia = novo },
+            DeslocamentoCalendario = depois - d.Tick,
+            UltimoDia = novo,
+            Onda = atacando && d.Onda is { } onda ? onda with { Noite = novo, ProximaEntradaTick = Math.Max(0, onda.ProximaEntradaTick + depois - antes) } : null,
+        };
+    }
+
+    /// <summary>
+    /// Até a versão 6, a bancada tinha a máquina no fundo, as folhas na frente à esquerda e um monte de corda à direita,
+    /// onde agora fica quem gira a manivela. Quem trabalhava nela recomeça no lugar novo; nada tinha sido gasto ainda.
+    /// </summary>
+    private static DadosPartida DaVersao6(DadosPartida d)
+    {
+        var bancadas = d.Postos.Where(p => p.Tipo == Bancada).Select(p => p.Id).ToHashSet();
+        if (bancadas.Count == 0) return d;
+        var desmarcadas = d.Tarefas.Where(t => t.Tipo == nameof(TipoTarefa.Produzir) && t.Posto is { } id && bancadas.Contains(id)).ToArray();
+        var parados = desmarcadas.Select(t => t.Executor).ToHashSet();
+        return d with
+        {
+            Tarefas = d.Tarefas.Except(desmarcadas).ToArray(),
+            Gelmos = d.Gelmos.Select(g => parados.Contains(g.Id) ? g with { Trabalho = 0f } : g).ToArray(),
+        };
     }
 
     private static uint[] CriarTabelaCrc()

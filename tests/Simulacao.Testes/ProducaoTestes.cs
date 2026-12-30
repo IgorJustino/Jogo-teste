@@ -35,8 +35,8 @@ public class ProducaoTestes(ITestOutputHelper saida)
     [Theory]
     [InlineData("base:pinheiro", "cortar", Lenha, 4)]
     [InlineData("base:carvalho", "cortar", Lenha, 6)]
-    [InlineData("base:arbusto", "colher", Fibra, 3)]
-    [InlineData("base:tufo", "colher", Fibra, 1)]
+    [InlineData("base:arbusto", "colher", Fibra, 15)]
+    [InlineData("base:tufo", "colher", Fibra, 5)]
     public void Planta_coletada_rende_e_some(string tipo, string coleta, string item, int quantos)
     {
         var colonia = Criar(1, new Planta(tipo, 10.5f, Chao, 10.5f, 0, 1f));
@@ -61,7 +61,7 @@ public class ProducaoTestes(ITestOutputHelper saida)
     }
 
     [Fact]
-    public void Bancada_e_montada_com_lenha_e_faz_corda_com_3_fibras()
+    public void Bancada_e_montada_com_lenha_e_faz_corda_com_fibra()
     {
         var colonia = Criar(2);
         var bancada = colonia.CriarPosto("base:bancada", Em(10, 10))!;
@@ -70,13 +70,13 @@ public class ProducaoTestes(ITestOutputHelper saida)
         Assert.Equal((Lenha, 3), bancada.Falta);
 
         colonia.CriarItem(Lenha, Em(6, 6), 4);
-        colonia.CriarItem(Fibra, Em(6, 9), 7);
+        colonia.CriarItem(Fibra, Em(6, 9), 35);
         Passar(colonia, 90);
         Assert.True(bancada.Pronto);
         Assert.Equal(1, Total(colonia, Lenha));
         Assert.Equal(2, Total(colonia, Corda));
-        Assert.Equal(1, Total(colonia, Fibra));
-        Assert.Equal((Fibra, 2), bancada.Falta);
+        Assert.Equal(5, Total(colonia, Fibra));
+        Assert.Equal((Fibra, 10), bancada.Falta);
         Assert.Empty(colonia.Tarefas);
         // Ninguém atravessa nem fica em cima do corpo da bancada.
         colonia.OrdenarIr(colonia.Gelmos, Em(10, 10));
@@ -84,8 +84,113 @@ public class ProducaoTestes(ITestOutputHelper saida)
         Assert.DoesNotContain(colonia.Gelmos, m => m.Celula == Em(10, 10) || m.Celula == Em(11, 10));
     }
 
+    /// <summary>Bancada pronta em (10, 10): peça em (10, 10), folhas em (10, 11) e quem trabalha em (11, 11).</summary>
+    private static Posto BancadaPronta(Colonia.Colonia colonia, int receita)
+    {
+        colonia.CriarItem(Lenha, Em(8, 14), 3);
+        var bancada = colonia.CriarPosto("base:bancada", Em(10, 10))!;
+        colonia.EscolherReceita(bancada, receita);
+        for (var i = 0; i < 60 * 20 && !bancada.Pronto; i++) colonia.Tick();
+        Assert.True(bancada.Pronto);
+        return bancada;
+    }
+
     [Fact]
-    public void Fornalha_funde_2_minerios_e_1_lenha_em_1_barra()
+    public void Bancada_faz_tecido_com_20_fibras_em_12_segundos()
+    {
+        var colonia = Criar(1);
+        var bancada = BancadaPronta(colonia, 1);
+        colonia.CriarItem(Fibra, Em(8, 11), 20);
+        int? comecou = null;
+        var i = 0;
+        for (; i < 60 * 20 && colonia.ItemEm(Em(10, 10)) is null; i++)
+        {
+            if (colonia.Gelmos[0] is { Trabalhando: true, Tarefa.Tipo: TipoTarefa.Produzir })
+            {
+                comecou ??= i;
+                Assert.Equal(Em(11, 11), colonia.Gelmos[0].Celula);
+            }
+            colonia.Tick();
+        }
+        Assert.Equal(("base:tecido", 1), (colonia.ItemEm(Em(10, 10))!.Tipo, colonia.ItemEm(Em(10, 10))!.Quantidade));
+        Assert.InRange((i - comecou!.Value) / 20f, 11.8f, 12.3f);
+        Assert.Equal(0, Total(colonia, Fibra));
+    }
+
+    [Fact]
+    public void Peca_pronta_segura_a_bancada_ate_ser_tirada_da_maquina()
+    {
+        var colonia = Criar(3);
+        var bancada = BancadaPronta(colonia, 0);
+        colonia.CriarItem(Fibra, Em(8, 11), 90);
+        var esperou = false;
+        for (var i = 0; i < 120 * 20 && Total(colonia, Corda) < 6; i++)
+        {
+            colonia.Tick();
+            var naMaquina = colonia.ItemEm(Em(10, 10));
+            Assert.True(naMaquina is null or { Quantidade: 1, Tipo: Corda });
+            if (naMaquina is null) continue;
+            esperou = true;
+            Assert.DoesNotContain(colonia.Gelmos, g => g is { Trabalhando: true, Tarefa.Tipo: TipoTarefa.Produzir });
+        }
+        Assert.True(esperou);
+        Passar(colonia, 20);
+        Assert.Equal((6, 0), (Total(colonia, Corda), Total(colonia, Fibra)));
+        // Todas num monte só, ao lado, sem fechar a frente de quem trabalha.
+        var monte = Assert.Single(colonia.Itens, m => m.Tipo == Corda);
+        Assert.Null(colonia.ItemGuardadoEm(monte.Celula));
+        Assert.InRange(monte.Celula.X, 8, 13);
+        Assert.InRange(monte.Celula.Z, 8, 13);
+        Assert.True(Navegacao.Distancia(monte.Celula, Em(11, 11)) > 1.5f);
+    }
+
+    [Fact]
+    public void Bancada_para_com_um_monte_cheio_ao_lado_e_volta_quando_levam()
+    {
+        var colonia = Criar(3);
+        var bancada = BancadaPronta(colonia, 0);
+        colonia.CriarItem(Corda, Em(9, 10), 7);
+        colonia.CriarItem(Fibra, Em(6, 9), 100);
+        Passar(colonia, 90);
+        Assert.Equal((9, Motivo.EstradoCheio), (Total(colonia, Corda), bancada.Impedimento));
+        Assert.Equal(1, colonia.ItemEm(Em(10, 10))!.Quantidade);
+        Assert.Equal(70, Total(colonia, Fibra));
+        Assert.DoesNotContain(colonia.Gelmos, g => g.Trabalhando);
+        var monte = colonia.Itens.Single(m => m is { Tipo: Corda, Quantidade: 8 });
+        colonia.PedirTransporte(monte, Em(25, 25));
+        Passar(colonia, 90);
+        Assert.True(Total(colonia, Corda) > 9);
+    }
+
+    [Fact]
+    public void Trocar_corda_por_tecido_solta_a_corda_da_maquina_sem_perder_nada()
+    {
+        var colonia = Criar(1);
+        var bancada = BancadaPronta(colonia, 0);
+        colonia.CriarItem(Fibra, Em(8, 11), 35);
+        for (var i = 0; i < 60 * 20 && colonia.ItemEm(Em(10, 10)) is null; i++) colonia.Tick();
+        colonia.EscolherReceita(bancada, 1);
+        Assert.Null(colonia.ItemEm(Em(10, 10)));
+        Passar(colonia, 60);
+        Assert.Equal((1, 1, 0), (Total(colonia, Corda), Total(colonia, "base:tecido"), Total(colonia, Fibra)));
+    }
+
+    [Fact]
+    public void Gelmo_parado_no_lugar_de_quem_trabalha_nao_trava_a_bancada()
+    {
+        var colonia = Criar(3);
+        BancadaPronta(colonia, 0);
+        // Um chega cansado de trabalhar e para bem ali; o material vem depois, pelas mãos dos outros.
+        colonia.OrdenarIr([colonia.Gelmos[0]], Em(11, 11));
+        Passar(colonia, 15);
+        Assert.Equal(Em(11, 11), colonia.Gelmos[0].Celula);
+        colonia.CriarItem(Fibra, Em(20, 20), 60);
+        Passar(colonia, 90);
+        Assert.Equal((4, 0), (Total(colonia, Corda), Total(colonia, Fibra)));
+    }
+
+    [Fact]
+    public void Fornalha_funde_minerio_e_lenha_em_barra()
     {
         var colonia = Criar(3);
         for (var x = 10; x < 13; x++)
@@ -93,7 +198,7 @@ public class ProducaoTestes(ITestOutputHelper saida)
             _mundo.Definir(x, Chao - 1, 20, Base.Blocos.IndiceDe("base:pedra_ferro"));
             colonia.PedirCavar(Em(x, 20, Chao - 1));
         }
-        colonia.CriarItem(Bloco, Em(5, 8), 4);
+        colonia.CriarItem(Bloco, Em(5, 8), 2);
         colonia.CriarItem(Lenha, Em(7, 8), 4);
         colonia.CriarItem(Lenha, Em(9, 8), 1);
         var fornalha = colonia.CriarPosto("base:fornalha", Em(14, 14))!;
@@ -111,11 +216,11 @@ public class ProducaoTestes(ITestOutputHelper saida)
     {
         const string minerioDeCobre = "base:minerio_cobre", barraDeCobre = "base:barra_cobre";
         var colonia = Criar(3);
-        colonia.CriarItem(Bloco, Em(5, 8), 4);
+        colonia.CriarItem(Bloco, Em(5, 8), 2);
         colonia.CriarItem(Lenha, Em(7, 8), 4);
         colonia.CriarItem(Lenha, Em(9, 8), 2);
-        colonia.CriarItem(minerioDeCobre, Em(5, 12), 4);
-        colonia.CriarItem(Minerio, Em(7, 12), 4);
+        colonia.CriarItem(minerioDeCobre, Em(5, 12), 20);
+        colonia.CriarItem(Minerio, Em(7, 12), 20);
         var fornalha = colonia.CriarPosto("base:fornalha", Em(14, 14))!;
         for (var i = 0; i < 200 * 20 && Total(colonia, barraDeCobre) == 0; i++) colonia.Tick();
         Assert.Equal((1, 0), (Total(colonia, barraDeCobre), Total(colonia, Barra)));
@@ -125,9 +230,9 @@ public class ProducaoTestes(ITestOutputHelper saida)
         colonia.EscolherReceita(fornalha, 1);
         Passar(colonia, 120);
         Assert.Equal((1, 2), (Total(colonia, barraDeCobre), Total(colonia, Barra)));
-        Assert.Equal((2, 0), (Total(colonia, minerioDeCobre), Total(colonia, Minerio)));
+        Assert.Equal((10, 0), (Total(colonia, minerioDeCobre), Total(colonia, Minerio)));
         Assert.DoesNotContain(colonia.Itens, i => i.Tipo is minerioDeCobre or barraDeCobre && fornalha.Entradas.Concat(fornalha.Saidas).Contains(i.Celula));
-        Assert.Equal((Minerio, 2), fornalha.Falta);
+        Assert.Equal((Minerio, 10), fornalha.Falta);
 
         // De volta ao cobre, usa o que tinha sido devolvido.
         colonia.EscolherReceita(fornalha, 0);
@@ -137,10 +242,76 @@ public class ProducaoTestes(ITestOutputHelper saida)
     }
 
     [Fact]
+    public void Serraria_faz_4_tabuas_por_tora_com_o_gelmo_no_lugar_dele()
+    {
+        var colonia = Criar(2);
+        colonia.CriarItem(Lenha, Em(5, 8), 4);
+        colonia.CriarItem(Bloco, Em(7, 8), 2);
+        var serraria = colonia.CriarPosto("base:serraria", Em(14, 14))!;
+        Passar(colonia, 60);
+        Assert.True(serraria.Pronto);
+        Assert.Equal(Em(15, 15), serraria.LugarDoTrabalhador);
+
+        colonia.CriarItem(Lenha, Em(5, 12), 3);
+        var trabalhou = 0;
+        for (var i = 0; i < 120 * 20; i++)
+        {
+            colonia.Tick();
+            foreach (var g in colonia.Gelmos)
+                if (g.Trabalhando && g.Tarefa is { Tipo: TipoTarefa.Produzir })
+                {
+                    trabalhou++;
+                    Assert.Equal(Em(15, 15), g.Celula);
+                }
+        }
+        Assert.InRange(trabalhou, 3 * 6 * 20 - 10, 3 * 6 * 20 + 10);
+        Assert.Equal((0, 12), (Total(colonia, Lenha), Total(colonia, "base:tabua")));
+        Assert.Empty(colonia.Tarefas);
+    }
+
+    [Fact]
+    public void Serraria_cheia_para_e_nao_gasta_toda_a_madeira()
+    {
+        var colonia = Criar(3);
+        colonia.CriarItem(Bloco, Em(7, 8), 2);
+        for (var i = 0; i < 6; i++) colonia.CriarItem(Lenha, Em(4 + i * 2, 5), 4);
+        colonia.CriarPosto("base:serraria", Em(14, 14));
+        Passar(colonia, 400);
+        // Das 24 toras, 4 montam a serraria e 8 viram as 32 tábuas que cabem nela.
+        Assert.Equal((12, 32), (Total(colonia, Lenha), Total(colonia, "base:tabua")));
+        Assert.All(colonia.Gelmos, g => Assert.Null(g.Item));
+    }
+
+    [Fact]
+    public void Deposito_recebe_toras_soltas_e_tabuas_prontas_e_a_serraria_usa_as_toras_dele()
+    {
+        var colonia = Criar(3);
+        colonia.CriarItem(Bloco, Em(7, 8), 2);
+        colonia.CriarItem(Lenha, Em(9, 8), 4);
+        var serraria = colonia.CriarPosto("base:serraria", Em(14, 14))!;
+        Passar(colonia, 60);
+        Assert.True(serraria.Pronto);
+        colonia.CriarItem(Lenha, Em(18, 10), 2);
+        var deposito = colonia.CriarPosto("base:deposito_madeira", Em(20, 14))!;
+        colonia.OrdenarIr(colonia.Gelmos, Em(19, 12));
+        for (var i = 0; i < 60 * 20 && !deposito.Pronto; i++) colonia.Tick();
+        Assert.True(deposito.Pronto);
+
+        for (var i = 0; i < 4; i++) colonia.CriarItem(Lenha, Em(5 + i * 2, 20), 4);
+        Passar(colonia, 500);
+        int NoDeposito(string tipo) => colonia.Itens.Where(i => i.Tipo == tipo && deposito.Saidas.Contains(i.Celula)).Sum(i => i.Quantidade);
+        // Nenhuma madeira some: cada tora vale 4 tábuas.
+        Assert.Equal(16 * 4, Total(colonia, Lenha) * 4 + Total(colonia, "base:tabua"));
+        Assert.Equal(32, NoDeposito("base:tabua"));
+        Assert.Equal(64, Total(colonia, "base:tabua"));
+        Assert.Empty(colonia.Tarefas);
+    }
+
+    [Fact]
     public void Muro_nao_rouba_os_blocos_da_fornalha()
     {
         var colonia = Criar(3);
-        colonia.CriarItem(Bloco, Em(5, 8), 4);
+        colonia.CriarItem(Bloco, Em(5, 8), 2);
         var fornalha = colonia.CriarPosto("base:fornalha", Em(10, 10))!;
         Passar(colonia, 40);
         var muro = colonia.PedirConstruir(Em(20, 20))!;
@@ -154,16 +325,51 @@ public class ProducaoTestes(ITestOutputHelper saida)
     {
         var colonia = Criar(2);
         colonia.CriarItem(Lenha, Em(6, 6), 3);
-        colonia.CriarItem(Fibra, Em(6, 9), 8);
+        colonia.CriarItem(Fibra, Em(6, 9), 40);
         var bancada = colonia.CriarPosto("base:bancada", Em(10, 10))!;
         for (var i = 0; i < 2000 && Total(colonia, Corda) == 0; i++) colonia.Tick();
         colonia.RemoverPosto(bancada);
         Passar(colonia, 5);
         Assert.Empty(colonia.Postos);
         Assert.Empty(colonia.Tarefas);
-        Assert.Equal((3, 5, 1), (Total(colonia, Lenha), Total(colonia, Fibra), Total(colonia, Corda)));
+        Assert.Equal((3, 25, 1), (Total(colonia, Lenha), Total(colonia, Fibra), Total(colonia, Corda)));
         Assert.All(colonia.Gelmos, m => Assert.Null(m.Item));
         Assert.NotNull(colonia.CriarPosto("base:estrado", Em(10, 10)));
+    }
+
+    [Fact]
+    public void Gelmo_trabalha_ao_lado_do_que_o_posto_guarda()
+    {
+        var colonia = Criar(3);
+        // Material de todos os lados, para que o caminho mais curto passasse por dentro do estrado.
+        foreach (var (x, z) in ((int, int)[])[(6, 11), (15, 10), (10, 6), (11, 15)])
+            colonia.CriarItem(Colonia.Colonia.Cascalho, Em(x, z), 100);
+        var estrado = colonia.CriarPosto("base:estrado", Em(10, 10))!;
+        Assert.Equal(Colonia.Colonia.Cascalho, colonia.ItemGuardadoEm(Em(10, 10)));
+        Assert.Equal(Bloco, colonia.ItemGuardadoEm(Em(13, 13)));
+        for (var i = 0; i < 200 * 20; i++)
+        {
+            colonia.Tick();
+            Assert.All(colonia.Gelmos, g => Assert.DoesNotContain(g.Celula, estrado.Entradas.Concat(estrado.Saidas)));
+        }
+        Assert.Equal(16, Total(colonia, Bloco));
+
+        colonia.RemoverPosto(estrado);
+        Assert.Null(colonia.ItemGuardadoEm(Em(10, 10)));
+    }
+
+    [Fact]
+    public void Guardar_no_unico_caminho_nao_prende_ninguem()
+    {
+        var colonia = Criar(1);
+        // Um muro com uma abertura de quatro blocos, toda ocupada pelo estrado.
+        for (var x = 0; x < 32; x++)
+            if (x is < 10 or > 13)
+                _mundo.PreencherColuna(x, 10, 0, Chao + 3, Base.Blocos.IndiceDe("base:pedra"));
+        Assert.NotNull(colonia.CriarPosto("base:estrado", Em(10, 10)));
+        colonia.OrdenarIr([colonia.Gelmos[0]], Em(10, 20));
+        Passar(colonia, 40);
+        Assert.Equal(Em(10, 20), colonia.Gelmos[0].Celula);
     }
 
     [Fact]
@@ -184,6 +390,7 @@ public class ProducaoTestes(ITestOutputHelper saida)
     [InlineData("""[{ "id": "base:x", "nome": "x", "lugares": [["base:lenha", "base:corda", "@"]], "receita": { "entra": { "base:lenha": 1 }, "sai": "base:corda", "acao": "x" } }]""")]
     [InlineData("""[{ "id": "base:x", "nome": "x", "lugares": [["1", ">"]], "receitas": [{ "entra": { "base:lenha": 1, "base:fibra": 1 }, "sai": "base:corda", "acao": "x" }] }]""")]
     [InlineData("""[{ "id": "base:x", "nome": "x", "lugares": [["1", "="]] }]""")]
+    [InlineData("""[{ "id": "base:x", "nome": "x", "lugares": [["1", ">", "x", "x"]], "receita": { "entra": { "base:lenha": 1 }, "sai": "base:corda", "acao": "x" } }]""")]
     [InlineData("""[{ "id": "base:x", "nome": "x", "lugares": [["1", ">"]], "receitas": [] }]""")]
     public void Posto_impossivel_e_recusado_na_carga(string json)
     {
