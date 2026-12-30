@@ -4,3 +4,6 @@ obj/
 .vs/
 TestResults/
 *.user
+
+# Fotos de comparação e vídeos: ficam só no disco (cópia em Documents/Pedravento-backup-2026-12-30).
+docs/imagens/
