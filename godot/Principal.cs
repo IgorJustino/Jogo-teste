@@ -58,6 +58,7 @@ public partial class Principal : Node3D
     {
         var pastaDeMods = PastaDeMods();
         Velocidade = 1;
+        Corte.MostrarTudo();
         Estilo.Iniciar(pastaDeMods);
         GetWindow().Theme = Estilo.Tema;
         var catalogos = Catalogos.Carregar(pastaDeMods, "base");

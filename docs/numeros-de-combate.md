@@ -1,6 +1,6 @@
 # Números de combate: proposta
 
-Só o Vulto (160 de vida, 8 de golpe), a Lasca (80 e 7), o Colosso (600 e 34, a partir da onda 10), o Fundeiro (120, pedrada de 20 e 10 de perto, só pelo modo debug), a vida fixa e as novas quantidades das ondas estão no jogo. O resto é o ponto de partida para a etapa 6 de `plano-contaminados.md`, depois de todos os inimigos existirem.
+Só o Vulto (160 de vida, 8 de golpe), a Lasca (80 e 7), o Colosso (600 e 34, a partir da onda 10), o Fundeiro (120, pedrada de 20 e 10 de perto, a partir da onda 6), a Matriz (120 e 6, a partir da onda 12), a vida fixa e as novas quantidades das ondas estão no jogo. O resto é o ponto de partida para a etapa 6 de `plano-contaminados.md`, depois de todos os inimigos existirem.
 O desenvolvedor levantou os valores de Castle Story em 30/12/2026. Usamos só as **proporções** como referência de gênero;
 os números, as regras e o código são nossos. Nenhum arquivo ou código extraído daquele jogo entra neste repositório.
 

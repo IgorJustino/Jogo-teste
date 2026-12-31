@@ -503,6 +503,8 @@ public class SalvamentoTestes(ITestOutputHelper saida)
         colonia.CriarItem("base:lenha", Centro(116, 123), 16);
         colonia.CriarItem("base:fibra", Centro(116, 125), 80);
         colonia.CriarItem("base:barra_ferro", Centro(116, 127), 4);
+        colonia.CriarItem("base:barra_cobre", Centro(118, 127), 1);
+        colonia.CriarItem("base:tabua", Centro(120, 127), 2);
         colonia.CriarItem(Colonia.Colonia.BlocoDePedra, Centro(116, 129), 12);
         var obras = new List<Tarefa>();
         for (var x = 134; x < 138; x++)
@@ -533,12 +535,14 @@ public class SalvamentoTestes(ITestOutputHelper saida)
         // O amanhecer cancela os invasores nas duas partidas, preservando o plano e os horários salvos.
         colonia.PularParaProximoEntardecer(); carregada.PularParaProximoEntardecer();
         // Com pouca comida, eles também param para colher as frutas de perto.
-        Passar(colonia, 260); Passar(carregada, 260);
+        Passar(colonia, 150); Passar(carregada, 150);
+        // Antes de a onda seguinte chegar: ela destrói a forja que achar no caminho.
+        Assert.Empty(colonia.Postos.Single(p => p.Id == armeiro.Id).Encomendas);
+        Assert.Empty(carregada.Postos.Single(p => p.Id == armeiro.Id).Encomendas);
+        Passar(colonia, 110); Passar(carregada, 110);
         Assert.All(obras, o => Assert.True(o.Estado == EstadoTarefa.Concluida, $"{o.Tipo} em {o.Destino}: {o.Estado}, {o.Motivo}"));
         Assert.DoesNotContain(carregada.Tarefas, t => obras.Any(o => o.Id == t.Id));
         Assert.All(carregada.Postos.Where(p => p.Tipo.Id is "base:estrado" or "base:bancada" or "base:armeiro"), p => Assert.True(p.Pronto));
-        Assert.Empty(colonia.Postos.Single(p => p.Id == armeiro.Id).Encomendas);
-        Assert.Empty(carregada.Postos.Single(p => p.Id == armeiro.Id).Encomendas);
         Assert.Contains(carregada.Itens, i => i.Tipo == "base:espada");
         // No meio da onda, as lutas das duas partidas não andam iguais: o Coração pode estar na árvore, no chão ou nas costas de um deles.
         var (antes, depois) = (Materiais(colonia), Materiais(carregada));
@@ -737,7 +741,7 @@ public class SalvamentoTestes(ITestOutputHelper saida)
         colonia.CriarItem("base:tabua", Em(14, 12), 8);
         Ate(colonia, () => armeiro.Entradas.Any(c => colonia.ItemEm(c) is { Tipo: "base:tabua", Quantidade: 8 }));
         var aberta = Carregar(NaVersao2(colonia));
-        aberta.CriarItem("base:barra_ferro", Em(14, 12), 1);
+        aberta.CriarItem("base:barra_ferro", Em(14, 12), 4);
         Ate(aberta, () => aberta.Itens.Any(i => i.Tipo == "base:escudo"));
         Assert.Equal("base:escudo", Assert.Single(aberta.Itens).Tipo);
     }
@@ -1025,6 +1029,30 @@ public class SalvamentoTestes(ITestOutputHelper saida)
         Assert.All(aberta.Gelmos, g => Assert.False(g.Celula is { X: 20 or 21, Z: 20 or 21 }));
 
         int Quanto(string tipo) => aberta.Itens.Where(i => i.Tipo == tipo).Sum(i => i.Quantidade);
+    }
+
+    /// <summary>Na versão 9 a forja tinha dois lugares de material e pedia uma barra de ferro para ser montada.</summary>
+    [Fact]
+    public void Forja_e_fundicao_da_versao_9_continuam_depois_de_ganhar_lugares()
+    {
+        var colonia = Plano(2, false);
+        colonia.CriarPosto("base:armeiro", Em(20, 20));
+        colonia.CriarPosto("base:fundicao", Em(10, 20));
+        var aberta = Carregar(Alterar(Salvar(colonia), d => d with
+        {
+            Cabecalho = d.Cabecalho with { Versao = 9 },
+            ProximoId = d.ProximoId + 6,
+            // A ordem antiga dos lugares das obras.
+            Itens = ((string, int, Celula)[])[("base:lenha", 4, Em(22, 20)), ("base:bloco_pedra", 1, Em(20, 21)), ("base:barra_ferro", 1, Em(21, 21)),
+                ("base:bloco_pedra", 4, Em(10, 20)), ("base:tabua", 16, Em(12, 20)), ("base:barra_cobre", 4, Em(10, 21))] is var antes
+                ? [.. antes.Select((i, n) => new ItemSalvo("e" + (d.ProximoId + n), i.Item1, i.Item2, i.Item3, null, null, true))] : [],
+        }));
+        Assert.Equal(6, aberta.Itens.Count());
+        aberta.CriarItem("base:barra_cobre", Em(16, 26), 1);
+        aberta.CriarItem("base:barra_ferro", Em(17, 26), 4);
+        Ate(aberta, () => aberta.Postos.All(p => p.Pronto));
+        Assert.Equal(("base:barra_ferro", 1), (Assert.Single(aberta.Itens).Tipo, aberta.Itens.Sum(i => i.Quantidade)));
+        IdaEVolta(aberta);
     }
 
     [Fact]

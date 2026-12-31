@@ -20,12 +20,13 @@ public partial class PainelDebug : Control
         (_colonia, _controles, Visible, MouseFilter) = (colonia, controles, false, MouseFilterEnum.Ignore);
         SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         // Um botão por inimigo do catálogo: os que vierem depois, inclusive de mods, aparecem sozinhos.
-        var caixa = Estilo.Painel(this, 8, 380, Largura, 78 + Passo * (catalogos.Inimigos.Count + 3));
+        var caixa = Estilo.Painel(this, 8, 380, Largura, 78 + Passo * (catalogos.Inimigos.Count + 3 + Colonia.Soldados.Count));
         Estilo.Texto(caixa, "Modo debug", 0, 4, Largura, 26, 16, Estilo.Laranja, HorizontalAlignment.Center);
         Estilo.Texto(caixa, "clique no mapa para criar", 0, 28, Largura, 20, 13, Estilo.Fraca, HorizontalAlignment.Center);
         var y = 52f;
         foreach (var tipo in catalogos.Inimigos.Values) Criador(tipo.Id, tipo.Nome);
         Criador(Controles.CriarGelmo, "Gelmo");
+        foreach (var soldado in Colonia.Soldados.Keys) Criador(soldado, soldado);
         y += 10;
         Button obras = null!;
         void Escrever()

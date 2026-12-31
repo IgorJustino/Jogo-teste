@@ -9,14 +9,26 @@ public sealed partial class Colonia
     private const float PausaDoArremesso = 0.75f;
 
     /// <summary>Um alcança o outro? O corpo largo bate de mais longe, mas nunca através de um muro ou de uma porta.</summary>
-    private bool AoAlcance(Celula gelmo, Oco oco)
+    /// <remarks>Alcance: o da arma do Gelmo, contado da beirada do corpo do inimigo. O golpe do Oco sempre vale 1.</remarks>
+    private bool AoAlcance(Celula gelmo, Oco oco, int alcance = 1)
     {
-        var o = oco.Celula;
+        // A casa dele só muda no fim do passo. A lança olha onde o corpo está, para acertar assim que ele entra no bloco.
+        var o = alcance > 1 ? new Celula((int)MathF.Floor(oco.Posicao.X), oco.Celula.Y, (int)MathF.Floor(oco.Posicao.Z)) : oco.Celula;
         if (Junto(gelmo, o)) return true;
         int dx = gelmo.X - o.X, dz = gelmo.Z - o.Z, dy = gelmo.Y - o.Y;
-        if (Math.Max(Math.Abs(dx), Math.Abs(dz)) > oco.Tipo.Corpo || Math.Abs(dy) > 1) return false;
-        var meio = new Celula(o.X + Math.Sign(dx) * (Math.Abs(dx) / 2), Math.Max(o.Y, gelmo.Y), o.Z + Math.Sign(dz) * (Math.Abs(dz) / 2));
-        return !_navegacao.Cheio(meio.X, meio.Y, meio.Z) && !_navegacao.Cheio(meio.X, meio.Y + 1, meio.Z) && !_postos.Exists(p => p is { Pronto: true, Tipo.Porta: not null } && p.NoVao(meio));
+        var longe = Math.Max(Math.Abs(dx), Math.Abs(dz));
+        if (longe > oco.Tipo.Corpo + alcance - 1 || Math.Abs(dy) > 1) return false;
+        if (alcance > 1)
+        {
+            // Na diagonal a casa está perto e o corpo não: a ponta da lança pararia no ar.
+            if (Longe(gelmo, oco.Posicao) > oco.Tipo.Corpo + alcance - 0.5f) return false;
+        }
+        for (var i = 1; i < longe; i++)
+        {
+            var meio = new Celula(o.X + dx * i / longe, Math.Max(o.Y, gelmo.Y), o.Z + dz * i / longe);
+            if (_navegacao.Cheio(meio.X, meio.Y, meio.Z) || _navegacao.Cheio(meio.X, meio.Y + 1, meio.Z) || _postos.Exists(p => p is { Pronto: true, Tipo.Porta: not null } && p.NoVao(meio))) return false;
+        }
+        return true;
     }
 
     private void Arremessar(Oco oco, Gelmo gelmo, Conteudo.Arremesso arremesso)

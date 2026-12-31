@@ -30,12 +30,18 @@ public sealed partial class Colonia
     private const float TomboQueAtordoa = 3f;
     private const double DuracaoDaTontura = 2.5;
 
+    // O inimigo se fere: por bloco de tombo, a partir deste tanto, e por cubo que cai em cima dele.
+    private const float TomboQueFere = 2f;
+    private const float DanoPorBlocoDeTombo = 10f;
+    private const float DanoDoBlocoQueCai = 15f;
+
     // Um desabamento enorme se espalha por alguns ticks em vez de travar um quadro.
     private const int BlocosQueSeSoltamPorTick = 48;
 
     private readonly Estabilidade _estabilidade;
     private readonly List<Queda> _quedas = [];
     private readonly List<(int X, int Y, int Z)> _aSoltar = [];
+    private readonly Queue<Celula> _semBase = [];
 
     public IReadOnlyList<Queda> Quedas => _quedas;
 
@@ -54,6 +60,8 @@ public sealed partial class Colonia
             if (queda.Material > 0) SoltarMaterial(queda.Bloco, lugar, queda.Material);
             foreach (var gelmo in _gelmos)
                 if (gelmo.Celula.X == lugar.X && gelmo.Celula.Z == lugar.Z && Math.Abs(gelmo.Celula.Y - lugar.Y) <= 1) Atordoar(gelmo);
+            for (var o = _ocos.Count - 1; o >= 0; o--)
+                if (Embaixo(_ocos[o], lugar, queda)) Ferir(_ocos[o], DanoDoBlocoQueCai);
         }
 
         if (_estabilidade.Soltos.Count == 0) return;
@@ -62,6 +70,47 @@ public sealed partial class Colonia
         // De baixo para cima, para uma torre não atravessar a si mesma.
         _aSoltar.Sort((a, b) => (a.Y, a.Z, a.X).CompareTo((b.Y, b.Z, b.X)));
         for (var i = 0; i < Math.Min(_aSoltar.Count, BlocosQueSeSoltamPorTick); i++) SoltarBloco(_aSoltar[i]);
+    }
+
+    private static bool Embaixo(Oco oco, Celula lugar, Queda queda)
+    {
+        // A pedra que estava debaixo dos pés dele cai antes, e não na cabeça.
+        if (oco.InicioDaQueda is { } inicio && queda.Altura + queda.Tombo < inicio - 0.5f) return false;
+        var (perto, folga) = (lugar.Centro - oco.Posicao, 0.5f * Math.Max(1, oco.Tipo.Corpo));
+        return Math.Abs(perto.X) < folga && Math.Abs(perto.Z) < folga && lugar.Y >= oco.Celula.Y - 1 && lugar.Y < oco.Posicao.Y + oco.Tipo.Altura;
+    }
+
+    /// <summary>Guarda o que ficou sem o bloco de baixo. A conferência espera o fim do tick, quando o mapa já está completo.</summary>
+    private void PerderBase(int x, int y, int z)
+    {
+        var (debaixo, acima) = (new Celula(x, y, z), new Celula(x, y + 1, z));
+        if (_navegacao.Cheio(x, y, z) || !Construido(acima)) return;
+        // Uma escada que sai não segurava nada em cima.
+        if (Mundo.Saindo is { } saiu && !saiu.FechaPara(debaixo, 0, 1, 0)) return;
+        if (Mundo.PecaEm(acima)?.FechaPara(acima, 0, -1, 0) != false) _semBase.Enqueue(acima);
+    }
+
+    /// <summary>
+    /// A pedra construída que perde o último apoio de baixo cai, mesmo com vizinhos dos lados. Encaixada sobre duas, ela só
+    /// cai quando as duas se vão. O que já nasceu em balanço, preso só de lado, segue a regra da Estabilidade.
+    /// </summary>
+    private void SoltarSemBase()
+    {
+        // Cada pedra que sai põe na fila a que estava em cima dela.
+        while (_semBase.TryDequeue(out var c))
+            if (Construido(c) && Mundo.PecaEm(c)?.Presa is null && !TemBase(c)) SoltarBloco((c.X, c.Y, c.Z));
+    }
+
+    private bool TemBase(Celula c)
+    {
+        var partes = Conjunto(c);
+        foreach (var p in partes)
+        {
+            if (p.Y == 0) return true;
+            var baixo = p with { Y = p.Y - 1 };
+            if (!partes.Contains(baixo) && _navegacao.Cheio(baixo.X, baixo.Y, baixo.Z) && _estabilidade.Passagem(p.X, p.Y, p.Z, 0, -1, 0, null, null) == 0) return true;
+        }
+        return false;
     }
 
     private void SoltarBloco((int X, int Y, int Z) p)
@@ -130,6 +179,20 @@ public sealed partial class Colonia
         gelmo.Posicao = gelmo.Celula.Centro with { Y = Math.Max(altura, gelmo.Celula.Y) };
         if (!gelmo.Caindo && gelmo.InicioDaQueda - gelmo.Celula.Y >= TomboQueAtordoa) Atordoar(gelmo);
         if (gelmo.Tarefa is not null) RegistrarProgresso(gelmo);
+        return true;
+    }
+
+    /// <summary>O inimigo que perdeu o chão cai com o mesmo peso dos Gelmos, e se fere no fim. Devolve true enquanto estiver no ar.</summary>
+    private bool CairOco(Oco oco)
+    {
+        if (oco.InicioDaQueda is not { } inicio) return false;
+        oco.VelocidadeDeQueda += Gravidade * DuracaoDoTick;
+        var altura = Math.Max(oco.Celula.Y, oco.Posicao.Y - oco.VelocidadeDeQueda * DuracaoDoTick);
+        // Quem estava entre duas células escorrega para o meio da que ficou.
+        oco.Posicao = Vector3.Lerp(oco.Posicao, oco.Celula.Centro, 0.2f) with { Y = altura };
+        if (altura > oco.Celula.Y) return true;
+        (oco.InicioDaQueda, oco.VelocidadeDeQueda) = (null, 0f);
+        if (inicio - altura >= TomboQueFere) Ferir(oco, DanoPorBlocoDeTombo * (inicio - altura));
         return true;
     }
 

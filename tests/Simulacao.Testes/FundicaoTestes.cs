@@ -221,8 +221,8 @@ public class FundicaoTestes
         colonia.Encomendar(forja, 0, 2);
         colonia.Encomendar(forja, 2);
         colonia.CriarItem(Barra, Em(8, 10), 8);
-        colonia.CriarItem(Cobre, Em(9, 10), 1);
-        colonia.CriarItem(Lenha, Em(10, 10), 2);
+        colonia.CriarItem(Barra, Em(9, 10), 4);
+        colonia.CriarItem("base:tabua", Em(10, 10), 4);
         for (var i = 0; i < 300 * 20 && !(Em(colonia, 18, 18) == 2 && Em(colonia, 20, 18) == 1); i++)
         {
             colonia.Tick();
@@ -230,5 +230,37 @@ public class FundicaoTestes
             if (colonia.Gelmos.FirstOrDefault(g => g.Trabalhando && g.Tarefa?.Tipo == TipoTarefa.Produzir) is { } ferreiro) Assert.Equal(Em(14, 13), ferreiro.Celula);
         }
         Assert.Equal((2, 1), (Em(colonia, 18, 18), Em(colonia, 20, 18)));
+    }
+
+    [Fact]
+    public void A_liga_junta_tres_metais_e_a_fundicao_nao_segura_todas_as_barras()
+    {
+        var colonia = Criar(3);
+        var fundicao = Montar(colonia, "base:fundicao", Em(14, 14));
+        colonia.EscolherReceita(fundicao, fundicao.Tipo.Opcoes.ToList().FindIndex(r => r.Sai == "base:barra_bronze"));
+        for (var i = 0; i < 4; i++) colonia.CriarItem(Barra, Em(8 + i, 10), 8);
+        colonia.CriarItem(Cobre, Em(8, 8), 8);
+        Passar(colonia, 90);
+        Assert.Equal(8, Em(colonia, 18, 16));
+        Assert.Equal(("base:barra_estanho", 1), fundicao.Falta);
+        colonia.CriarItem("base:barra_estanho", Em(8, 6), 2);
+        Passar(colonia, 150);
+        Assert.Equal((8, 24, 2, 0), (Total(colonia, "base:barra_bronze"), Total(colonia, Barra), Total(colonia, Cobre), Total(colonia, "base:barra_estanho")));
+    }
+
+    [Fact]
+    public void Estanho_vira_barra_na_fornalha_e_o_estrado_guarda_os_quatro_metais()
+    {
+        var colonia = Criar(3);
+        Montar(colonia, "base:estrado_barras", Em(18, 18));
+        var fornalha = Montar(colonia, "base:fornalha", Em(14, 14));
+        colonia.EscolherReceita(fornalha, fornalha.Tipo.Opcoes.ToList().FindIndex(r => r.Sai == "base:barra_estanho"));
+        colonia.CriarItem("base:minerio_estanho", Em(10, 10), 20);
+        colonia.CriarItem(Lenha, Em(12, 10), 2);
+        colonia.CriarItem("base:barra_bronze", Em(8, 10), 4);
+        Passar(colonia, 150);
+        Assert.Equal((2, 4), (Guardadas("base:barra_estanho"), Guardadas("base:barra_bronze")));
+
+        int Guardadas(string tipo) => colonia.Itens.Where(i => i.Tipo == tipo && colonia.ItemGuardadoEm(i.Celula) == tipo).Sum(i => i.Quantidade);
     }
 }

@@ -28,7 +28,7 @@ public partial class VisualForno : Node3D
     private readonly MeshInstance3D? _roda, _tanque, _estoque;
     private readonly ShaderMaterial? _metal, _minerio;
     private readonly MultiMesh _barras = Lote(), _vagas = Lote();
-    private readonly MeshInstance3D _nova = new() { Visible = false }, _outraNova = new() { Visible = false };
+    private readonly MeshInstance3D [] _novas = [new() { Visible = false }, new() { Visible = false }, new() { Visible = false }, new() { Visible = false }];
     private readonly OmniLight3D _luz = new() { LightColor = new Color("ff9a45"), OmniRange = 4.5f };
     private readonly CpuParticles3D _fumaca = CriarFumaca();
     private readonly List<Transform3D> _lugares = [];
@@ -48,7 +48,7 @@ public partial class VisualForno : Node3D
     {
         _posto = posto;
         _fundicao = posto.Tipo.Id == "base:fundicao";
-        foreach (var no in (Node3D[])[_corpo, _fogo, _nova, _outraNova, _luz, _fumaca]) AddChild(no);
+        foreach (var no in (Node3D[])[_corpo, _fogo, .. _novas, _luz, _fumaca]) AddChild(no);
         AddChild(new MultiMeshInstance3D { Multimesh = _barras });
         AddChild(new MultiMeshInstance3D { Multimesh = _vagas, MaterialOverride = Contorno, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
         if (_fundicao)
@@ -119,15 +119,17 @@ public partial class VisualForno : Node3D
         }
 
         var sai = _posto.Receita.Sai!;
-        var cobre = sai.Contains("cobre");
         if (_barra != sai)
         {
             (_barra, _desenhado) = (sai, -1);
-            _barras.Mesh = _vagas.Mesh = _nova.Mesh = _outraNova.Mesh = ModelosForno.Barra(sai);
-            _metal?.SetShaderParameter("escuro", new Color(cobre ? "a8431c" : "20262d"));
-            _metal?.SetShaderParameter("meio", new Color(cobre ? "ee7b3e" : "56636f"));
-            _metal?.SetShaderParameter("claro", new Color(cobre ? "ffc08e" : "b4c2cf"));
-            _minerio?.SetShaderParameter("veio", new Color(cobre ? "4c9a78" : "a8623c"));
+            _barras.Mesh = _vagas.Mesh = ModelosForno.Barra(sai);
+            foreach (var nova in _novas) nova.Mesh = _barras.Mesh;
+            var (escuro, meio, claro, veio) = sai.Contains("cobre") ? ("a8431c", "ee7b3e", "ffc08e", "4c9a78") : sai.Contains("estanho") ? ("5f6675", "aab2c4", "eef1f8", "c3cad8")
+                : sai.Contains("bronze") ? ("8a4a12", "e39a2c", "ffdf8a", "a8623c") : ("20262d", "56636f", "b4c2cf", "a8623c");
+            _metal?.SetShaderParameter("escuro", new Color(escuro));
+            _metal?.SetShaderParameter("meio", new Color(meio));
+            _metal?.SetShaderParameter("claro", new Color(claro));
+            _minerio?.SetShaderParameter("veio", new Color(veio));
         }
 
         // O número junta as quantidades e se há trabalho: só com mudança as barras são postas de novo.
@@ -143,26 +145,26 @@ public partial class VisualForno : Node3D
             {
                 var ha = Quantas(colonia, celula);
                 if (!mostra || ha + _posto.Receita.Quantidade > cabem) continue;
-                for (; novas < _posto.Receita.Quantidade; novas++)
+                for (; novas < Mathf.Min(_posto.Receita.Quantidade, _novas.Length); novas++)
                 {
                     // O metal enche a forma de baixo para cima.
                     var lugar = _lugares[primeiro + ha + novas];
                     lugar.Origin += Vector3.Down * ModelosForno.Alta * (1f - feito) / 2f;
-                    (novas == 0 ? _nova : _outraNova).Transform = lugar.ScaledLocal(new Vector3(1f, feito, 1f));
+                    _novas[novas].Transform = lugar.ScaledLocal(new Vector3(1f, feito, 1f));
                 }
                 break;
             }
-        (_nova.Visible, _outraNova.Visible) = (novas > 0, novas > 1);
+        for (var i = 0; i < _novas.Length; i++) _novas[i].Visible = i < novas;
 
-        if (_fundicao) MoverFundicao(colonia, delta, cobre);
+        if (_fundicao) MoverFundicao(colonia, delta);
         Quem = null;
     }
 
-    private void MoverFundicao(Colonia colonia, float delta, bool cobre)
+    private void MoverFundicao(Colonia colonia, float delta)
     {
         var ha = 0;
         foreach (var c in _posto.Entradas)
-            if (colonia.ItemEm(c) is { } monte && monte.Tipo == (cobre ? "base:minerio_cobre" : "base:minerio_ferro")) ha += monte.Quantidade;
+            if (colonia.ItemEm(c) is { } monte && monte.Tipo.Contains("minerio")) ha += monte.Quantidade;
         // Sobe e desce aos poucos, e não de uma viagem para a outra.
         _nivel = Mathf.MoveToward(_nivel, ha, delta * Mathf.Max(12f, Mathf.Abs(ha - _nivel) * 2f));
         _estoque!.Visible = _nivel > 0f;

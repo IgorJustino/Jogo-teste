@@ -5,7 +5,7 @@
   },
   {
     "id": "base:armazem", "nome": "armazém", "guarda": true, "lado": 2,
-    "lugares": [["base:cascalho", "base:minerio_ferro"], ["base:minerio_cobre", "base:fibra"]],
+    "lugares": [["base:cascalho", "base:minerio_ferro"], ["base:minerio_cobre|base:minerio_estanho", "base:fibra"]],
     "custo": { "base:lenha": 4 }, "montagem": 6
   },
   {
@@ -15,7 +15,7 @@
   },
   {
     "id": "base:estrado_barras", "nome": "estrado de barras", "guarda": true, "lado": 2,
-    "lugares": [["base:barra_ferro", "base:barra_cobre"]], "cabe": { "base:barra_ferro": 32, "base:barra_cobre": 32 },
+    "lugares": [["base:barra_ferro|base:barra_bronze", "base:barra_cobre|base:barra_estanho"]], "cabe": { "base:barra_ferro|base:barra_bronze": 32, "base:barra_cobre|base:barra_estanho": 32 },
     "custo": { "base:lenha": 2 }, "montagem": 5
   },
   {
@@ -40,30 +40,47 @@
     "receitas": [
       { "entra": { "base:minerio_cobre": 10, "base:lenha": 1 }, "sai": "base:barra_cobre", "segundos": 15, "acao": "fundindo cobre" },
       { "entra": { "base:minerio_ferro": 10, "base:lenha": 1 }, "sai": "base:barra_ferro", "segundos": 20, "acao": "fundindo ferro" },
-      { "entra": { "base:cascalho": 10, "base:lenha": 1 }, "sai": "base:pote", "quantidade": 4, "segundos": 15, "acao": "queimando potes" }
+      { "entra": { "base:cascalho": 10, "base:lenha": 1 }, "sai": "base:pote", "quantidade": 4, "segundos": 15, "acao": "queimando potes" },
+      { "entra": { "base:minerio_estanho": 10, "base:lenha": 1 }, "sai": "base:barra_estanho", "segundos": 15, "acao": "fundindo estanho" }
     ]
   },
   {
     "id": "base:fundicao", "nome": "fundição",
-    "lugares": [["#>>", "#", "#2", "#", "#"], ["#>>", "#", "#", "#", "#"], ["#>>", "#>", "#>", "#>", "#1"]],
-    "cabe": { "#1": 150, "#2": 4, "#>": 6, "#>>": 8 },
+    "lugares": [["#>>", "#", "#2", "#3", "#"], ["#>>", "#", "#", "#", "#"], ["#>>", "#>", "#>", "#>", "#1"]],
+    "cabe": { "#1": 150, "#2": 4, "#>": 6, "#>>": 8, "base:barra_ferro": 8, "base:barra_cobre": 6, "base:barra_estanho": 2 },
     "custo": { "base:bloco_pedra": 4, "base:tabua": 16, "base:barra_cobre": 4, "base:barra_ferro": 4 }, "montagem": 20,
     "receitas": [
       { "entra": { "base:minerio_cobre": 10, "base:lenha": 1 }, "sai": "base:barra_cobre", "quantidade": 2, "segundos": 20, "acao": "fundindo cobre" },
-      { "entra": { "base:minerio_ferro": 10, "base:lenha": 1 }, "sai": "base:barra_ferro", "quantidade": 2, "segundos": 26, "acao": "fundindo ferro" }
+      { "entra": { "base:minerio_ferro": 10, "base:lenha": 1 }, "sai": "base:barra_ferro", "quantidade": 2, "segundos": 26, "acao": "fundindo ferro" },
+      { "entra": { "base:minerio_estanho": 10, "base:lenha": 1 }, "sai": "base:barra_estanho", "quantidade": 2, "segundos": 20, "acao": "fundindo estanho" },
+      { "entra": { "base:barra_ferro": 4, "base:barra_cobre": 3, "base:barra_estanho": 1 }, "sai": "base:barra_bronze", "quantidade": 4, "segundos": 20, "acao": "misturando bronze" }
     ]
   },
   {
     "id": "base:armeiro", "nome": "forja", "sobEncomenda": true,
-    "lugares": [["#", "#", "#>"], ["1", "2", "x"]],
-    "custo": { "base:lenha": 4, "base:bloco_pedra": 1, "base:barra_ferro": 1 }, "montagem": 8,
+    "lugares": [["#3", "#", "#>"], ["1", "2", "x"]],
+    "custo": { "base:lenha": 4, "base:bloco_pedra": 1, "base:barra_cobre": 1 }, "montagem": 8,
     "receitas": [
-      { "entra": { "base:barra_ferro": 2, "base:lenha": 1 }, "sai": "base:espada", "segundos": 20, "acao": "forjando espada" },
-      { "entra": { "base:barra_ferro": 1, "base:tabua": 8 }, "sai": "base:escudo", "segundos": 15, "acao": "montando escudo" },
-      { "entra": { "base:barra_ferro": 1, "base:barra_cobre": 1 }, "sai": "base:capacete", "segundos": 15, "acao": "forjando capacete" },
-      { "entra": { "base:barra_ferro": 3, "base:fibra": 10 }, "sai": "base:armadura", "segundos": 30, "acao": "montando armadura" },
-      { "entra": { "base:barra_ferro": 1, "base:tabua": 1 }, "sai": "base:trilho_ferro", "quantidade": 4, "segundos": 10, "acao": "forjando trilhos" },
-      { "entra": { "base:barra_cobre": 1, "base:tabua": 1 }, "sai": "base:trilho_cobre", "quantidade": 4, "segundos": 10, "acao": "forjando trilhos" }
+      { "aba": "Ferro", "entra": { "base:barra_ferro": 4, "base:tabua": 2 }, "sai": "base:espada", "segundos": 25, "acao": "forjando espada" },
+      { "aba": "Ferro", "entra": { "base:barra_ferro": 4, "base:tabua": 8 }, "sai": "base:escudo", "segundos": 25, "acao": "montando escudo" },
+      { "aba": "Ferro", "entra": { "base:barra_ferro": 4 }, "sai": "base:capacete", "segundos": 25, "acao": "forjando capacete" },
+      { "aba": "Ferro", "entra": { "base:barra_ferro": 6 }, "sai": "base:armadura", "segundos": 35, "acao": "montando armadura" },
+      { "aba": "Ferro", "entra": { "base:barra_ferro": 2, "base:tabua": 6 }, "sai": "base:lanca", "segundos": 15, "acao": "montando lança" },
+      { "aba": "Ferro", "entra": { "base:barra_ferro": 1 }, "sai": "base:capacete_chapeu", "segundos": 10, "acao": "forjando chapéu" },
+      { "aba": "Ferro", "entra": { "base:barra_ferro": 1, "base:tecido": 5 }, "sai": "base:armadura_gibao", "segundos": 10, "acao": "costurando gibão" },
+      { "aba": "Cobre", "entra": { "base:barra_cobre": 3, "base:tabua": 3 }, "sai": "base:espada_cobre", "segundos": 20, "acao": "forjando espada" },
+      { "aba": "Cobre", "entra": { "base:barra_cobre": 2, "base:tabua": 8 }, "sai": "base:escudo_cobre", "segundos": 15, "acao": "montando escudo" },
+      { "aba": "Cobre", "entra": { "base:barra_cobre": 1 }, "sai": "base:capacete_cobre", "segundos": 10, "acao": "forjando capacete" },
+      { "aba": "Cobre", "entra": { "base:barra_cobre": 4, "base:tecido": 2 }, "sai": "base:armadura_cobre", "segundos": 25, "acao": "trançando malha" },
+      { "aba": "Bronze", "entra": { "base:barra_bronze": 4, "base:tabua": 2 }, "sai": "base:espada_liga", "segundos": 25, "acao": "forjando espada" },
+      { "aba": "Bronze", "entra": { "base:barra_bronze": 4, "base:tabua": 8 }, "sai": "base:escudo_liga", "segundos": 25, "acao": "montando escudo" },
+      { "aba": "Bronze", "entra": { "base:barra_bronze": 4 }, "sai": "base:capacete_liga", "segundos": 25, "acao": "forjando elmo" },
+      { "aba": "Bronze", "entra": { "base:barra_bronze": 6 }, "sai": "base:armadura_liga", "segundos": 35, "acao": "montando armadura" },
+      { "aba": "Bronze", "entra": { "base:tabua": 6, "base:barra_ferro": 1, "base:barra_bronze": 1 }, "sai": "base:lanca_liga", "segundos": 15, "acao": "montando lança" },
+      { "aba": "Bronze", "entra": { "base:barra_bronze": 4 }, "sai": "base:capacete_lanca", "segundos": 25, "acao": "forjando elmo" },
+      { "aba": "Bronze", "entra": { "base:barra_bronze": 8, "base:tabua": 16 }, "sai": "base:escudo_grande", "segundos": 45, "acao": "montando escudo grande" },
+      { "aba": "Trilhos", "entra": { "base:barra_ferro": 1, "base:tabua": 1 }, "sai": "base:trilho_ferro", "quantidade": 4, "segundos": 10, "acao": "forjando trilhos" },
+      { "aba": "Trilhos", "entra": { "base:barra_cobre": 1, "base:tabua": 1 }, "sai": "base:trilho_cobre", "quantidade": 4, "segundos": 10, "acao": "forjando trilhos" }
     ]
   },
   {
@@ -76,17 +93,17 @@
   },
   {
     "id": "base:estacao_carga", "nome": "estação de carga", "guarda": true, "lado": 2, "carrinho": 200,
-    "lugares": [["base:cascalho", "base:minerio_ferro|base:minerio_cobre"]],
+    "lugares": [["base:cascalho", "base:minerio_ferro|base:minerio_cobre|base:minerio_estanho"]],
     "custo": { "base:tabua": 8, "base:barra_ferro": 3 }, "montagem": 10
   },
   {
     "id": "base:estacao_descarga", "nome": "estação de descarga", "guarda": true, "lado": 2, "descarga": true,
-    "lugares": [["base:cascalho", "base:minerio_ferro|base:minerio_cobre"]],
+    "lugares": [["base:cascalho", "base:minerio_ferro|base:minerio_cobre|base:minerio_estanho"]],
     "custo": { "base:tabua": 4, "base:barra_ferro": 1 }, "montagem": 6
   },
   {
     "id": "base:suporte_armas", "nome": "armeiro", "guarda": true,
-    "lugares": [["base:espada|base:arco|base:besta", "base:escudo", "base:capacete"]], "cabe": { "base:espada|base:arco|base:besta": 5, "base:escudo": 5, "base:capacete": 5 },
+    "lugares": [["base:espada_cobre|base:espada|base:espada_liga|base:lanca|base:lanca_liga|base:arco|base:besta", "base:escudo_cobre|base:escudo|base:escudo_liga|base:escudo_grande", "base:capacete_cobre|base:capacete|base:capacete_liga|base:capacete_chapeu|base:capacete_lanca"]], "cabe": { "base:espada_cobre|base:espada|base:espada_liga|base:lanca|base:lanca_liga|base:arco|base:besta": 5, "base:escudo_cobre|base:escudo|base:escudo_liga|base:escudo_grande": 5, "base:capacete_cobre|base:capacete|base:capacete_liga|base:capacete_chapeu|base:capacete_lanca": 5 },
     "custo": { "base:lenha": 2, "base:tabua": 8 }, "montagem": 6
   },
   {

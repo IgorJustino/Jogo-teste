@@ -274,6 +274,7 @@ public partial class VisualColonia : Node3D
                 AddChild(visual);
             }
             visual.Atualizar(_colonia, oco, mistura, delta, camera);
+            visual.Visible = !Corte.Esconde(oco.Posicao.Y);
         }
     }
 
@@ -290,6 +291,7 @@ public partial class VisualColonia : Node3D
             pes.Y = _colonia.AlturaDosPes(gelmo, pes);
             var lugar = boneco.Pulo.Ajustar(_colonia, gelmo, VisualPontes.Ajustar(_colonia, ParaGodot(pes)));
             boneco.Raiz.Position = boneco.Pulo.Parte is null && !gelmo.Caindo && !gelmo.Voando ? VisualTrilhos.Ajustar(_colonia, lugar) : lugar;
+            boneco.Raiz.Visible = !Corte.Esconde(lugar.Y);
             boneco.Corpo.Pulo = boneco.Pulo.Parte is { } parte ? (parte, boneco.Pulo.ParaCima) : null;
             boneco.Anel.Visible = Selecionados.Contains(gelmo);
 
@@ -362,6 +364,7 @@ public partial class VisualColonia : Node3D
         _tempo += delta;
         foreach (var (posto, visual) in _postos)
         {
+            visual.Modelo.Visible = !Corte.Esconde(posto.Canto.Y);
             visual.Porta?.Atualizar(_colonia, delta);
             visual.Serraria?.Atualizar(posto);
             visual.Bancada?.Atualizar(_colonia, posto, delta);
@@ -440,6 +443,7 @@ public partial class VisualColonia : Node3D
             }
             // Nas costas de um Gelmo, quem aparece é a mochila, que já vem com a carga.
             visual.Visible = item.Carregador is null ? !soltas && !(_naBancada.Contains(item.Celula) && VisualBancada.Mostra(item.Tipo)) && !_noForno.Contains(item.Celula) : ModelosCarga.PorCima(tipo);
+            if (Corte.Esconde(item.Carregador?.Celula.Y ?? item.Celula.Y)) visual.Visible = false;
             // O monte sem modelo por quantidade cresce inteiro.
             if (naCaixa) visual.Scale = Vector3.One * (lado / 2f);
             else if (ModelosArmazem.Pilha(tipo, item.Quantidade) is not null) visual.Scale = Vector3.One * (item.Carregador is null ? 1f : 0.7f);
@@ -540,7 +544,8 @@ public partial class VisualColonia : Node3D
             foreach (var t in _colonia.Tarefas)
             {
                 if (t.Tipo != tipo || t.Peca is not null) continue;
-                var cor = CorDa(t);
+                // O que vai virar degrau tem outra cor.
+                var cor = t.Degrau is not null && t != ObraEscolhida ? CorDoDegrau : CorDa(t);
                 // O shader de bloco recebe a cor já em valores de luz; o material comum converte sozinho.
                 if (tipo is TipoTarefa.Construir or TipoTarefa.Cavar) cor = cor.SrgbToLinear();
                 if (_colonia.PecaCavada(t) is not { } peca) Marcar(t.Destino, cor);
@@ -550,7 +555,8 @@ public partial class VisualColonia : Node3D
 
             void Marcar(Celula c, Color cor)
             {
-                lote.SetInstanceTransform(i, new Transform3D(Basis.Identity, ParaGodot(c.Centro) + Vector3.Up * 0.5f));
+                // Acima do corte da visão por camadas, a marca some junto com o bloco.
+                lote.SetInstanceTransform(i, new Transform3D(c.Y >= Corte.Altura ? Basis.Identity.Scaled(Vector3.One * 0.0001f) : Basis.Identity, ParaGodot(c.Centro) + Vector3.Up * 0.5f));
                 lote.SetInstanceColor(i++, cor);
             }
         }
@@ -559,21 +565,22 @@ public partial class VisualColonia : Node3D
 
         var urgentes = 0;
         foreach (var t in _colonia.Tarefas)
-            if (t.Urgente && !t.Automatica) urgentes++;
+            if (t.Urgente && !t.Automatica && !Corte.Esconde(t.Destino.Y)) urgentes++;
         foreach (var p in _colonia.Postos)
-            if (p.Urgente) urgentes++;
+            if (p.Urgente && !Corte.Esconde(p.Canto.Y)) urgentes++;
         if (_urgentes.InstanceCount < urgentes) _urgentes.InstanceCount = urgentes * 2;
         _urgentes.VisibleInstanceCount = urgentes;
         // De ponta para baixo, apontando para o trabalho.
         var ponta = Basis.FromEuler(new Vector3(Mathf.Pi, 0, 0));
         foreach (var t in _colonia.Tarefas)
-            if (t.Urgente && !t.Automatica) _urgentes.SetInstanceTransform(--urgentes, new Transform3D(ponta, ParaGodot(t.Destino.Centro) + Vector3.Up * 1.5f));
+            if (t.Urgente && !t.Automatica && !Corte.Esconde(t.Destino.Y)) _urgentes.SetInstanceTransform(--urgentes, new Transform3D(ponta, ParaGodot(t.Destino.Centro) + Vector3.Up * 1.5f));
         foreach (var p in _colonia.Postos)
-            if (p.Urgente) _urgentes.SetInstanceTransform(--urgentes, new Transform3D(ponta, new Vector3(p.Canto.X + p.Largura / 2f, p.Canto.Y + 1.9f, p.Canto.Z + p.Profundidade / 2f)));
+            if (p.Urgente && !Corte.Esconde(p.Canto.Y)) _urgentes.SetInstanceTransform(--urgentes, new Transform3D(ponta, new Vector3(p.Canto.X + p.Largura / 2f, p.Canto.Y + 1.9f, p.Canto.Z + p.Profundidade / 2f)));
 
         if (_escadas.InstanceCount < _colonia.Escadas.Count) _escadas.InstanceCount = _colonia.Escadas.Count * 2;
         var degrau = 0;
-        foreach (var c in _colonia.Escadas) _escadas.SetInstanceTransform(degrau++, new Transform3D(Basis.Identity, ParaGodot(c.Centro)));
+        foreach (var c in _colonia.Escadas)
+            if (c.Y < Corte.Altura) _escadas.SetInstanceTransform(degrau++, new Transform3D(Basis.Identity, ParaGodot(c.Centro)));
         _escadas.VisibleInstanceCount = degrau;
 
         var rachados = 0;
@@ -593,9 +600,10 @@ public partial class VisualColonia : Node3D
         AtualizarPostos();
     }
 
+    private static readonly Color CorDoDegrau = new("fff0a0");
     private Color CorDa(Tarefa tarefa) => tarefa == ObraEscolhida ? Estilo.Laranja : Pecas.CorDe(tarefa.Setor);
 
-    // Um lote de marcas por ferramenta: machado nas árvores, foice nas plantas, pá nas rochas.
+    // Um lote de marcas por ferramenta: machado nas árvores, foice nas plantas, picareta nas rochas.
     private readonly Dictionary<Categoria, MultiMesh> _marcas = [];
 
     private void AtualizarMarcas()
@@ -603,7 +611,7 @@ public partial class VisualColonia : Node3D
         foreach (var lote in _marcas.Values) lote.VisibleInstanceCount = 0;
         foreach (var t in _colonia.Tarefas)
         {
-            if (t.Tipo != TipoTarefa.Coletar || t.Automatica || t.Setor is null) continue;
+            if (t.Tipo != TipoTarefa.Coletar || t.Automatica || t.Setor is null || Corte.Esconde(t.Destino.Y)) continue;
             var ferramenta = t.Categoria switch { Categoria.Cortar => Categoria.Cortar, Categoria.Cavar => Categoria.Cavar, _ => Categoria.Colher };
             if (!_marcas.TryGetValue(ferramenta, out var lote))
             {
@@ -626,7 +634,7 @@ public partial class VisualColonia : Node3D
         foreach (var lote in _pecas.Values) lote.VisibleInstanceCount = 0;
         foreach (var t in _colonia.Tarefas)
         {
-            if (t.Peca is not { } peca) continue;
+            if (t.Peca is not { } peca || t.Destino.Y >= Corte.Altura) continue;
             if (!_pecas.TryGetValue((peca.Forma, peca.Espelho), out var lote))
                 _pecas.Add((peca.Forma, peca.Espelho), lote = CriarLote(VisualPecas.Modelo(_blocos, peca.Forma, peca.Espelho), _corDaPeca, false));
             var i = Reservar(lote);
@@ -933,6 +941,12 @@ public partial class VisualColonia : Node3D
                         _naBigorna.Add(c);
                         continue;
                     }
+                    // O terceiro material fica atrás do fogo, dentro da pedra.
+                    if (visual.Forja is not null && lugar == "#3")
+                    {
+                        _noForno.Add(c);
+                        continue;
+                    }
                     if (visual.Avancada is not null && lugar.StartsWith('#'))
                     {
                         if (lugar == "#>")
@@ -961,7 +975,8 @@ public partial class VisualColonia : Node3D
                 }
         if (_caixotes.InstanceCount < _caixas.Count) _caixotes.InstanceCount = _caixas.Count * 2;
         var i = 0;
-        foreach (var c in _caixas) _caixotes.SetInstanceTransform(i++, new Transform3D(Basis.FromScale(Vector3.One * (_lugares[c].Lado / 2f)), _lugares[c].Meio));
+        foreach (var c in _caixas)
+            if (!Corte.Esconde(c.Y)) _caixotes.SetInstanceTransform(i++, new Transform3D(Basis.FromScale(Vector3.One * (_lugares[c].Lado / 2f)), _lugares[c].Meio));
         _caixotes.VisibleInstanceCount = i;
     }
 

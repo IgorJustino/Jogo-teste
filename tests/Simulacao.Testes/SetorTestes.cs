@@ -39,7 +39,7 @@ public class SetorTestes
         var buraco = colonia.PedirCavar(Em(15, 15, Chao - 1))!;
         var bloco = colonia.PedirConstruir(Em(20, 20))!;
         var bancada = colonia.CriarPosto("base:bancada", Em(12, 20))!;
-        Assert.Equal((TipoSetor.Colheita, TipoSetor.Derrubada, TipoSetor.Escavacao, TipoSetor.Obras), (fibra.Setor!.Tipo, arvore.Setor!.Tipo, buraco.Setor!.Tipo, bloco.Setor!.Tipo));
+        Assert.Equal((TipoSetor.Colheita, TipoSetor.Derrubada, TipoSetor.Mineracao, TipoSetor.Obras), (fibra.Setor!.Tipo, arvore.Setor!.Tipo, buraco.Setor!.Tipo, bloco.Setor!.Tipo));
         Assert.Same(bloco.Setor, bancada.Setor);
 
         var norte = colonia.CriarSetor(TipoSetor.Obras);

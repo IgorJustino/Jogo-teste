@@ -228,7 +228,7 @@ public sealed partial class Colonia
     {
         var de = OlhoDe(gelmo) - new Vector3(0f, 0.45f, 0f);
         var voo = Math.Max(DuracaoDoTick, (PeitoDe(alvo) - de).Length() / VelocidadeDaFlecha);
-        _flechas.Add(new FlechaNoAr { Tipo = gelmo.TipoDeFlecha!, De = de, Alvo = alvo, Dano = _tiposDeItem![gelmo.TipoDeFlecha!].Flecha * tiro.Forca, Voo = voo, Falta = voo, Atravessa = tiro.Atravessa });
+        _flechas.Add(new FlechaNoAr { Tipo = gelmo.TipoDeFlecha!, De = de, Alvo = alvo, Dano = _tiposDeItem![gelmo.TipoDeFlecha!].Flecha * tiro.Forca * ForcaDe(gelmo), Voo = voo, Falta = voo, Atravessa = tiro.Atravessa });
         if (--gelmo.Flechas == 0) gelmo.TipoDeFlecha = null;
         Atirou?.Invoke(de);
     }

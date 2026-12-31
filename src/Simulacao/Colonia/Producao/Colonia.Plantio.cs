@@ -172,7 +172,7 @@ public sealed partial class Colonia
     private void Acompanhar(Celula c, Planta planta)
     {
         if (TipoDa(planta) is not { } tipo) return;
-        if (tipo.Semente is not null || tipo.Depois is not null) _cultivos.Add(c);
+        if (tipo.Semente is not null || (tipo.Depois is not null && tipo.Coleta != Minerar)) _cultivos.Add(c);
         else _cultivos.Remove(c);
         if (tipo.Vira is not null) _fases[c] = (Agora, 0);
         else _fases.Remove(c);

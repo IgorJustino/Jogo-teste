@@ -58,10 +58,10 @@ public partial class CameraEstrategia : Camera3D
     {
         switch (evento)
         {
-            case InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.WheelUp }:
+            case InputEventMouseButton { Pressed: true, CtrlPressed: false, ButtonIndex: MouseButton.WheelUp }:
                 Aproximar(0.88f);
                 break;
-            case InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.WheelDown }:
+            case InputEventMouseButton { Pressed: true, CtrlPressed: false, ButtonIndex: MouseButton.WheelDown }:
                 Aproximar(1.14f);
                 break;
             case InputEventMouseMotion movimento when (movimento.ButtonMask & MouseButtonMask.Middle) != 0:
@@ -96,7 +96,7 @@ public partial class CameraEstrategia : Camera3D
 
     private void Aproximar(float fator) => _distanciaDesejada = Mathf.Clamp(_distanciaDesejada * fator, 8f, 220f);
 
-    private float AlturaDoFoco() => _mundo!.AlturaDoChao((int)_foco.X, (int)_foco.Z);
+    private float AlturaDoFoco() => Mathf.Min(_mundo!.AlturaDoChao((int)_foco.X, (int)_foco.Z), Corte.Altura);
 
     private void Posicionar()
     {

@@ -9,7 +9,7 @@ namespace Simulacao.Conteudo;
 /// Com Semente, é de plantação: plantar gasta um desses itens, e a colônia colhe sozinha. Agua é a distância máxima até o rio, em blocos.
 /// Com Vida, é uma árvore de corte: cada golpe tira um tanto, os Segundos não contam, e ela cai deixando o Toco, que é outra planta.
 /// Com Vira, a planta crescida se transforma em outra: com o tempo, com visitas de abelhas, ou com os dois.
-/// Com Depois, a colheita só tira o fruto, e a planta passa a ser essa outra. Flor conta para as abelhas. Sombra pede árvore ou teto por perto.
+/// Com Depois, a colheita só tira o fruto, e a planta passa a ser essa outra; numa rocha, é como ela fica depois de perder um pedaço. Flor conta para as abelhas. Sombra pede árvore ou teto por perto.
 /// Grupo é onde ela aparece no menu de plantar e o vaso que a aceita; quem tem Grupo, Rebrota e nenhuma Semente se planta de graça.
 /// Coleta "enfeite" é o que não se colhe.
 /// </summary>
@@ -28,8 +28,8 @@ public sealed record TipoPlanta(string Id, string Nome, string Coleta, string Ac
 /// <summary>No que a planta se transforma, depois de quantos segundos e de quantas visitas de abelhas.</summary>
 public sealed record Virada(string Planta, float Segundos = 0f, int Visitas = 0);
 
-/// <summary>O que entra, o que sai e o tempo de trabalho. Devolve volta junto com o que sai, como o pote vazio. Com Nasce, o resultado é um Gelmo novo, que cresce no posto pelos segundos de Cresce; sem nada disso, o próprio posto montado.</summary>
-public sealed record Receita(Dictionary<string, int> Entra, string? Sai, float Segundos, string Acao, int Quantidade = 1, bool Nasce = false, float Cresce = 0f, Dictionary<string, int>? Devolve = null);
+/// <summary>O que entra, o que sai e o tempo de trabalho. Devolve volta junto com o que sai, como o pote vazio. Com Nasce, o resultado é um Gelmo novo, que cresce no posto pelos segundos de Cresce; sem nada disso, o próprio posto montado. Aba junta as receitas parecidas na janela do posto.</summary>
+public sealed record Receita(Dictionary<string, int> Entra, string? Sai, float Segundos, string Acao, int Quantidade = 1, bool Nasce = false, float Cresce = 0f, Dictionary<string, int>? Devolve = null, string? Aba = null);
 
 /// <summary>Colmeia: não produz por receita, e sim com as visitas das abelhas às flores. Abelhas é com quantas ela começa. A Natural não se constrói nem se desmonta.</summary>
 public sealed record TipoColmeia(int Abelhas = 0, bool Natural = false);
@@ -67,6 +67,7 @@ public sealed record Porta(int Altura, float Resistencia = 100f);
 /// do posto, ao alcance de quem chega, e as outras são "+", que não aceitam nada.
 /// "#1", "#2" e "#>" são lugares dentro do corpo: ninguém pisa ali, e quem chega ao lado põe e tira. "#>>" é o abrigo da máquina,
 /// que recebe o que ela fez quando a saída está enchendo. Cabe diz quantos vão em cada lugar, pelo texto dele; sem isso, vale a pilha do item.
+/// Se a chave for um ingrediente, vale para ele em qualquer lugar de entrada: 150 minérios, mas só 8 barras.
 /// "base:a|base:b", em quem guarda, é um lugar para um item ou outro: vazio, aceita qualquer um deles; ocupado, só o que já tem.
 /// SobEncomenda só trabalha para a fila do jogador e só recebe os ingredientes da próxima peça.
 /// Ala é a outra metade de uma bancada para dois: um posto do mesmo tamanho, com fila e trabalhador próprios, que nasce e some junto.
@@ -111,6 +112,10 @@ public sealed record TipoPosto(string Id, string Nome, string[][] Lugares, Recei
         if (Ingrediente(lugar) is not { } n) return NoCorpo(lugar) ? lugar[1..] : lugar;
         return receita is not null && n <= receita.Entra.Count ? receita.Entra.ElementAt(n - 1).Key : null;
     }
+
+    /// <summary>Quantos deste item vão no lugar, ou 0 se o posto não diz e vale a pilha.</summary>
+    internal int QuantoCabe(string lugar, string item) =>
+        Cabe is null ? 0 : Ingrediente(lugar) is not null && Cabe.TryGetValue(item, out var doItem) ? doItem : Cabe.GetValueOrDefault(lugar);
 
     internal static int? Ingrediente(string lugar) => lugar is [>= '1' and <= '9'] or ['#', >= '1' and <= '9'] ? lugar[^1] - '0' : null;
 
@@ -162,8 +167,11 @@ public sealed class Catalogos
     {
         var maior = Math.Max(Itens[item].Pilha, Itens[item].Carga);
         foreach (var posto in _postos.Values)
-            foreach (var (lugar, quantos) in posto.Cabe ?? [])
-                if (quantos > maior && (posto.Opcoes.Count == 0 ? lugar == item || TipoPosto.Alternativas(lugar)?.Contains(item) == true : posto.Opcoes.Any(r => TipoPosto.ItemDoLugar(lugar, r) == item))) maior = quantos;
+        {
+            if (posto.Cabe is null) continue;
+            foreach (var lugar in posto.Lugares.SelectMany(l => l).Distinct())
+                if (posto.Opcoes.Count == 0 ? lugar == item || TipoPosto.Alternativas(lugar)?.Contains(item) == true : posto.Opcoes.Any(r => TipoPosto.ItemDoLugar(lugar, r) == item)) maior = Math.Max(maior, posto.QuantoCabe(lugar, item));
+        }
         return maior;
     }
 
@@ -205,8 +213,15 @@ public sealed class Catalogos
                 throw new FormatException($"Inimigo '{tipo.Id}': corpo é 1 ou 2, e o arremesso tem altura até 8, distância até 12 e aCada positivo.");
             if (tipo.Pedrada is { } p && !(p.Dano is > 0f and <= 1000f && p.Alcance is >= 2f and <= 40f && p.Solta > 0f && p.Solta < p.Duracao && p.Duracao <= p.Intervalo && p.Intervalo <= 600f))
                 throw new FormatException($"Inimigo '{tipo.Id}': a pedrada tem dano positivo, alcance de 2 a 40, e solta antes do fim da duração, que cabe no intervalo.");
+            if (tipo.Pedrada is { } ninhada && (ninhada.Cria is null ? ninhada.Vivas != 0 : ninhada.Vivas is < 1 or > 20 || !(ninhada.Obra is >= 0f and <= 1000f)))
+                throw new FormatException($"Inimigo '{tipo.Id}': quem cria diz quantas vivas, de 1 a 20, e uma obra que não seja negativa.");
+            if (tipo.Poros is { } poros && !(poros.Raio is > 0f and <= 20f && poros.Lentidao is >= 0f and < 1f && poros.Fraqueza is >= 0f and < 1f))
+                throw new FormatException($"Inimigo '{tipo.Id}': os poros têm raio até 20, e lentidão e fraqueza de 0 até menos de 1.");
             _inimigos.Add(tipo.Id!, tipo);
         }
+        foreach (var tipo in _inimigos.Values)
+            if (tipo.Pedrada?.Cria is { } cria && (!_inimigos.TryGetValue(cria, out var filho) || filho.Pedrada?.Cria is not null))
+                throw new FormatException($"Inimigo '{tipo.Id}': a cria '{cria}' precisa existir e não pode criar outros.");
     }
 
     public void CarregarPlantas(string mod, string json)
@@ -297,7 +312,7 @@ public sealed class Catalogos
         for (var z = 1; z < posto.Profundidade - 1; z++)
             for (var x = 1; x < posto.Largura - 1; x++)
                 Exigir(!TipoPosto.NoCorpo(posto.Lugares![z][x]), $"ninguém alcança '{posto.Lugares[z][x]}' no meio do corpo: ponha na beirada.");
-        foreach (var (lugar, quantos) in posto.Cabe ?? []) Exigir(quantos > 0 && lugares.Contains(lugar), $"cabe '{lugar}' precisa de um lugar que exista e de uma quantidade.");
+        foreach (var (lugar, quantos) in posto.Cabe ?? []) Exigir(quantos > 0 && (lugares.Contains(lugar) || posto.Opcoes.Any(r => r.Entra.ContainsKey(lugar))), $"cabe '{lugar}' precisa de um lugar ou ingrediente que exista e de uma quantidade.");
         Exigir(posto.Guarda || !lugares.Any(l => TipoPosto.Alternativas(l) is not null), "só quem guarda tem lugar para um item ou outro.");
         foreach (var lugar in lugares.SelectMany(l => TipoPosto.Alternativas(l) ?? [l]))
         {
@@ -316,7 +331,7 @@ public sealed class Catalogos
             foreach (var (volta, quantos) in receita.Devolve ?? []) Exigir(quantos > 0 && quantos <= Itens[volta].Pilha, $"não cabe '{volta}' que a receita devolve.");
             Exigir(receita.Nasce || lugares.Any(l => TipoPosto.ItemDoLugar(l, receita) == receita.Sai), "não há lugar para o que sai.");
             foreach (var (id, quantos) in receita.Entra)
-                Exigir(quantos > 0 && quantos <= lugares.Where(l => TipoPosto.ItemDoLugar(l, receita) == id).Sum(l => posto.Cabe?.GetValueOrDefault(l) is > 0 and var cabe ? cabe : Itens[id].Pilha), $"não cabe '{id}' suficiente para a receita.");
+                Exigir(quantos > 0 && quantos <= lugares.Where(l => TipoPosto.ItemDoLugar(l, receita) == id).Sum(l => posto.QuantoCabe(l, id) is > 0 and var cabe ? cabe : Itens[id].Pilha), $"não cabe '{id}' suficiente para a receita.");
         }
         Exigir((posto.Custo?.Count ?? 0) <= lugares.Count(l => l != TipoPosto.Trabalhador), "o custo tem mais itens diferentes do que lugares.");
         foreach (var (id, quantos) in posto.Custo ?? [])

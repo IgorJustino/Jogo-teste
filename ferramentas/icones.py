@@ -22,6 +22,8 @@ ESC = "35211a 452c20 573a29 694833".split()
 CASCA = "432c1f 553a28 684932 7b583c".split()
 FER = "4f565e 69717a 848d96 a3acb4 c9d1d7".split()
 COB = "8c4324 ab5730 c86f42 e08c5c f3b28b".split()
+EST = "565c6e 7a8296 9ca5b8 bcc4d2 e4e9f2".split()
+BRO = "7a4a14 a86a1e d0912f eab550 ffe19a".split()
 VERDEGRIS = "2c6d5b 3b8c74 55ab90 82cdb3".split()
 FERRUGEM = "7c3820 9a4a2a b86038 d27f51".split()
 FOLHA = "2f5c22 3f762b 529035 6cab42 8cc658".split()
@@ -240,6 +242,12 @@ def corda():
     return [p]
 
 
+@icone()
+def minerio_estanho():
+    cinza = "4a4c56 5f616c 777a86 8f929d".split()
+    return monte([lambda i: salpico(cinza, EST[2:], .4, i), lambda i: mancha(EST, i, .05), lambda i: salpico(cinza, EST[1:], .25, i)])
+
+
 def barra(cores):
     def uma(x, y, z, s):
         base = mancha(cores[2:4], s)
@@ -265,6 +273,16 @@ def barra_ferro():
 @icone()
 def barra_cobre():
     return barra(COB)
+
+
+@icone()
+def barra_estanho():
+    return barra(EST)
+
+
+@icone()
+def barra_bronze():
+    return barra(BRO)
 
 
 @icone(20)
@@ -569,10 +587,33 @@ def selecionar():
     return [P().desenho(linhas, {"a": "8a7a5c", "b": (lambda x, y, z: "fff6e0" if x < 3 else "e9dcbc", -1, 2)})]
 
 
+@icone(30)
+def tunel():
+    """A boca de um túnel escorada com madeira, aberta na rocha."""
+    rocha = ["5d6166", "71767c", "858b91", "9aa0a5"]
+    pedra = lambda x, y, z: rocha[min(3, int(acaso((x + 40) // 4, (y + 40) // 4, (z + 40) // 3) * 2.6) + (z % 3 == 2))]
+    alto = lambda x: 21 - max(0, abs(x + .5) - 7) * .9
+    morro = P().forma((-13, 0, 0), (13, 12, 22), lambda x, y, z: z < alto(x) and not (abs(x + .5) < 7 and z < 13 and y < 10), pedra)
+    # O fundo, cada vez mais escuro.
+    vao = P().caixa((-7, 9, 0), (7, 10, 13), "120f0e").caixa((-7, 0, 0), (7, 9, 1), lambda x, y, z: ("4a3a2c", "33281f", "1f1813")[min(2, y // 3)])
+    pe = lambda x: P().caixa((x, -2, 0), (x + 3, 1, 13), veio(MAD, 2, 3))
+    trave = P().caixa((-10, -3, 13), (10, 1, 16), veio(MAD, 0, 5))
+    return [morro, vao, pe(-9), pe(6), trave]
+
+
 @icone(34)
-def cavar():
+def buraco():
     pa = P().forma((-4, 0, -12), (6, 2, 0), lambda x, y, z: abs(x - 1) < 5 - max(0, (-9 - z) * 1.4), lambda x, y, z: FER[4] if x < -1 or z == -1 else FER[3] if x < 2 else FER[2])
     return [deitado(p, 38) for p in (cabo(17), P().caixa((-2, 0, 17), (4, 2, 19), MAD[1]), pa, P().caixa((-1, -1, -3), (3, 3, 1), FER[1]))] + [P(-13, -2, -17).forma((0, 0, 0), (15, 9, 5), lambda x, y, z: ((x - 7.5) / 7.5) ** 2 + ((y - 4.5) / 4.5) ** 2 + (z / 5) ** 2 < 1, mancha(TERRA, 3))]
+
+
+@icone(34)
+def cavar():
+    # Picareta: um arco de ferro com duas pontas atravessado no cabo.
+    def arco(x, z):
+        return z - (25 - (x - 1) ** 2 * .045)
+    ferro = P().forma((-13, 0, 14), (16, 3, 30), lambda x, y, z: abs(arco(x, z)) < 2.6 - abs(x - 1) * .13 and (y == 1 or abs(x - 1) < 10), lambda x, y, z: "eef3f6" if abs(x - 1) > 11 else FER[4] if arco(x, z) > .8 else FER[3] if arco(x, z) > -.8 else FER[2])
+    return [deitado(p, 34) for p in (cabo(27), ferro, P().bloco((-2, -1, 21), (4, 4, 27), FER))]
 
 
 @icone(34)

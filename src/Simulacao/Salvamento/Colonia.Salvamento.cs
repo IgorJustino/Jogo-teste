@@ -52,8 +52,8 @@ public sealed partial class Colonia
                 t.Estado.ToString(), t.Motivo.ToString(), Referencia(t.Executor?.Id), Referencia(t.Posto?.Id), t.Descricao,
                 t.Categoria.ToString(), t.Urgente, t.Especie, double.IsNegativeInfinity(t.UltimoTeste) ? null : t.UltimoTeste, t.ProximoTeste,
                 // Depois de pronta, a peça já está no mapa.
-                t.Peca is { } peca && t.Estado != EstadoTarefa.Concluida ? RetratoDaPeca(peca) : null, t.Entregues, t.Propria?.ToString(), t.Setor?.Id, t.Servico)).ToArray(),
-            _ocos.Select(o => new OcoSalvo(Identidade(o.Id), o.Saida, o.Celula, o.Posicao, o.Vida, o.ComCoracao, o.DaOnda, o.Tempo, o.Perdido, o.ProximaBusca, o.VidaCheia, o.Dano, o.GrudadoAte, o.Tipo.Id, o.ProximaPedrada)).ToArray(),
+                t.Peca is { } peca && t.Estado != EstadoTarefa.Concluida ? RetratoDaPeca(peca) : null, t.Entregues, t.Propria?.ToString(), t.Setor?.Id, t.Servico, t.Degrau)).ToArray(),
+            _ocos.Select(o => new OcoSalvo(Identidade(o.Id), o.Saida, o.Celula, o.Posicao, o.Vida, o.ComCoracao, o.DaOnda, o.Tempo, o.Perdido, o.ProximaBusca, o.VidaCheia, o.Dano, o.GrudadoAte, o.Tipo.Id, o.ProximaPedrada, o.Mae, o.AbreEm, o.InicioDaQueda, o.VelocidadeDeQueda)).ToArray(),
             _quedas.Select(q => new QuedaSalva(Identidade(q.Id), _catalogos.Blocos[q.Bloco].Id, q.X, q.Z, q.Altura, q.Velocidade, q.Tombo, q.Material)).ToArray(),
             _danos.Select(d => new DanoSalvo(d.Key, d.Value)).ToArray(),
             _usoDaEscada.Select(e => new EscadaSalva(e.Key, e.Value)).ToArray(),
@@ -63,9 +63,11 @@ public sealed partial class Colonia
                 o.Entraram, o.ProximaEntradaTick, o.Cancelada, o.Motivo) : null, camera,
             Mundo.Pecas.Select(RetratoDaPeca).ToArray(), Calendario is null ? null : OndasVencidas,
             _flechas.Count == 0 ? null : _flechas.Where(f => _ocos.Contains(f.Alvo)).Select(f => new FlechaSalva(f.Tipo, f.De, Identidade(f.Alvo.Id), f.Dano, f.Voo, f.Falta, f.Atravessa)).ToArray(),
-            _pedras.Count == 0 ? null : _pedras.Select(p => new PedraSalva(p.De, p.Para, p.Dano, p.Voo, p.Tempo, Identidade(p.DeQuem))).ToArray(),
+            _pedras.Count == 0 ? null : _pedras.Select(p => new PedraSalva(p.De, p.Para, p.Dano, p.Voo, p.Tempo, Identidade(p.DeQuem), p.DeTipo, p.Cria, p.Obra, p.DaOnda, p.Cria is null ? null : p.Saida)).ToArray(),
             _trilhos.Count == 0 ? null : _trilhos.Select(t => new TrilhoSalvo(t.Value, t.Key)).ToArray(),
-            _setores.Select(s => new SetorSalvo(s.Id, s.Tipo.ToString(), s.Nome, s.Prioridade.ToString(), s.Ajudam, Ativo(s.Tipo) == s, new(s._feitos), new(s._gastos))).ToArray(),
+            _setores.Select(s => new SetorSalvo(s.Id, s.Tipo.ToString(), s.Nome, s.Prioridade.ToString(), s.Ajudam, Ativo(s.Tipo) == s, new(s._feitos), new(s._gastos),
+                s.Molde is Buraco b ? new(b.Menor, b.Maior, b.Lado, b.EscadaMenor, b.EscadaMaior, [.. b.Chao]) : null,
+                s.Molde is Tunel u ? new(u.Largura, u.Trechos.Select(t => new TrechoSalvo(t.Entrada, t.Dx, t.Dz, t.Passo, t.Comprimento)).ToArray()) : null)).ToArray(),
             NomeDoMundo, new(new(_contadores), _cumpridos.ToArray()));
         return new RetratoPartida(dados, Mundo.CopiarBlocos());
     }
@@ -194,6 +196,23 @@ public sealed partial class Colonia
             Exigir(setores.TryAdd(s.Id, setor), "setor repetido");
             foreach (var (servico, quantos) in s.Feitos) setor._feitos.Add(servico, quantos);
             foreach (var (item, quantos) in s.Gastos) setor._gastos.Add(item, quantos);
+            if (s.Buraco is { } b)
+            {
+                foreach (var c in (LugarSalvo[])[b.Menor, b.Maior with { Y = 0 }, b.EscadaMenor, b.EscadaMaior with { Y = 0 }]) CelulaValida(c);
+                Exigir(b.Maior.Y >= 0 && b.Maior.Y <= m.Altura && b.Menor.X <= b.Maior.X && b.Menor.Z <= b.Maior.Z && b.EscadaMenor.X <= b.EscadaMaior.X && b.EscadaMenor.Z <= b.EscadaMaior.Z && b.Lado is >= -1 and < LadosDaEscada &&
+                    b.Chao.Length == (b.EscadaMaior.X - b.EscadaMenor.X + 1) * (b.EscadaMaior.Z - b.EscadaMenor.Z + 1), "buraco inválido");
+                setor.Molde = new Buraco(b.Menor, b.Maior, b.Lado, b.EscadaMenor, b.EscadaMaior, b.Chao);
+            }
+            if (s.Tunel is { } u)
+            {
+                Exigir(Tunel.Larguras.Contains(u.Largura) && u.Trechos.Length is > 0 and <= 1000, "túnel inválido");
+                foreach (var t in u.Trechos)
+                {
+                    CelulaValida(t.Entrada);
+                    Exigir(Math.Abs(t.Dx) + Math.Abs(t.Dz) == 1 && t.Passo is >= -1 and <= 1 && t.Comprimento is > 0 and <= Tunel.ComprimentoMaximo, "trecho de túnel inválido");
+                }
+                setor.Molde = new Tunel(u.Largura, u.Trechos.Select(t => new Trecho(t.Entrada, t.Dx, t.Dz, t.Passo, t.Comprimento)).ToArray());
+            }
             colonia._setores.Add(setor);
             if (s.Ativo) colonia._ativos[(int)setor.Tipo] = setor;
         }
@@ -338,10 +357,12 @@ public sealed partial class Colonia
             Exigir(o.Saida.X == 0 || o.Saida.Z == 0 || o.Saida.X == m.Largura - 1 || o.Saida.Z == m.Profundidade - 1, "saída do Oco fora da borda");
             Numero(o.VidaCheia, "vida cheia do Oco", 0.001, 1_000_000); Numero(o.Vida, "vida do Oco", 0.001, o.VidaCheia); Numero(o.Dano, "golpe do Oco", 0, 1_000_000);
             Numero(o.Tempo, "tempo do Oco");
-            Numero(o.Perdido, "tempo perdido"); Numero(o.GrudadoAte, "lentidão do Oco"); Numero(o.ProximaBusca, "próxima busca"); Numero(o.ProximaPedrada, "próxima pedrada");
+            Numero(o.Perdido, "tempo perdido"); Numero(o.GrudadoAte, "lentidão do Oco"); Numero(o.ProximaBusca, "próxima busca"); Numero(o.ProximaPedrada, "próxima pedrada"); Numero(o.AbreEm, "abertura do Oco");
+            Numero(o.InicioDaQueda ?? 0f, "início da queda do Oco", 0, m.Altura); Numero(o.VelocidadeDeQueda, "velocidade de queda do Oco");
             var oco = new Oco { Tipo = colonia.TipoDoInimigo(o.Tipo), Id = Id(o.Id), Saida = o.Saida, Celula = o.Celula, Posicao = o.Posicao, PosicaoAnterior = o.Posicao,
                 Vida = o.Vida, VidaCheia = o.VidaCheia, Dano = o.Dano, GrudadoAte = o.GrudadoAte, ComCoracao = o.ComCoracao, DaOnda = o.DaOnda, Tempo = o.Tempo, Perdido = o.Perdido,
-                ProximaBusca = o.ProximaBusca, ProximaPedrada = o.ProximaPedrada, Pesquisa = colonia.BuscaDe(colonia.TipoDoInimigo(o.Tipo)) };
+                ProximaBusca = o.ProximaBusca, ProximaPedrada = o.ProximaPedrada, Mae = o.Mae, AbreEm = o.AbreEm,
+                InicioDaQueda = o.InicioDaQueda, VelocidadeDeQueda = o.VelocidadeDeQueda };
             ocos.Add(o.Id, oco); colonia._ocos.Add(oco);
         }
         Exigir(colonia._ocos.Count(o => o.ComCoracao) <= 1, "mais de um Oco carrega o cristal");
@@ -356,10 +377,12 @@ public sealed partial class Colonia
         foreach (var p in d.Pedras ?? [])
         {
             PontoValido(p.De); PontoValido(p.Para); Numero(p.Dano, "dano da pedra", 0, 1_000_000); Numero(p.Voo, "voo da pedra", 0.001, 60); Numero(p.Tempo, "voo da pedra", 0, p.Voo);
+            Numero(p.Obra, "obra da pedra", 0, 1_000_000); colonia.TipoDoInimigo(p.DeTipo);
+            if (p.Cria is not null) { colonia.TipoDoInimigo(p.Cria); Exigir(p.Saida is not null, "cria sem saída"); CelulaValida(p.Saida!.Value); }
             // Quem atirou pode já ter caído: o id só escolhe a aparência dela.
             var quem = 0;
             Exigir(p.DeQuem.Length > 1 && p.DeQuem[0] == 'e' && int.TryParse(p.DeQuem.AsSpan(1), NumberStyles.None, CultureInfo.InvariantCulture, out quem), "identidade inválida");
-            colonia._pedras.Add(new PedraNoAr { De = p.De, Para = p.Para, Dano = p.Dano, Voo = p.Voo, Tempo = p.Tempo, DeQuem = quem });
+            colonia._pedras.Add(new PedraNoAr { De = p.De, Para = p.Para, Dano = p.Dano, Voo = p.Voo, Tempo = p.Tempo, DeQuem = quem, DeTipo = p.DeTipo, Cria = p.Cria, Obra = p.Obra, DaOnda = p.DaOnda, Saida = p.Saida is { } saida ? saida : default });
         }
         foreach (var t in d.Tarefas)
         {
@@ -372,7 +395,8 @@ public sealed partial class Colonia
                 Posto = Ref(postos, t.Posto), Descricao = t.Descricao, Categoria = Nome<Categoria>(t.Categoria), Propria = Propria(t.Propria, t.Urgente), Setor = SetorSalvo(t.Setor), Servico = t.Servico,
                 Especie = t.Especie, UltimoTeste = t.UltimoTeste ?? double.NegativeInfinity, ProximoTeste = t.ProximoTeste,
                 ValidadeDasReservas = colonia.Agora + ValidadeDaReserva,
-                Peca = t.Peca is { } peca ? Peca(peca) : null, Entregues = t.Entregues };
+                Peca = t.Peca is { } peca ? Peca(peca) : null, Entregues = t.Entregues, Degrau = t.Degrau };
+            Exigir(tarefa.Degrau is null || (tarefa.Tipo == TipoTarefa.Cavar && tarefa.Degrau is >= 0 and <= 3), "degrau inválido");
             Exigir(tarefa.Peca is null || (tarefa.Tipo == TipoTarefa.Construir && tarefa.Peca.Ancora == tarefa.Destino), "peça fora de uma obra");
             Exigir(tarefa.Entregues >= 0 && tarefa.Entregues < (tarefa.Peca is { } comPeca ? Math.Max(comPeca.Forma.Custo, antiga ? 2 : 1) : int.MaxValue), "blocos entregues inválidos");
             Exigir(tarefa.Tipo is not (TipoTarefa.Levar or TipoTarefa.Pegar or TipoTarefa.Comer or TipoTarefa.Vestir or TipoTarefa.Encher) || tarefa.Item is not null, "falta item na tarefa");
@@ -398,6 +422,7 @@ public sealed partial class Colonia
                 }
             colonia._haConcluidas |= tarefa.Estado == EstadoTarefa.Concluida;
         }
+        foreach (var setor in colonia._setores) colonia.SituarNoTunel(setor);
         // Onde cabe um item ou outro, vale o que já está lá ou a caminho.
         foreach (var (c, lugar) in colonia._lugares.ToArray())
             if (lugar.Aceita is { } aceita && (colonia.ItemEm(c)?.Tipo ?? colonia._tarefas.Find(t => t.Tipo == TipoTarefa.Levar && t.Destino == c && t.Estado != EstadoTarefa.Concluida)?.Item?.Tipo) is { } tem && aceita.Contains(tem))
@@ -529,6 +554,12 @@ public sealed partial class Colonia
     internal void AtualizarDaVersao7()
     {
         foreach (var posto in _postos.Where(p => p.Tipo.Id is Partidas.Fornalha or Partidas.Forja).ToArray()) DefinirLugares(posto);
+    }
+
+    /// <summary>A forja e a fundição ganharam um terceiro lugar de material, e a obra da forja pede cobre em vez de ferro.</summary>
+    internal void AtualizarDaVersao9()
+    {
+        foreach (var posto in _postos.Where(p => p.Tipo.Id is Partidas.Forja or Partidas.Fundicao).ToArray()) DefinirLugares(posto);
     }
 
     private void RetomarAposCarga()

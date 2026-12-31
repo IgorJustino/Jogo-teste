@@ -105,12 +105,12 @@ public partial class VisualTrilhos : Node3D
     {
         if (_colonia is null) return;
         // Mudar um trecho de setor muda a cor, sem mudar os trilhos.
-        var setores = 17;
+        var setores = 17 + Corte.Versao * 7919;
         foreach (var posto in _colonia.Postos)
             if (posto.Trecho is not null) setores = setores * 31 + (posto.Setor?.Id ?? 0);
         if (_versao == _colonia.VersaoDosTrilhos && _setores == setores) return;
         (_versao, _setores) = (_colonia.VersaoDosTrilhos, setores);
-        _prontos.Mostrar(_colonia.Trilhos.Select(t => (t.Key, t.Value)), _colonia.NoTrilho);
+        _prontos.Mostrar(_colonia.Trilhos.Where(t => !Corte.Esconde(t.Key.Y)).Select(t => (t.Key, t.Value)), _colonia.NoTrilho);
         var trechos = _colonia.Postos.Where(p => p is { Trecho: not null, Setor: not null }).ToLookup(p => p.Setor!);
         foreach (var (setor, lote) in _marcados.ToList())
             if (!trechos.Contains(setor))

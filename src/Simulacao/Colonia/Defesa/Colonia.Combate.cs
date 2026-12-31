@@ -3,7 +3,8 @@ namespace Simulacao.Colonia;
 // Os Gelmos na luta: quem está perto larga o trabalho e enfrenta o Oco; quem perde desmaia e vai para a cama.
 public sealed partial class Colonia
 {
-    private const float IntervaloDoMartelo = 0.9f;
+    /// <summary>Segundos entre dois golpes de perto, com qualquer arma.</summary>
+    public const float IntervaloDoGolpe = 0.9f;
     private const float AlcanceDoAlarme = 12f;
     private const float AlcanceDaPerseguicao = 40f;
     private const double DuracaoDoDesmaio = 15;
@@ -49,15 +50,20 @@ public sealed partial class Colonia
             return false;
         }
 
+        var alcance = AlcanceDe(gelmo);
+        if (alcance > 1)
+        {
+            if (LutarDeLanca(gelmo, oco, alcance)) return true;
+        }
         // Arma o golpe já na corrida: senão, quem foge andando nunca seria acertado.
-        if (Navegacao.Distancia(gelmo.Celula, oco.Celula) < 3f) gelmo.Golpe += DuracaoDoTick * Ritmo(gelmo);
-        if (AoAlcance(gelmo.Celula, oco))
+        else if (Navegacao.Distancia(gelmo.Celula, oco.Celula) < 3f) gelmo.Golpe += DuracaoDoTick * Ritmo(gelmo);
+        if (alcance == 1 && AoAlcance(gelmo.Celula, oco))
         {
             if (gelmo.Caminho.Count > 0 || gelmo.Busca != EstadoBusca.Nenhuma) LimparCaminho(gelmo);
             gelmo.Trabalho = DuracaoDoTick;
-            if (gelmo.Golpe < IntervaloDoMartelo) return true;
+            if (gelmo.Golpe < IntervaloDoGolpe) return true;
             gelmo.Golpe = 0f;
-            Ferir(oco, GolpeDe(gelmo));
+            Ferir(oco, GolpeDe(gelmo) * ForcaDe(gelmo));
             return true;
         }
 
@@ -73,7 +79,7 @@ public sealed partial class Colonia
                 gelmo.Caminho.AddRange(gelmo.Rota);
                 (gelmo.Passo, gelmo.Busca) = (0, EstadoBusca.Nenhuma);
                 break;
-            case EstadoBusca.Nenhuma when gelmo.Passo < gelmo.Caminho.Count && Junto(oco.Celula, gelmo.AlvoDaLuta):
+            case EstadoBusca.Nenhuma when gelmo.Passo < gelmo.Caminho.Count && (Junto(oco.Celula, gelmo.AlvoDaLuta) || alcance > 1 && AindaVaiPassar(oco, gelmo.AlvoDaLuta)):
                 Andar(gelmo);
                 break;
             case EstadoBusca.Nenhuma:
@@ -98,21 +104,24 @@ public sealed partial class Colonia
     private void IrAte(Gelmo gelmo, Oco oco)
     {
         LimparCaminho(gelmo);
-        gelmo.AlvoDaLuta = oco.Celula;
+        var alcance = AlcanceDe(gelmo);
+        // De lança, ele espera onde o inimigo vai passar: indo para onde ele está, chegaria sempre atrasado.
+        var alvo = alcance > 1 ? OndeVaiPassar(gelmo, oco, alcance) : oco.Celula;
+        gelmo.AlvoDaLuta = alvo;
         var volta = new List<Celula>();
         var vagas = new List<Celula>();
-        // Em volta do corpo dele; sem espaço, mais perto.
-        for (var raio = oco.Tipo.Corpo; raio >= 1 && volta.Count == 0; raio--)
+        // Em volta do corpo dele, na distância da arma; sem espaço, mais perto.
+        for (var raio = oco.Tipo.Corpo + alcance - 1; raio >= 1 && volta.Count == 0; raio--)
         for (var dy = -1; dy <= 1; dy++)
         for (var dz = -raio; dz <= raio; dz++)
         for (var dx = -raio; dx <= raio; dx++)
         {
             if (raio > 1 && Math.Max(Math.Abs(dx), Math.Abs(dz)) < raio) continue;
-            var c = new Celula(oco.Celula.X + dx, oco.Celula.Y + dy, oco.Celula.Z + dz);
-            if (!_navegacao.PodeFicar(c) || !AoAlcance(c, oco)) continue;
+            var c = new Celula(alvo.X + dx, alvo.Y + dy, alvo.Z + dz);
+            if (!_navegacao.PodeFicar(c) || alvo == oco.Celula && !AoAlcance(c, oco, alcance) || alvo != oco.Celula && raio == oco.Tipo.Corpo + alcance - 1 && Longe(c, alvo.Centro) > raio + 0.5f) continue;
             volta.Add(c);
             // Cada um no seu lugar em volta dele.
-            if (c != oco.Celula && !_gelmos.Exists(g => g != gelmo && g.Inimigo == oco && (g.Caminho.Count > 0 ? g.Caminho[^1] : g.Celula) == c)) vagas.Add(c);
+            if (c != alvo && !_gelmos.Exists(g => g != gelmo && g.Inimigo == oco && (g.Caminho.Count > 0 ? g.Caminho[^1] : g.Celula) == c)) vagas.Add(c);
         }
         if (volta.Count == 0) gelmo.Busca = EstadoBusca.Falhou;
         else _buscador.Pedir(gelmo, gelmo.Celula, vagas.Count > 0 ? vagas : volta, true);

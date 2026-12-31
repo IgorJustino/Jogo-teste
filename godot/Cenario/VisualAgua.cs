@@ -19,6 +19,8 @@ public partial class VisualAgua : Node3D
     private Image _imagem = null!;
     private ImageTexture _textura = null!;
     private MeshInstance3D[] _regioes = [];
+    private ShaderMaterial _material = null!;
+    private int _corte = Corte.Versao;
 
     public void Iniciar(Agua agua, Mundo mundo)
     {
@@ -29,6 +31,8 @@ public partial class VisualAgua : Node3D
         _textura = ImageTexture.CreateFromImage(_imagem);
         var material = new ShaderMaterial { Shader = GD.Load<Shader>("res://Shaders/agua.gdshader") };
         material.SetShaderParameter("colunas", _textura);
+
+        _material = material;
 
         var malha = Quadriculado(mundo.Altura);
         _regioes = new MeshInstance3D[_largura / LadoDaRegiao * (_fundo / LadoDaRegiao)];
@@ -46,6 +50,11 @@ public partial class VisualAgua : Node3D
 
     public override void _Process(double delta)
     {
+        if (_corte != Corte.Versao)
+        {
+            _corte = Corte.Versao;
+            _material.SetShaderParameter("corte", Corte.Ligado ? Corte.Altura : 1000f);
+        }
         if (_agua is null || _versao == _agua.Versao) return;
         _versao = _agua.Versao;
         Span<bool> molhadas = stackalloc bool[_regioes.Length];

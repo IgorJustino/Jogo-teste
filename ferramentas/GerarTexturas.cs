@@ -62,6 +62,13 @@ cobre = Pedra2();
 cobre.Pepitas(Bloco, 24, "#4E8C7A", "#1F5A4B", "#C8743A", "#F0A873", "#3F9C80");
 cobre.Salvar(pasta, "pedra_cobre_2");
 
+var estanho = Pedra();
+estanho.Pepitas(Bloco, 25, "#8D92A3", "#3A3E4E", "#C3CAD8", "#F6F8FC", "#A9A4C4");
+estanho.Salvar(pasta, "pedra_estanho");
+estanho = Pedra2();
+estanho.Pepitas(Bloco, 26, "#8D92A3", "#3A3E4E", "#C3CAD8", "#F6F8FC", "#A9A4C4");
+estanho.Salvar(pasta, "pedra_estanho_2");
+
 var neve = new Tela(Lado, 4, "#E8EEF2");
 neve.Manchas(["#DFE7ED", "#E8EEF2", "#F0F4F6"], 3);
 neve.Miudar(8, 0.03f).Ampliar(Lado, 0.6f, 0.01f).Salvar(pasta, "neve");

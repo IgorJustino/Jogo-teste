@@ -22,19 +22,30 @@ public class InimigoTestes
     [InlineData(2, 1, 1)]
     [InlineData(3, 2, 1)]
     [InlineData(4, 3, 2)]
-    [InlineData(8, 6, 6)]
-    [InlineData(9, 7, 6)]
-    [InlineData(10, 6, 7, 1)]
-    [InlineData(24, 14, 15, 1)]
-    [InlineData(25, 14, 16, 2)]
-    [InlineData(49, 22, 23, 2)]
-    [InlineData(50, 21, 24, 3)]
-    [InlineData(70, 29, 28, 3)]
-    [InlineData(500, 29, 28, 3)]
-    public void Cada_onda_diz_quantos_de_cada_tipo(int noite, int vultos, int lascas, int colossos = 0)
+    [InlineData(5, 3, 3)]
+    [InlineData(6, 3, 4, 0, 1)]
+    [InlineData(8, 5, 6, 0, 1)]
+    [InlineData(10, 5, 7, 1, 1)]
+    [InlineData(11, 6, 7, 1, 1)]
+    [InlineData(12, 4, 8, 1, 2, 1)]
+    [InlineData(16, 7, 11, 1, 2, 1)]
+    [InlineData(25, 9, 16, 2, 3, 2)]
+    [InlineData(50, 13, 24, 3, 5, 3)]
+    [InlineData(70, 19, 28, 3, 6, 4)]
+    [InlineData(500, 19, 28, 3, 6, 4)]
+    public void Cada_onda_diz_quantos_de_cada_tipo(int noite, int vultos, int lascas, int colossos = 0, int fundeiros = 0, int matrizes = 0)
     {
         var tipos = Noites.Tipos(noite).ToDictionary(t => t.Tipo, t => t.Quantos);
-        Assert.Equal((vultos, lascas, colossos), (tipos.GetValueOrDefault("base:vulto"), tipos.GetValueOrDefault("base:lasca"), tipos.GetValueOrDefault("base:colosso")));
+        int Quantos(string tipo) => tipos.GetValueOrDefault("base:" + tipo);
+        Assert.Equal((vultos, lascas, colossos, fundeiros, matrizes), (Quantos("vulto"), Quantos("lasca"), Quantos("colosso"), Quantos("fundeiro"), Quantos("matriz")));
+    }
+
+    [Fact]
+    public void Nenhum_tipo_diminui_de_uma_onda_para_a_outra_fora_o_Vulto()
+    {
+        for (var noite = 2; noite <= 80; noite++)
+            foreach (var (tipo, quantos) in Noites.Tipos(noite - 1))
+                if (tipo != "base:vulto") Assert.True(Noites.Tipos(noite).Single(t => t.Tipo == tipo).Quantos >= quantos);
     }
 
     [Fact]

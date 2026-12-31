@@ -4,5 +4,8 @@
   { "id": "base:colosso", "nome": "Colosso", "plural": "Colossos", "vida": 600, "golpe": 34, "velocidade": 1.6, "velocidadeComCoracao": 1.1, "altura": 2.8,
     "intervalo": 1.7, "obra": 90, "corpo": 2, "arremesso": { "altura": 2, "distancia": 4, "aCada": 2 } },
   { "id": "base:fundeiro", "nome": "Fundeiro", "plural": "Fundeiros", "vida": 120, "golpe": 10, "velocidade": 2, "altura": 2,
-    "intervalo": 1.4, "pedrada": { "dano": 20, "alcance": 12, "intervalo": 4, "duracao": 2.4, "solta": 1.1 } }
+    "intervalo": 1.4, "pedrada": { "dano": 20, "alcance": 12, "intervalo": 4, "duracao": 2.4, "solta": 1.1 } },
+  { "id": "base:matriz", "nome": "Matriz", "plural": "Matrizes", "feminino": true, "vida": 120, "golpe": 6, "velocidade": 1.6, "velocidadeComCoracao": 1.1, "altura": 2,
+    "intervalo": 1.6, "obra": 16, "corpo": 2, "poros": { "raio": 3.5, "lentidao": 0.4, "fraqueza": 0.25 },
+    "pedrada": { "dano": 7, "alcance": 12, "intervalo": 10, "duracao": 2.8, "solta": 1.29, "cria": "base:lasca", "vivas": 3, "obra": 36 } }
 ]

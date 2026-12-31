@@ -24,6 +24,21 @@ public partial class VisualTerreno : Node3D
 
     private Mundo? _mundo;
 
+    // A visão por camadas usa outra versão do shader: descartar pontos custa desempenho, e só ela precisa.
+    private Shader _inteiro = null!, _cortado = null!;
+    private MeshInstance3D _fundo = null!;
+    private int _corte = -1;
+
+    private void AtualizarCorte()
+    {
+        if (_corte == Corte.Versao) return;
+        _corte = Corte.Versao;
+        _fundo.Visible = Corte.Ligado;
+        _material.Shader = Corte.Ligado ? _cortado : _inteiro;
+        if (Corte.Ligado) _material.SetShaderParameter("altura_do_corte", Corte.Altura);
+        foreach (var (pedaco, instancia) in _instancias) instancia.Visible = pedaco.Y * Mundo.LadoPedaco < Corte.Altura;
+    }
+
     /// <summary>Todas as texturas de blocos, na ordem do catálogo.</summary>
     public Texture2DArray Texturas { get; private set; } = null!;
     private CatalogoBlocos? _catalogo;
@@ -31,7 +46,15 @@ public partial class VisualTerreno : Node3D
     public void Iniciar(Mundo mundo, CatalogoBlocos catalogo, string pastaDeMods)
     {
         (_mundo, _catalogo) = (mundo, catalogo);
-        _material.Shader = GD.Load<Shader>("res://Shaders/terreno.gdshader");
+        _material.Shader = _inteiro = GD.Load<Shader>("res://Shaders/terreno.gdshader");
+        _cortado = new Shader { Code = _inteiro.Code.Replace("shader_type spatial;", "shader_type spatial;\n#define CORTE") };
+        // O mapa não tem face embaixo: esta fecha o fundo quando se olha por dentro da terra.
+        _fundo = new MeshInstance3D
+        {
+            Mesh = new PlaneMesh { Size = new Vector2(mundo.Largura, mundo.Profundidade), FlipFaces = true }, MaterialOverride = _material, Visible = false,
+            Position = new Vector3(mundo.Largura / 2f, 0f, mundo.Profundidade / 2f), CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+        };
+        AddChild(_fundo);
         var (variacoes, quantas) = (new int[MaximoDeTexturas], new int[MaximoDeTexturas]);
         Texturas = CarregarTexturas(catalogo, pastaDeMods, variacoes, quantas);
         _material.SetShaderParameter("variacao", variacoes);
@@ -73,7 +96,11 @@ public partial class VisualTerreno : Node3D
         }
     }
 
-    public override void _Process(double delta) => AtualizarAlterados();
+    public override void _Process(double delta)
+    {
+        AtualizarAlterados();
+        AtualizarCorte();
+    }
 
     private void AtualizarAlterados()
     {
@@ -98,6 +125,7 @@ public partial class VisualTerreno : Node3D
                 Position = new Vector3(pedaco.X, pedaco.Y, pedaco.Z) * Mundo.LadoPedaco,
                 Mesh = new ArrayMesh(),
             };
+            instancia.Visible = pedaco.Y * Mundo.LadoPedaco < Corte.Altura;
             _instancias.Add(pedaco, instancia);
             AddChild(instancia);
         }

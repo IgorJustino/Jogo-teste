@@ -40,7 +40,7 @@ internal sealed record TrilhoSalvo(string Tipo, LugarSalvo Celula);
 internal sealed record TarefaSalva(string Id, string Tipo, LugarSalvo Destino, LugarSalvo? Assento, string? Item, string? LugarDoCorpo,
     string? Dono, bool Automatica, string Estado, string Motivo, string? Executor, string? Posto, string? Descricao,
     string Categoria, bool Urgente, string? Especie, double? UltimoTeste, double ProximoTeste,
-    PecaSalva? Peca = null, int Entregues = 0, string? Propria = null, int? Setor = null, string? Servico = null);
+    PecaSalva? Peca = null, int Entregues = 0, string? Propria = null, int? Setor = null, string? Servico = null, int? Degrau = null);
 internal sealed record GelmoSalvo(string Id, string Nome, LugarSalvo Celula, PontoSalvo Posicao, string Motivo,
     bool Nadando, bool Caindo, float Vida, string? Inimigo, bool Desmaiado, bool Ferido, bool LutaOrdenada,
     float Golpe, double DesmaiadoAte, double SemLutarAte, double ProximoDescanso, float VelocidadeDeQueda,
@@ -49,15 +49,21 @@ internal sealed record GelmoSalvo(string Id, string Nome, LugarSalvo Celula, Pon
 internal sealed record FlechaSalva(string Tipo, PontoSalvo De, string Alvo, float Dano, float Voo, float Falta, float Atravessa = 0f);
 internal sealed record OcoSalvo(string Id, LugarSalvo Saida, LugarSalvo Celula, PontoSalvo Posicao, float Vida,
     bool ComCoracao, bool DaOnda, float Tempo, float Perdido, double ProximaBusca,
-    float VidaCheia = 250f, float Dano = 10f, double GrudadoAte = 0, string Tipo = "base:vulto", double ProximaPedrada = 0);
-internal sealed record PedraSalva(PontoSalvo De, PontoSalvo Para, float Dano, float Voo, float Tempo, string DeQuem);
+    float VidaCheia = 250f, float Dano = 10f, double GrudadoAte = 0, string Tipo = "base:vulto", double ProximaPedrada = 0, int? Mae = null, double AbreEm = 0,
+    float? InicioDaQueda = null, float VelocidadeDeQueda = 0f);
+internal sealed record PedraSalva(PontoSalvo De, PontoSalvo Para, float Dano, float Voo, float Tempo, string DeQuem,
+    string DeTipo = "base:fundeiro", string? Cria = null, float Obra = 0f, bool DaOnda = false, LugarSalvo? Saida = null);
 internal sealed record EntradaSalva(string Borda, LugarSalvo Celula);
 internal sealed record OndaSalva(int Noite, int Quantidade, EntradaSalva[] Entradas, int Entraram, long ProximaEntradaTick, bool Cancelada, string? Motivo);
 internal sealed record QuedaSalva(string Id, string Bloco, int X, int Z, float Altura, float Velocidade, float Tombo, int Material = 1);
 internal sealed record DanoSalvo(LugarSalvo Celula, float Dano);
 internal sealed record EscadaSalva(LugarSalvo Celula, double Uso);
 internal sealed record PrioridadeSalva(string Categoria, string Prioridade);
-internal sealed record SetorSalvo(int Id, string Tipo, string Nome, string Prioridade, bool Ajudam, bool Ativo, Dictionary<string, int> Feitos, Dictionary<string, int> Gastos);
+internal sealed record SetorSalvo(int Id, string Tipo, string Nome, string Prioridade, bool Ajudam, bool Ativo, Dictionary<string, int> Feitos, Dictionary<string, int> Gastos,
+    BuracoSalvo? Buraco = null, TunelSalvo? Tunel = null);
+internal sealed record BuracoSalvo(LugarSalvo Menor, LugarSalvo Maior, int Lado, LugarSalvo EscadaMenor, LugarSalvo EscadaMaior, int[] Chao);
+internal sealed record TunelSalvo(int Largura, TrechoSalvo[] Trechos);
+internal sealed record TrechoSalvo(LugarSalvo Entrada, int Dx, int Dz, int Passo, int Comprimento);
 internal sealed record MarcosSalvos(Dictionary<string, int> Contadores, string[] Cumpridos);
 internal sealed record SobraSalva(string Bloco, float Quantidade);
 

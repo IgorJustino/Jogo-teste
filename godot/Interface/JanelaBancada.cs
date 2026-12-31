@@ -11,6 +11,8 @@ namespace Jogo;
 public partial class JanelaBancada : Control
 {
     private const int Vagas = 10;
+    // Quanto a janela cresce, para cima, no posto com abas.
+    private const float AlturaDasAbas = 28;
 
     private Colonia _colonia = null!;
     private CatalogoItens _itens = null!;
@@ -22,6 +24,7 @@ public partial class JanelaBancada : Control
     private int _escolha;
     private double _espera;
     private readonly List<(string Item, int Precisa, Label Texto)> _entradas = [];
+    private readonly List<(Button Botao, string Nome, List<(Posto Dono, int Receita)> Receitas)> _abas = [];
     private readonly List<(Quadro Quadro, Label Fila, Posto Dono, int Receita)> _opcoes = [];
     private Panel _corpo = null!;
     private Control _miolo = null!;
@@ -62,8 +65,13 @@ public partial class JanelaBancada : Control
             for (var i = 0; i < dono.Tipo.Opcoes.Count; i++) opcoes.Add((dono, i));
         Estilo.Esvaziar(this);
         _opcoes.Clear();
+        _abas.Clear();
+        // Com muitas receitas, cada aba mostra as de um metal; a aberta é a da receita escolhida.
+        var grupos = opcoes.GroupBy(o => Aba(o.Dono, o.Receita)).OrderBy(g => Ordem(g.Key)).ToList();
+        var desce = grupos.Count > 1 ? AlturaDasAbas : 0f;
+        (Position, Size) = (new Vector2(788, 784 - desce), new Vector2(344, 186 + desce));
         _pronto = posto.Pronto;
-        _corpo = Estilo.Painel(this, 0, 0, 344, 186);
+        _corpo = Estilo.Painel(this, 0, 0, 344, 186 + desce);
         _corpo.AddThemeStyleboxOverride("panel", Estilo.Moldura(new Color(0.118f, 0.098f, 0.082f, 0.94f), Estilo.Traco));
         _corpo.Em(new ColorRect { Color = new Color(0, 0, 0, 0.35f), MouseFilter = MouseFilterEnum.Ignore }, 2, 2, 340, 30);
         if (Estilo.FundoDoPosto(posto.Tipo.Id) is { } fundo)
@@ -79,35 +87,60 @@ public partial class JanelaBancada : Control
         Estilo.Botao(_corpo, "", 314, 5, 24, 24, Fechar, "Fechar (Esc)", Colors.Transparent, Colors.Transparent).Em(new Simbolo("x"), 4, 4, 16, 16);
         _miolo = _corpo.Em(new Control { MouseFilter = MouseFilterEnum.Ignore }, 0, 32, 344, 78);
 
+        if (desce > 0f)
+        {
+            var aberta = Aba(_posto!, posto.Pronto && _posto!.Tipo.SobEncomenda ? _escolha : _posto!.Escolhida);
+            opcoes = [.. grupos.First(g => g.Key == aberta)];
+            var larga = 328f / grupos.Count;
+            foreach (var (grupo, i) in grupos.Select((g, i) => (g, i)))
+            {
+                var (dono, qual) = grupo.First();
+                var aba = Estilo.Botao(_corpo, "", 8 + i * larga, 116, larga - 3, 24, () => Abrir(dono, qual),
+                    fundo: grupo.Key == aberta ? new Color("6b4a30") : new Color("2b221b"), traco: grupo.Key == aberta ? Estilo.Laranja : null);
+                aba.AddThemeFontSizeOverride("font_size", 13);
+                _abas.Add((aba, grupo.Key, [.. grupo]));
+            }
+        }
+
         for (var i = 0; i < Vagas; i++)
         {
             var x = 8 + i * 33;
             if (i >= opcoes.Count)
             {
-                Estilo.Painel(_corpo, x, 116, 30, 30, true);
+                Estilo.Painel(_corpo, x, 116 + desce, 30, 30, true);
                 continue;
             }
             var (dono, qual) = opcoes[i];
             var receita = dono.Tipo.Opcoes[qual];
-            var quadro = Quadro.Criar(_corpo, IconeDaSaida(receita), x, 116, 30, () => Escolher(dono, qual), Descrever(receita));
+            var quadro = Quadro.Criar(_corpo, IconeDaSaida(receita), x, 116 + desce, 30, () => Escolher(dono, qual), Descrever(receita));
             var fila = Estilo.Texto(quadro, "", 12, 14, 17, 16, 12, Estilo.Alerta, HorizontalAlignment.Right);
             fila.AddThemeColorOverride("font_outline_color", Colors.Black);
             fila.AddThemeConstantOverride("outline_size", 5);
             _opcoes.Add((quadro, fila, dono, qual));
         }
 
-        _urgente = Quadro.Criar(_corpo, Estilo.Icone("urgente"), 8, 152, 28, () => { _colonia.DefinirUrgencia(posto, !posto.Urgente); Atualizar(); }, "Urgente: passa este posto na frente");
+        _urgente = Quadro.Criar(_corpo, Estilo.Icone("urgente"), 8, 152 + desce, 28, () => { _colonia.DefinirUrgencia(posto, !posto.Urgente); Atualizar(); }, "Urgente: passa este posto na frente");
         var encomenda = posto.Tipo.SobEncomenda && posto.Pronto;
-        _estado = Estilo.Texto(_corpo, "", 44, 152, encomenda ? 188 : 290, 28, 14, Estilo.Fraca);
+        _estado = Estilo.Texto(_corpo, "", 44, 152 + desce, encomenda ? 188 : 290, 28, 14, Estilo.Fraca);
         (_estado.TextOverrunBehavior, _estado.MouseFilter) = (TextServer.OverrunBehavior.TrimEllipsis, MouseFilterEnum.Stop);
         if (encomenda)
         {
-            Estilo.Botao(_corpo, "−", 240, 153, 28, 26, () => Encomendar(-1), "Cancelar uma peça do último pedido deste tipo");
-            _quantos = Estilo.Texto(_corpo, "", 270, 152, 36, 28, lado: HorizontalAlignment.Center);
-            Estilo.Botao(_corpo, "+", 308, 153, 28, 26, () => Encomendar(1), "Encomendar uma peça no fim da fila");
+            Estilo.Botao(_corpo, "−", 240, 153 + desce, 28, 26, () => Encomendar(-1), "Cancelar uma peça do último pedido deste tipo");
+            _quantos = Estilo.Texto(_corpo, "", 270, 152 + desce, 36, 28, lado: HorizontalAlignment.Center);
+            Estilo.Botao(_corpo, "+", 308, 153 + desce, 28, 26, () => Encomendar(1), "Encomendar uma peça no fim da fila");
         }
         MontarReceita(_posto!);
         Atualizar();
+    }
+
+    private static string Aba(Posto posto, int receita) => posto.Tipo.Opcoes[receita].Aba ?? "Outros";
+    // Do primeiro metal ao último; as abas de um mod vêm depois.
+    private static int Ordem(string aba) => Array.IndexOf(["Cobre", "Ferro", "Bronze", "Trilhos"], aba) is >= 0 and var i ? i : 99;
+
+    private void Abrir(Posto posto, int qual)
+    {
+        Escolher(posto, qual);
+        if (Visible) Montar();
     }
 
     private void MontarReceita(Posto posto)
@@ -220,6 +253,14 @@ public partial class JanelaBancada : Control
             quadro.Ligado = dono == posto && qual == (posto.Tipo.SobEncomenda ? _escolha : posto.Escolhida);
             fila.Text = pedidos > 0 ? pedidos.ToString() : "";
             if (quadro.Ligado && posto.Tipo.SobEncomenda && posto.Pronto) _quantos.Text = pedidos.ToString();
+        }
+        // A encomenda de outra aba continua à vista no nome dela.
+        foreach (var (botao, nome, receitas) in _abas)
+        {
+            var pedidos = 0;
+            foreach (var (dono, qual) in receitas)
+                foreach (var p in dono.Encomendas) if (p.Receita == qual) pedidos += p.Restante;
+            botao.Text = pedidos > 0 ? $"{nome} ({pedidos})" : nome;
         }
         _urgente.Ligado = posto.Urgente;
         _estado.Text = _estado.TooltipText = Estado(posto);

@@ -47,7 +47,11 @@ public partial class VisualPontes : Node3D
         }
         foreach (var ponte in atuais)
         {
-            if (visuais.ContainsKey(ponte)) continue;
+            if (visuais.TryGetValue(ponte, out var pronta))
+            {
+                pronta.Visible = !Corte.Esconde(Mathf.Min(ponte.A.Y, ponte.B.Y));
+                continue;
+            }
             var visual = new MeshInstance3D { MaterialOverride = material };
             Encaixar(visual, ponte.A, ponte.B);
             AddChild(visual);

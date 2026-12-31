@@ -15,7 +15,9 @@ public partial class VisualCarrinhos : Node3D
 
     private static readonly StandardMaterial3D Tinta = new() { VertexColorUseAsAlbedo = true, VertexColorIsSrgb = true, Roughness = 1f, MetallicSpecular = 0.1f };
     private static readonly Dictionary<string, Mesh> Malhas = Vestir();
-    private static readonly string[] Cargas = ["pedra", "ferro", "cobre"];
+    private static readonly string[] Cargas = ["pedra", "ferro", "cobre", "estanho"];
+    // O estanho é o monte de pedra, mais claro e azulado.
+    private static readonly StandardMaterial3D TintaDoEstanho = new() { VertexColorUseAsAlbedo = true, VertexColorIsSrgb = true, Roughness = 0.6f, AlbedoColor = new Color(1.5f, 1.58f, 1.85f) };
 
     private Colonia _colonia = null!;
     private readonly Dictionary<Posto, Carro> _carros = [];
@@ -41,13 +43,13 @@ public partial class VisualCarrinhos : Node3D
     }
 
     /// <summary>A peça de perto e a de longe, que se trocam pela distância da câmera.</summary>
-    private static Node3D Peca(string nome, Node pai, Vector3 onde = default)
+    private static Node3D Peca(string nome, Node pai, Vector3 onde = default, Material? tinta = null)
     {
         var no = new Node3D { Position = onde };
         for (var detalhe = 0; detalhe < 2; detalhe++)
             no.AddChild(new MeshInstance3D
             {
-                Mesh = Malhas[nome + detalhe], CastShadow = detalhe == 0 ? GeometryInstance3D.ShadowCastingSetting.On : GeometryInstance3D.ShadowCastingSetting.Off,
+                Mesh = Malhas[nome + detalhe], MaterialOverride = tinta, CastShadow = detalhe == 0 ? GeometryInstance3D.ShadowCastingSetting.On : GeometryInstance3D.ShadowCastingSetting.Off,
                 VisibilityRangeBegin = detalhe == 0 ? 0f : TrocaPeloLeve, VisibilityRangeEnd = detalhe == 0 ? TrocaPeloLeve : SomeEm,
             });
         pai.AddChild(no);
@@ -90,7 +92,7 @@ public partial class VisualCarrinhos : Node3D
             AddChild(texto);
             raiz.TreeExiting += texto.QueueFree;
             _carros.Add(posto, new Carro(raiz, [Peca("rodas", raiz, new Vector3(-Eixo, AlturaDoEixo, 0)), Peca("rodas", raiz, new Vector3(Eixo, AlturaDoEixo, 0))],
-                [.. Cargas.Select(c => Peca("carga_" + c, raiz))], texto));
+                [.. Cargas.Select(c => c == "estanho" ? Peca("carga_pedra", raiz, tinta: TintaDoEstanho) : Peca("carga_" + c, raiz))], texto));
         }
     }
 
@@ -107,7 +109,7 @@ public partial class VisualCarrinhos : Node3D
     {
         var aviso = _colonia.AvisoDoCarrinho(posto, false);
         if (carro.Texto.Text != aviso) carro.Texto.Text = aviso;
-        carro.Raiz.Visible = carrinho.NoTrilho;
+        carro.Raiz.Visible = carrinho.NoTrilho && !Corte.Esconde(carro.Raiz.Position.Y);
         if (!carrinho.NoTrilho)
         {
             carro.Texto.Position = new Vector3(posto.Canto.X + posto.Largura / 2f, posto.Canto.Y + 2.9f, posto.Canto.Z + posto.Profundidade / 2f);

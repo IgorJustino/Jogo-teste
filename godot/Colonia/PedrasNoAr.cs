@@ -4,7 +4,7 @@ using Simulacao.Colonia;
 
 namespace Jogo;
 
-/// <summary>As pedras que os Fundeiros atiraram: seguem a curva da simulação, girando.</summary>
+/// <summary>As pedras dos Fundeiros e as Lascas enroladas das Matrizes: seguem a curva da simulação, girando.</summary>
 public partial class PedrasNoAr : Node3D
 {
     private readonly Dictionary<PedraNoAr, MeshInstance3D> _pedras = [];
@@ -17,7 +17,7 @@ public partial class PedrasNoAr : Node3D
         {
             if (!_pedras.TryGetValue(pedra, out var visual))
             {
-                _pedras.Add(pedra, visual = new MeshInstance3D { Mesh = VisualOco.Pedra(pedra.DeQuem) });
+                _pedras.Add(pedra, visual = new MeshInstance3D { Mesh = VisualOco.Pedra(pedra.DeQuem, pedra.DeTipo) });
                 AddChild(visual);
             }
             var depois = (mistura - 1f) * Colonia.DuracaoDoTick;

@@ -73,8 +73,12 @@ public class FundeiroTestes
     [Fact]
     public void Fora_do_alcance_nao_atira()
     {
-        var (colonia, _, _) = Criar(14);
+        // A 16 blocos ele nem vê o Gelmo; a 14, vê e se aproxima até poder atirar.
+        var (colonia, _, _) = Criar(16);
         for (var i = 0; i < 100; i++) { colonia.Tick(); Assert.Empty(colonia.Pedras); }
+        var (perto, _, oco) = Criar(14);
+        AteLancar(perto);
+        Assert.True(oco.Celula.X > 20);
     }
 
     [Theory]
@@ -119,10 +123,6 @@ public class FundeiroTestes
         AteCair(aberta);
         Assert.InRange(aberta.Gelmos[0].Vida, 80f, 80.5f);
     }
-
-    [Fact]
-    public void So_vem_pelo_modo_debug() =>
-        Assert.DoesNotContain(Base.Tudo.Invasoes!.Ondas, o => o.Outros?.ContainsKey("base:fundeiro") == true);
 
     [Theory]
     [InlineData("\"dano\": 0, \"alcance\": 12, \"intervalo\": 4")]

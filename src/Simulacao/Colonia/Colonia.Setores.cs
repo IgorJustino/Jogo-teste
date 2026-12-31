@@ -6,11 +6,13 @@ namespace Simulacao.Colonia;
 public sealed partial class Colonia
 {
     private const string Cubo = "forma:base:inteiro";
-    private static readonly string[] NomesDeSetor = ["Obra", "Escavação", "Derrubada", "Colheita", "Plantação"];
+    private static readonly string[] NomesDeSetor = ["Obra", "Escavação", "Derrubada", "Colheita", "Plantação", "Mineração"];
 
     private readonly List<Setor> _setores = [];
     private readonly Setor?[] _ativos = new Setor?[NomesDeSetor.Length];
     private readonly List<Tarefa> _chamados = [];
+    // O molde que está sendo marcado: o que se cava agora é dele.
+    private Setor? _marcandoEm;
 
     public IReadOnlyList<Setor> Setores => _setores;
 
@@ -33,11 +35,17 @@ public sealed partial class Colonia
     /// <summary>Cria um setor vazio e já o deixa ativo.</summary>
     public Setor CriarSetor(TipoSetor tipo)
     {
-        var numero = 1;
-        while (_setores.Exists(s => s.Nome == $"{NomesDeSetor[(int)tipo]} {numero}")) numero++;
-        var setor = new Setor { Id = _setores.Count == 0 ? 1 : _setores.Max(s => s.Id) + 1, Tipo = tipo, Nome = $"{NomesDeSetor[(int)tipo]} {numero}" };
-        _setores.Add(setor);
+        var setor = NovoSetor(tipo, NomesDeSetor[(int)tipo]);
         _ativos[(int)tipo] = setor;
+        return setor;
+    }
+
+    private Setor NovoSetor(TipoSetor tipo, string nome)
+    {
+        var numero = 1;
+        while (_setores.Exists(s => s.Nome == $"{nome} {numero}")) numero++;
+        var setor = new Setor { Id = _setores.Count == 0 ? 1 : _setores.Max(s => s.Id) + 1, Tipo = tipo, Nome = $"{nome} {numero}" };
+        _setores.Add(setor);
         return setor;
     }
 
@@ -70,16 +78,17 @@ public sealed partial class Colonia
     private static TipoSetor? SetorDoServico(Tarefa tarefa) => tarefa.Automatica || tarefa.Dono is not null ? null : tarefa.Tipo switch
     {
         TipoTarefa.Construir => TipoSetor.Obras,
-        TipoTarefa.Cavar => TipoSetor.Escavacao,
+        TipoTarefa.Cavar => TipoSetor.Mineracao,
         TipoTarefa.Plantar => TipoSetor.Plantacao,
-        TipoTarefa.Coletar => tarefa.Categoria switch { Categoria.Cortar => TipoSetor.Derrubada, Categoria.Cavar => TipoSetor.Escavacao, _ => TipoSetor.Colheita },
+        TipoTarefa.Coletar => tarefa.Categoria switch { Categoria.Cortar => TipoSetor.Derrubada, Categoria.Cavar => TipoSetor.Mineracao, _ => TipoSetor.Colheita },
         _ => null,
     };
 
     /// <summary>O setor ativo do tipo, criado agora se preciso. Fora das obras, um setor já terminado recomeça a conta.</summary>
     private Setor ParaMarcar(TipoSetor tipo)
     {
-        var setor = _ativos[(int)tipo] ?? CriarSetor(tipo);
+        // O molde é só do que ele desenhou: ordem avulsa vai para um setor comum.
+        var setor = _ativos[(int)tipo] is { Molde: null } ativo ? ativo : _setores.FindLast(s => s.Tipo == tipo && s.Molde is null) ?? CriarSetor(tipo);
         if (tipo != TipoSetor.Obras && setor._feitos.Count > 0 && !_tarefas.Exists(t => t.Setor == setor && t.Estado != EstadoTarefa.Concluida)) setor._feitos.Clear();
         return setor;
     }
@@ -87,7 +96,7 @@ public sealed partial class Colonia
     private void PorNoSetor(Tarefa tarefa)
     {
         if (SetorDoServico(tarefa) is not { } tipo) return;
-        tarefa.Setor = ParaMarcar(tipo);
+        tarefa.Setor = tarefa.Tipo == TipoTarefa.Cavar && _marcandoEm is { } molde ? molde : ParaMarcar(tipo);
         tarefa.Servico = ServicoDe(tarefa);
     }
 
@@ -110,7 +119,8 @@ public sealed partial class Colonia
     /// <summary>Muda a obra de setor. Só entre setores do mesmo tipo.</summary>
     public bool Mudar(Tarefa tarefa, Setor setor)
     {
-        if (SetorDoServico(tarefa) != setor.Tipo || !_setores.Contains(setor)) return false;
+        // Cavar serve à escavação e à mineração.
+        if ((SetorDoServico(tarefa) != setor.Tipo && !(tarefa.Tipo == TipoTarefa.Cavar && setor.Tipo == TipoSetor.Escavacao)) || !_setores.Contains(setor)) return false;
         tarefa.Setor = setor;
         tarefa.Servico = ServicoDe(tarefa);
         if (tarefa.Estado == EstadoTarefa.Livre) ConferirPausa(tarefa);

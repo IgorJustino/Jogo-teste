@@ -10,7 +10,7 @@ Escala: 1 bloco = 1 m = 1 unidade Godot.
    Névoa exponencial #E3C7A8, densidade 0.002 (cerca de 33% a 200 m).
 3. **Estilo:** textura simples, sem contorno: chão em pixels macios, pedra dos Gelmos pintada à mão. 128 px por bloco, rugosidade 0.8 a 1.0,
    sem metal exceto ferramentas. Exceção: gelatina, cristal e bronze. 3 a 4 tons por material.
-4. **Chão:** vale de rio com encostas em degraus, 256x256, desnível de 48 blocos.
+4. **Chão:** mundo Três picos: campo aberto com um rio, montanhas nos cantos e encostas em degraus, 256x256, desnível de 48 blocos.
    - Desenhado em quadradinhos macios de 1/12 de bloco, em várias versões sorteadas, com manchas grandes de tom. Detalhes só em 2D.
    - Sombras: o jogador pode desligá-las no menu do topo. Em 1080p, na Radeon integrada, elas custam de 14 a 21 FPS.
    - Grama #456C28 (de #30531F a #608A39), com trevos, folhas caídas, pedrinhas, margaridas e falhas de terra. Tufos em 10% da área, mais moitas de capim no vale e na área inicial.

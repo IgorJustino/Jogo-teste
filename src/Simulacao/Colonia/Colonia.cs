@@ -176,6 +176,7 @@ public sealed partial class Colonia
         _haBloco = _itens.Exists(i => i.Tipo == BlocoDePedra && Disponivel(i) && !EmEntrada(i.Celula));
         _buscador.Processar(CelulasDeBuscaPorTick);
         if (_tick % TicksPorSegundo == 0) ChamarParaMuitoAlta();
+        SoltarEsporos();
         foreach (var gelmo in _gelmos) Atualizar(gelmo);
         AtualizarOcos();
         CuidarDasSentinelas();
@@ -185,6 +186,7 @@ public sealed partial class Colonia
         Gerar();
         CrescerCasulos();
         Nascer();
+        SoltarSemBase();
 
         if (!_haConcluidas) return;
         _tarefas.RemoveAll(t => t.Estado == EstadoTarefa.Concluida);
@@ -447,7 +449,7 @@ public sealed partial class Colonia
 
     private void Andar(Gelmo gelmo)
     {
-        var resta = (gelmo.Passeando ? VelocidadeDoPasseio : gelmo.Item is null ? Velocidade : VelocidadeComCarga) * Ritmo(gelmo) * (1f - LentidaoDe(gelmo)) * DuracaoDoTick;
+        var resta = (gelmo.Passeando ? VelocidadeDoPasseio : gelmo.Item is null ? Velocidade : VelocidadeComCarga) * Ritmo(gelmo) * (1f - LentidaoDe(gelmo)) * (1f - (gelmo.Esporos?.Lentidao ?? 0f)) * DuracaoDoTick;
         while (resta > 0f && gelmo.Passo < gelmo.Caminho.Count)
         {
             var proxima = gelmo.Caminho[gelmo.Passo];
@@ -658,6 +660,7 @@ public sealed partial class Colonia
         _buscador.AoMudarBloco(x, y, z);
         _danos.Remove(new Celula(x, y, z));
         DesfazerPostoSobre(x, y, z);
+        PerderBase(x, y, z);
         SoltarPendurada(x, y, z);
         if (_pontes.Count > 0) ConferirPontes(x, y, z);
         if (_trilhos.Count > 0) ConferirTrilhos(x, y, z);

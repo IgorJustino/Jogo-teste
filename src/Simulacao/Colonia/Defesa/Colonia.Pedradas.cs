@@ -14,6 +14,13 @@ public sealed class PedraNoAr
     public float Tempo { get; internal set; }
     /// <summary>O id de quem atirou: diz se ela é de pedra ou de madeira.</summary>
     public required int DeQuem { get; init; }
+    /// <summary>O tipo de quem atirou, que dá a forma do que voa.</summary>
+    public string DeTipo { get; init; } = "base:fundeiro";
+    /// <summary>O inimigo enrolado que é esta pedra, ou null se é só pedra.</summary>
+    public string? Cria { get; init; }
+    public float Obra { get; init; }
+    internal bool DaOnda { get; init; }
+    internal Celula Saida { get; init; }
 
     /// <summary>Onde ela está daqui a <paramref name="depois"/> segundos.</summary>
     public Vector3 Em(float depois)
@@ -23,7 +30,7 @@ public sealed class PedraNoAr
     }
 }
 
-// Quem atira pedras: para onde vê um Gelmo, arremessa em arco e só briga de perto se alguém encostar.
+// Quem atira pedras: para onde vê um Gelmo ou uma sentinela, arremessa em arco e só briga de perto se alguém encostar.
 public sealed partial class Colonia
 {
     private const float VelocidadeDaPedra = 9f;
@@ -48,10 +55,12 @@ public sealed partial class Colonia
         }
         oco.Mira = null;
         if (colado || oco.ComCoracao || oco.Escoltando) return false;
+        // Quem cria segue andando ou batendo até ter outra para jogar.
+        if (pedrada.Cria is not null && (Agora < oco.ProximaPedrada || CriasDe(oco) >= pedrada.Vivas)) return false;
         if (oco.AlvoDaPedra is not { } gelmo || !ServeDeAlvo(oco, pedrada, gelmo)) gelmo = AcharAlvoDaPedra(oco, pedrada)!;
         oco.AlvoDaPedra = gelmo;
-        if (gelmo is null) return false;
-        (oco.Mira, oco.Perdido) = (gelmo.Posicao, 0f);
+        if ((gelmo?.Posicao ?? SentinelaParaApedrejar(oco, pedrada)?.Canto.Centro ?? (pedrada.Cria is null ? null : BarreiraParaApedrejar(oco, pedrada))) is not { } onde) return false;
+        (oco.Mira, oco.Perdido) = (onde, 0f);
         if (Agora >= oco.ProximaPedrada) (oco.Tiro, oco.ProximaPedrada) = (0f, Agora + pedrada.Intervalo);
         return true;
     }
@@ -65,8 +74,16 @@ public sealed partial class Colonia
         return melhor;
     }
 
+    private Posto? SentinelaParaApedrejar(Oco oco, Pedrada pedrada)
+    {
+        // Encostado nela, bate com a mão.
+        if (oco.PostoVisado is not { Tipo.Sentinela: not null } posto || Junto(posto.Canto, oco.Celula)) return null;
+        var onde = posto.Canto.Centro;
+        return NoPlano(onde, oco.Posicao) <= pedrada.Alcance && LinhaLivre(MaoDe(oco, onde), onde + new Vector3(0f, 1f, 0f)) ? posto : null;
+    }
+
     private bool ServeDeAlvo(Oco oco, Pedrada pedrada, Gelmo gelmo) =>
-        !gelmo.Desmaiado && !gelmo.Voando && NoPlano(gelmo.Posicao, oco.Posicao) <= pedrada.Alcance && LinhaLivre(MaoDe(oco, gelmo.Posicao), gelmo.Posicao + new Vector3(0f, 1f, 0f));
+        ServeDePresa(gelmo) && !gelmo.Voando && NoPlano(gelmo.Posicao, oco.Posicao) <= pedrada.Alcance && LinhaLivre(MaoDe(oco, gelmo.Posicao), gelmo.Posicao + new Vector3(0f, 1f, 0f));
 
     /// <summary>De onde a pedra sai: acima da cabeça, um pouco à frente e à direita. Debaixo de um teto baixo, sai do peito.</summary>
     private Vector3 MaoDe(Oco oco, Vector3 alvo)
@@ -84,7 +101,8 @@ public sealed partial class Colonia
         var de = MaoDe(oco, onde);
         // Mira nos pés: no caminho ela passa pelo corpo, e quem saiu dali vê a pedra bater no chão.
         var para = onde + new Vector3(0f, 0.2f, 0f);
-        _pedras.Add(new PedraNoAr { De = de, Para = para, Dano = pedrada.Dano, Voo = Math.Max(0.4f, (para - de).Length() / VelocidadeDaPedra), DeQuem = oco.Id });
+        _pedras.Add(new PedraNoAr { De = de, Para = para, Dano = pedrada.Dano, Voo = Math.Max(0.4f, (para - de).Length() / VelocidadeDaPedra), DeQuem = oco.Id,
+            DeTipo = oco.Tipo.Id, Cria = pedrada.Cria, Obra = pedrada.Obra, DaOnda = oco.DaOnda, Saida = oco.Saida });
         Atirou?.Invoke(de);
     }
 
@@ -102,6 +120,9 @@ public sealed partial class Colonia
             _pedras.RemoveAt(i);
             Golpeou?.Invoke(bateu ? antes : agora);
             if (acertado is not null) Ferir(acertado, pedra.Dano);
+            else if (!bateu && SentinelaEm(agora) is { } posto) Danificar(new Barreira(posto.Canto, posto, ResistenciaDePosto - posto.Dano), pedra.Dano);
+            else if (bateu && pedra.Obra > 0f && BarreiraEm(new Celula((int)MathF.Floor(agora.X), (int)MathF.Floor(agora.Y), (int)MathF.Floor(agora.Z))) is { } barreira) Danificar(barreira, pedra.Obra);
+            if (pedra.Cria is not null) AbrirCria(pedra, bateu ? antes : agora);
         }
     }
 

@@ -46,8 +46,8 @@ public sealed record PartidaCarregada(Colonia.Colonia Colonia, CabecalhoSalvo Ca
 
 public static class Partidas
 {
-    public const int Versao = 9;
-    internal const string Casulo = "base:casulo", Bancada = "base:bancada", Fornalha = "base:fornalha", Forja = "base:armeiro";
+    public const int Versao = 10;
+    internal const string Casulo = "base:casulo", Bancada = "base:bancada", Fornalha = "base:fornalha", Forja = "base:armeiro", Fundicao = "base:fundicao";
     public const int LimiteDescomprimido = 64 * 1024 * 1024;
     private static readonly uint[] TabelaCrc = CriarTabelaCrc();
 
@@ -78,6 +78,8 @@ public static class Partidas
             if (bancadaAntiga) dados = SemProducaoEm(dados, Bancada);
             var fornalhaAntiga = dados.Cabecalho.Versao < 8;
             if (fornalhaAntiga) dados = SemProducaoEm(SemProducaoEm(dados, Fornalha), Forja);
+            var semBronze = dados.Cabecalho.Versao < 10;
+            if (semBronze) dados = SemProducaoEm(SemProducaoEm(dados, Forja), Fundicao);
             var semJardim = dados.Cabecalho.Versao < 9;
             if (semJardim) dados = dados with { Plantas = dados.Plantas.Select(ComFlorNova).ToArray() };
             var colonia = Colonia.Colonia.Restaurar(dados, catalogos, antiga);
@@ -86,6 +88,7 @@ public static class Partidas
             if (bancadaAntiga) colonia.AtualizarDaVersao6();
             if (fornalhaAntiga) colonia.AtualizarDaVersao7();
             if (semJardim) colonia.AtualizarDaVersao8();
+            if (semBronze) colonia.AtualizarDaVersao9();
             return new(colonia, dados.Cabecalho with { Versao = Versao }, dados.Camera);
         }
         catch (Exception erro) when (erro is JsonException or IOException or ArgumentException or KeyNotFoundException or

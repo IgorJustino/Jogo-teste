@@ -206,7 +206,7 @@ public sealed partial class Colonia
     public float AlturaDosPes(Gelmo gelmo, Vector3 posicao) =>
         gelmo.Caindo || gelmo.Voando ? posicao.Y : AlturaDosPes(gelmo.Celula, gelmo.Passo < gelmo.Caminho.Count ? gelmo.Caminho[gelmo.Passo] : null, posicao);
 
-    public float AlturaDosPes(Oco oco, Vector3 posicao) =>
+    public float AlturaDosPes(Oco oco, Vector3 posicao) => oco.InicioDaQueda is not null ? posicao.Y :
         AlturaDosPes(oco.Celula, oco.Passo < oco.Rota.Count ? oco.Rota[oco.Passo] : null, posicao);
 
     internal float AlturaDosPes(Celula onde, Celula? proxima, Vector3 posicao)

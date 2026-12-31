@@ -144,7 +144,7 @@ public class NascimentoTestes
     }
 
     [Fact]
-    public void Se_o_chao_cede_volta_tudo_e_se_a_arvore_muda_ele_continua()
+    public void Se_o_chao_cede_volta_metade_com_a_semente_e_se_a_arvore_muda_ele_continua()
     {
         var (mundo, colonia, casulo, arvore) = Plantado();
         mundo.Definir(arvore.Canto.X + 1, Chao - 1, arvore.Canto.Z + 1, CatalogoBlocos.Ar);
@@ -153,7 +153,7 @@ public class NascimentoTestes
         mundo.Definir(casulo.Canto.X, Chao - 1, casulo.Canto.Z, CatalogoBlocos.Ar);
         Passar(colonia, 1);
         Assert.DoesNotContain(casulo, colonia.Postos);
-        Assert.Equal((16, 12, 1), (Quanto(colonia, Batata), Quanto(colonia, Colonia.Colonia.Cascalho), Quanto(colonia, Lasca)));
+        Assert.Equal((14, 6, 1), (Quanto(colonia, Batata), Quanto(colonia, Colonia.Colonia.Cascalho), Quanto(colonia, Lasca)));
     }
 
     [Fact]

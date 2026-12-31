@@ -91,6 +91,38 @@ public sealed class Navegacao
         ((Cheio(c.X, c.Y - 1, c.Z) && Mundo.Pisavel(c with { Y = c.Y - 1 })) || (_escadas.Count > 0 && _escadas.Contains(c)) || (_pontes.Count > 0 && _pontes.Contains(c))) && !Cheio(c.X, c.Y, c.Z) && !Cheio(c.X, c.Y + 1, c.Z) &&
         !Agua.FundaEm(c.X, c.Y, c.Z) && _alturaDoObstaculo[c.X + Mundo.Largura * c.Z] != c.Y;
 
+    /// <summary>
+    /// As colunas do mesmo lado da água que o ponto dado, em x + largura * z. Pontes e vaus ligam as margens.
+    /// Não olha degraus nem muros: percorre o mapa todo, e por isso só serve para perguntas raras.
+    /// </summary>
+    internal bool[] ColunasLigadas(Celula de)
+    {
+        int largura = Mundo.Largura, fundo = Mundo.Profundidade;
+        var passa = new bool[largura * fundo];
+        for (var z = 0; z < fundo; z++)
+        for (var x = 0; x < largura; x++)
+            passa[x + largura * z] = Agua.Profundidade(x, z) <= Agua.FundoPassavel || Mundo.AlturaDoChao(x, z) >= Agua.Superficie(x, z);
+        foreach (var ponte in _pontes) passa[ponte.X + largura * ponte.Z] = true;
+
+        var ligadas = new bool[passa.Length];
+        var fila = new Queue<int>();
+        void Entrar(int i)
+        {
+            if (!passa[i] || ligadas[i]) return;
+            ligadas[i] = true;
+            fila.Enqueue(i);
+        }
+        Entrar(de.X + largura * de.Z);
+        while (fila.TryDequeue(out var i))
+        {
+            if (i % largura > 0) Entrar(i - 1);
+            if (i % largura < largura - 1) Entrar(i + 1);
+            if (i >= largura) Entrar(i - largura);
+            if (i + largura < passa.Length) Entrar(i + largura);
+        }
+        return ligadas;
+    }
+
     /// <summary>Preenche os passos possíveis, com o custo de cada um, e devolve quantos são.</summary>
     public int Vizinhos(Celula c, Span<(Celula Celula, float Custo)> saida, bool comCarga = false)
     {

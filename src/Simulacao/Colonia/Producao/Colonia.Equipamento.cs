@@ -46,6 +46,22 @@ public sealed partial class Colonia
         return golpe > 0f ? golpe : _tiposDeItem?["base:martelo"].Equipamento?.Golpe ?? 0f;
     }
 
+    /// <summary>A quantos blocos chega o golpe da arma que ele tem na mão. Sem arma, só no vizinho.</summary>
+    public int AlcanceDe(Gelmo gelmo)
+    {
+        var alcance = 1;
+        foreach (var item in gelmo._equipamentos.Values) alcance = Math.Max(alcance, _tiposDeItem![item.Tipo].Equipamento!.Alcance);
+        return alcance;
+    }
+
+    /// <summary>Por quanto se multiplica o golpe da arma em quem está a mais de um bloco.</summary>
+    public float CriticoDe(Gelmo gelmo)
+    {
+        var critico = 1f;
+        foreach (var item in gelmo._equipamentos.Values) critico = Math.Max(critico, _tiposDeItem![item.Tipo].Equipamento!.Critico);
+        return critico;
+    }
+
     /// <summary>Soma das frações de defesa; no máximo todo o dano recebido.</summary>
     public float DefesaDe(Gelmo gelmo)
     {

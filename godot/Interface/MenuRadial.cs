@@ -17,7 +17,7 @@ public partial class MenuRadial : Control
     private static readonly Fatia[] Fatias =
     [
         new("forma:base:duplo", "forma_duplo", "Construir"),
-        new("cavar", "cavar", "Cavar"),
+        new("buraco", "buraco", "Cavar"),
         new("cortar", "cortar", "Cortar"),
         new("colher", "colher", "Colher"),
         new("plantar", "plantar", "Plantar"),

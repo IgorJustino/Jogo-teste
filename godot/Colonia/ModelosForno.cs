@@ -42,7 +42,23 @@ public static class ModelosForno
     public static Modelo Duplo { get; } = new("forno_duplo", 4f, 2f);
     public static Modelo Fundicao { get; } = new("fundicao", 5f, 3f);
 
-    public static Mesh Barra(string item) => Barras[item.Contains("cobre") ? "BarraCobre" : "BarraFerro"];
+    /// <summary>O estanho e o bronze são a barra de ferro com outra tinta.</summary>
+    public static Mesh Barra(string item) => item.Contains("cobre") ? Barras["BarraCobre"]
+        : item.Contains("estanho") ? Estanho : item.Contains("bronze") ? Bronze : Barras["BarraFerro"];
+
+    private static readonly Mesh Estanho = Pintada(new Color(1.75f, 1.8f, 1.95f)), Bronze = Pintada(new Color(1.95f, 1.35f, 0.55f));
+
+    private static Mesh Pintada(Color cor)
+    {
+        var malha = (Mesh)Barras["BarraFerro"].Duplicate();
+        for (var i = 0; i < malha.GetSurfaceCount(); i++)
+        {
+            var tinta = (BaseMaterial3D)malha.SurfaceGetMaterial(i).Duplicate();
+            tinta.AlbedoColor *= cor;
+            malha.SurfaceSetMaterial(i, tinta);
+        }
+        return malha;
+    }
 
     /// <summary>O meio de cada barra de uma pilha de 1x1: duas por camada, e cada camada cruza a de baixo.</summary>
     public static Transform3D NaPilha(int i, Vector3 chao)

@@ -26,6 +26,25 @@ public sealed partial class Colonia
         return gelmo;
     }
 
+    /// <summary>Os soldados que o modo debug cria já vestidos.</summary>
+    public static readonly IReadOnlyDictionary<string, string[]> Soldados = new Dictionary<string, string[]>
+    {
+        ["guerreiro de cobre"] = ["base:espada_cobre", "base:escudo_cobre", "base:capacete_cobre", "base:armadura_cobre"],
+        ["guerreiro de ferro"] = ["base:espada", "base:escudo", "base:capacete", "base:armadura"],
+        ["guerreiro de bronze"] = ["base:espada_liga", "base:escudo_liga", "base:capacete_liga", "base:armadura_liga"],
+        ["lanceiro de ferro"] = ["base:lanca", "base:capacete_chapeu", "base:armadura_gibao"],
+        ["lanceiro de bronze"] = ["base:lanca_liga", "base:escudo_grande", "base:capacete_lanca", "base:armadura_liga"],
+    };
+
+    /// <summary>Cria um Gelmo com o conjunto inteiro de um soldado no corpo.</summary>
+    public Gelmo CriarSoldadoNaHora(string soldado, Celula perto)
+    {
+        var gelmo = CriarGelmoNaHora(perto);
+        foreach (var tipo in Soldados[soldado])
+            gelmo._equipamentos.Add(_tiposDeItem![tipo].Equipamento!.Lugar, new Item { Id = _proximoId++, Tipo = tipo, Quantidade = 1, Celula = gelmo.Celula, VestidoPor = gelmo });
+        return gelmo;
+    }
+
     private void ConstruirNaHora()
     {
         foreach (var posto in _postos.Where(p => !p.Pronto && p.Principal is null).ToList())

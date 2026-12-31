@@ -56,6 +56,21 @@ public sealed partial class Colonia
         gelmo.Item = levado;
     }
 
+    /// <summary>
+    /// Num vão baixo demais para um Gelmo, como o da pedra tirada do pé de um muro, o item sai para o lado, no mesmo nível.
+    /// Sem isto ele subiria pela coluna e apareceria em cima do muro.
+    /// </summary>
+    private Celula SairDeBaixo(Celula c)
+    {
+        if (_navegacao.Cheio(c.X, c.Y, c.Z) || !_navegacao.Cheio(c.X, c.Y + 1, c.Z)) return c;
+        foreach (var (x, z) in AoLado)
+        {
+            var lado = c with { X = c.X + x, Z = c.Z + z };
+            if (_navegacao.PodeFicar(lado) && !_obras.ContainsKey(lado) && !_lugares.ContainsKey(lado)) return lado;
+        }
+        return c;
+    }
+
     /// <summary>Larga perto do ponto, juntando com montes do mesmo tipo até o limite da pilha.</summary>
     private void PorNoChao(Item item, Celula perto, bool juntar = false)
     {
@@ -66,6 +81,7 @@ public sealed partial class Colonia
             return;
         }
         if (juntar && MonteVizinho(item, perto) is { } vizinho) perto = vizinho;
+        else perto = SairDeBaixo(perto);
         while (item.Quantidade > 0)
         {
             var lugar = _navegacao.Assentar(perto, c => Cabe(c, item.Tipo) && !_navegacao.TemEscada(c) && !_navegacao.TemPonte(c) && !_trilhos.ContainsKey(c) && (c == perto || (!_obras.ContainsKey(c) && !_lugares.ContainsKey(c))));

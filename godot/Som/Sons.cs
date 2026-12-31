@@ -130,7 +130,7 @@ public partial class Sons : Node3D
         foreach (var planta in _tiradas.Values)
         {
             var arvore = ModelosArvores.EmPe(planta.Tipo);
-            Tocar(arvore ? "arvore_cai" : planta.Tipo is "base:rocha" or "base:toco" ? "desmoronar" : "colher", new Vector3(planta.X, planta.Y, planta.Z), arvore ? 0f : -5f);
+            Tocar(arvore ? "arvore_cai" : planta.Tipo is "base:toco" || planta.Tipo.StartsWith("base:rocha") ? "desmoronar" : "colher", new Vector3(planta.X, planta.Y, planta.Z), arvore ? 0f : -5f);
         }
         _tiradas.Clear();
 

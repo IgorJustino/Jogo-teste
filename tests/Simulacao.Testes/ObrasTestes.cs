@@ -80,6 +80,47 @@ public class ObrasTestes
         Assert.Null(colonia.PedirColeta(Em(10, 10)));
     }
 
+    [Theory]
+    [InlineData("cobre", 50)]
+    [InlineData("ferro", 50)]
+    [InlineData("cobre", 20)]
+    [InlineData("ferro", 10)]
+    public void Rocha_de_minerio_encolhe_a_cada_10_ate_quebrar_com_uma_ordem_so(string metal, int rende)
+    {
+        var colonia = Criar(new Planta($"base:rocha_{metal}_{rende}", 10.5f, Chao, 10.5f, 0, 1f));
+        colonia.CriarGelmo("A", Em(5, 5));
+        var ordem = colonia.PedirColeta(Em(10, 10), "minerar");
+        Assert.NotNull(ordem);
+        var tamanhos = new List<int>();
+        for (var i = 0; i < 40 * 20; i++)
+        {
+            colonia.Tick();
+            var resta = colonia.Plantas.FirstOrDefault().Tipo is { } tipo ? int.Parse(tipo[(tipo.LastIndexOf('_') + 1)..]) : 0;
+            // O que já caiu mais o que ainda está na pedra dá sempre o total.
+            Assert.Equal(rende, resta + Total(colonia, "base:minerio_" + metal));
+            if (tamanhos.Count == 0 || tamanhos[^1] != resta) tamanhos.Add(resta);
+        }
+        Assert.Equal(Enumerable.Range(0, rende / 10 + 1).Select(n => rende - n * 10), tamanhos);
+        Assert.Empty(colonia.Tarefas);
+        Assert.All(colonia.Itens, item => Assert.NotEqual(0, item.Quantidade));
+    }
+
+    [Fact]
+    public void Rocha_de_minerio_gasta_pode_ser_largada_e_retomada()
+    {
+        var colonia = Criar(new Planta("base:rocha_cobre_50", 10.5f, Chao, 10.5f, 0, 1f));
+        colonia.CriarGelmo("A", Em(5, 5));
+        var ordem = colonia.PedirColeta(Em(10, 10))!;
+        for (var i = 0; i < 60 * 20 && colonia.Plantas.First().Tipo != "base:rocha_cobre_30"; i++) colonia.Tick();
+        colonia.Cancelar(ordem);
+        Passar(colonia, 10);
+        Assert.Equal("base:rocha_cobre_30", colonia.Plantas.Single().Tipo);
+        Assert.NotNull(colonia.PedirColeta(Em(10, 10)));
+        Passar(colonia, 20);
+        Assert.Empty(colonia.Plantas);
+        Assert.Equal(50, Total(colonia, "base:minerio_cobre"));
+    }
+
     [Fact]
     public void Gelmo_leva_25_por_viagem()
     {

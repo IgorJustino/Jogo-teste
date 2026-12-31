@@ -1,4 +1,9 @@
 shader_type spatial;
+// CORTE é definido por VisualTerreno na visão por camadas: some com o que está acima e pinta de escuro a terra cortada.
+#ifdef CORTE
+render_mode cull_disabled;
+uniform float altura_do_corte = 1000.0;
+#endif
 
 // Projeta a textura pela posição no mundo: blocos vizinhos emendam sem repetir o desenho.
 // UV.x = número da textura, UV.y = brilho calculado na malha.
@@ -116,6 +121,10 @@ void medir_quina(vec2 lugar, vec2 pontas, inout vec4 perto1, inout vec4 perto2) 
 }
 
 void fragment() {
+#ifdef CORTE
+	// O teto bem na altura do corte é a face de baixo de um bloco que sumiu: some com ele, e o túnel abre.
+	if (no_mundo.y > altura_do_corte + (FRONT_FACING ? 0.004 : -0.004)) discard;
+#endif
 	// As duas versões têm a mesma borda: trocar a cada 4x4 blocos não deixa emenda.
 	vec4 cor;
 	if (quantas_versoes > 2) cor = chao_solto(plano, camada, primeira_versao, quantas_versoes, parede);
@@ -179,6 +188,22 @@ void fragment() {
 		NORMAL = normalize(NORMAL + mat3(VIEW_MATRIX) * (rumo_u * rampa.x + rumo_v * rampa.y));
 		SPECULAR = 0.1;
 	}
+#ifdef CORTE
+	if (!FRONT_FACING) {
+		// Ver uma face por trás é olhar por dentro da terra: aqui o corte passou por um bloco cheio. O desenho é o do plano do corte.
+		vec3 olho = INV_VIEW_MATRIX[3].xyz, rumo = no_mundo - olho;
+		vec2 lugar = (olho + rumo * ((altura_do_corte - olho.y) / min(rumo.y, -0.001))).xz;
+		vec2 ate = abs(fract(lugar) - 0.5), fio = fwidth(lugar);
+		float longe = smoothstep(0.12, 0.35, max(fio.x, fio.y));
+		vec2 risco = smoothstep(vec2(0.47) - fio, vec2(0.47) + fio, ate);
+		vec2 miudo = floor(lugar * 6.0);
+		float grao = fract(sin(dot(miudo, vec2(12.9898, 78.233))) * 43758.5453);
+		vec3 tom = vec3(0.034, 0.027, 0.024) * mix(1.0 + 0.25 * (grao - 0.5), 1.0, longe);
+		ALBEDO = vec3(0.0);
+		SPECULAR = 0.0;
+		EMISSION = mix(tom, vec3(0.013, 0.010, 0.009), max(risco.x, risco.y) * (1.0 - longe) * 0.8) * mix(1.0, 0.45, escuridao);
+	}
+#endif
 }
 
 // A luz passa um pouco da linha onde a face deixaria de recebê-la, e a virada do claro para o escuro fica macia.

@@ -12,15 +12,16 @@ internal sealed class BuscaDoOco
     private readonly Dictionary<Celula, (float Custo, Celula Anterior)> _vistas = new();
     private readonly HashSet<Celula> _fechadas = [];
     private readonly List<(Celula Celula, float Custo)> _passos = [];
-    private readonly Func<Celula, List<(Celula Celula, float Custo)>, int> _vizinhos;
+    private Func<Celula, List<(Celula Celula, float Custo)>, Passagem, int> _vizinhos = null!;
     private Celula _origem, _alvo;
     private int _raio;
 
-    public BuscaDoOco(Func<Celula, List<(Celula Celula, float Custo)>, int> vizinhos) => _vizinhos = vizinhos;
+    public Passagem Modo { get; private set; }
 
     /// <summary>Reaproveita os buffers da busca anterior, inclusive quando a escolta muda de alvo.</summary>
-    public void Reiniciar(Celula origem, Celula alvo, int raio)
+    public void Reiniciar(Celula origem, Celula alvo, int raio, Passagem modo, Func<Celula, List<(Celula Celula, float Custo)>, Passagem, int> vizinhos)
     {
+        (Modo, _vizinhos) = (modo, vizinhos);
         (_origem, _alvo, _raio) = (origem, alvo, raio);
         _abertos.Clear();
         _vistas.Clear();
@@ -49,7 +50,7 @@ internal sealed class BuscaDoOco
 
             var custo = _vistas[c].Custo;
             _passos.Clear();
-            _vizinhos(c, _passos);
+            _vizinhos(c, _passos, Modo);
             foreach (var (v, passo) in _passos)
             {
                 var novo = custo + passo;

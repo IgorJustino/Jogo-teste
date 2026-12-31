@@ -439,6 +439,8 @@ public class OndaTestes(ITestOutputHelper saida)
         Assert.DoesNotContain(portador, colonia.Ocos);
         Assert.Single(colonia.Itens, i => i.Tipo == Colonia.Colonia.CristalDoCoracao);
         colonia.OrdenarIr([gelmo], new Celula(5, 8, 5));
+        // Ferido, ele não serve de presa, e o outro cuida do cristal.
+        gelmo.Ferido = true;
         Passar(colonia, 2);
         Assert.True(outro.ComCoracao);
         Assert.DoesNotContain(colonia.Itens, i => i.Tipo == Colonia.Colonia.CristalDoCoracao);

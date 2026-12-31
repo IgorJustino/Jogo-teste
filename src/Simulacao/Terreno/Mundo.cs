@@ -103,6 +103,9 @@ public sealed class Mundo
         foreach (var c in peca.Celulas) Gravar(c.X, c.Y, c.Z, peca.Material);
     }
 
+    /// <summary>A peça que está saindo do mapa, durante os avisos de <see cref="Tirar"/>.</summary>
+    internal Peca? Saindo { get; private set; }
+
     /// <summary>Tira a peça inteira do mapa.</summary>
     public void Tirar(Peca peca)
     {
@@ -111,7 +114,9 @@ public sealed class Mundo
         if (peca.Subida is not null) _escadas--;
         if (NaoPisavel(peca.Forma)) _naoPisaveis--;
         if (peca.Presa is not null) _maosFrancesas--;
+        Saindo = peca;
         foreach (var c in peca.Celulas) Gravar(c.X, c.Y, c.Z, CatalogoBlocos.Ar);
+        Saindo = null;
     }
 
     /// <summary>Ao carregar: liga a peça às células já preenchidas. Devolve false se o mapa não combina com ela.</summary>

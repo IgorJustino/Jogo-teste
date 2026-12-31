@@ -9,13 +9,14 @@
     { "onda": 1, "ocos": 1 },
     { "onda": 2, "ocos": 2, "outros": { "base:lasca": 1 } },
     { "onda": 4, "ocos": 5, "outros": { "base:lasca": 2 } },
-    { "onda": 6, "ocos": 8, "outros": { "base:lasca": 4 } },
-    { "onda": 8, "ocos": 12, "outros": { "base:lasca": 6 } },
-    { "onda": 10, "ocos": 14, "outros": { "base:lasca": 7, "base:colosso": 1 } },
-    { "onda": 16, "ocos": 22, "outros": { "base:lasca": 11, "base:colosso": 1 } },
-    { "onda": 25, "ocos": 32, "outros": { "base:lasca": 16, "base:colosso": 2 } },
-    { "onda": 50, "ocos": 48, "outros": { "base:lasca": 24, "base:colosso": 3 } },
-    { "onda": 70, "ocos": 60, "outros": { "base:lasca": 28, "base:colosso": 3 } }
+    { "onda": 6, "ocos": 8, "outros": { "base:lasca": 4, "base:fundeiro": 1 } },
+    { "onda": 8, "ocos": 12, "outros": { "base:lasca": 6, "base:fundeiro": 1 } },
+    { "onda": 10, "ocos": 14, "outros": { "base:lasca": 7, "base:colosso": 1, "base:fundeiro": 1 } },
+    { "onda": 12, "ocos": 16, "outros": { "base:lasca": 8, "base:colosso": 1, "base:fundeiro": 2, "base:matriz": 1 } },
+    { "onda": 16, "ocos": 22, "outros": { "base:lasca": 11, "base:colosso": 1, "base:fundeiro": 2, "base:matriz": 1 } },
+    { "onda": 25, "ocos": 32, "outros": { "base:lasca": 16, "base:colosso": 2, "base:fundeiro": 3, "base:matriz": 2 } },
+    { "onda": 50, "ocos": 48, "outros": { "base:lasca": 24, "base:colosso": 3, "base:fundeiro": 5, "base:matriz": 3 } },
+    { "onda": 70, "ocos": 60, "outros": { "base:lasca": 28, "base:colosso": 3, "base:fundeiro": 6, "base:matriz": 4 } }
   ],
   "metas": [25, 50, 70],
   "limitesDeGelmos": [

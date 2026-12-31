@@ -9,7 +9,7 @@ using Simulacao.Conteudo;
 namespace Jogo;
 
 /// <summary>
-/// Os cinco botões da direita e a aba que eles abrem, com os setores daquele serviço. O setor aberto na lista é o ativo:
+/// Os seis botões da direita e a aba que eles abrem, com os setores daquele serviço. O setor aberto na lista é o ativo:
 /// o que o jogador marcar no mapa entra nele.
 /// </summary>
 public partial class PainelSetores : JanelaViva
@@ -21,7 +21,11 @@ public partial class PainelSetores : JanelaViva
     private static readonly Servico[] Servicos =
     [
         new(TipoSetor.Obras, "Obras", "obras", "", "Novo setor de obra", "Já erguido", []),
-        new(TipoSetor.Escavacao, "Escavação", "cavar", "C", "Nova escavação", "Já cavado", [("Cavar", "cavar")]),
+        // Aqui cada setor é um molde: o buraco ou o túnel fica na lista depois de cavado, para crescer quando o jogador quiser.
+        new(TipoSetor.Escavacao, "Escavação", "buraco", "C", "", "Já cavado", [("Novo buraco", "buraco")]),
+        new(TipoSetor.Mineracao, "Túneis", "tunel", "", "", "Já cavado", [("Túnel de 3", "tunel:3"), ("Túnel de 5", "tunel:5")]),
+        // A picareta: minérios e pedras da superfície, e os blocos marcados um a um.
+        new(TipoSetor.Mineracao, "Mineração", "cavar", "", "Nova mineração", "Já minerado", [("Marcar minérios e pedras", "cavar")]),
         new(TipoSetor.Derrubada, "Derrubada", "cortar", "V", "Nova derrubada", "Marcadas, já cortadas", [("Marcar árvores", "cortar")]),
         new(TipoSetor.Colheita, "Colheita", "colher", "G", "Nova colheita", "Marcadas, já colhidas", [("Fibra", "colher"), ("Comida", "batata"), ("Cristais", "cristal")]),
         new(TipoSetor.Plantacao, "Plantação", "plantar", "H", "Nova plantação", "Canteiro, já plantado", [("Escolher o que plantar", "plantar")]),
@@ -58,12 +62,12 @@ public partial class PainelSetores : JanelaViva
         SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         MouseFilter = MouseFilterEnum.Ignore;
 
-        var barra = Estilo.Painel(this, 1912 - 298, 1010, 298, 64);
+        var barra = Estilo.Painel(this, 1912 - 8 - Servicos.Length * 58, 1010, 8 + Servicos.Length * 58, 64);
         for (var i = 0; i < Servicos.Length; i++)
         {
             var servico = Servicos[i];
-            var quadro = Quadro.Criar(barra, Estilo.Icone(servico.Icone), 6 + i * 58, 5, 54, () => Abrir(_aberta == servico ? null : servico),
-                servico.Nome + (servico.Tecla == "" ? ": seus setores de construção" : $": setores e prioridades. {servico.Tecla} pega a ferramenta"), servico.Tecla, servico.Nome, true);
+            var quadro = Quadro.Criar(barra, Estilo.Icone(servico.Icone), 6 + i * 58, 5, 54, () => Apertar(servico),
+                servico.Nome + (servico.Icone == "tunel" ? ": corredores de 3 ou 5 de largura. C de novo, com a pá na mão, pega o túnel" : servico.Icone == "cavar" ? ": arraste sobre minérios e pedras da superfície. Ctrl + clique direito marca um bloco só" : servico.Tecla == "" ? ": seus setores de construção" : $": setores e prioridades. {servico.Tecla} pega a ferramenta"), servico.Tecla, servico.Nome, true);
             var conta = Estilo.Painel(quadro, 41, -6, 18, 18);
             conta.MouseFilter = MouseFilterEnum.Ignore;
             var bolinha = Estilo.Moldura(new Color("d9822b"), new Color("1a1410"), 1);
@@ -86,7 +90,7 @@ public partial class PainelSetores : JanelaViva
     {
         _colonia.Ativar(setor);
         _recolhido = false;
-        Abrir(Servicos[(int)setor.Tipo]);
+        Abrir(Array.Find(Servicos, s => Cabe(s, setor)));
     }
 
     private void Abrir(Servico? servico)
@@ -97,12 +101,32 @@ public partial class PainelSetores : JanelaViva
         Acender();
         if (servico is null) return;
         var y = Pecas.Titulo(_aba, Largura, Estilo.Icone(servico.Icone), servico.Nome, Fechar) + 9;
-        Pecas.Botao(_aba, "+ " + servico.Novo, null, 12, y, () => Criar(servico), "O setor novo passa a receber o que você marcar", true, Largura - 24);
+        if (DeMoldes(servico))
+        {
+            var x = 12f;
+            foreach (var (texto, ordem) in servico.Ordens) x = Pecas.Botao(_aba, "+ " + texto, null, x, y, () => _controles.Ordenar(ordem), "Marcar no mapa", true, servico.Ordens.Length == 1 ? Largura - 24 : 0) + 6;
+        }
+        else Pecas.Botao(_aba, "+ " + servico.Novo, null, 12, y, () => Criar(servico), "O setor novo passa a receber o que você marcar", true, Largura - 24);
         y += 37;
         _rolagem = _aba.Em(new ScrollContainer { HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled }, 2, y, Largura - 4, 40);
         _lista = new Control { MouseFilter = MouseFilterEnum.Ignore };
         _rolagem.AddChild(_lista);
         Renovar();
+    }
+
+    private static bool DeMoldes(Servico servico) => servico.Icone is "buraco" or "tunel";
+
+    /// <summary>Túneis e mineração são o mesmo tipo de setor: o que os separa é ter molde.</summary>
+    private static bool Cabe(Servico servico, Setor setor) => servico.Tipo == setor.Tipo && (setor.Tipo != TipoSetor.Mineracao || DeMoldes(servico) == (setor.Molde is not null));
+
+    /// <summary>A pá e a picareta já vêm para a mão, além de abrir a aba.</summary>
+    private void Apertar(Servico servico)
+    {
+        var abrir = _aberta != servico;
+        Abrir(abrir ? servico : null);
+        if (!DeMoldes(servico) && servico.Icone != "cavar") return;
+        var naMao = Array.Exists(servico.Ordens, o => o.Ordem == _controles.Ordem);
+        if (abrir != naMao) _controles.Ordenar(abrir ? servico.Ordens[0].Ordem : "");
     }
 
     /// <summary>Fica aceso o botão da aba aberta e o da ferramenta que está na mão.</summary>
@@ -147,7 +171,7 @@ public partial class PainelSetores : JanelaViva
             _resumos = _colonia.ResumirSetores();
             foreach (var (servico, (_, conta, numero)) in Servicos.Zip(_botoes))
             {
-                var quantos = _colonia.Setores.Count(s => s.Tipo == servico.Tipo);
+                var quantos = _colonia.Setores.Count(s => Cabe(servico, s));
                 conta.Visible = quantos > 0;
                 numero.Text = quantos.ToString();
             }
@@ -178,7 +202,7 @@ public partial class PainelSetores : JanelaViva
         var texto = new StringBuilder().Append(_colonia.SemSetor).Append(_recolhido).Append(_renomeando?.Id).Append(_desfazendo?.Id);
         foreach (var s in _colonia.Setores)
         {
-            if (s.Tipo != _aberta!.Tipo) continue;
+            if (!Cabe(_aberta!, s)) continue;
             var r = Resumo(s);
             texto.Append($"|{s.Id} {s.Nome} {s.Prioridade} {s.Ajudam} {r.Gelmos} {r.Feitos}/{r.Total} {r.Parado} {_colonia.Ativo(s.Tipo) == s}");
             foreach (var (item, (ha, total)) in r.Materiais) texto.Append($" {item} {ha}/{total}/{_estoque.De(item)}");
@@ -192,7 +216,7 @@ public partial class PainelSetores : JanelaViva
         const float l = Largura - 4;
         var y = 0f;
         var ativo = _colonia.Ativo(_aberta!.Tipo);
-        var setores = _colonia.Setores.Where(s => s.Tipo == _aberta.Tipo).ToList();
+        var setores = _colonia.Setores.Where(s => Cabe(_aberta, s)).ToList();
         foreach (var setor in setores)
         {
             var aberto = setor == ativo && !_recolhido;
@@ -223,7 +247,7 @@ public partial class PainelSetores : JanelaViva
         }
         if (setores.Count == 0)
         {
-            var texto = Estilo.Texto(_lista, "Nenhum setor ainda. O primeiro nasce sozinho quando você marcar algo no mapa.", 12, 4, l - 24, 44, 15, Estilo.Fraca);
+            var texto = Estilo.Texto(_lista, DeMoldes(_aberta) ? "Nada marcado ainda. Cada buraco ou túnel vira um item aqui, e fica mesmo depois de cavado." : "Nenhum setor ainda. O primeiro nasce sozinho quando você marcar algo no mapa.", 12, 4, l - 24, 44, 15, Estilo.Fraca);
             texto.AutowrapMode = TextServer.AutowrapMode.WordSmart;
             texto.Size = new Vector2(l - 24, 44);
             y = MontarOrdens(null, 54, l);
@@ -258,7 +282,7 @@ public partial class PainelSetores : JanelaViva
         var parado = r.Total > 0 && r.Feitos < r.Total && r.Parado != Motivo.Nenhum && setor.Prioridade != Prioridade.Parada;
         if (r.Total == 0 || r.Feitos == r.Total || parado)
         {
-            var aviso = r.Total == 0 ? "Vazio: o que você marcar no mapa entra aqui" : parado ? Pecas.Maiuscula(r.Parado.Texto()) : "Terminado";
+            var aviso = r.Total == 0 ? "Vazio: o que você marcar no mapa entra aqui" : parado ? Pecas.Maiuscula(r.Parado.Texto()) : setor.Molde is null ? "Terminado" : "Tudo cavado. Expandir puxa mais a partir daqui";
             Estilo.Texto(_lista, aviso, 12, y + 2, l - 24, 24, 15, parado ? Estilo.Alerta : r.Total == 0 ? Estilo.Fraca : Estilo.Verde).TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
             y += 28;
         }
@@ -307,23 +331,30 @@ public partial class PainelSetores : JanelaViva
 
         y = MontarOrdens(setor, y, l);
         Pecas.Risco(_lista, y, l);
-        var x = Pecas.Botao(_lista, "Pôr do mapa", "laco", 12, y + 8, () => _controles.PorNoSetor(setor), "Arraste sobre o que já está marcado para trazer para este setor") + 6;
+        var x = setor.Molde is not null ? Pecas.Botao(_lista, "Expandir", "mira", 12, y + 8, () =>
+        {
+            _controles.AbrirMolde(setor);
+            _focar(VisualColonia.ParaGodot((setor.Molde is Tunel t ? t.Trechos[^1].Fim : Meio((Buraco)setor.Molde)).Centro));
+        }, "Mostra o molde no mapa com as alças de puxar", true) + 6 : Pecas.Botao(_lista, "Pôr do mapa", "laco", 12, y + 8, () => _controles.PorNoSetor(setor), "Arraste sobre o que já está marcado para trazer para este setor") + 6;
         if (r.Lugar is { } lugar) Pecas.Botao(_lista, "Ver", "mira", x, y + 8, () => _focar(VisualColonia.ParaGodot(lugar.Centro)), "Levar a câmera até lá");
         var acabou = r.Feitos == r.Total;
         var certeza = _desfazendo == setor;
         var largura = acabou ? 92f : 108f;
-        Pecas.Botao(_lista, acabou ? "Fechar" : certeza ? "Certeza?" : "Desfazer", acabou ? "ok" : "lixo", l - 12 - largura, y + 8, () => Desfazer(setor, acabou || certeza),
-            acabou ? "Tira o setor da lista. O que foi feito continua no mapa" : "Desmarca tudo o que falta neste setor. O que já foi feito fica", certeza, largura);
+        Pecas.Botao(_lista, acabou ? setor.Molde is null ? "Fechar" : certeza ? "Certeza?" : "Tirar" : certeza ? "Certeza?" : "Desfazer", acabou && setor.Molde is null ? "ok" : "lixo", l - 12 - largura, y + 8, () => Desfazer(setor, (acabou && setor.Molde is null) || certeza),
+            acabou ? "Tira da lista. O que foi feito continua no mapa" : "Desmarca tudo o que falta neste setor. O que já foi feito fica", certeza, largura);
         y += 46;
         fundo.Size = new Vector2(l, y - inicio);
         _lista.Em(new ColorRect { Color = Pecas.CorDe(setor), MouseFilter = MouseFilterEnum.Ignore }, 0, inicio, 3, y - inicio);
         return y;
     }
 
+    private static Celula Meio(Buraco b) => new((b.Menor.X + b.Maior.X) / 2, b.Maior.Y, (b.Menor.Z + b.Maior.Z) / 2);
+
     /// <summary>Ferramentas do serviço, para marcar mais no mapa.</summary>
     private float MontarOrdens(Setor? setor, float y, float l)
     {
-        if (_aberta!.Ordens.Length == 0) return y;
+        // Nas abas de moldes as ferramentas já estão no alto.
+        if (_aberta!.Ordens.Length == 0 || DeMoldes(_aberta)) return y;
         Pecas.Risco(_lista, y, l);
         var x = 12f;
         foreach (var (texto, ordem) in _aberta.Ordens)

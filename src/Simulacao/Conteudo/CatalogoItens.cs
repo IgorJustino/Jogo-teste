@@ -15,8 +15,9 @@ public sealed record Vira(string Item, int Quantidade);
 
 /// <summary>Lugar no corpo (nome livre), golpe da arma e frações de dano evitado e de lentidão ao andar. Defesa e lentidão se somam entre peças.</summary>
 /// <remarks>Ferramenta: quem a usa continua trabalhando. Qualquer outra peça é de combate, e quem a veste só luta.
-/// Ocupa são outros lugares que ela não divide com ninguém, como a mão e o braço de quem usa um arco.</remarks>
-public sealed record Equipamento(string Lugar, float Golpe = 0f, float Defesa = 0f, float Lentidao = 0f, bool Ferramenta = false, Tiro? Tiro = null, string[]? Ocupa = null);
+/// Ocupa são outros lugares que ela não divide com ninguém, como a mão e o braço de quem usa um arco.
+/// Alcance é a quantos blocos o golpe chega: 1 é o vizinho. Critico multiplica o golpe em quem está mais longe que o vizinho.</remarks>
+public sealed record Equipamento(string Lugar, float Golpe = 0f, float Defesa = 0f, float Lentidao = 0f, bool Ferramenta = false, Tiro? Tiro = null, string[]? Ocupa = null, int Alcance = 1, float Critico = 1f);
 
 /// <summary>Arma de tiro: alcance em blocos, segundos entre um tiro e outro, quantas vezes o dano da flecha e quantas flechas vão na aljava.</summary>
 /// <remarks>Atravessa: até quantos blocos atrás do alvo a flecha ainda acerta mais um, com metade da força.</remarks>
@@ -47,6 +48,8 @@ public sealed class CatalogoItens
                 !float.IsFinite(equipamento.Golpe) || equipamento.Golpe < 0f || !float.IsFinite(equipamento.Defesa) || equipamento.Defesa is < 0f or > 1f ||
                 !float.IsFinite(equipamento.Lentidao) || equipamento.Lentidao is < 0f or > 1f || item.Pilha != 1 || item.Carga != 1))
                 throw new FormatException($"Item '{item.Id}': equipamento precisa de lugar, golpe não negativo, defesa e lentidão de 0 a 1, pilha e carga 1.");
+            if (item.Equipamento is { } arma && !(arma.Critico is >= 1f and <= 10f)) throw new FormatException($"Item '{item.Id}': o crítico vai de 1 a 10 vezes o golpe.");
+            if (item.Equipamento?.Alcance is < 1 or > 4) throw new FormatException($"Item '{item.Id}': o alcance do golpe vai de 1 a 4 blocos.");
             if (item.Equipamento?.Tiro is { } tiro && !(tiro.Alcance is > 0f and <= 64f && tiro.Intervalo is >= 0.1f and <= 60f && tiro.Forca is > 0f and <= 100f && tiro.Aljava is > 0 and <= 1000 && tiro.Atravessa is >= 0f and <= 16f))
                 throw new FormatException($"Item '{item.Id}': tiro precisa de alcance até 64, intervalo de 0,1 a 60, força positiva, aljava de 1 a 1000 e atravessa até 16.");
             if (!float.IsFinite(item.Flecha) || item.Flecha < 0f || item.Gruda is not (>= 0f and <= 60f)) throw new FormatException($"Item '{item.Id}': o dano da flecha não pode ser negativo.");

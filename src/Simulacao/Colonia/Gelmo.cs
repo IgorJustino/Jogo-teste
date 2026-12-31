@@ -68,6 +68,11 @@ public sealed class Gelmo
 
     internal bool LutaOrdenada { get; set; }
     internal float Golpe { get; set; }
+
+    /// <summary>Em que parte do movimento da lança ele está, de 0 a 1; a ponta acerta na metade. Só serve para desenhar.</summary>
+    public float Movimento { get; internal set; }
+    // Golpes já dados da dupla a dois blocos: 2 é o descanso.
+    internal int Estocadas { get; set; }
     internal Celula AlvoDaLuta { get; set; }
     internal double DesmaiadoAte { get; set; }
     internal double SemLutarAte { get; set; }
@@ -77,6 +82,9 @@ public sealed class Gelmo
 
     /// <summary>Levou um tombo ou um bloco na cabeça. É só um susto: passa em segundos e não custa nada.</summary>
     public bool Tonto { get; internal set; }
+
+    /// <summary>Os esporos que ele respira agora, perto de uma Matriz.</summary>
+    public Conteudo.Poros? Esporos { get; internal set; }
     internal double TontoAte { get; set; }
 
     /// <summary>De 0, deitado de costas, a 1, em pé. Sentado é 0,5.</summary>

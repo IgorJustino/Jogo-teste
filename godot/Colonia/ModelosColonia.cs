@@ -104,7 +104,7 @@ public static class ModelosColonia
         if (tipo.Forma == "tecido") return ModelosBancada.Tecido;
         if (tipo.Forma == "arco") return ModelosArqueiro.Solto;
         if (tipo.Forma == "besta") return ModelosArqueiro.BestaSolta;
-        if (ModelosCavaleiro.Peca(tipo.Forma) is { } peca) return ModelosCavaleiro.Solta(peca);
+        if (ModelosSoldado.Tem(tipo.Forma)) return ModelosSoldado.Solta(tipo.Forma);
         var cor = new Color(tipo.Cor);
         var m = new ConstrutorMalha();
         if (tipo.Forma == "feixe")

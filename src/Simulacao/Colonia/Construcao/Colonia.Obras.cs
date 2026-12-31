@@ -35,6 +35,51 @@ public sealed partial class Colonia
         return CavarEm(bloco) is null ? RegistrarObra(TipoTarefa.Cavar, bloco) : null;
     }
 
+    /// <summary>Marca um bloco só, do terreno ou de uma construção, ou a rocha em cima dele. De novo, desmarca. Null se ali não se cava.</summary>
+    public bool? AlternarCavar(Celula bloco)
+    {
+        var acima = bloco with { Y = bloco.Y + 1 };
+        var marcada = CavarEm(bloco) ?? (_obras.GetValueOrDefault(acima) is { Tipo: TipoTarefa.Coletar, Categoria: Categoria.Cavar } rocha ? rocha : null);
+        if (marcada is not null)
+        {
+            Cancelar(marcada);
+            return false;
+        }
+        if (PedirColeta(acima, Minerar) is not null) return true;
+        return !OcupadoPorPosto(c => c == bloco) && PedirCavar(bloco) is not null ? true : null;
+    }
+
+    // Até quanto o terreno pode subir ou descer em relação ao ponto em que a área começou.
+    private const int DesnivelDaMineracao = 6;
+
+    /// <summary>
+    /// Marca as rochas, a pedra e os minérios à mostra na área. Terra, grama e construções ficam: para elas há o buraco e o clique num bloco.
+    /// </summary>
+    public int PedirMinerar(Celula a, Celula b)
+    {
+        var total = 0;
+        for (var z = Math.Min(a.Z, b.Z); z <= Math.Max(a.Z, b.Z); z++)
+        for (var x = Math.Min(a.X, b.X); x <= Math.Max(a.X, b.X); x++)
+        {
+            if (!Mundo.Contem(x, 0, z)) continue;
+            var chao = Mundo.AlturaDoChao(x, z);
+            if (Math.Abs(chao - a.Y) > DesnivelDaMineracao) continue;
+            if (PedirColeta(new(x, chao, z), Minerar) is not null) total++;
+            // Do minério empilhado sai a pilha; da pedra comum, só a camada de cima.
+            for (var c = new Celula(x, chao - 1, z); c.Y >= 1; c = c with { Y = c.Y - 1 })
+            {
+                var id = _catalogos!.Blocos[Mundo.Obter(c.X, c.Y, c.Z)].Id;
+                if (!id.StartsWith(PedraBruta) || id == BlocoTalhado || Mundo.PecaEm(c) is not null || OcupadoPorPosto(o => o == c)) break;
+                if (PedirCavar(c) is not null) total++;
+                if (id == PedraBruta) break;
+            }
+        }
+        return total;
+    }
+
+    // Os minérios são "base:pedra_ferro" e semelhantes.
+    private const string PedraBruta = "base:pedra", BlocoTalhado = "base:pedra_talhada";
+
     /// <summary>Marca um lugar para receber um bloco de pedra talhada.</summary>
     public Tarefa? PedirConstruir(Celula lugar)
     {
@@ -43,6 +88,8 @@ public sealed partial class Colonia
             AmeiaEm(lugar with { Y = lugar.Y - 1 })) return null;
         return RegistrarObra(TipoTarefa.Construir, lugar);
     }
+
+    private const string Minerar = "minerar";
 
     /// <summary>Marca uma planta ou rocha para coleta. Com <paramref name="coleta"/>, só se for desse jeito: "cortar", "colher" ou "minerar".</summary>
     /// <remarks>A árvore com frutas também se corta: as frutas caem junto.</remarks>
@@ -72,11 +119,13 @@ public sealed partial class Colonia
         }
         var tarefa = Registrar(tipo, celula, null, null, automatica, descricao: descricao, especie: especie);
         _obras.Add(celula, tarefa);
+        _mudouOQueCavar |= tipo == TipoTarefa.Cavar;
         return tarefa;
     }
 
     private void EsquecerObra(Tarefa tarefa)
     {
+        if (tarefa.Tipo == TipoTarefa.Cavar) TirarDoGrupo(tarefa);
         if (_obras.GetValueOrDefault(tarefa.Destino) == tarefa) _obras.Remove(tarefa.Destino);
         if (tarefa.Peca is not { } peca) return;
         foreach (var c in peca.Celulas)
@@ -91,8 +140,9 @@ public sealed partial class Colonia
         if (tarefa.Tipo == TipoTarefa.Cavar)
         {
             // Roda a cada tick para cada ordem: o bloco comum não cria lista nenhuma.
-            var partes = Mundo.PecaEm(c)?.Celulas;
-            if (partes is null ? MarcadoAcima(c) || !Exposto(c) : partes.Any(MarcadoAcima) || !partes.Any(Exposto)) espera = Motivo.AguardaCamada;
+            var peca = Mundo.PecaEm(c);
+            var partes = peca?.Celulas;
+            if ((partes is null ? (tarefa.Ramo == 0 && MarcadoAcima(c)) || !Exposto(tarefa) : partes.Any(MarcadoAcima) || !partes.Any(Exposto)) || AguardaCamadaDeCima(tarefa, peca)) espera = Motivo.AguardaCamada;
         }
         else if (tarefa.Tipo == TipoTarefa.Construir)
         {
@@ -130,6 +180,9 @@ public sealed partial class Colonia
     private bool Exposto(Celula c) =>
         !_navegacao.Cheio(c.X, c.Y + 1, c.Z) || !_navegacao.Cheio(c.X + 1, c.Y, c.Z) || !_navegacao.Cheio(c.X - 1, c.Y, c.Z) ||
         !_navegacao.Cheio(c.X, c.Y, c.Z + 1) || !_navegacao.Cheio(c.X, c.Y, c.Z - 1);
+
+    /// <summary>Num túnel também se cava o teto, por baixo.</summary>
+    private bool Exposto(Tarefa tarefa) => Exposto(tarefa.Destino) || (tarefa.Ramo > 0 && !_navegacao.Cheio(tarefa.Destino.X, tarefa.Destino.Y - 1, tarefa.Destino.Z));
 
     private Motivo ImpedimentoDeObra(Gelmo gelmo, Tarefa tarefa)
     {
@@ -277,7 +330,14 @@ public sealed partial class Colonia
         switch (tarefa.Tipo)
         {
             case TipoTarefa.Cavar:
-                Desmanchar(c);
+                if (tarefa.Degrau is { } rot) CavarDegrau(tarefa, rot);
+                else Desmanchar(c);
+                break;
+
+            case TipoTarefa.Coletar when _plantas.TryGetValue(c, out var rocha) && TipoDa(rocha) is { Coleta: Minerar, Depois: { } menor } inteira:
+                // Soltou um pedaço e ficou menor: a mesma ordem segue até a rocha quebrar.
+                SoltarFruto(c, rocha, inteira);
+                TrocarPlanta(c, menor);
                 break;
 
             case TipoTarefa.Coletar:
@@ -291,6 +351,8 @@ public sealed partial class Colonia
                 }
                 ColherPlanta(c, gelmo);
                 if (haPlanta) Rebrotar(c, colhida);
+                // No lugar de um buraco, o toco também precisa sair.
+                if (TocoEm(c) && CavarEm(c with { Y = c.Y - 1 }) is not null) PedirColeta(c);
                 break;
 
             case TipoTarefa.Plantar:
@@ -355,6 +417,12 @@ public sealed partial class Colonia
             tipo = _catalogos!.Plantas[nua];
         }
         var rende = tipo.Quantidade * planta.Escala;
+        // A rocha que se quebra de uma vez solta tudo o que ainda tinha.
+        for (var resto = tipo; resto is { Coleta: Minerar, Depois: { } menor };)
+        {
+            resto = _catalogos!.Plantas[menor];
+            rende += resto.Quantidade * planta.Escala;
+        }
         var total = (int)(nova ? MathF.Floor(rende) : MathF.Round(rende));
         if (total <= 0) return;
         if (tipo.Vida <= 0f) CriarItem(tipo.Solta, c, total, true);

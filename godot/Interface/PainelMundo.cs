@@ -176,7 +176,7 @@ public partial class PainelMundo : JanelaViva
             var r = _setores.Resumo(setor);
             Pecas.Risco(lista, h, largura);
             var nome = Estilo.Botao(lista, "", 6, h + 3, 280, 36, () => { Fechar(); _setores.Abrir(setor); }, "Abrir o setor", Colors.Transparent, Colors.Transparent);
-            Estilo.Figura(nome, Estilo.Icone(setor.Tipo switch { TipoSetor.Obras => "obras", TipoSetor.Escavacao => "cavar", TipoSetor.Derrubada => "cortar", TipoSetor.Colheita => "colher", _ => "plantar" }), 6, 5, 26);
+            Estilo.Figura(nome, Estilo.Icone(setor.Tipo switch { TipoSetor.Obras => "obras", TipoSetor.Escavacao => "buraco", TipoSetor.Mineracao => setor.Molde is null ? "cavar" : "tunel", TipoSetor.Derrubada => "cortar", TipoSetor.Colheita => "colher", _ => "plantar" }), 6, 5, 26);
             Pecas.Marca(nome, setor, 42, 12);
             Estilo.Texto(nome, setor.Nome, 63, 0, 212, 36).TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
             Pecas.Prioridades(lista, 298, h + 7, 180, 28, setor.Prioridade, p => { _colonia.DefinirPrioridade(setor, p); Renovar(); });

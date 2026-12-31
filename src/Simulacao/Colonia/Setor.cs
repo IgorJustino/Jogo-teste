@@ -1,6 +1,6 @@
 namespace Simulacao.Colonia;
 
-public enum TipoSetor { Obras, Escavacao, Derrubada, Colheita, Plantacao }
+public enum TipoSetor { Obras, Escavacao, Derrubada, Colheita, Plantacao, Mineracao }
 
 /// <summary>Um serviço grande com nome, como "Muro norte": tudo que está nele tem uma prioridade só e Gelmos próprios.</summary>
 public sealed class Setor
@@ -15,6 +15,9 @@ public sealed class Setor
 
     /// <summary>Os Gelmos daqui pegam outros serviços quando não há o que fazer no setor.</summary>
     public bool Ajudam { get; set; } = true;
+
+    /// <summary>O buraco ou o túnel deste setor. Null se ele só junta ordens avulsas.</summary>
+    public Molde? Molde { get; internal set; }
 }
 
 /// <summary>O andamento de um setor, contado na hora. Servico é "forma:id", "posto:id", "planta:id", "plantar:id", "cavar" ou "ponte".</summary>

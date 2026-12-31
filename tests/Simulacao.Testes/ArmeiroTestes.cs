@@ -8,7 +8,7 @@ namespace Simulacao.Testes;
 public class ArmeiroTestes(ITestOutputHelper saida)
 {
     private const string Espada = "base:espada", Escudo = "base:escudo", Barra = "base:barra_ferro", Lenha = "base:lenha", Tabua = "base:tabua";
-    private const string Capacete = "base:capacete", Armadura = "base:armadura", Cobre = "base:barra_cobre", Fibra = "base:fibra";
+    private const string Capacete = "base:capacete", Armadura = "base:armadura";
     private readonly Mundo _mundo = new(48, 32, 48);
     private static Celula Em(int x, int z, int y = 8) => new(x, y, z);
 
@@ -73,8 +73,8 @@ public class ArmeiroTestes(ITestOutputHelper saida)
     {
         var colonia = Criar(3);
         var posto = Montar(colonia);
-        colonia.CriarItem(Barra, Em(8, 8), 8);
-        colonia.CriarItem(Lenha, Em(8, 9), 4);
+        colonia.CriarItem(Barra, Em(8, 8), 12);
+        colonia.CriarItem(Tabua, Em(8, 9), 4);
         var pedido = colonia.Encomendar(posto, 0, 2);
         Ate(colonia, () => Total(colonia, Espada) == 1);
         var primeira = colonia.Itens.Single(i => i.Tipo == Espada);
@@ -85,7 +85,7 @@ public class ArmeiroTestes(ITestOutputHelper saida)
         Assert.Empty(posto.Encomendas);
         Assert.Equal(1, Total(colonia, Espada));
         Assert.Single(colonia.Gelmos[0].Equipamentos);
-        Assert.Equal((4, 2), (Total(colonia, Barra), Total(colonia, Lenha)));
+        Assert.Equal((4, 0), (Total(colonia, Barra), Total(colonia, Tabua)));
         Assert.Empty(colonia.Tarefas);
         Assert.Empty(colonia.Reservas.Donos);
     }
@@ -98,11 +98,10 @@ public class ArmeiroTestes(ITestOutputHelper saida)
         var primeira = colonia.Encomendar(posto, 0);
         var segunda = colonia.Encomendar(posto, 1);
         Passar(colonia, 2);
-        Assert.Equal((Barra, 2), posto.Falta);
+        Assert.Equal((Barra, 4), posto.Falta);
         colonia.CriarItem(Espada, posto.Saidas[0]);
-        colonia.CriarItem(Barra, Em(8, 8), 3);
-        colonia.CriarItem(Lenha, Em(8, 9));
-        colonia.CriarItem(Tabua, Em(9, 8), 8);
+        colonia.CriarItem(Barra, Em(8, 8), 8);
+        colonia.CriarItem(Tabua, Em(9, 8), 10);
         Passar(colonia, 5);
         Assert.Equal(Motivo.EstradoCheio, posto.Impedimento);
         Assert.Equal(1, primeira.Restante);
@@ -120,19 +119,19 @@ public class ArmeiroTestes(ITestOutputHelper saida)
         var colonia = Criar(3);
         var posto = Montar(colonia);
         colonia.CriarItem(Barra, Em(8, 8), 4);
-        colonia.CriarItem(Lenha, Em(8, 9), 4);
+        colonia.CriarItem(Tabua, Em(8, 9), 4);
         var pedido = colonia.Encomendar(posto, 0, 2);
         Ate(colonia, () => colonia.Gelmos.Any(g => g.Trabalhando && g.Tarefa?.Posto == posto));
         Passar(colonia, 3);
         colonia.CancelarEncomenda(posto, pedido);
         Passar(colonia, 10);
-        Assert.Equal((4, 4, 0), (Total(colonia, Barra), Total(colonia, Lenha), Total(colonia, Espada)));
+        Assert.Equal((4, 4, 0), (Total(colonia, Barra), Total(colonia, Tabua), Total(colonia, Espada)));
         Assert.Empty(posto.Entradas);
         Assert.Empty(colonia.Reservas.Donos);
         colonia.CriarItem(Tabua, Em(9, 8), 10);
         var novo = colonia.Encomendar(posto, 1);
         Ate(colonia, () => novo.Restante == 0);
-        Assert.Equal((3, 4, 2, 1), (Total(colonia, Barra), Total(colonia, Lenha), Total(colonia, Tabua), Total(colonia, Escudo)));
+        Assert.Equal((0, 6, 1), (Total(colonia, Barra), Total(colonia, Tabua), Total(colonia, Escudo)));
     }
 
     [Fact]
@@ -141,12 +140,12 @@ public class ArmeiroTestes(ITestOutputHelper saida)
         var colonia = Criar(3);
         var posto = Montar(colonia);
         colonia.CriarItem(Barra, Em(3, 3), 4);
-        colonia.CriarItem(Lenha, Em(3, 4), 4);
+        colonia.CriarItem(Tabua, Em(3, 4), 4);
         var pedido = colonia.Encomendar(posto, 0);
         Ate(colonia, () => colonia.Gelmos.Any(g => g.Item?.Tipo == Barra));
         colonia.CancelarEncomenda(posto, pedido);
         Passar(colonia, 15);
-        Assert.Equal((4, 4), (Total(colonia, Barra), Total(colonia, Lenha)));
+        Assert.Equal((4, 4), (Total(colonia, Barra), Total(colonia, Tabua)));
         Assert.All(colonia.Gelmos, g => Assert.Null(g.Item));
         Assert.Empty(colonia.Reservas.Donos);
         Assert.Empty(colonia.Tarefas);
@@ -158,17 +157,16 @@ public class ArmeiroTestes(ITestOutputHelper saida)
         var colonia = Criar(3);
         var posto = Montar(colonia);
         colonia.CriarItem(Barra, Em(8, 8), 4);
-        colonia.CriarItem(Lenha, Em(8, 9), 4);
         colonia.CriarItem(Tabua, Em(9, 8), 16);
         var primeiro = colonia.Encomendar(posto, 1, 2);
         var depois = colonia.Encomendar(posto, 0);
         Ate(colonia, () => colonia.Gelmos.Any(g => g.Trabalhando && g.Tarefa?.Posto == posto));
-        Assert.Equal(1, posto.Entradas.Sum(c => colonia.ItemEm(c) is { Tipo: Barra } i ? i.Quantidade : 0));
+        Assert.Equal(4, posto.Entradas.Sum(c => colonia.ItemEm(c) is { Tipo: Barra } i ? i.Quantidade : 0));
         Assert.Equal(8, posto.Entradas.Sum(c => colonia.ItemEm(c) is { Tipo: Tabua } i ? i.Quantidade : 0));
         colonia.CancelarEncomenda(posto, primeiro);
         Assert.Same(depois, Assert.Single(posto.Encomendas));
         Ate(colonia, () => depois.Restante == 0);
-        Assert.Equal((2, 3, 16, 1, 0), (Total(colonia, Barra), Total(colonia, Lenha), Total(colonia, Tabua), Total(colonia, Espada), Total(colonia, Escudo)));
+        Assert.Equal((0, 14, 1, 0), (Total(colonia, Barra), Total(colonia, Tabua), Total(colonia, Espada), Total(colonia, Escudo)));
     }
 
     [Fact]
@@ -180,7 +178,7 @@ public class ArmeiroTestes(ITestOutputHelper saida)
         foreach (var (tipo, quantos) in posto.Tipo.Custo!) colonia.CriarItem(tipo, Em(8, 10), quantos);
         Ate(colonia, () => posto.Pronto);
         Assert.Equal(1, pedido.Restante);
-        colonia.CriarItem(Barra, Em(8, 8));
+        colonia.CriarItem(Barra, Em(8, 8), 4);
         colonia.CriarItem(Tabua, Em(8, 9), 8);
         Ate(colonia, () => pedido.Restante == 0);
         Assert.Equal(1, Total(colonia, Escudo));
@@ -197,9 +195,8 @@ public class ArmeiroTestes(ITestOutputHelper saida)
         Assert.Equal(1, escudo.Restante);
         colonia.CancelarEncomenda(posto, espada, 2);
         Assert.Equal(1, espada.Restante);
-        colonia.CriarItem(Barra, Em(8, 8), 3);
-        colonia.CriarItem(Lenha, Em(8, 9));
-        colonia.CriarItem(Tabua, Em(9, 8), 8);
+        colonia.CriarItem(Barra, Em(8, 8), 8);
+        colonia.CriarItem(Tabua, Em(9, 8), 10);
         Ate(colonia, () => posto.Encomendas.Count == 0);
         Assert.Equal((1, 1), (Total(colonia, Espada), Total(colonia, Escudo)));
     }
@@ -382,39 +379,19 @@ public class ArmeiroTestes(ITestOutputHelper saida)
     }
 
     [Fact]
-    public void Capacete_e_armadura_usam_dois_ingredientes_e_a_mesma_fila_de_encomendas()
+    public void Capacete_e_armadura_usam_so_barras_e_a_mesma_fila_de_encomendas()
     {
         var colonia = Criar(3);
         var posto = Montar(colonia);
-        Assert.Equal(6, posto.Tipo.Opcoes.Count);
-        var capacete = posto.Tipo.Opcoes[2];
-        var armadura = posto.Tipo.Opcoes[3];
-        Assert.Equal(Capacete, capacete.Sai);
-        Assert.Equal(Armadura, armadura.Sai);
-        Assert.Equal(15f, capacete.Segundos);
-        Assert.Equal(30f, armadura.Segundos);
-        Assert.Equal(2, capacete.Entra.Count);
-        Assert.Equal(2, armadura.Entra.Count);
-        Assert.Equal((1, 1), (capacete.Entra[Barra], capacete.Entra[Cobre]));
-        Assert.Equal((3, 10), (armadura.Entra[Barra], armadura.Entra[Fibra]));
-        foreach (var receita in posto.Tipo.Opcoes)
-        {
-            Assert.Equal(receita.Entra.Keys.First(), TipoPosto.ItemDoLugar("1", receita));
-            Assert.Equal(receita.Entra.Keys.Last(), TipoPosto.ItemDoLugar("2", receita));
-        }
-        colonia.CriarItem(Barra, Em(8, 8), 4);
-        colonia.CriarItem(Cobre, Em(8, 9));
-        colonia.CriarItem(Fibra, Em(8, 7), 10);
+        colonia.CriarItem(Barra, Em(8, 8), 8);
+        colonia.CriarItem(Barra, Em(8, 9), 2);
         var primeiro = colonia.Encomendar(posto, 2);
         var segundo = colonia.Encomendar(posto, 3);
         Ate(colonia, () => primeiro.Restante == 0);
-        Assert.Equal(1, segundo.Restante);
-        Assert.Equal(1, Total(colonia, Capacete));
-        Assert.Equal(0, Total(colonia, Armadura));
+        Assert.Equal((1, 1, 0), (segundo.Restante, Total(colonia, Capacete), Total(colonia, Armadura)));
         Ate(colonia, () => segundo.Restante == 0);
         Passar(colonia, 40);
-        Assert.Equal((1, 1), (Total(colonia, Capacete), Total(colonia, Armadura)));
-        Assert.Equal((0, 0, 0), (Total(colonia, Barra), Total(colonia, Cobre), Total(colonia, Fibra)));
+        Assert.Equal((1, 1, 0), (Total(colonia, Capacete), Total(colonia, Armadura), Total(colonia, Barra)));
         Assert.Empty(posto.Encomendas);
         Assert.Empty(posto.Entradas);
         Assert.Empty(colonia.Tarefas);
@@ -554,7 +531,7 @@ public class ArmeiroTestes(ITestOutputHelper saida)
         Assert.Empty(colonia.Ocos);
         Assert.False(gelmo.Desmaiado);
         Assert.Equal(4, gelmo.Equipamentos.Count);
-        // Sete golpes de 2,8.
-        Assert.Equal(80.4f, gelmo.Vida, 3);
+        // Seis golpes de 2,8.
+        Assert.Equal(83.2f, gelmo.Vida, 3);
     }
 }

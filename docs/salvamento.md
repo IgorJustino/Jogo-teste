@@ -6,6 +6,7 @@ Inventário feito antes da implementação. Constantes e regras vêm dos catálo
 | --- | --- |
 | Colonia: `_tick`, `_proximoId`, Gelmos, itens, tarefas em ordem, `_haConcluidas` | Salvar estado e referências por texto; `_haConcluidas` reconstruído dos estados das tarefas. |
 | Colonia.Itens/Fome/Equipamento: catálogos, `_haFome`, `_haBloco`, índice do chão | Reconstruir. Salvar também itens vestidos e itens esgotados ainda referenciados por ordens. |
+| Setores: `Molde` (buraco ou túnel) | Salvar o desenho junto do setor, opcional para partidas antigas. Trecho e fatia de cada ordem (`Tarefa.Ramo`, `Fatia`) saem do molde ao abrir. |
 | Colonia.Obras: plantas, obras, `_sobraDaQueda`, `_usoDaEscada` | Salvar plantas, sobras fracionárias e escadas com último uso; reconstruir índice de obras a partir das tarefas. Camadas decorrem dos destinos. |
 | Colonia.Plantio: `_mudas` (plantada, etapa, escala final), `_cultivos`, `_aCrescer`, `_sementes` | Salvar mudas; cultivos derivados da espécie, listas e cache reconstruídos. |
 | Colonia.Producao/Encomendas/Portas: postos e filas | Salvar identidade, tipo, canto, giro, montagem, receita pelo resultado/ação, tranca, dano, cristal, geração, crescimento do casulo, urgência e encomendas em ordem. Entradas, saídas, assentos, montagem, falta, impedimento e em uso são derivados. `_lugares`, `_comTarefa`, `_aCaminho` reconstruídos. |
@@ -40,6 +41,8 @@ A bancada avançada é salva como dois postos no mesmo canto, cada um com a sua 
 Sem mudar a versão, a partida ganhou campos opcionais: nome do mundo, setores (tipo, nome, prioridade, se ajudam, qual é o ativo), o setor de cada Gelmo, tarefa e obra, a prioridade própria da obra e os marcos cumpridos. Salvamento sem eles abre com um setor criado para cada tipo de serviço marcado.
 
 Versão 8: o forno de pedra passou a guardar tudo dentro do corpo, no mesmo 2x2, e existem a fundição e o estrado de barras. Ao abrir uma partida da versão 7 ou anterior, o minério, as toras e as barras do forno vão para o chão ao lado, e quem fundia recomeça, sem perder minério nem tora. A bancada do armeiro virou a forja, no mesmo 3x2 e com o mesmo id (`base:armeiro`): a fila de encomendas continua, e quem forjava recomeça a peça.
+
+Versão 10: a forja e a fundição ganharam um terceiro lugar de material, e a obra da forja pede cobre em vez de ferro. Ao abrir uma partida da versão 9 ou anterior, o que estava num lugar que não serve mais vai para o chão ao lado, e quem trabalhava nelas recomeça a peça.
 
 API: `Partidas.Capturar(colonia, data, mods, nome, camera?)` → `RetratoPartida`; `Gravar(Stream)` ou `Gravar()` → bytes; `Partidas.Carregar(Stream/byte[], catalogos, modsDisponiveis)` → `PartidaCarregada`; `LerCabecalho(Stream)` para a lista. Fluxos continuam abertos. `Colonia.Mundo` e `Colonia.Plantas` permitem reconstruir o visual. Capturar exige catálogos e deve ocorrer entre ticks; gravação não consulta mais o estado vivo. `Carregar` lança `FormatException` em português.
 

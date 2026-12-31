@@ -54,12 +54,10 @@ public class ProducaoTestes(ITestOutputHelper saida)
         Passar(colonia, 3);
         Assert.Equal(Motivo.PlantaEmCima, cavar.Motivo);
         colonia.PedirColeta(Em(10, 10));
-        Passar(colonia, 30);
-        // O toco ainda segura o lugar.
-        Assert.Equal(Motivo.PlantaEmCima, cavar.Motivo);
-        colonia.PedirColeta(Em(10, 10));
-        Passar(colonia, 30);
+        // O toco também segura o lugar, mas sai sem outra ordem: há um buraco marcado embaixo dele.
+        Passar(colonia, 60);
         Assert.Equal(EstadoTarefa.Concluida, cavar.Estado);
+        Assert.False(colonia.TocoEm(Em(10, 10)));
     }
 
     [Fact]
@@ -424,20 +422,11 @@ public class ProducaoTestes(ITestOutputHelper saida)
         Marcar("base:carvalho", 4);
         Marcar("base:tufo", 12);
 
-        // Só a margem leste, a da área inicial: o rio não tem ponte.
-        List<Celula> Expostos(string bloco)
-        {
-            var minerio = Base.Blocos.IndiceDe(bloco);
-            var expostos = new List<Celula>();
-            for (var y = 1; y < 60; y++)
-            for (var z = 1; z < 255; z++)
-            for (var x = 129; x < 255; x++)
-                if (mundo.Obter(x, y, z) == minerio && mundo.Obter(x, y + 1, z) == CatalogoBlocos.Ar) expostos.Add(new(x, y, z));
-            return [.. expostos.OrderBy(Longe)];
-        }
-        var ferro = Expostos("base:pedra_ferro");
-        var cobre = Expostos("base:pedra_cobre");
-        foreach (var c in ferro.Take(4).Concat(cobre.Take(4))) colonia.PedirCavar(c);
+        // O minério do começo vem das rochas soltas: 50 em cada uma destas.
+        float MaisPerto(string tipo) => mapa.Plantas.Where(p => p.Tipo == tipo).Min(p => Longe(new((int)p.X, p.Y, (int)p.Z)));
+        var (cobre, ferro) = (MaisPerto("base:rocha_cobre_50"), MaisPerto("base:rocha_ferro_50"));
+        Marcar("base:rocha_cobre_50", 1);
+        Marcar("base:rocha_ferro_50", 1);
 
         var quando = 0.0;
         for (var i = 0; i < 900 * 20 && quando == 0; i++)
@@ -447,7 +436,7 @@ public class ProducaoTestes(ITestOutputHelper saida)
             if (Total(colonia, "base:barra_cobre") >= 2) colonia.EscolherReceita(fornalha, 1);
             if (Total(colonia, Corda) >= 3 && Total(colonia, Barra) >= 2 && Total(colonia, "base:barra_cobre") >= 2) quando = colonia.Agora;
         }
-        saida.WriteLine($"FERRO semente {semente}: {ferro.Count} blocos de ferro e {cobre.Count} de cobre expostos, os mais perto a {Longe(ferro[0]):0} m e {Longe(cobre[0]):0} m; corda {Total(colonia, Corda)}, barras {Total(colonia, Barra)} e {Total(colonia, "base:barra_cobre")} em {quando:0} s; " +
+        saida.WriteLine($"FERRO semente {semente}: rochas grandes de ferro a {ferro:0} m e de cobre a {cobre:0} m; corda {Total(colonia, Corda)}, barras {Total(colonia, Barra)} e {Total(colonia, "base:barra_cobre")} em {quando:0} s; " +
             string.Join(", ", colonia.Tarefas.CountBy(t => (t.Tipo, t.Estado, t.Motivo))));
         Assert.True(quando > 0);
     }

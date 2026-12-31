@@ -15,6 +15,12 @@ public static class ModelosPlantas
     public static ArrayMesh Criar(string tipo, int detalhe)
     {
         var m = new ConstrutorMalha();
+        if (tipo.StartsWith(RochaDeMinerio))
+        {
+            var partes = tipo[RochaDeMinerio.Length..].Split('_');
+            RochaComMinerio(m, detalhe, partes[0], int.Parse(partes[1]));
+            return m.Terminar();
+        }
         switch (tipo)
         {
             case "base:rocha": Rocha(m, detalhe); break;
@@ -31,6 +37,51 @@ public static class ModelosPlantas
         m.Bola(new Vector3(0, 0.36f, 0), new Vector3(0.52f, 0.6f, 0.46f), detalhe == 0 ? 2 : 1, 0.3f, 11, cor.Darkened(0.25f), cor.Lightened(0.12f), true);
         if (detalhe < 2)
             m.Bola(new Vector3(0.42f, 0.14f, 0.25f), new Vector3(0.24f, 0.25f, 0.22f), 1, 0.3f, 5, cor.Darkened(0.25f), cor.Lightened(0.08f), true);
+    }
+
+    private const string RochaDeMinerio = "base:rocha_";
+
+    // Os blocos de pedra de cada tamanho: meio, raio e semente da forma. O tamanho é quanto minério ainda resta.
+    private static readonly System.Collections.Generic.Dictionary<int, (Vector3 Meio, Vector3 Raio, int Forma)[]> Partes = new()
+    {
+        [50] = [(new(0, 0.62f, 0), new(0.62f, 0.86f, 0.56f), 11), (new(0.46f, 0.32f, 0.26f), new(0.38f, 0.46f, 0.36f), 5), (new(-0.42f, 0.26f, 0.3f), new(0.34f, 0.38f, 0.32f), 7), (new(-0.2f, 0.24f, -0.46f), new(0.36f, 0.34f, 0.3f), 3)],
+        [40] = [(new(0, 0.5f, 0), new(0.6f, 0.66f, 0.55f), 11), (new(0.46f, 0.3f, 0.26f), new(0.36f, 0.42f, 0.35f), 5), (new(-0.42f, 0.24f, 0.3f), new(0.32f, 0.34f, 0.3f), 7), (new(-0.2f, 0.16f, -0.5f), new(0.24f, 0.2f, 0.2f), 3)],
+        [30] = [(new(-0.04f, 0.38f, 0), new(0.55f, 0.5f, 0.5f), 11), (new(0.44f, 0.22f, 0.24f), new(0.32f, 0.3f, 0.3f), 5), (new(-0.46f, 0.12f, 0.34f), new(0.18f, 0.16f, 0.18f), 7)],
+        [20] = [(new(0, 0.32f, 0), new(0.44f, 0.46f, 0.4f), 13), (new(0.34f, 0.14f, 0.2f), new(0.22f, 0.22f, 0.2f), 5)],
+        [10] = [(new(0, 0.2f, 0), new(0.3f, 0.3f, 0.27f), 17)],
+    };
+
+    /// <summary>A mesma rocha, com pepitas do metal saindo da pedra. Minerada, ela encolhe de 10 em 10 até quebrar.</summary>
+    private static void RochaComMinerio(ConstrutorMalha m, int detalhe, string metal, int resta)
+    {
+        var pedra = new Color("7d7c7a");
+        // O cobre bruto tem verde da ferrugem e o metal alaranjado por baixo.
+        var (cor, outra) = metal switch
+        {
+            "cobre" => (new Color("35b58b"), new Color("d9783f")),
+            "ferro" => (new Color("c25a26"), new Color("8a3f22")),
+            _ => (new Color("d5dee6"), new Color("aab6c2")),
+        };
+        foreach (var (meio, raio, forma) in Partes[resta])
+        {
+            m.Bola(meio, raio, detalhe == 0 && raio.Y > 0.3f ? 2 : 1, 0.24f, forma, pedra.Darkened(0.28f), pedra.Lightened(0.14f), true);
+            // Cachos em espiral em volta da pedra, por todos os lados, menos embaixo: um pedaço maior e dois encostados nele.
+            var cachos = Mathf.Max(3, Mathf.RoundToInt((raio.X + raio.Y) * 6.5f));
+            for (var i = 0; i < cachos; i++)
+            {
+                var y = 0.92f - 1.15f * (i + 0.5f) / cachos;
+                var ang = i * 2.4f + forma;
+                for (var k = 0; k < (detalhe == 2 ? 1 : 3); k++)
+                {
+                    var (a, h) = (ang + (k == 0 ? 0f : k == 1 ? 0.34f : -0.2f), y + (k == 0 ? 0f : k == 1 ? 0.1f : -0.2f));
+                    var fora = new Vector3(Mathf.Cos(a) * Mathf.Sqrt(1f - h * h), h, Mathf.Sin(a) * Mathf.Sqrt(1f - h * h));
+                    var t = (k == 0 ? 0.13f : 0.08f) * (0.8f + 0.12f * ((i * 7 + forma + k) % 5));
+                    var achatada = new Vector3(t * (1f + 0.3f * (i % 2)), t * (1.3f - 0.5f * (i % 2)), t);
+                    var tom = (i + k) % 4 == 3 ? outra : cor;
+                    m.Bola(meio + fora * raio * 0.88f, achatada, 0, 0.42f, i * 3 + k + forma, tom.Darkened(0.35f), tom.Lightened(0.22f), true);
+                }
+            }
+        }
     }
 
     /// <summary>Um bloco de terra arada, com leiras que emendam no vizinho. Vem de horta.glb, gerado por ferramentas/horta.py.</summary>

@@ -18,12 +18,13 @@ public partial class PainelTopo : Control
         ("Pedra", ["base:bloco_pedra", "base:cascalho"]),
         ("Madeira", ["base:lenha", "base:tabua"]),
         ("Folhas, corda e tecido", ["base:fibra", "base:corda", "base:tecido"]),
-        ("Metal", ["base:barra_ferro", "base:barra_cobre", "base:minerio_ferro", "base:minerio_cobre", "base:trilho_ferro", "base:trilho_cobre"]),
+        ("Metal", ["base:barra_ferro", "base:barra_cobre", "base:barra_estanho", "base:barra_bronze", "base:minerio_ferro", "base:minerio_cobre", "base:minerio_estanho", "base:trilho_ferro", "base:trilho_cobre"]),
         ("Comida", ["base:batata_geodo", "base:cenoura", "base:beterraba", "base:repolho", "base:tomate", "base:trigo", "base:item_cogumelo_vermelho", "base:item_cogumelo_bege", "base:item_cogumelo_azul",
             "base:maca", "base:manga", "base:laranja", "base:pessego", "base:limao", "base:goiaba", "base:favo"]),
         ("Mel e cristais", ["base:pote_mel", "base:pote", "base:lasca_ciano", "base:lasca_verde", "base:lasca_amarela", "base:lasca_vermelha", "base:lasca_branca", "base:lasca_preta", "base:lasca_cinza"]),
         ("Sementes", ["base:lasca_coracao"]),
-        ("Equipamento", ["base:escudo", "base:espada", "base:capacete", "base:armadura", "base:martelo"]),
+        ("Equipamento", ["base:espada_cobre", "base:escudo_cobre", "base:capacete_cobre", "base:armadura_cobre", "base:lanca", "base:capacete_chapeu", "base:armadura_gibao",
+            "base:espada", "base:escudo", "base:capacete", "base:armadura", "base:espada_liga", "base:escudo_liga", "base:capacete_liga", "base:armadura_liga", "base:lanca_liga", "base:escudo_grande", "base:capacete_lanca", "base:martelo"]),
     ];
 
     private sealed record Faixa(string Nome, string[] Itens, Label Total, Button Botao, Panel? Lista, Label[] Quantidades);

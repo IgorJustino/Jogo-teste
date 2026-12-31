@@ -6,7 +6,8 @@ namespace Simulacao.Terreno;
 public sealed record Mapa(Mundo Mundo, IReadOnlyList<Planta> Plantas, float NivelAgua);
 
 /// <summary>
-/// Cria um vale de rio com encostas em degraus. A mesma semente gera sempre o mesmo mapa.
+/// Cria o mundo Três picos: campo aberto com um rio, montanhas nos cantos e encostas em degraus.
+/// A semente muda os detalhes; as montanhas ficam sempre no mesmo canto. A mesma semente gera sempre o mesmo mapa.
 /// As alturas são a do chão, ou seja, a do primeiro espaço livre acima do bloco do topo.
 /// </summary>
 public static class GeradorTerreno
@@ -22,10 +23,6 @@ public static class GeradorTerreno
     private const int ChaoMaximo = 51;
     private const int ChaoInicial = 9;
     private const int CamadaDeTerra = 3;
-    private const int VeiosDeFerro = 420;
-    private const int VeiosDeCobre = 520;
-    private const int FunduraDoCobre = 10;
-    private const int BlocosPorVeio = 14;
     private const float InclinacaoDaRocha = 1.19f; // tangente de 50°
 
     public static Mapa Gerar(CatalogoBlocos catalogo, int semente)
@@ -67,76 +64,58 @@ public static class GeradorTerreno
             }
         }
 
-        // O cobre é comum e raso; o ferro aparece menos nos paredões e vai até o fundo.
-        EspalharVeios(mundo, chao, pedra, catalogo.IndiceDe("base:pedra_ferro"), new Random(semente + 31), VeiosDeFerro, 4, Altura);
-        EspalharVeios(mundo, chao, pedra, catalogo.IndiceDe("base:pedra_cobre"), new Random(semente + 57), VeiosDeCobre, 2, FunduraDoCobre);
+        var rochas = new GeradorMinerios(mundo, chao, gramado, catalogo, semente).Espalhar();
         mundo.MarcarTudo();
-        return new Mapa(mundo, GeradorPlantas.Gerar(chao, gramado, semente), NivelAgua);
-    }
-
-    /// <summary>
-    /// Veios de minério dentro da pedra. Um a cada tantos começa num paredão, para dar para ver de fora;
-    /// os outros ficam até a fundura dada abaixo do chão.
-    /// </summary>
-    private static void EspalharVeios(Mundo mundo, int[,] chao, byte pedra, byte minerio, Random sorteio, int veios, int umExpostoACada, int fundura)
-    {
-        var paredes = new List<(int X, int Z)>();
-        for (var z = 1; z < Lado - 1; z++)
-        for (var x = 1; x < Lado - 1; x++)
-            if (mundo.Obter(x, chao[x, z] - 1, z) == pedra) paredes.Add((x, z));
-
-        for (var veio = 0; veio < veios; veio++)
-        {
-            var exposto = veio % umExpostoACada == 0 && paredes.Count > 0;
-            var (x, z) = exposto ? paredes[sorteio.Next(paredes.Count)] : (sorteio.Next(Lado), sorteio.Next(Lado));
-            var y = exposto ? chao[x, z] - 1 : sorteio.Next(Math.Max(1, chao[x, z] - fundura), chao[x, z]);
-            for (var i = 0; i < BlocosPorVeio; i++)
-            {
-                if (mundo.Obter(x, y, z) == pedra) mundo.PreencherColuna(x, z, y, y + 1, minerio);
-                var passo = sorteio.Next(2) * 2 - 1;
-                switch (sorteio.Next(3))
-                {
-                    case 0: x = Math.Clamp(x + passo, 0, Lado - 1); break;
-                    case 1: y = Math.Clamp(y + passo, 1, Altura - 1); break;
-                    default: z = Math.Clamp(z + passo, 0, Lado - 1); break;
-                }
-            }
-        }
+        return new Mapa(mundo, [.. rochas, .. GeradorPlantas.Gerar(chao, gramado, semente)], NivelAgua);
     }
 
     /// <summary>Quadrado plano no centro do mapa, reservado para o começo do jogo.</summary>
     internal static bool NaAreaInicial(int x, int z) =>
         Math.Abs(x - (Lado - 1) / 2f) < LadoAreaInicial / 2f && Math.Abs(z - (Lado - 1) / 2f) < LadoAreaInicial / 2f;
 
+    /// <summary>Onde passa o meio do rio nesta fila.</summary>
+    internal static float Rio(float z) => 80f + 13f * MathF.Sin(z / 36f + 2f) + 4f * MathF.Sin(z / 14f);
+
+    // As montanhas: meio, raio e altura acima do campo. A primeira é o morro do cobre, encostado na maior delas.
+    private static readonly (float X, float Z, float Raio, float Altura)[] Montes =
+        [(182, 88, 36, 19), (214, 30, 62, 44), (26, 206, 58, 34), (22, 36, 56, 46), (226, 214, 34, 15)];
+
     private static float AlturaEm(int x, int z, int semente)
     {
-        var fase = semente % 100;
-        var rio = 78f + 10f * MathF.Sin(z / 38f + fase) + 4f * MathF.Sin(z / 15f + fase * 2);
-        var distancia = x - rio;
+        var altura = 8.4f + Camadas(x, z, 22f, semente) * 3.2f;
+        for (var i = 0; i < Montes.Length; i++)
+        {
+            var (mx, mz, raio, alto) = Montes[i];
+            // O ruído recorta a beirada e quebra o cume, para não ficar um cone.
+            var longe = MathF.Sqrt((x - mx) * (x - mx) + (z - mz) * (z - mz)) / raio + (Camadas(x, z, 26f, semente + 40 + i) - 0.5f) * 0.75f;
+            altura += alto * MathF.Pow(Ruido.Suavizar(1.08f - longe), 0.85f) * (0.72f + 0.5f * Camadas(x, z, 18f, semente + 60 + i));
+        }
 
-        // Quanto se subiu da encosta: 0 no vale, 1 no alto. O lado leste tem um vale mais largo.
-        var recorte = Ruido.Em(x / 24f, z / 24f, semente) * 14f;
-        var subida = distancia < 0
-            ? (-distancia - 22f - recorte) / 42f
-            : (distancia - 78f - recorte) / 66f;
-        subida = Math.Clamp(subida, 0f, 1f);
+        // Perto do rio a montanha abre um vale, com a encosta irregular.
+        var doRio = MathF.Abs(x - Rio(z));
+        altura = Math.Min(altura, 8.4f + Math.Max(0f, doRio - 12f) * (0.5f + 1.9f * Camadas(x, z, 20f, semente + 80)));
 
-        var altura = 8.4f + Ruido.Em(x / 20f, z / 20f, semente + 1) * 1.8f;
-        altura += 44f * MathF.Pow(subida, 1.15f) * (0.6f + 0.55f * Ruido.Em(x / 27f, z / 27f, semente + 2));
-
-        const float degrau = 5f;
-        var parte = altura / degrau;
-        var emDegraus = (MathF.Floor(parte) + Ruido.Suavizar((parte - MathF.Floor(parte) - 0.5f) / 0.5f)) * degrau;
-        altura = float.Lerp(altura, emDegraus, 0.8f * Ruido.Suavizar(subida * 8f));
+        if (altura > 13f)
+        {
+            const float degrau = 5f;
+            var parte = altura / degrau;
+            var emDegraus = (MathF.Floor(parte) + Ruido.Suavizar((parte - MathF.Floor(parte) - 0.5f) / 0.5f)) * degrau;
+            altura = float.Lerp(altura, emDegraus, 0.75f);
+        }
 
         var foraDaArea = Math.Max(Math.Abs(x - (Lado - 1) / 2f), Math.Abs(z - (Lado - 1) / 2f)) - LadoAreaInicial / 2f;
         altura = float.Lerp(altura, ChaoInicial, Ruido.Suavizar(1f - foraDaArea / 8f));
 
-        var margem = float.Lerp(ChaoMinimo, 8.4f, Ruido.Suavizar((Math.Abs(distancia) - 3.5f) / 6f));
-        if (Math.Abs(distancia) < 9.5f) altura = Math.Min(altura, margem);
+        var margem = float.Lerp(ChaoMinimo, 8.4f, Ruido.Suavizar((doRio - 3.5f) / 6f));
+        if (doRio < 9.5f) altura = Math.Min(altura, margem);
 
         return Math.Clamp(altura, ChaoMinimo, ChaoMaximo);
     }
+
+    /// <summary>Três ruídos somados, do grande ao pequeno, de 0 a 1.</summary>
+    private static float Camadas(float x, float z, float tamanho, int semente) =>
+        (Ruido.Em(x / tamanho, z / tamanho, semente) * 4f + Ruido.Em(x / tamanho * 2f, z / tamanho * 2f, semente + 9) * 2f
+            + Ruido.Em(x / tamanho * 4f, z / tamanho * 4f, semente + 17)) / 7f;
 
     private static float Inclinacao(float[,] alturas, int x, int z)
     {

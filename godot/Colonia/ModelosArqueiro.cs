@@ -124,7 +124,7 @@ public sealed class BestaNaMao : IArmaDeTiro
         (_esquerda, _direita) = (esqueleto.FindBone("mao_e"), esqueleto.FindBone("mao_d"));
         var (besta, lugar) = ModelosArqueiro.Peca("Besta");
         _daBesta = esqueleto.GetBoneGlobalRest(_esquerda).AffineInverse() * lugar;
-        _palma = esqueleto.GetBoneGlobalRest(_direita).AffineInverse() * ModelosCavaleiro.Espada().NaMao.Origin;
+        _palma = esqueleto.GetBoneGlobalRest(_direita).AffineInverse() * ModelosSoldado.Palma;
         Arma = prender("mao_e", besta, lugar);
         foreach (var no in (Node3D[])[_umLado, _outroLado, _flecha]) Arma.AddChild(no);
         (var aljava, _naAljava) = ArcoNaMao.Aljava(prender);
@@ -179,7 +179,7 @@ public sealed class ArcoNaMao : IArmaDeTiro
         var (arco, lugar) = ModelosArqueiro.Peca("Arco");
         _doArco = esqueleto.GetBoneGlobalRest(_esquerda).AffineInverse() * lugar;
         // A espada vem do arquivo com a origem bem na palma da mão direita.
-        _palma = esqueleto.GetBoneGlobalRest(_direita).AffineInverse() * ModelosCavaleiro.Espada().NaMao.Origin;
+        _palma = esqueleto.GetBoneGlobalRest(_direita).AffineInverse() * ModelosSoldado.Palma;
         Arma = prender("mao_e", arco, lugar);
         foreach (var no in (Node3D[])[_cima, _baixo, _flecha]) Arma.AddChild(no);
         (var corpo, _naAljava) = Aljava(prender);

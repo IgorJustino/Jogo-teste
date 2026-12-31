@@ -9,6 +9,12 @@ public sealed partial class Colonia
     private const float ResistenciaPorDureza = 120f;
     private const float ResistenciaDePosto = 150f;
     private const float ResistenciaDePlanta = 80f;
+    // Quanto vale, em blocos andados, passar por cada coisa. A ordem decide o ataque:
+    // porta comum < porta reforçada < muro de uma camada < duas portas reforçadas < muro de duas camadas.
+    private const float CustoDaPorta = 40f;
+    private const float CustoDaPortaReforcada = 100f;
+    private const float CustoDoMuro = 150f;
+    private const float PortaReforcada = 250f;
     private const float SegundosParaArrancar = 4f;
     private const float SegundosParaPegar = 1f;
     private const float DesisteEm = 60f;
@@ -69,8 +75,16 @@ public sealed partial class Colonia
             // O chão sumiu, ou algo tomou o lugar dele.
             oco.Celula = _navegacao.Assentar(oco.Celula);
             EsquecerRota(oco);
+            oco.Desvio = null;
+            if (oco.Posicao.Y > oco.Celula.Y + 0.5f)
+            {
+                oco.InicioDaQueda ??= oco.Posicao.Y;
+                (oco.Tiro, oco.Mira) = (null, null);
+            }
         }
+        if (CairOco(oco)) return;
 
+        if (Agora < oco.AbreEm) return;
         if (oco.Desvio is { } desvio)
         {
             Avancar(oco, desvio);
@@ -88,7 +102,11 @@ public sealed partial class Colonia
         oco.Arremessando = false;
         var portador = Portador();
         oco.Escoltando = !oco.ComCoracao && portador is not null;
-        var inimigo = !oco.ComCoracao ? QuemEnfrenta(oco, portador) : null;
+        Gelmo? inimigo = null;
+        Posto? visado = null;
+        if (oco.ComCoracao || portador is not null) LargarCaca(oco);
+        if (oco.Escoltando) inimigo = QuemEnfrenta(oco, portador!);
+        else if (!oco.ComCoracao) (inimigo, visado) = Cacar(oco);
         var colado = inimigo is not null && AoAlcance(inimigo.Celula, oco);
         if (Apedrejar(oco, colado)) return;
         if (inimigo is not null && colado)
@@ -103,13 +121,31 @@ public sealed partial class Colonia
             return;
         }
 
+        if (visado is not null && MaisPertoDe(visado, oco.Celula) is var canto && Junto(canto, oco.Celula))
+        {
+            oco.Perdido = 0f;
+            if (Golpear(oco, canto.Centro + new System.Numerics.Vector3(0, 0.5f, 0))) Danificar(new Barreira(canto, visado, ResistenciaDePosto - visado.Dano), oco.Tipo.Obra);
+            return;
+        }
+        if (!oco.Escoltando && (inimigo is not null || visado is not null))
+        {
+            Perseguir(oco, inimigo is not null ? inimigo : visado!, inimigo?.Celula ?? MaisPertoDe(visado!, oco.Celula));
+            return;
+        }
+
         if ((inimigo is not null ? (inimigo.Celula, 1) : AlvoDoOco(oco, portador)) is not var (alvo, raio))
         {
             Perder(oco);
             return;
         }
-        if (BuscaDoOco.Chegou(oco.Celula, alvo, raio) && Encostou(oco))
+        if (BuscaDoOco.Chegou(oco.Celula, alvo, raio))
         {
+            if (!Encostou(oco))
+            {
+                // Uma briga o parou no meio do passo: volta ao centro do bloco antes de continuar.
+                Avancar(oco, oco.Celula);
+                return;
+            }
             if (oco.Celula == oco.Saida && oco.ComCoracao) Acabou = true;
             else if (!oco.Escoltando && inimigo is null) Arrancar(oco, alvo);
             else oco.Perdido = 0f;
@@ -119,7 +155,14 @@ public sealed partial class Colonia
         if (oco.Busca is { } busca)
         {
             if (busca.Processar(PassosDaBuscaPorTick, oco.Rota) is not { } achou) return;
+            if (!achou && busca.Modo == Passagem.Derrubar)
+            {
+                // Preso, ou a árvore-mãe está cercada por barranco: procura de novo, agora podendo cavar terra e rocha.
+                busca.Reiniciar(oco.Celula, alvo, raio, Passagem.Cavar, PassosDe(oco.Tipo));
+                return;
+            }
             (oco.Busca, oco.Passo, oco.SemCaminho) = (null, 0, !achou);
+            if (achou) PreverBarreiras(oco);
             if (!achou) (oco.ProximaBusca, _) = (Agora + 5, oco.Rota);
         }
         if (oco.Passo >= oco.Rota.Count || Navegacao.Distancia(alvo, oco.AlvoDaRota) > 1.5f)
@@ -128,7 +171,7 @@ public sealed partial class Colonia
             if (Agora < oco.ProximaBusca) return;
             EsquecerRota(oco);
             oco.AlvoDaRota = alvo;
-            oco.Pesquisa.Reiniciar(oco.Celula, alvo, raio);
+            oco.Pesquisa.Reiniciar(oco.Celula, alvo, raio, Passagem.Derrubar, PassosDe(oco.Tipo));
             oco.Busca = oco.Pesquisa;
             return;
         }
@@ -141,7 +184,27 @@ public sealed partial class Colonia
     private static void EsquecerRota(Oco oco)
     {
         oco.Rota.Clear();
-        (oco.Passo, oco.Busca) = (0, null);
+        oco.Previstas.Clear();
+        (oco.Passo, oco.Busca, oco.Cacando) = (0, null, false);
+    }
+
+    private void PreverBarreiras(Oco oco)
+    {
+        var de = oco.Celula;
+        foreach (var para in oco.Rota)
+        {
+            _barreiras.Clear();
+            ListarBarreiras(de, para, _barreiras);
+            if (_barreiras.Count > 0) oco.Previstas.Add(para);
+            de = para;
+        }
+    }
+
+    /// <summary>Alguém abriu uma passagem aqui: quem ia derrubar outra coisa vê se compensa entrar por ela.</summary>
+    private void AvisarDaPassagem(Oco quem, Celula aberta)
+    {
+        foreach (var outro in _ocos)
+            if (outro != quem && outro.Previstas.Count > 0 && !outro.Rota.Contains(aberta)) EsquecerRota(outro);
     }
 
     private (Celula Celula, int Raio)? AlvoDoOco(Oco oco, Oco? portador)
@@ -181,16 +244,17 @@ public sealed partial class Colonia
         return oco.Celula;
     }
 
-    private Gelmo? QuemEnfrenta(Oco oco, Oco? portador)
+    /// <summary>Na escolta, só interessa quem ameaça o portador ou o próprio Oco.</summary>
+    private Gelmo? QuemEnfrenta(Oco oco, Oco portador)
     {
         Gelmo? perto = null;
         var menor = float.MaxValue;
         foreach (var gelmo in _gelmos)
         {
             if (gelmo.Desmaiado || gelmo.Voando || !(gelmo.Inimigo == oco || gelmo.Item is { Tipo: CristalDoCoracao } ||
-                portador is not null && Navegacao.Distancia(gelmo.Celula, portador.Celula) <= 4f)) continue;
+                Navegacao.Distancia(gelmo.Celula, portador.Celula) <= 4f)) continue;
             var distancia = Navegacao.Distancia(gelmo.Celula, oco.Celula);
-            if (distancia < menor && (portador is not null || AoAlcance(gelmo.Celula, oco))) (perto, menor) = (gelmo, distancia);
+            if (distancia < menor) (perto, menor) = (gelmo, distancia);
         }
         return perto;
     }
@@ -282,6 +346,13 @@ public sealed partial class Colonia
         ListarBarreiras(oco.Celula, proxima, _barreiras);
         if (_barreiras.Count > 0)
         {
+            // Isto não estava aqui quando ele escolheu o caminho.
+            if (!oco.Previstas.Contains(proxima))
+            {
+                EsquecerRota(oco);
+                oco.Desvio = null;
+                return;
+            }
             var barreira = _barreiras[0];
             if (float.IsPositiveInfinity(barreira.Resta)) EsquecerRota(oco);
             else if (Golpear(oco, barreira.Celula.Centro + new System.Numerics.Vector3(0, 0.5f, 0))) Danificar(barreira, oco.Tipo.Obra);
@@ -300,6 +371,7 @@ public sealed partial class Colonia
         }
         (oco.Posicao, oco.Celula) = (proxima.Centro, proxima);
         oco.Passo++;
+        if (oco.Previstas.Remove(proxima)) AvisarDaPassagem(oco, proxima);
     }
 
     private bool Pisa(Celula c) =>
@@ -364,9 +436,18 @@ public sealed partial class Colonia
         Desmanchar(c);
     }
 
-    private BuscaDoOco BuscaDe(Conteudo.TipoInimigo tipo) => new((c, passos) => PassosDoOco(tipo, c, passos));
+    /// <summary>Bloco posto pelos Gelmos, e não do terreno.</summary>
+    private bool Construido(Celula c) => Mundo.PecaEm(c) is not null || TipoEm(c)?.BordaDaPeca == true;
 
-    private int PassosDoOco(Conteudo.TipoInimigo tipo, Celula c, List<(Celula Celula, float Custo)> passos)
+    // Uma função por tipo, guardada: criar outra a cada busca encheria a memória no meio da luta.
+    private readonly Dictionary<Conteudo.TipoInimigo, Func<Celula, List<(Celula Celula, float Custo)>, Passagem, int>> _passosPorTipo = [];
+
+    private Func<Celula, List<(Celula Celula, float Custo)>, Passagem, int> PassosDe(Conteudo.TipoInimigo tipo) =>
+        _passosPorTipo.TryGetValue(tipo, out var passosDele) ? passosDele : _passosPorTipo[tipo] = CriarPassos(tipo);
+
+    private Func<Celula, List<(Celula Celula, float Custo)>, Passagem, int> CriarPassos(Conteudo.TipoInimigo tipo) => (c, passos, modo) => PassosDoOco(tipo, c, passos, modo);
+
+    private int PassosDoOco(Conteudo.TipoInimigo tipo, Celula c, List<(Celula Celula, float Custo)> passos, Passagem modo)
     {
         Span<bool> livres = stackalloc bool[4];
         for (var i = 0; i < AoLado.Length; i++)
@@ -411,8 +492,24 @@ public sealed partial class Colonia
             _barreiras.Clear();
             ListarBarreiras(c, para, _barreiras);
             var custo = para.Y == c.Y ? 1f : 1.4f;
-            foreach (var b in _barreiras) custo += MathF.Ceiling(b.Resta / tipo.Obra) * tipo.Intervalo * tipo.Velocidade;
-            if (!float.IsPositiveInfinity(custo)) passos.Add((para, custo));
+            if (_barreiras.Count > 0 && modo == Passagem.Andar) return;
+            var (resta, inteiro) = (0f, 0f);
+            foreach (var b in _barreiras)
+            {
+                if (float.IsPositiveInfinity(b.Resta)) return;
+                if (b.Posto?.Tipo.Porta is { } porta)
+                    custo += (porta.Resistencia >= PortaReforcada ? CustoDaPortaReforcada : CustoDaPorta) * b.Resta / porta.Resistencia;
+                else if (b.Posto is null && _navegacao.Cheio(b.Celula.X, b.Celula.Y, b.Celula.Z) && Construido(b.Celula))
+                {
+                    // Um passo é uma camada, tenha ele um ou três blocos a tirar. O que já apanhou custa menos.
+                    resta += b.Resta;
+                    inteiro += (TipoEm(b.Celula)?.Dureza ?? 1f) * ResistenciaPorDureza;
+                }
+                else if (b.Posto is null && modo != Passagem.Cavar && _navegacao.Cheio(b.Celula.X, b.Celula.Y, b.Celula.Z)) return;
+                else custo += MathF.Ceiling(b.Resta / tipo.Obra) * tipo.Intervalo * tipo.Velocidade;
+            }
+            if (inteiro > 0f) custo += CustoDoMuro * resta / inteiro;
+            passos.Add((para, custo));
         }
     }
 

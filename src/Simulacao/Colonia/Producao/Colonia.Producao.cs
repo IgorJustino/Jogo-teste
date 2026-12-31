@@ -146,7 +146,8 @@ public sealed partial class Colonia
         var lugar = new Celula(x, y + 1, z);
         if (!_lugares.ContainsKey(lugar) || _navegacao.Cheio(x, y, z)) return;
         var posto = _postos.Find(p => p.Celulas().Any(c => c.Celula == lugar))!;
-        Retirar(posto);
+        // Caiu junto com o chão: como no que os inimigos derrubam, só metade se aproveita. Lanternas e vasos voltam inteiros.
+        Retirar(posto, posto.Tipo.Fixo || posto.Tipo.Enfeite is not null ? 1f : 0.5f);
         if (posto.Tipo.Fixo) _semChao.Add(posto);
     }
 
@@ -219,7 +220,7 @@ public sealed partial class Colonia
                 {
                     var entra = posto.Receita.Entra.TryGetValue(aceito, out var pede);
                     // Casulo e encomendas guardam só uma rodada: o restante continua disponível à colônia.
-                    lugar = new Lugar(aceito, entra, (posto.Receita.Nasce || posto.Tipo.SobEncomenda) && entra ? pede : posto.Tipo.Cabe?.GetValueOrDefault(tipo) is > 0 and var cabe ? cabe : Pilha(aceito), posto,
+                    lugar = new Lugar(aceito, entra, (posto.Receita.Nasce || posto.Tipo.SobEncomenda) && entra ? pede : posto.Tipo.QuantoCabe(tipo, aceito) is > 0 and var cabe ? cabe : Pilha(aceito), posto,
                         NoCorpo: TipoPosto.NoCorpo(tipo), Abrigo: tipo == TipoPosto.Abrigo, Aceita: TipoPosto.Alternativas(tipo));
                     if (lugar.Aceita is not null && ItemEm(c) is { } ja && lugar.Aceita.Contains(ja.Tipo)) lugar = lugar with { Tipo = ja.Tipo };
                     if (!lugar.Abrigo) (lugar.Entrada ? entradas : saidas).Add(c);

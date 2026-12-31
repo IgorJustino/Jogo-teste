@@ -126,6 +126,16 @@ public sealed class Tarefa
     /// <summary>A peça a construir. Null no bloco comum e nas outras tarefas.</summary>
     public Terreno.Peca? Peca { get; init; }
 
+    /// <summary>Ao cavar: a rotação do degrau de terra que fica no lugar do bloco. Null se o bloco só sai.</summary>
+    public int? Degrau { get; internal set; }
+
+    /// <summary>Ao cavar: as ordens que se encostam têm o mesmo número, e descem juntas, camada por camada.</summary>
+    internal int Grupo { get; set; } = -1;
+
+    /// <summary>Num túnel, o trecho, contado de 1, e a distância até a entrada dele. Fora de um, 0.</summary>
+    internal int Ramo { get; set; }
+    internal int Fatia { get; set; }
+
     /// <summary>Blocos que já chegaram à obra de uma peça que gasta mais de um.</summary>
     public int Entregues { get; internal set; }
 

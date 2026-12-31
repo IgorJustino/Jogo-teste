@@ -133,10 +133,31 @@ public partial class VisualPlantas : Node3D
         }
     }
 
-    private static Transform3D Pose(Planta p) => new(new Basis(Vector3.Up, p.Giro).Scaled(Vector3.One * p.Escala), new Vector3(p.X, p.Tipo == ModelosJardim.Relva ? p.Y + 0.012f : p.Y, p.Z));
+    // Acima do corte da visão por camadas, a planta fica longe e minúscula, como as que saíram do mapa.
+    private static Transform3D Pose(Planta p) => Corte.Esconde(p.Y) ? new Transform3D(Basis.Identity.Scaled(Vector3.One * 0.0001f), Vector3.Down * 100f) : new(new Basis(Vector3.Up, p.Giro).Scaled(Vector3.One * p.Escala), new Vector3(p.X, p.Tipo == ModelosJardim.Relva ? p.Y + 0.012f : p.Y, p.Z));
+
+    private int _versaoDoCorte = Corte.Versao;
+    private float _alturaDoCorte = float.MaxValue;
+
+    private void Cortar()
+    {
+        if (_versaoDoCorte == Corte.Versao) return;
+        _versaoDoCorte = Corte.Versao;
+        var (antes, agora) = (_alturaDoCorte, Corte.Ligado ? Corte.Altura : float.MaxValue);
+        _alturaDoCorte = agora;
+        foreach (var (planta, lugar) in _lotes)
+        {
+            // Só mexe nas que passaram de um lado para o outro.
+            if (planta.Y > antes == planta.Y > agora) continue;
+            var pose = Pose(planta);
+            foreach (var lote in lugar.Lotes) lote.SetInstanceTransform(lugar.Indice, pose with { Origin = pose.Origin - lugar.Origem });
+        }
+        foreach (var lote in _novas.Values) lote.Mudou = true;
+    }
 
     public override void _Process(double delta)
     {
+        Cortar();
         foreach (var lote in _novas.Values)
         {
             if (!lote.Mudou) continue;

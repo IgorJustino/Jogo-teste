@@ -334,7 +334,10 @@ public partial class TorasSoltas : Node3D
         var parte = (float)Engine.GetPhysicsInterpolationFraction();
         foreach (var monte in _montes.Values)
             foreach (var tora in monte.Toras)
+            {
                 if (tora.Corpo is not null) tora.Desenho.Transform = NoTamanho(tora.Antes.InterpolateWith(tora.Agora, parte));
+                tora.Desenho.Visible = !Jogo.Corte.Esconde(tora.Desenho.Position.Y - Raio);
+            }
 
         for (var i = _arvores.Count - 1; i >= 0; i--)
         {

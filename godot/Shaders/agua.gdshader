@@ -6,6 +6,8 @@ uniform sampler2D colunas : filter_nearest, repeat_disable;
 uniform vec4 rasa : source_color = vec4(0.36, 0.55, 0.55, 0.62);
 uniform vec4 funda : source_color = vec4(0.16, 0.32, 0.37, 0.9);
 
+uniform float corte = 1000.0;
+
 varying float profundidade;
 varying vec2 lugar;
 
@@ -17,7 +19,7 @@ void vertex() {
 	// UV2 diz de qual coluna do pedaço é o vértice; os quatro cantos são só dela.
 	ivec2 dona = ivec2(round(UV2)) + ivec2(round(NODE_POSITION_WORLD.xz));
 	vec2 propria = coluna(dona);
-	if (propria.y < 0.03) {
+	if (propria.y < 0.03 || propria.x > corte + 0.5) {
 		VERTEX = vec3(0.0, -100.0, 0.0);
 	} else {
 		// Cada canto usa a média das colunas molhadas em volta, para a superfície ficar contínua.
