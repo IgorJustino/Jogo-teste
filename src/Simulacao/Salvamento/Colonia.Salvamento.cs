@@ -39,7 +39,7 @@ public sealed partial class Colonia
                 g.Nadando, g.Caindo || g.Voando, g.Vida, Referencia(g.Inimigo is { } inimigo && _ocos.Contains(inimigo) ? inimigo.Id : null), g.Desmaiado, g.Ferido, g.LutaOrdenada, g.Golpe,
                 g.DesmaiadoAte, g.SemLutarAte, g.ProximoDescanso, g.VelocidadeDeQueda, g.Voando ? Math.Clamp(g.Posicao.Y, 0f, Mundo.Altura) : g.InicioDaQueda, g.Tonto,
                 g.TontoAte, g.Saciedade, g.MotivoDaFome.ToString(), g.ProximaRefeicao, g.Trabalho,
-                g.Flechas, g.TipoDeFlecha, g.Guarda is { } guarda ? (LugarSalvo)guarda : null, g.Levantada, g.Setor?.Id)).ToArray(),
+                g.Flechas, g.TipoDeFlecha, g.Guarda is { } guarda ? (LugarSalvo)guarda : null, g.Levantada, g.Setor?.Id, g.Parado, g.Segurando)).ToArray(),
             _postos.Concat(_semChao).Select(p => new PostoSalvo(Identidade(p.Id), p.Tipo.Id, p.Canto, p.Pronto,
                 p.Girado, p.Trancada, p.Dano, p.SemCristal, p.Tipo.Opcoes.Count > 0 ? NomeDaReceita(p.Tipo.Opcoes[p.Escolhida]) : null,
                 p.Gerado, p.Urgente, p.Encomendas.Select(e => new PedidoSalvo(Identidade(e.Id), NomeDaReceita(p.Tipo.Opcoes[e.Receita]), e.Restante)).ToArray(),
@@ -321,7 +321,7 @@ public sealed partial class Colonia
                 ProximoDescanso = g.ProximoDescanso, VelocidadeDeQueda = g.VelocidadeDeQueda, InicioDaQueda = g.InicioDaQueda,
                 Tonto = g.Tonto, TontoAte = g.TontoAte, Saciedade = g.Saciedade, MotivoDaFome = Nome<Motivo>(g.MotivoDaFome),
                 ProximaRefeicao = g.ProximaRefeicao, Trabalho = g.Trabalho, Flechas = g.Flechas, TipoDeFlecha = g.TipoDeFlecha,
-                Guarda = g.Guarda is { } guarda ? (Celula)guarda : null, Levantada = g.Levantada, Setor = SetorSalvo(g.Setor), UltimoProgresso = colonia.Agora };
+                Guarda = g.Guarda is { } guarda ? (Celula)guarda : null, Levantada = g.Levantada, Setor = SetorSalvo(g.Setor), Parado = g.Parado, Segurando = g.Segurando, UltimoProgresso = colonia.Agora };
             gelmos.Add(g.Id, gelmo); colonia._gelmos.Add(gelmo);
         }
         var itens = new Dictionary<string, Item>();

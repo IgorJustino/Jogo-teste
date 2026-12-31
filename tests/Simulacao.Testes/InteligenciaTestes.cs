@@ -168,7 +168,7 @@ public class InteligenciaTestes(ITestOutputHelper saida)
     public void Com_muro_no_caminho_ele_vai_a_porta(string tipo, string inimigo, int x)
     {
         Criar();
-        var porta = Por(tipo, x, 25);
+        var porta = Por(tipo, x, 26);
         Muro(26, Talhada, porta);
         var antes = BlocosEm(26);
         var oco = _colonia.CriarInimigo(inimigo, Em(24, 10))!;
@@ -186,8 +186,8 @@ public class InteligenciaTestes(ITestOutputHelper saida)
     {
         Criar();
         // Dois muros com um corredor no meio; onde há uma camada só, o corredor é cheio até o segundo muro.
-        var fora = Por(tipo, 24, 21);
-        var dentro = Por(tipo, 24, 25);
+        var fora = Por(tipo, 24, 22);
+        var dentro = Por(tipo, 24, 26);
         Muro(22, Talhada, fora);
         Muro(26, Talhada, dentro);
         if (camadas == 1)
@@ -267,7 +267,7 @@ public class InteligenciaTestes(ITestOutputHelper saida)
     public void Quando_um_abre_a_porta_o_outro_desiste_do_que_ia_derrubar()
     {
         Criar();
-        var (a, b) = (Por(Ferragens, 14, 25), Por(Ferragens, 34, 25));
+        var (a, b) = (Por(Ferragens, 14, 26), Por(Ferragens, 34, 26));
         Muro(26, Talhada, a, b);
         a.Dano = 200f;
         var primeiro = _colonia.CriarInimigo(Vulto, Em(14, 18))!;

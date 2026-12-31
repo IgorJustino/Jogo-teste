@@ -44,14 +44,15 @@ public class MapaTestes
             var chao = mundo.AlturaDoChao(x, z);
             minimo = Math.Min(minimo, chao);
             maximo = Math.Max(maximo, chao);
-            Assert.Equal(chao > 40, Superficie(mundo, x, z) == "base:neve");
+            Assert.Equal(chao > 47, Superficie(mundo, x, z) == "base:neve");
         }
 
         Assert.InRange(maximo - minimo, 44, 48);
 
         var inicio = (Lado - GeradorTerreno.LadoAreaInicial) / 2;
         var alturas = from x in Enumerable.Range(inicio, 40) from z in Enumerable.Range(inicio, 40) select mundo.AlturaDoChao(x, z);
-        Assert.Single(alturas.Distinct());
+        // Uma camada é o fundo, que não se cava: sobram 15.
+        Assert.Equal(16, Assert.Single(alturas.Distinct()));
     }
 
     [Theory]

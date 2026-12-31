@@ -30,7 +30,7 @@ Maquete clicável: `interface/setores.html`. Fotos: `imagens/interface-setores-*
 | Invasões | alto, à direita do nome |
 
 Dois formatos para os setores: **A**, aba na direita com todos na mesma coluna (recomendado); **B**, cartões embaixo, que mostram poucos setores de cada vez.
-No menu de baixo ficam selecionar, desmontar e os oito grupos de construção. Cavar, cortar, colher e plantar passam para a direita; "urgente" vira a prioridade muito alta.
+No menu de baixo ficam selecionar (que também desmarca e desmonta) e os oito grupos de construção. Cavar, cortar, colher e plantar passam para a direita; "urgente" vira a prioridade muito alta.
 
 ## Regras no jogo, a confirmar jogando
 1. Tudo que se posiciona vai para o setor ativo, escrito acima do menu de baixo. Dá para mudar uma obra de setor depois.

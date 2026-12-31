@@ -81,7 +81,7 @@ public class MatrizTestes(ITestOutputHelper saida)
     public void Sem_Gelmo_a_vista_joga_na_porta_ou_no_muro_que_fecha_o_caminho(bool comPorta)
     {
         var mae = Criar(arvore: true);
-        var porta = comPorta ? _colonia.CriarPosto("base:portao_reforcado", Em(24, 25))! : null;
+        var porta = comPorta ? _colonia.CriarPosto("base:portao_reforcado", Em(24, 26))! : null;
         _colonia.Tick();
         for (var x = 0; x < 48; x++)
         for (var y = Chao; y < Chao + 4; y++)

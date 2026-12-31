@@ -305,7 +305,7 @@ public sealed partial class Colonia
             while (resta > 0 && carrinho._carga.TryGetValue(tipo, out var ha) && OndeDescarregar(carrinho.Celula, tipo) is var (lugar, livre))
             {
                 var passa = Math.Min(resta, Math.Min(ha, livre));
-                if (_lugares[lugar].Tipo != tipo) _lugares[lugar] = _lugares[lugar] with { Tipo = tipo };
+                Destinar(lugar, tipo);
                 CriarItem(tipo, lugar, passa);
                 resta -= passa;
                 carrinho.Total -= passa;

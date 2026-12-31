@@ -494,7 +494,7 @@ public class SalvamentoTestes(ITestOutputHelper saida)
     {
         var mapa = GeradorTerreno.Gerar(Base.Blocos, semente);
         var colonia = InicioDeJogo.Criar(mapa, Base.Tudo);
-        Celula Centro(int x, int z) => new(x, 9, z);
+        Celula Centro(int x, int z) => new(x, 16, z);
         var estrado = colonia.CriarPosto("base:estrado", Centro(116, 116))!;
         var bancada = colonia.CriarPosto("base:bancada", Centro(121, 116))!;
         var armeiro = colonia.CriarPosto("base:armeiro", Centro(127, 116))!;
@@ -508,7 +508,7 @@ public class SalvamentoTestes(ITestOutputHelper saida)
         colonia.CriarItem(Colonia.Colonia.BlocoDePedra, Centro(116, 129), 12);
         var obras = new List<Tarefa>();
         for (var x = 134; x < 138; x++)
-        for (var y = 9; y <= 10; y++) obras.Add(colonia.PedirConstruir(new Celula(x, y, 134))!);
+        for (var y = 16; y <= 17; y++) obras.Add(colonia.PedirConstruir(new Celula(x, y, 134))!);
         Assert.All(obras, o => Assert.NotNull(o));
         // Um agricultor junto à margem permite exercitar o terreno real sem uma viagem pelo mapa inteiro.
         var margem = (from z in Enumerable.Range(20, 216) from x in Enumerable.Range(20, 216)
@@ -691,12 +691,34 @@ public class SalvamentoTestes(ITestOutputHelper saida)
     {
         Cabecalho = d.Cabecalho with { Versao = 2 },
         Itens = d.Itens.Select(i => i.Tipo == "base:tabua" ? i with { Tipo = "base:lenha", Quantidade = i.Quantidade / 4 } : i).ToArray(),
+        Postos = d.Postos.Select(p => p with { Tipo = p.Tipo.Replace("_v10", "") }).ToArray(),
     });
 
+    /// <summary>Porta e serraria da versão 10 continuam do tamanho que tinham; as novas têm o tamanho novo.</summary>
+    [Fact]
+    public void Portas_e_serraria_da_versao_10_ficam_como_eram()
+    {
+        var colonia = Plano(1, false);
+        colonia.ConstrucaoInstantanea = true;
+        var porta = colonia.CriarPosto("base:portao_reforcado_v10", Em(20, 20))!;
+        colonia.Trancar(porta, true);
+        colonia.CriarPosto("base:serraria_v10", Em(10, 10));
+        Passar(colonia, 1);
+        var aberta = Carregar(Alterar(Salvar(colonia), d => d with
+        {
+            Cabecalho = d.Cabecalho with { Versao = 10 }, Postos = d.Postos.Select(p => p with { Tipo = p.Tipo.Replace("_v10", "") }).ToArray(),
+        }));
+        Assert.Equal(["base:portao_reforcado_v10", "base:serraria_v10"], aberta.Postos.Select(p => p.Tipo.Id));
+        Assert.Equal(["portão reforçado", "serraria"], aberta.Postos.Select(p => p.Tipo.Nome));
+        Assert.True(aberta.Postos[0] is { Pronto: true, Trancada: true, Tipo.Porta.Altura: 3 });
+        Passar(aberta, 5);
+        Assert.Equal(2, Carregar(Salvar(aberta)).Postos.Count);
+    }
+
     [Theory]
-    [InlineData("base:porta_madeira", true)]
-    [InlineData("base:porta_ferragens", false)]
-    [InlineData("base:portao_reforcado", true)]
+    [InlineData("base:porta_madeira_v10", true)]
+    [InlineData("base:porta_ferragens_v10", false)]
+    [InlineData("base:portao_reforcado_v10", true)]
     [InlineData("base:cama", false)]
     public void Obra_da_versao_2_continua_de_onde_parou_em_qualquer_momento(string tipo, bool girado)
     {

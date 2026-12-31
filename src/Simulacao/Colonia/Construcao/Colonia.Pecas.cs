@@ -135,6 +135,9 @@ public sealed partial class Colonia
         _lugares.ContainsKey(c) || NoTrilho(c) || NoTrilho(c with { Y = c.Y - 1 }) || _navegacao.TemPonte(c) || _navegacao.TemPonte(c with { Y = c.Y - 1 }) ||
         _postos.Exists(p => p.NoVao(c)) || _obras.GetValueOrDefault(c) is { Automatica: false };
 
+    /// <summary>Há um bloco ou uma peça marcada para construir aqui? Outra pode ser marcada em cima.</summary>
+    public bool Marcado(Celula c) => ConstruirEm(c) is not null;
+
     private Tarefa? ConstruirEm(Celula c) => _obras.GetValueOrDefault(c) is { Tipo: TipoTarefa.Construir } obra ? obra : null;
 
     /// <summary>Falta construir algo logo abaixo de alguma parte da peça.</summary>

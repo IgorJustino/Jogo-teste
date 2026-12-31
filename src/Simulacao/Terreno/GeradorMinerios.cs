@@ -9,7 +9,7 @@ namespace Simulacao.Terreno;
 internal sealed class GeradorMinerios(Mundo mundo, int[,] chao, bool[,] gramado, CatalogoBlocos catalogo, int semente)
 {
     /// <summary>
-    /// Jazidas de um minério. DeLonge e AteLonge são a distância do meio do mapa; ChaoMinimo, a altura do terreno.
+    /// Jazidas de um minério. DeLonge e AteLonge são a distância do meio do mapa; ChaoMinimo, a altura do terreno sem contar o Fundo.
     /// As primeiras AVista começam num paredão; as outras não aparecem de fora. Pistas são rochas pequenas por cima.
     /// </summary>
     private readonly record struct Jazidas(string Minerio, int Quantas, int Blocos, float DeLonge, float AteLonge, int ChaoMinimo, int DeFundo, int AteFundo, int AVista, float EntreElas, int Pistas);
@@ -48,7 +48,7 @@ internal sealed class GeradorMinerios(Mundo mundo, int[,] chao, bool[,] gramado,
         Rochas("ferro", 10, 5, 34f, 125f);
 
         // Fora das jazidas, uns blocos perdidos na pedra: quem cava por outro motivo também acha alguma coisa.
-        Soltos("base:pedra_cobre", 140, 20f, 180f, 0, 1, 9, false);
+        Soltos("base:pedra_cobre", 140, 20f, 180f, 0, 1, 14, false);
         Soltos("base:pedra_ferro", 130, 34f, 180f, 0, 3, 14, false);
         Soltos("base:pedra_estanho", 24, 92f, 180f, 24, 7, 20, true);
         return _rochas;
@@ -63,7 +63,7 @@ internal sealed class GeradorMinerios(Mundo mundo, int[,] chao, bool[,] gramado,
             var aVista = feitas < tipo.AVista && tentativa < 30000 && paredoes.Count > 0;
             var (x, z) = aVista ? paredoes[_sorteio.Next(paredoes.Count)] : (_sorteio.Next(8, _lado - 8), _sorteio.Next(8, _lado - 8));
             var longe = DoMeio(x, z);
-            if (longe < tipo.DeLonge || longe > tipo.AteLonge || chao[x, z] < tipo.ChaoMinimo) continue;
+            if (longe < tipo.DeLonge || longe > tipo.AteLonge || chao[x, z] < tipo.ChaoMinimo + GeradorTerreno.Fundo) continue;
             if (_jazidas.Any(j => Perto(j.X, j.Z, x, z, j.Minerio == tipo.Minerio ? tipo.EntreElas : EntreMineriosDiferentes))) continue;
             var y = chao[x, z] - (aVista ? 1 : _sorteio.Next(tipo.DeFundo, tipo.AteFundo + 1));
             if (y < 2) continue;
@@ -87,7 +87,7 @@ internal sealed class GeradorMinerios(Mundo mundo, int[,] chao, bool[,] gramado,
             var (x, z) = (_sorteio.Next(4, _lado - 4), _sorteio.Next(4, _lado - 4));
             var longe = DoMeio(x, z);
             var y = chao[x, z] - _sorteio.Next(deFundo, ateFundo + 1);
-            if (longe < deLonge || longe > ateLonge || chao[x, z] < chaoMinimo || y < 2 || mundo.Obter(x, y, z) != _pedra) continue;
+            if (longe < deLonge || longe > ateLonge || chao[x, z] < chaoMinimo + GeradorTerreno.Fundo || y < 2 || mundo.Obter(x, y, z) != _pedra) continue;
             foreach (var (a, b, c) in Bolsao(x, y, z, Math.Min(blocos, _sorteio.Next(1, 4)), escondido))
             {
                 mundo.PreencherColuna(a, c, b, b + 1, minerio);

@@ -71,8 +71,8 @@ public class AguaTestes(ITestOutputHelper saida)
             if (agua.Profundidade(x, z) > 0f) molhadas++;
         float Ponta(int fila) => rio.Where(c => c.Z == fila).Average(c => agua.Superficie(c.X, c.Z));
         saida.WriteLine($"RESUMO rio {semente}: {rio.Count} colunas, {molhadas} depois de 8 min; nível de {menor:0.00} a {maior:0.00}; pontas {Ponta(0):0.00} e {Ponta(255):0.00}; vaus mudados {navegacao.Agua.Mudancas.Count}; {custo:0.000} ms por passo");
-        Assert.InRange(menor, 6.1f, 6.7f);
-        Assert.InRange(maior, 6.7f, 7.1f);
+        Assert.InRange(menor, 13.1f, 13.7f);
+        Assert.InRange(maior, 13.7f, 14.1f);
         Assert.Equal(rio.Count, molhadas);
         Assert.Empty(agua.Mudancas);
         Assert.True(Ponta(0) > Ponta(255));
@@ -221,7 +221,7 @@ public class AguaTestes(ITestOutputHelper saida)
 
         var blocos = 0;
         for (var x = rio[0] - 3; x <= rio[^1] + 3; x++)
-        for (var y = mundo.AlturaDoChao(x, z); y < 8; y++)
+        for (var y = mundo.AlturaDoChao(x, z); y < 15; y++)
             if (colonia.PedirConstruir(new Celula(x, y, z)) is not null) blocos++;
         for (var i = 0; i < blocos; i += 4) colonia.CriarItem("base:bloco_pedra", margem, 4);
 
@@ -235,8 +235,8 @@ public class AguaTestes(ITestOutputHelper saida)
         float Nivel(int fila) => Enumerable.Range(rio[0] - 12, rio.Count + 24).Where(x => agua.Profundidade(x, fila) > 0.3f).Select(x => agua.Superficie(x, fila)).DefaultIfEmpty(0).Average();
         saida.WriteLine($"RESUMO represa {semente}: z {z}, {rio.Count} de largura, {blocos} blocos, pronta aos {pronta:0} s; acima {Nivel(z - 5):0.00}, abaixo {Nivel(z + 5):0.00}; faltam [{string.Join(", ", faltam)}]");
         Assert.True(pronta > 0);
-        Assert.True(Nivel(z - 5) > 7.1f);
-        Assert.True(Nivel(z + 5) < 6.4f);
+        Assert.True(Nivel(z - 5) > 14.1f);
+        Assert.True(Nivel(z + 5) < 13.4f);
         Assert.All(colonia.Gelmos, g => Assert.True(navegacao.PodeFicar(g.Celula)));
     }
 }

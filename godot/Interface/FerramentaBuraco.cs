@@ -33,6 +33,10 @@ public partial class FerramentaBuraco : Node3D
     private bool _naBolinha;
     private Celula _de, _aAntes, _bAntes;
     private float _yDoCursor;
+    // Até o cursor andar isto, é um clique, não um arrasto: nada muda de lugar.
+    private const float Folga = 8f;
+    private Vector2 _apertouEm;
+    private bool _arrastou;
     private int _funduraAntes;
     private float _escala;
     private bool _refazer;
@@ -103,6 +107,7 @@ public partial class FerramentaBuraco : Node3D
 
     public void Apertar(Vector2 tela)
     {
+        (_apertouEm, _arrastou) = (tela, false);
         if (_plano is null)
         {
             if (NoChao(tela) is not { } c) return;
@@ -125,9 +130,9 @@ public partial class FerramentaBuraco : Node3D
             // Um buraco já marcado só cresce, não anda.
             if (_antigo is null) (_puxando, _de, _aAntes, _bAntes) = (Puxando.Tudo, Bloco(p), _a, _b);
         }
-        else
+        else if (_antigo is not null && _plano.Blocos <= _faltavam)
         {
-            // Fora da área começa outra.
+            // Um clique fora não joga fora o que ainda não foi confirmado; um molde só aberto, sem mudança, dá lugar a outro.
             Fechar();
             Apertar(tela);
         }
@@ -135,6 +140,7 @@ public partial class FerramentaBuraco : Node3D
 
     public void Mover(Vector2 tela)
     {
+        if (_puxando != Puxando.Nada && !(_arrastou |= tela.DistanceTo(_apertouEm) > Folga)) return;
         switch (_puxando)
         {
             case Puxando.Nada:

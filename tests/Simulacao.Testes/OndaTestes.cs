@@ -451,7 +451,7 @@ public class OndaTestes(ITestOutputHelper saida)
     {
         var mundo = new Mundo(48, 32, 48);
         var colonia = Criar(false, true, mundo);
-        var porta = colonia.CriarPosto("base:porta_madeira", new Celula(24, 8, 19))!;
+        var porta = colonia.CriarPosto("base:porta_madeira", new Celula(24, 8, 20))!;
         var gelmo = colonia.CriarGelmo("Montador", new Celula(20, 8, 16));
         foreach (var (item, quantidade) in porta.Tipo.Custo!) colonia.CriarItem(item, new Celula(20, 8, 18), quantidade);
         for (var i = 0; i < 60 * 20 && !porta.Pronto; i++) colonia.Tick();
@@ -459,7 +459,7 @@ public class OndaTestes(ITestOutputHelper saida)
         colonia.OrdenarIr([gelmo], new Celula(3, 8, 3));
         for (var x = 0; x < 48; x++)
         for (var y = 8; y < 12; y++)
-            if (x != 24) mundo.Definir(x, y, 20, Base.Blocos.IndiceDe("base:pedra_talhada"));
+            if (x is not (24 or 25)) mundo.Definir(x, y, 20, Base.Blocos.IndiceDe("base:pedra_talhada"));
         var a = colonia.ChamarOco()!;
         var b = colonia.ChamarOco()!;
         Por(a, 24, 17);

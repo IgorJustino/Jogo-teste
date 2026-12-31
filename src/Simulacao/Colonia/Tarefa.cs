@@ -8,7 +8,7 @@ public enum EstadoTarefa { Livre, Reservada, EmExecucao, Bloqueada, Concluida, C
 public enum Motivo { Nenhum, SemCaminho, SemEspaco, ItemIndisponivel, MaosCheias, MaosVazias, DestinoOcupado, DestinoInvalido, SemProgresso,
     AguardaCamada, FaltaBloco, EstradoCheio, PlantaEmCima, SemApoio, PonteObstruida, Pausada, FaltaComida, FaltaCama, PoucaComida, PortaTrancada, FaltaSemente, Desmaiado, NaoEVestivel, SemEquipamento, NaoCabe,
     NadaEmCima, SemMuroAtras, Equipado, Crescendo, ArvoreSemSemente, ArvorePequena, SemFlechas, FlechasForaDeAlcance, SemVisao, SemFlores, EsperandoAbelhas, ColmeiaCheia,
-    SemTrilho, SemDescarga, SemEspacoAtras, TrilhoOcupado, ArmazemCheio, SemServicoNoSetor }
+    SemTrilho, SemDescarga, SemEspacoAtras, TrilhoOcupado, ArmazemCheio, SemServicoNoSetor, Pensando, ParadoPorOrdem }
 
 public static class Motivos
 {
@@ -46,6 +46,8 @@ public static class Motivos
         Motivo.SemEspacoAtras => "falta 1 bloco livre atrás do carrinho, na ponta do trilho",
         Motivo.TrilhoOcupado => "outro carrinho já usa este trilho",
         Motivo.ArmazemCheio => "carrinho parado: armazém cheio",
+        Motivo.Pensando => "pensando no que fazer com o que carrega",
+        Motivo.ParadoPorOrdem => "parado, como você mandou",
         Motivo.SemServicoNoSetor => "esperando serviço no setor dele",
         Motivo.SemVisao => "sem visão do alvo",
         Motivo.Crescendo => "crescendo",

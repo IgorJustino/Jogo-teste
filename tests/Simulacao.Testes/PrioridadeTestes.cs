@@ -112,7 +112,7 @@ public class PrioridadeTestes
         Passar(2);
         Assert.True(gelmo.Tonto);
         Assert.Same(carga, gelmo.Item);
-        Passar(20);
+        for (var i = 0; i < 20 * 20 && gelmo.Celula != Em(20, 5); i++) _colonia.Tick();
         Assert.False(gelmo.Tonto);
         Assert.Equal(Em(20, 5), gelmo.Celula);
         Assert.Same(carga, gelmo.Item);

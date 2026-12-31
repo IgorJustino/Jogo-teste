@@ -250,7 +250,7 @@ public class ProducaoTestes(ITestOutputHelper saida)
         var serraria = colonia.CriarPosto("base:serraria", Em(14, 14))!;
         Passar(colonia, 60);
         Assert.True(serraria.Pronto);
-        Assert.Equal(Em(15, 15), serraria.LugarDoTrabalhador);
+        Assert.Equal(Em(15, 16), serraria.LugarDoTrabalhador);
 
         colonia.CriarItem(Lenha, Em(5, 12), 3);
         var trabalhou = 0;
@@ -261,7 +261,7 @@ public class ProducaoTestes(ITestOutputHelper saida)
                 if (g.Trabalhando && g.Tarefa is { Tipo: TipoTarefa.Produzir })
                 {
                     trabalhou++;
-                    Assert.Equal(Em(15, 15), g.Celula);
+                    Assert.Equal(Em(15, 16), g.Celula);
                 }
         }
         Assert.InRange(trabalhou, 3 * 6 * 20 - 10, 3 * 6 * 20 + 10);
@@ -376,10 +376,10 @@ public class ProducaoTestes(ITestOutputHelper saida)
     public void Jogador_pede_e_o_monte_vai_inteiro()
     {
         var colonia = Criar(1);
-        colonia.PedirTransporte(colonia.CriarItem(Colonia.Colonia.Cascalho, Em(6, 6), 7), Em(15, 15));
+        colonia.PedirTransporte(colonia.CriarItem(Colonia.Colonia.Cascalho, Em(6, 6), 7), Em(15, 16));
         Passar(colonia, 40);
         Assert.Empty(colonia.Tarefas);
-        Assert.Equal(7, colonia.ItemEm(Em(15, 15))!.Quantidade);
+        Assert.Equal(7, colonia.ItemEm(Em(15, 16))!.Quantidade);
     }
 
     [Theory]
@@ -409,7 +409,7 @@ public class ProducaoTestes(ITestOutputHelper saida)
         var mundo = mapa.Mundo;
         var colonia = InicioDeJogo.Criar(mapa, Base.Tudo);
         Celula NoChao(int x, int z) => new(x, mundo.AlturaDoChao(x, z), z);
-        float Longe(Celula c) => Navegacao.Distancia(c, new Celula(128, 9, 128));
+        float Longe(Celula c) => Navegacao.Distancia(c, new Celula(128, 16, 128));
 
         Assert.NotNull(colonia.CriarPosto("base:estrado", NoChao(124, 124)));
         Assert.NotNull(colonia.CriarPosto("base:bancada", NoChao(130, 124)));

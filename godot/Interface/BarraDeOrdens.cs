@@ -35,16 +35,16 @@ public partial class BarraDeOrdens : Control
         ["forma:base:coluna"] = "Sustenta o que fica em cima e deixa passagem dos lados.", ["forma:base:ameia"] = "Protege quem fica no alto do muro.",
         ["forma:base:ameia_dupla"] = "Duas ameias numa pedra só.", ["forma:base:ameia_canto"] = "Fecha a quina do muro.",
         ["forma:base:parapeito"] = "Mureta fina para a beira de um piso.", ["forma:base:mao_francesa"] = "Apoia um piso que avança para fora do muro.",
-        ["posto:base:estrado"] = "Guarda cascalho e pedra. Não custa nada.", ["posto:base:armazem"] = "Quatro caixas: cascalho, ferro, cobre ou estanho, e folhas.",
-        ["posto:base:deposito_madeira"] = "Guarda toras e tábuas.", ["posto:base:serraria"] = "Serra cada tora em 4 tábuas.", ["posto:base:bancada"] = "Trança folhas em corda ou tece pano.",
+        ["posto:base:deposito"] = "Guarda qualquer coisa, um tipo por vez: fica do jeito do que os Gelmos puserem nele.",
+        ["posto:base:serraria"] = "Serra cada tora em 4 tábuas.", ["posto:base:bancada"] = "Trança folhas em corda ou tece pano.",
         ["posto:base:fornalha"] = "Funde minério em barras. Dois lado a lado viram um forno grande.", ["posto:base:fundicao"] = "Metade do minério por barra, e a única que mistura ferro, cobre e estanho em bronze.",
-        ["posto:base:estrado_barras"] = "Guarda 32 barras de ferro ou bronze e 32 de cobre ou estanho.", ["posto:base:armeiro"] = "Faz armas, escudos, capacetes, armaduras e trilhos, por encomenda.", ["posto:base:suporte_armas"] = "Guarda 5 espadas, lanças, arcos ou bestas, 5 escudos e 5 capacetes.",
-        ["posto:base:bancada_arco"] = "Faz arco e flechas de pedra, por encomenda.", ["posto:base:bancada_avancada"] = "Dois Gelmos ao mesmo tempo: um faz besta e arco, o outro, flechas.", ["posto:base:caixa_flechas"] = "Guarda 100 flechas de um tipo. O arqueiro enche a aljava nela.",
+        ["posto:base:armeiro"] = "Faz armas, escudos, capacetes, armaduras e trilhos, por encomenda.",
+        ["posto:base:bancada_arco"] = "Faz arco e flechas de pedra, por encomenda.", ["posto:base:bancada_avancada"] = "Dois Gelmos ao mesmo tempo: um faz besta e arco, o outro, flechas.",
         ["posto:base:cama"] = "Onde um Gelmo ferido se recupera.", ["posto:base:casulo"] = "Uma semente vira um Gelmo. Só perto da árvore-mãe.",
         ["posto:base:fogueira"] = "Quem come sentado aproveita melhor a comida.", ["posto:base:porta_madeira"] = "Gelmos passam. Clique nela para trancar.",
         ["posto:base:colmeia"] = "Começa vazia. Recebe abelhas de uma colmeia cheia a até 8 blocos.", ["posto:base:lanterna_ferro"] = "Acende ao anoitecer. R pendura num teto.", ["posto:base:lanterna_cobre"] = "Luz verde-água, ao anoitecer. R pendura num teto.",
         ["posto:base:vaso_pequeno"] = "Para uma flor. As abelhas também a visitam.", ["posto:base:vaso_medio"] = "Para cogumelos, mesmo sem sombra.", ["posto:base:vaso_grande"] = "Para uma muda, que não cresce.",
-        ["posto:base:porta_ferragens"] = "Aguenta mais golpes que a de madeira.", ["posto:base:portao_reforcado"] = "Largo e alto. O que mais aguenta golpes.",
+        ["posto:base:porta_ferragens"] = "Aguenta mais golpes que a de madeira.", ["posto:base:portao_reforcado"] = "Quatro barras de ferro. A que mais aguenta golpes.",
         ["posto:base:trilho_ferro"] = "Arraste no chão. Curva e subida se fazem sozinhas. A forja faz 4 por vez.", ["posto:base:trilho_cobre"] = "Igual ao de ferro. A forja faz 4 por vez.",
         ["posto:base:estacao_carga"] = "Já vem com o carrinho. Ponha ao lado do trilho.", ["posto:base:estacao_descarga"] = "Esvazia o carrinho nos armazéns a até 3 blocos.",
         ["posto:base:sentinela"] = "Atira sozinha no que enxerga, a até 14 blocos. Gasta lascas de cristal, que os Gelmos trazem.",
@@ -71,7 +71,7 @@ public partial class BarraDeOrdens : Control
 
         string[] pedras = [.. catalogos.Formas.Todas.Values.OrderBy(f => f.Id == "base:duplo" ? 0 : f.Cubo ? 1 : 2).Select(f => "forma:" + f.Id)];
         string[] madeira = ["posto:base:porta_madeira", "posto:base:porta_ferragens", "posto:base:portao_reforcado", "ponte"], moradia = ["posto:base:cama", "posto:base:casulo", "posto:base:fogueira"];
-        string[] guardar = [.. catalogos.Postos.Values.Where(p => p.Guarda && p.Carrinho == 0 && !p.Descarga).Select(p => "posto:" + p.Id)];
+        string[] guardar = [.. catalogos.Postos.Values.Where(p => p is { Guarda: true, Carrinho: 0, Descarga: false, Antigo: false }).Select(p => "posto:" + p.Id)];
         string[] jardim = [.. catalogos.Postos.Values.Where(p => p.Enfeite is not null || p.Colmeia is { Natural: false }).Select(p => "posto:" + p.Id)];
         string[] sentinelas = [.. catalogos.Postos.Values.Where(p => p.Sentinela is not null).Select(p => "posto:" + p.Id)];
         string[] trilhos = [.. catalogos.Postos.Values.Where(p => p.Trilho || p.Carrinho > 0 || p.Descarga).Select(p => "posto:" + p.Id)];
@@ -79,13 +79,12 @@ public partial class BarraDeOrdens : Control
         // As árvores comuns já estão em "plantar", que escolhe pela altura; aqui elas servem também para os vasos.
         string[] plantar = ["plantar", .. catalogos.Plantas.Values.Where(p => p.Plantavel).OrderBy(p => Array.IndexOf(grupoDasPlantas, p.Grupo)).Select(p => "plantar:" + p.Id)];
         // O que um mod acrescentar aparece nas oficinas.
-        string[] oficinas = [.. catalogos.Postos.Values.Where(p => !p.Fixo && p.Colmeia is null && p.Enfeite is null && !catalogos.Postos.Values.Any(q => q.Ala == p.Id)).Select(p => "posto:" + p.Id).Except([.. madeira, .. moradia, .. guardar, .. sentinelas, .. trilhos])];
+        string[] oficinas = [.. catalogos.Postos.Values.Where(p => !p.Fixo && !p.Antigo && p.Colmeia is null && p.Enfeite is null && !catalogos.Postos.Values.Any(q => q.Ala == p.Id)).Select(p => "posto:" + p.Id).Except([.. madeira, .. moradia, .. guardar, .. sentinelas, .. trilhos])];
         string[] defesa = ["forma:base:ameia", "forma:base:ameia_dupla", "forma:base:ameia_canto", "forma:base:parapeito", "posto:base:porta_ferragens", "posto:base:portao_reforcado", .. sentinelas];
 
         Botao[] ordens =
         [
             new("Selecionar", "selecionar", "", [""], "Selecionar (Esc)"),
-            new("Desmontar", "desmontar", "Z", ["desmontar"], "Desmarcar obras ou desmontar o que clicar"),
         ];
         Botao[] grupos =
         [

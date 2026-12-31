@@ -184,9 +184,9 @@ public sealed partial class Colonia
     /// <summary>Num túnel também se cava o teto, por baixo.</summary>
     private bool Exposto(Tarefa tarefa) => Exposto(tarefa.Destino) || (tarefa.Ramo > 0 && !_navegacao.Cheio(tarefa.Destino.X, tarefa.Destino.Y - 1, tarefa.Destino.Z));
 
-    private Motivo ImpedimentoDeObra(Gelmo gelmo, Tarefa tarefa)
+    private Motivo ImpedimentoDeObra(Gelmo gelmo, Tarefa tarefa, bool comItem = false)
     {
-        if (gelmo.Item is not null) return Motivo.MaosCheias;
+        if (gelmo.Item is not null && !comItem) return Motivo.MaosCheias;
         var c = tarefa.Destino;
         switch (tarefa.Tipo)
         {
@@ -197,9 +197,9 @@ public sealed partial class Colonia
                 return _plantas.ContainsKey(c) ? Motivo.Nenhum : Motivo.DestinoInvalido;
             case TipoTarefa.Plantar:
                 if (!PodePlantar(c) && VasoEm(c) is null) return Motivo.DestinoInvalido;
-                return SementeDe(tarefa) is { } semente ? EsperaDaSemente(semente) : Motivo.Nenhum;
+                return !comItem && SementeDe(tarefa) is { } semente ? EsperaDaSemente(semente) : Motivo.Nenhum;
             case TipoTarefa.ColherMel:
-                return !TemMel(tarefa) ? Motivo.DestinoInvalido : tarefa.Especie is { } pote ? EsperaDaSemente(pote) : Motivo.Nenhum;
+                return !TemMel(tarefa) ? Motivo.DestinoInvalido : !comItem && tarefa.Especie is { } pote ? EsperaDaSemente(pote) : Motivo.Nenhum;
             case TipoTarefa.Empurrar:
                 return Motivo.Nenhum;
             case TipoTarefa.Produzir:
@@ -212,7 +212,7 @@ public sealed partial class Colonia
                 }
                 if (_navegacao.Cheio(c.X, c.Y, c.Z)) return Motivo.DestinoOcupado;
                 if (_navegacao.TemObstaculo(c)) return Motivo.PlantaEmCima;
-                if (AcharItem(gelmo, BlocoDePedra) is not null) return Motivo.Nenhum;
+                if (comItem || AcharItem(gelmo, BlocoDePedra) is not null) return Motivo.Nenhum;
                 _haBloco = false;
                 return Motivo.FaltaBloco;
         }

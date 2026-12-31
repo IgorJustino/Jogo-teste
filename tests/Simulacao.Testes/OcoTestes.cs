@@ -155,14 +155,14 @@ public class OcoTestes(ITestOutputHelper saida)
     }
 
     [Theory]
-    [InlineData("base:porta_madeira", 1, 9, 16)]
-    [InlineData("base:porta_ferragens", 1, 22, 32)]
-    [InlineData("base:portao_reforcado", 2, 55, 72)]
-    public void Cada_porta_segura_por_um_tempo_e_cai(string tipo, int largura, double de, double ate)
+    [InlineData("base:porta_madeira", 9, 16)]
+    [InlineData("base:porta_ferragens", 22, 32)]
+    [InlineData("base:portao_reforcado", 55, 72)]
+    public void Cada_porta_segura_por_um_tempo_e_cai(string tipo, double de, double ate)
     {
         var colonia = Criar(1);
-        Murar(largura);
-        var porta = colonia.CriarPosto(tipo, Em(24, 19))!;
+        Murar(2);
+        var porta = colonia.CriarPosto(tipo, Em(24, 20))!;
         foreach (var (item, quantos) in porta.Tipo.Custo!) colonia.CriarItem(item, Em(18, 16), quantos);
         Ate(colonia, 120, () => porta.Pronto);
         Assert.True(porta.Pronto);
@@ -236,11 +236,9 @@ public class OcoTestes(ITestOutputHelper saida)
     public void Porta_trancada_separa_e_ninguem_fica_preso_tentando()
     {
         var colonia = Criar(0);
-        Murar(1);
+        Murar(2);
         for (var i = 0; i < 2; i++) colonia.CriarGelmo("G" + i, Em(21 + i, 22));
-        var porta = colonia.CriarPosto("base:portao_reforcado", Em(24, 19));
-        Assert.Null(porta);
-        porta = colonia.CriarPosto("base:porta_ferragens", Em(24, 19))!;
+        var porta = colonia.CriarPosto("base:porta_ferragens", Em(24, 20))!;
         foreach (var (item, quantos) in porta.Tipo.Custo!) colonia.CriarItem(item, Em(22, 26), quantos);
         Ate(colonia, 120, () => porta.Pronto);
         colonia.OrdenarIr(colonia.Gelmos, Em(22, 26));

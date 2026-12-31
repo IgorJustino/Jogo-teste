@@ -433,12 +433,10 @@ def folha_de_porta(larg, alt, meio=False):
     return [p, q, f]
 
 
-@icone(14)
 def p_porta():
     return folha_de_porta(13, 22) + [P().caixa((10, -2, 10), (12, 0, 12), SEM[2])]
 
 
-@icone(14)
 def p_portao():
     return folha_de_porta(22, 21, True) + [P().caixa((9, -2, 10), (10, 0, 13), FER[3]).caixa((12, -2, 10), (13, 0, 13), FER[3])]
 
@@ -1025,7 +1023,6 @@ def fogueira():
     return pedras + toras + [fogo]
 
 
-@icone(14)
 def porta_ferragens():
     p, q, f = folha_de_porta(13, 22)
     f.caixa((0, -1, 10), (13, 0, 12), lambda i, j, k: FER[4] if i % 5 == 2 and k % 2 == 0 else FER[1]).caixa((6, -1, 2), (7, 0, 20), FER[2])

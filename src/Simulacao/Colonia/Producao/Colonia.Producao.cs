@@ -7,7 +7,7 @@ public sealed partial class Colonia
 {
     private const int TicksEntreOrganizacoes = 10;
     // Quantos blocos a mais vale andar até um lugar quase cheio.
-    private const float AtracaoDoCheio = 10f;
+    private const float AtracaoDoCheio = 10f, EsperaDoVazio = 60f;
 
     /// <summary>O que uma célula de posto aceita. Meta é quantos a colônia tenta manter ali.</summary>
     private readonly record struct Lugar(string Tipo, bool Entrada, int Meta, Posto? Posto = null, bool NaMaquina = false, bool NoCorpo = false, bool Abrigo = false, string[]? Aceita = null);
@@ -169,7 +169,13 @@ public sealed partial class Colonia
     private bool NoCorpo(Celula c) => _lugares.TryGetValue(c, out var lugar) && lugar.NoCorpo;
 
     /// <summary>Quantos deste item vão na célula: o que o posto diz, ou a pilha comum.</summary>
-    private int Capacidade(Celula c, string tipo) => _lugares.TryGetValue(c, out var lugar) && lugar.Posto is { Tipo.Cabe: not null } or { Tipo.Sentinela: not null } ? lugar.Meta : Pilha(tipo);
+    private int Capacidade(Celula c, string tipo) => _lugares.TryGetValue(c, out var lugar) && lugar.Posto is { Tipo.Universal: true } deTudo ? deTudo.Tipo.Capacidade("", tipo, Pilha(tipo)) : lugar.Posto is { Tipo.Cabe: not null } or { Tipo.Sentinela: not null } ? lugar.Meta : Pilha(tipo);
+
+    /// <summary>O lugar passa a ser deste item.</summary>
+    private void Destinar(Celula c, string tipo)
+    {
+        if (_lugares.TryGetValue(c, out var lugar) && lugar.Tipo != tipo) _lugares[c] = lugar with { Tipo = tipo, Meta = lugar.Posto is { Tipo.Universal: true } ? Capacidade(c, tipo) : lugar.Meta };
+    }
 
     private bool EmEntrada(Celula c) => _lugares.TryGetValue(c, out var lugar) && lugar.Entrada;
 
@@ -223,6 +229,7 @@ public sealed partial class Colonia
                     lugar = new Lugar(aceito, entra, (posto.Receita.Nasce || posto.Tipo.SobEncomenda) && entra ? pede : posto.Tipo.QuantoCabe(tipo, aceito) is > 0 and var cabe ? cabe : Pilha(aceito), posto,
                         NoCorpo: TipoPosto.NoCorpo(tipo), Abrigo: tipo == TipoPosto.Abrigo, Aceita: TipoPosto.Alternativas(tipo));
                     if (lugar.Aceita is not null && ItemEm(c) is { } ja && lugar.Aceita.Contains(ja.Tipo)) lugar = lugar with { Tipo = ja.Tipo };
+                    if (posto.Tipo.Universal) lugar = lugar with { Meta = posto.Tipo.Capacidade(tipo, lugar.Tipo, Pilha(lugar.Tipo)) };
                     if (!lugar.Abrigo) (lugar.Entrada ? entradas : saidas).Add(c);
                 }
             }
@@ -434,7 +441,7 @@ public sealed partial class Colonia
             var guardado = _lugares.TryGetValue(item.Celula, out var atual) && atual.Tipo == item.Tipo;
             if (guardado && atual.Entrada && !EmCasuloParado(item.Celula)) continue;
             if ((LugarQuePrecisa(item, guardado) ?? (guardado && atual.NaMaquina ? MonteAoLado(atual.Posto!, item) : null)) is not { } destino) continue;
-            if (_lugares.TryGetValue(destino, out var novo) && novo.Tipo != item.Tipo) _lugares[destino] = novo with { Tipo = item.Tipo };
+            Destinar(destino, item.Tipo);
             _aCaminho[destino] = _aCaminho.GetValueOrDefault(destino) + Viagem(item);
             Registrar(TipoTarefa.Levar, destino, item, null, true);
         }
@@ -458,6 +465,7 @@ public sealed partial class Colonia
             var novo = new Item { Id = _proximoId++, Tipo = vira.Item, Quantidade = vira.Quantidade, Celula = c };
             _itens.Add(novo);
             _itensNoChao[c] = novo;
+            if (_lugares[c].Posto is { Tipo.Universal: true }) Destinar(c, vira.Item);
         }
         if (_cheios.Count > 0) ReverTarefasDeItens();
     }
@@ -490,11 +498,14 @@ public sealed partial class Colonia
             // Cheio de outra coisa, como as pedras que o cascalho virou: espera alguém levar.
             if (ha is not null && ha.Tipo != item.Tipo) continue;
             var previsto = (ha?.Quantidade ?? 0) + _aCaminho.GetValueOrDefault(c);
+            var deTudo = lugar.Posto is { Tipo.Universal: true };
             // Quem consome ou só guarda aceita a última viagem incompleta: só assim o lugar chega a encher.
-            if (previsto >= lugar.Meta || (!lugar.Entrada && !lugar.Abrigo && lugar.Posto is not { Tipo.Guarda: true } && previsto + Viagem(item) > Pilha(item.Tipo))) continue;
+            if (previsto >= (deTudo ? Capacidade(c, item.Tipo) : lugar.Meta) || (!lugar.Entrada && !lugar.Abrigo && lugar.Posto is not { Tipo.Guarda: true } && previsto + Viagem(item) > Pilha(item.Tipo))) continue;
             var distancia = Navegacao.Distancia(item.Celula, c) + (lugar.Entrada ? 0f : lugar.Abrigo ? 20000f : 10000f) + (Prioridade.Normal - importancia) * 1000f;
             // Entre vizinhos, primeiro o mais cheio: um lugar completo vale mais que dois pela metade.
             if (lugar.Posto is { Tipo.Guarda: true }) distancia -= AtracaoDoCheio * previsto / Capacidade(c, item.Tipo);
+            // Antes de ocupar um armazém vazio, enche o que já tem disso.
+            if (deTudo && previsto == 0) distancia += EsperaDoVazio;
             if (distancia < menor) (melhor, menor) = (c, distancia);
         }
         return melhor;

@@ -129,6 +129,7 @@ public sealed partial class Colonia
         CancelarOrdens(gelmo);
         PararDeLutar(gelmo);
         if (gelmo.Tarefa is { } deArea) Soltar(deArea, EstadoTarefa.Livre);
+        (gelmo.Parado, gelmo.Segurando) = (false, false);
         var tarefa = Registrar(tipo, destino, item, gelmo);
         Escolher(gelmo);
         return tarefa;
@@ -208,7 +209,7 @@ public sealed partial class Colonia
         if (gelmo.Tarefa is null && (_tick + gelmo.Id) % 4 == 0) Escolher(gelmo);
         if (gelmo.Tarefa is not { } tarefa)
         {
-            Passear(gelmo);
+            if (!gelmo.Parado) Passear(gelmo);
             return;
         }
 
@@ -262,15 +263,22 @@ public sealed partial class Colonia
             return;
         }
 
-        while (MaisProxima(gelmo) is { } tarefa)
+        if (gelmo.Parado)
         {
-            if (gelmo.Item is not null)
-            {
-                gelmo.Motivo = Motivo.MaosCheias;
-                return;
-            }
-            if (Aceitar(gelmo, tarefa)) return;
+            gelmo.Motivo = Motivo.ParadoPorOrdem;
+            return;
         }
+
+        if (gelmo.Item is null) gelmo.Segurando = false;
+        else if (gelmo.Segurando) return;
+        else
+        {
+            PensarNoItem(gelmo);
+            return;
+        }
+        gelmo.PensandoNo = null;
+        while (MaisProxima(gelmo) is { } tarefa)
+            if (Aceitar(gelmo, tarefa)) return;
     }
 
     /// <summary>Quem tem setor olha primeiro o serviço dele, e só depois ajuda os outros.</summary>
@@ -314,6 +322,14 @@ public sealed partial class Colonia
             tarefa.Item = AcharItem(gelmo, semente);
             _sementes.Clear();
         }
+        return Assumir(gelmo, tarefa, tarefa.Item);
+    }
+
+    /// <summary>Entrega a tarefa ao Gelmo, com o item reservado para ela, esteja ele no chão ou já na mão.</summary>
+    private bool Assumir(Gelmo gelmo, Tarefa tarefa, Item? item)
+    {
+        tarefa.Item = item;
+        gelmo.PensandoNo = null;
         tarefa.Estado = EstadoTarefa.Reservada;
         tarefa.Executor = gelmo;
         tarefa.UltimoTeste = Agora;
@@ -546,7 +562,11 @@ public sealed partial class Colonia
             Pegar(gelmo, tarefa);
             if (gelmo.Tarefa != tarefa) return;
             ReverTarefasDeItens();
-            if (tarefa.Tipo == TipoTarefa.Pegar) Concluir(tarefa);
+            if (tarefa.Tipo == TipoTarefa.Pegar)
+            {
+                gelmo.Segurando = !tarefa.Automatica;
+                Concluir(tarefa);
+            }
             // Sem mesa por perto, come ali mesmo.
             else if (tarefa.Tipo != TipoTarefa.Comer || EscolherAssento(gelmo, tarefa)) BuscarCaminho(gelmo);
             return;
@@ -611,7 +631,7 @@ public sealed partial class Colonia
         gelmo.Tarefa = null;
         gelmo.Motivo = tarefa.Dono == gelmo ? tarefa.Motivo : Motivo.Nenhum;
         LimparCaminho(gelmo);
-        if (tarefa.Tipo is TipoTarefa.Levar or TipoTarefa.Construir or TipoTarefa.Plantar or TipoTarefa.ColherMel or TipoTarefa.Comer && gelmo.Item is { } carga && carga == tarefa.Item)
+        if (tarefa.Tipo is TipoTarefa.Levar or TipoTarefa.Construir or TipoTarefa.Plantar or TipoTarefa.ColherMel or TipoTarefa.Comer && gelmo.Item is { } carga && carga == tarefa.Item && !FicaComOItem(tarefa, novoEstado))
         {
             gelmo.Item = null;
             PorNoChao(carga, gelmo.Celula, true);

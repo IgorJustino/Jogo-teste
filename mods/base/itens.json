@@ -16,8 +16,8 @@
   { "id": "base:trilho_ferro", "nome": "trilho de ferro", "cor": "#727a83", "forma": "trilho", "pilha": 16, "carga": 8 },
   { "id": "base:trilho_cobre", "nome": "trilho de cobre", "cor": "#c4693c", "forma": "trilho", "pilha": 16, "carga": 8 },
   { "id": "base:batata_geodo", "nome": "batata-geodo", "cor": "#8a8378", "forma": "geodo", "pilha": 8, "carga": 4, "alimento": 60, "recheio": { "peca": "Redondo", "cores": ["#8a8378", "#9a8f7c", "#7b756c"], "caixa": false } },
-  { "id": "base:lasca_coracao", "nome": "semente da árvore", "cor": "#ff9a2e", "forma": "lasca", "pilha": 2, "carga": 1, "recheio": { "peca": "Cristal", "cores": ["#ff9a2e", "#ffb84f", "#f57f1a"], "caixa": false, "brilho": true } },
-  { "id": "base:cristal_coracao", "nome": "Coração", "cor": "#ff9a2e", "forma": "coracao", "pilha": 1, "carga": 1 },
+  { "id": "base:lasca_coracao", "foraDoArmazem": true, "nome": "semente da árvore", "cor": "#ff9a2e", "forma": "lasca", "pilha": 2, "carga": 1, "recheio": { "peca": "Cristal", "cores": ["#ff9a2e", "#ffb84f", "#f57f1a"], "caixa": false, "brilho": true } },
+  { "id": "base:cristal_coracao", "foraDoArmazem": true, "nome": "Coração", "cor": "#ff9a2e", "forma": "coracao", "pilha": 1, "carga": 1 },
   { "id": "base:martelo", "nome": "martelo", "cor": "#8f969e", "forma": "martelo", "pilha": 1, "carga": 1, "equipamento": { "lugar": "mao_d", "golpe": 8, "defesa": 0, "ferramenta": true } },
   { "id": "base:espada", "nome": "espada", "cor": "#c2cbd4", "forma": "espada", "pilha": 1, "carga": 1, "equipamento": { "lugar": "mao_d", "golpe": 16, "defesa": 0 } },
   { "id": "base:escudo", "nome": "escudo", "cor": "#8f969e", "forma": "escudo", "pilha": 1, "carga": 1, "equipamento": { "lugar": "antebraco_e", "golpe": 0, "defesa": 0.3 } },
@@ -68,6 +68,6 @@
   { "id": "base:lasca_branca", "nome": "lasca de cristal branca", "cor": "#e8ecf4", "forma": "lasca_cristal", "pilha": 16, "carga": 4, "recheio": {"peca": "Cristal", "cores": ["#e8ecf4", "#ffffff", "#b9bcc3"], "caixa": false, "brilho": true} },
   { "id": "base:lasca_preta", "nome": "lasca de cristal preta", "cor": "#3a3444", "forma": "lasca_cristal", "pilha": 16, "carga": 4, "recheio": {"peca": "Cristal", "cores": ["#3a3444", "#453e51", "#2e2936"], "caixa": false, "brilho": true} },
   { "id": "base:lasca_cinza", "nome": "lasca de cristal cinza", "cor": "#9a9ca6", "forma": "lasca_cristal", "pilha": 16, "carga": 4, "recheio": {"peca": "Cristal", "cores": ["#9a9ca6", "#b8bbc7", "#7b7c84"], "caixa": false, "brilho": true} },
-  { "id": "base:colmeia", "nome": "colmeia", "cor": "#b8803c", "forma": "colmeia", "pilha": 1, "carga": 1 },
-  { "id": "base:colmeia_natural", "nome": "colmeia natural", "cor": "#b8803c", "forma": "colmeia", "pilha": 1, "carga": 1 }
+  { "id": "base:colmeia", "foraDoArmazem": true, "nome": "colmeia", "cor": "#b8803c", "forma": "colmeia", "pilha": 1, "carga": 1 },
+  { "id": "base:colmeia_natural", "foraDoArmazem": true, "nome": "colmeia natural", "cor": "#b8803c", "forma": "colmeia", "pilha": 1, "carga": 1 }
 ]

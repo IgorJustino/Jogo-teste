@@ -13,11 +13,14 @@ public sealed record Mapa(Mundo Mundo, IReadOnlyList<Planta> Plantas, float Nive
 public static class GeradorTerreno
 {
     public const int Lado = 256;
-    public const int Altura = 64;
+    public const int Altura = 80;
     public const int LadoAreaInicial = 40;
 
-    internal const float NivelAgua = 6.7f;
-    internal const int AlturaDaNeve = 40;
+    /// <summary>Camadas de pedra a mais embaixo do relevo. Do chão do começo até o fundo, que não se cava, são 15.</summary>
+    internal const int Fundo = 7;
+
+    internal const float NivelAgua = 6.7f + Fundo;
+    internal const int AlturaDaNeve = 40 + Fundo;
 
     private const int ChaoMinimo = 3;
     private const int ChaoMaximo = 51;
@@ -30,7 +33,7 @@ public static class GeradorTerreno
         var alturas = new float[Lado, Lado];
         for (var z = 0; z < Lado; z++)
         for (var x = 0; x < Lado; x++)
-            alturas[x, z] = AlturaEm(x, z, semente);
+            alturas[x, z] = AlturaEm(x, z, semente) + Fundo;
 
         var mundo = new Mundo(Lado, Altura, Lado);
         var pedra = catalogo.IndiceDe("base:pedra");

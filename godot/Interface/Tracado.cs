@@ -48,20 +48,9 @@ internal sealed class Tracado
         Triangulo(onde + aberta, onde - aberta, onde + rumo * tamanho * 0.75f, cor);
     }
 
-    /// <summary>Um ">" de traço grosso, com o bico em rumo e a abertura em lado.</summary>
-    public void Divisa(Vector3 meio, Vector3 rumo, Vector3 lado, float tamanho, Color cor)
-    {
-        var (bico, traco) = (meio + rumo * tamanho * 0.55f, rumo * tamanho * 0.5f);
-        foreach (var ponta in (Vector3[])[lado, -lado])
-        {
-            var fora = meio + ponta * tamanho * 0.62f - rumo * tamanho * 0.07f;
-            Quadro(bico, fora, fora - traco, bico - traco, cor);
-        }
-    }
-
     public void Bola(Vector3 centro, float raio, Color cor)
     {
-        const int voltas = 10;
+        const int voltas = 28;
         for (var i = 0; i < voltas; i++)
         for (var j = 0; j < voltas / 2; j++) Quadro(Ponto(i, j), Ponto(i + 1, j), Ponto(i + 1, j + 1), Ponto(i, j + 1), cor);
 

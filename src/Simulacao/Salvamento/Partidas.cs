@@ -46,7 +46,7 @@ public sealed record PartidaCarregada(Colonia.Colonia Colonia, CabecalhoSalvo Ca
 
 public static class Partidas
 {
-    public const int Versao = 10;
+    public const int Versao = 11;
     internal const string Casulo = "base:casulo", Bancada = "base:bancada", Fornalha = "base:fornalha", Forja = "base:armeiro", Fundicao = "base:fundicao";
     public const int LimiteDescomprimido = 64 * 1024 * 1024;
     private static readonly uint[] TabelaCrc = CriarTabelaCrc();
@@ -66,6 +66,7 @@ public static class Partidas
         try
         {
             var dados = Ler(origem);
+            if (dados.Cabecalho.Versao < 11) dados = ComPostosAntigos(dados);
             if (dados.Cabecalho.Versao < 3) dados = DaVersao2(dados, catalogos);
             var disponiveis = modsDisponiveis.ToHashSet(StringComparer.Ordinal);
             foreach (var mod in dados.Cabecalho.Mods)
@@ -177,6 +178,15 @@ public static class Partidas
     }
 
     /// <summary>
+    /// Até a versão 10, a porta tinha outro tamanho e a serraria era mais apertada. O que já estava no mapa continua como era:
+    /// mudar o tamanho abriria um buraco no muro.
+    /// </summary>
+    private static DadosPartida ComPostosAntigos(DadosPartida d) => d with
+    {
+        Postos = d.Postos.Select(p => p.Tipo is "base:porta_madeira" or "base:porta_ferragens" or "base:portao_reforcado" or "base:serraria" ? p with { Tipo = p.Tipo + "_v10" } : p).ToArray(),
+    };
+
+    /// <summary>
     /// Até a versão 2, portas, cama e escudo pediam toras. Cada tora já entregue a eles, ou a caminho nas mãos de
     /// um Gelmo, vale as 4 tábuas que sairiam dela. As viagens que ainda não tinham pegado a tora são desmarcadas.
     /// </summary>
@@ -186,7 +196,7 @@ public static class Partidas
         var lugares = new HashSet<Celula>();
         foreach (var p in d.Postos)
         {
-            var obra = !p.Pronto && p.Tipo is "base:porta_madeira" or "base:porta_ferragens" or "base:portao_reforcado" or "base:cama";
+            var obra = !p.Pronto && p.Tipo is "base:porta_madeira_v10" or "base:porta_ferragens_v10" or "base:portao_reforcado_v10" or "base:cama";
             var escudo = p is { Pronto: true, Tipo: "base:armeiro", Receita: "base:escudo", Encomendas.Length: > 0 };
             if (!obra && !escudo) continue;
             var posto = new Posto(0, catalogos.Postos[p.Tipo], p.Canto) { Girado = p.Girado, Pronto = p.Pronto };

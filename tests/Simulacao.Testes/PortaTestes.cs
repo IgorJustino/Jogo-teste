@@ -25,7 +25,7 @@ public class PortaTestes
     private void Erguer(int x, int z, int altura = 4) => _mundo.PreencherColuna(x, z, Chao, Chao + altura, Base.Blocos.IndiceDe("base:pedra"));
 
     /// <summary>Um muro de ponta a ponta do mapa, com um vão.</summary>
-    private void Dividir(int vao, int largura = 1)
+    private void Dividir(int vao, int largura = 2)
     {
         for (var x = 0; x < 32; x++)
             if (x < vao || x >= vao + largura) Erguer(x, Muro);
@@ -46,24 +46,24 @@ public class PortaTestes
     }
 
     [Theory]
-    [InlineData("base:porta_madeira", 1, false)]
-    [InlineData("base:porta_ferragens", 1, false)]
-    [InlineData("base:portao_reforcado", 2, false)]
-    [InlineData("base:porta_ferragens", 1, true)]
-    [InlineData("base:portao_reforcado", 2, true)]
-    public void Cada_porta_e_montada_com_o_seu_custo_e_deixa_passar(string tipo, int largura, bool girado)
+    [InlineData("base:porta_madeira", false)]
+    [InlineData("base:porta_ferragens", false)]
+    [InlineData("base:portao_reforcado", false)]
+    [InlineData("base:porta_ferragens", true)]
+    [InlineData("base:portao_reforcado", true)]
+    public void Cada_porta_e_montada_com_o_seu_custo_e_deixa_passar(string tipo, bool girado)
     {
         var colonia = Criar();
         if (girado)
         {
             for (var z = 0; z < 32; z++)
-                if (z < 10 || z >= 10 + largura) Erguer(Muro, z);
+                if (z < 10 || z >= 12) Erguer(Muro, z);
         }
         else
         {
-            Dividir(10, largura);
+            Dividir(10);
         }
-        var porta = Montar(colonia, tipo, girado ? Em(Muro - 1, 10) : Em(10, Muro - 1), girado);
+        var porta = Montar(colonia, tipo, girado ? Em(Muro, 10) : Em(10, Muro), girado);
         Assert.Empty(colonia.Itens);
 
         var longe = girado ? Em(28, 11) : Em(11, 28);
@@ -94,7 +94,7 @@ public class PortaTestes
     {
         var colonia = Criar();
         Dividir(10);
-        var porta = Montar(colonia, "base:porta_madeira", Em(10, Muro - 1));
+        var porta = Montar(colonia, "base:porta_madeira", Em(10, Muro));
         colonia.Trancar(porta, true);
 
         var gelmo = colonia.Gelmos[0];
@@ -114,7 +114,7 @@ public class PortaTestes
     {
         var colonia = Criar();
         Dividir(10);
-        var porta = Montar(colonia, "base:porta_madeira", Em(10, Muro - 1));
+        var porta = Montar(colonia, "base:porta_madeira", Em(10, Muro));
         var gelmo = colonia.Gelmos[0];
         colonia.OrdenarIr([gelmo], Em(10, 28));
         for (var i = 0; i < 400 && gelmo.Celula != Em(10, Muro); i++) colonia.Tick();
@@ -131,11 +131,11 @@ public class PortaTestes
         for (var i = 6; i <= 14; i++)
         {
             Erguer(i, 2);
-            if (i != 10) Erguer(i, 10);
+            if (i is not (10 or 11)) Erguer(i, 10);
             Erguer(6, i - 4);
             Erguer(14, i - 4);
         }
-        var porta = Montar(colonia, "base:porta_madeira", Em(10, 9));
+        var porta = Montar(colonia, "base:porta_madeira", Em(10, 10));
         Assert.All(colonia.Gelmos, g => Assert.InRange(g.Celula.Z, 3, 11));
         colonia.OrdenarIr(colonia.Gelmos, Em(9, 5));
         Passar(colonia, 10);
@@ -154,32 +154,33 @@ public class PortaTestes
     public void O_muro_desenhado_por_cima_pula_o_vao_e_fecha_a_verga()
     {
         var colonia = Criar();
-        Montar(colonia, "base:porta_madeira", Em(10, Muro - 1));
+        Montar(colonia, "base:porta_madeira", Em(10, Muro));
         Assert.Null(colonia.PedirConstruir(Em(10, Muro)));
-        Assert.Null(colonia.PedirConstruir(Em(10, Muro, Chao + 1)));
-        for (var y = Chao; y < Chao + 3; y++)
-        for (var x = 9; x <= 11; x++) colonia.PedirConstruir(Em(x, Muro, y));
-        for (var i = 0; i < 3; i++) colonia.CriarItem("base:bloco_pedra", Em(4 + i * 2, 8), 4);
-        Passar(colonia, 200);
+        Assert.Null(colonia.PedirConstruir(Em(10, Muro, Chao + 2)));
+        for (var y = Chao; y < Chao + 4; y++)
+        for (var x = 8; x <= 13; x++) colonia.PedirConstruir(Em(x, Muro, y));
+        for (var i = 0; i < 6; i++) colonia.CriarItem("base:bloco_pedra", Em(4 + i * 2, 8), 4);
+        Passar(colonia, 300);
         Assert.Empty(colonia.Tarefas);
-        Assert.NotEqual(CatalogoBlocos.Ar, _mundo.Obter(10, Chao + 2, Muro));
-        Assert.Equal(CatalogoBlocos.Ar, _mundo.Obter(10, Chao + 1, Muro));
+        Assert.NotEqual(CatalogoBlocos.Ar, _mundo.Obter(10, Chao + 3, Muro));
+        Assert.Equal(CatalogoBlocos.Ar, _mundo.Obter(10, Chao + 2, Muro));
 
-        // Sem altura para o portão embaixo de uma verga de 2.
-        Assert.Null(colonia.CriarPosto("base:portao_reforcado", Em(10, Muro - 1)));
+        // Com um bloco no alto do vão, ela não cabe.
+        _mundo.Definir(21, Chao + 1, 20, Base.Blocos.IndiceDe("base:pedra"));
+        Assert.Null(colonia.CriarPosto("base:portao_reforcado", Em(20, 20)));
     }
 
     [Fact]
-    public void Porta_pronta_libera_os_lados_para_outro_posto()
+    public void Porta_ocupa_so_o_vao_mesmo_em_obra()
     {
         var colonia = Criar();
-        Dividir(10);
-        var porta = Montar(colonia, "base:porta_ferragens", Em(10, Muro - 1));
-        var bancada = colonia.CriarPosto("base:bancada", Em(10, Muro - 2))!;
-        Assert.NotNull(bancada);
-        colonia.RemoverPosto(porta);
-        // A bancada continua dona do lugar que um dia foi canteiro da porta.
-        Assert.Null(colonia.CriarPosto("base:bancada", Em(10, Muro - 1)));
-        Assert.Contains(bancada, colonia.Postos);
+        var porta = colonia.CriarPosto("base:porta_ferragens", Em(10, Muro))!;
+        Assert.Equal((2, 1), (porta.Largura, porta.Profundidade));
+        Assert.NotNull(colonia.CriarPosto("base:bancada", Em(10, Muro - 2)));
+        Assert.NotNull(colonia.CriarPosto("base:bancada", Em(10, Muro + 1)));
+        Assert.NotNull(colonia.PedirConstruir(Em(9, Muro)));
+        Assert.NotNull(colonia.PedirConstruir(Em(12, Muro)));
+        Assert.All(Base.Tudo.Postos.Values.Where(p => p is { Porta: not null, Antigo: false }), p => Assert.Equal((2, 3), (p.Largura, p.Porta!.Altura)));
+        Assert.Equal(["base:tabua"], Base.Tudo.Postos["base:porta_madeira"].Custo!.Keys);
     }
 }

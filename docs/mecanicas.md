@@ -24,16 +24,16 @@ Decisão: a função do Gelmo vem do equipamento que ele usa, não de uma profis
 
 **B. Pedra e estoque**
 - Cavar o chão ou minerar rocha externa gera cascalho.
-- Estrado 4x4, com quatro lugares de 2x2: duas caixas de cascalho e dois lugares de pedra. A caixa que chega a 100 cascalhos vira ali mesmo uma pilha de 4 pedras, sem ninguém talhar;
-  depois os Gelmos levam as pedras para os lugares delas e a caixa volta. As pilhas mostram a quantidade, e cada camada de pedras, toras ou barras cruza a de baixo (só visual).
+- Armazém (`base:deposito`, tecla P): o único, 2x2, por 2 toras. Guarda qualquer item, um tipo por vez, e toma a forma do que está dentro: toras entre estacas, caixa para material solto, pilhas para o resto. Vazio, é só o estrado e aceita outra coisa.
+  Cabem 9 toras, 4 pedras, 100 de cascalho, minério, fibra ou flechas, e quatro pilhas dos outros itens. Os Gelmos enchem o que já tem aquele item antes de ocupar um vazio. A caixa que chega a 100 cascalhos vira ali mesmo uma pilha de 4 pedras, sem ninguém talhar.
+  Só não entram as lascas e o cristal do Coração e as colmeias (`foraDoArmazem`, em `itens.json`). Os guardadores antigos (estrado 4x4, armazém 4x4, depósito de madeira, estrado de barras, caixa de flechas e armeiro) continuam nas partidas salvas, mas saíram do menu (`antigo`, em `postos.json`).
+  As pilhas mostram a quantidade, e cada camada de pedras, tábuas ou barras cruza a de baixo (só visual).
 - A pedra talhada mede 2x1x1 em todo lugar: no muro, no chão, no estrado, no armazém e na mochila. Num lugar cabem 2 por camada, em 2 camadas.
 - Tora é a antiga lenha: o id continua `base:lenha`, e ela ainda serve de combustível.
-- Serraria 3x2 (F7): custa 4 toras e 1 pedra. 1 tora vira 4 tábuas em 6 s; para com 32 tábuas esperando. Quem serra fica no lugar da frente do meio.
-- Depósito de madeira 2x2 (P): custa 2 toras. Dois lugares de toras (4 em cada) e dois de tábuas (16 em cada).
+- Serraria 3x3 (F7): custa 4 toras e 1 pedra. 1 tora vira 4 tábuas em 6 s; para com 32 tábuas esperando. Toras de um lado, tábuas do outro, cavalete comprido no meio; quem serra fica na frente, fora das pilhas.
 - O que um posto produziu vai para onde se guarda quando já dá uma viagem cheia: 8 tábuas.
-- Armazém 4x4, com quatro lugares de 2x2: custa 4 toras. Quatro caixas: cascalho, ferro, cobre e fibra. A de cascalho também vira 4 pedras ao encher.
 - Lugar de posto que guarda cascalho, minério ou fibra tem uma caixa de 1,5 bloco de altura. Cabem 100, com 4 níveis de cheio à vista. Os Gelmos dão a volta nos lugares de guardar, e só passam por cima se não houver outro caminho.
-- Terra não vira bloco, mas solta um pouco de cascalho (ver economia da pedra). Cada estrado aceita os itens que o jogador escolher.
+- Terra não vira bloco, mas solta um pouco de cascalho (ver economia da pedra).
 
 **C. Construção**
 - Jogador desenha a planta; Gelmos trazem o material e montam de baixo para cima.
@@ -64,9 +64,10 @@ Decisão: a função do Gelmo vem do equipamento que ele usa, não de uma profis
 - Portas (as tábuas são valor inicial). Gelmos passam sozinhos; os Ocos precisam derrubar.
   Trancada, nem os Gelmos passam: quem precisava dela mostra "porta trancada no caminho", e ninguém monta escada para pular o muro.
   Ficam no nível do chão; o muro desenhado por cima pula o vão e fecha a verga.
-  - Madeira (1x2): 16 tábuas.
-  - Com ferragens (1x2): 16 tábuas, 1 barra de ferro e 1 de cobre.
-  - Portão reforçado (2x3): 16 tábuas e 4 barras de ferro.
+  - Todas têm 2 de largura e 3 de altura, numa folha só, e ocupam só o vão, também em obra. A silhueta é a própria porta.
+  - Madeira: 16 tábuas, sem nenhum ferro.
+  - Com ferragens: 16 tábuas e 2 barras de ferro.
+  - Portão reforçado: 16 tábuas e 4 barras de ferro.
 
 **D. Produção (valores iniciais)**
 - 15 fibras -> 1 corda (bancada)
@@ -93,8 +94,8 @@ Decisão: a função do Gelmo vem do equipamento que ele usa, não de uma profis
 ### Bancada do armeiro: espada, escudo, capacete e armadura
 
 - Forja (`base:armeiro`, 3x2; antes era a bancada do armeiro): 4 toras, 1 bloco de pedra e 1 barra de cobre, para o primeiro conjunto não depender do ferro. Marca-se com F2, como os outros postos.
-- A peça toma forma em cima da bigorna, com a silhueta do que falta. Ninguém pisa na forja; pronta, a peça vai para o armeiro.
-- Armeiro (`base:suporte_armas`, 3x1): 2 toras e 8 tábuas. Guarda 5 espadas, 5 arcos ou 5 bestas (sem misturar), 5 escudos e 5 capacetes; quem veste tira uma peça só. A armadura do peito ainda não tem lugar nele.
+- A peça toma forma em cima da bigorna, com a silhueta do que falta. Ninguém pisa na forja; pronta, a peça vai para um armazém.
+- Espadas, arcos, bestas, lanças, escudos e capacetes ficam num armazém, 4 por vez, um tipo em cada; quem veste tira uma peça só.
 
 ### Sentinela de cristal
 - `base:sentinela`, 1x1 e quase 3 de altura: 4 toras. Fica no menu Defesa e precisa de espaço livre em cima.
@@ -105,7 +106,7 @@ Decisão: a função do Gelmo vem do equipamento que ele usa, não de uma profis
 
 ### Arqueiro: arco, flecha de pedra, bancada e caixa
 - Bancada do arqueiro (`base:bancada_arco`, 3x2): 4 toras, 4 tábuas e 2 cordas. Por encomenda: arco (1 tora e 2 cordas, 20 s) e 20 flechas de pedra (1 tábua e 5 cascalhos, 15 s).
-- Caixa de flechas (`base:caixa_flechas`, 1x1): 4 tábuas, guarda 100.
+- Flechas: 100 por armazém.
 - Arco: alcance 18, um tiro a cada 2 s, dano da flecha (pedra: 16, medido em simulação). Cada bloco de altura acima do alvo soma 1 de alcance, até 6. Ocupa as duas mãos: vestir o arco tira espada e escudo, e vice-versa.
 - A aljava vem com o arco e leva 20 flechas de um tipo. O arqueiro vai buscá-las sozinho quando não há Ocos ou quando acabam: é a única exceção ao "equipado só luta". Não vai a um monte com um Oco a 8 blocos.
 - Alvo: quem mexe no Coração, depois o mais perto; ninguém atira em quem já vai cair com as flechas que estão no ar. Bloco e porta tapam a visão; a ameia encostada no arqueiro e a beira do piso dele, não: ele se debruça para acertar quem está ao pé do muro.
@@ -341,12 +342,18 @@ Decisão: a função do Gelmo vem do equipamento que ele usa, não de uma profis
   Cava-se uma camada de cada vez: a de baixo só começa quando a de cima acaba. Vale para tudo que se manda cavar e se encosta; buracos separados descem cada um no seu ritmo.
   Um bloco sem caminho, parado ou debaixo de uma árvore não segura a camada (`Colonia.Camadas.cs`).
   Plantas em cima do buraco são marcadas para sair, e o toco da árvore cortada sai sem outra ordem.
-- Túnel (C de novo ou o botão da mina): um clique na parede põe o molde, de 3 ou 5 de largura, 3 de altura e 2 de fundo. O piso fica na altura do chão da frente; clicando no chão, ele já desce.
+- Túnel (C de novo ou o botão da mina): um clique põe o molde, de 3 ou 5 de largura, 3 de altura e 2 de fundo, sempre reto. O piso fica na altura do chão da frente. A silhueta é branca, e amarela só na parte que entra na terra.
   As bolinhas esticam sempre de 4 em 4: a da ponta segue em frente, e as da lateral, que correm junto com o cursor, abrem ramais. T alterna descer, reto e subir; F volta um; Enter confirma.
   As rampas são escadas de terra de um lado ao outro do corredor. A altura é sempre 3, até onde um Gelmo alcança do chão. A frente avança fatia por fatia, não por camadas.
   Num cruzamento em que o teto cairia, ficam colunas de rocha segurando (`Escorar`, em `Colonia.Tuneis.cs`).
 - Moldes: cada buraco e cada túnel é um setor próprio, com Gelmos, prioridade e andamento, e guarda o desenho (`Molde.cs`). Ele não some quando tudo foi cavado: "Expandir" na aba, ou um clique nele com a ferramenta na mão, traz as alças de volta.
   Ao crescer, o que o jogador construiu lá dentro fica, e a escada do buraco continua a mesma, só mais comprida. "Tirar" apaga só o molde, não a escavação.
+- Selecionar: segurar o botão esquerdo abre um retângulo fino na tela, que pega Gelmos e obras marcadas. Com obras escolhidas, o painel oferece desmarcar (Delete também). As áreas de cavar, cortar e colher são uma folha fina no chão.
+- Pedra em cima de pedra marcada: a silhueta é a pedra de verdade, e o cursor para nas obras marcadas, então dá para empilhar sem esperar a de baixo.
+- Ordens diretas: ao selecionar um Gelmo aparece em cima dele o nome e, se carrega algo, o item e a quantidade (`BalaoDoItem.cs`). Com Gelmos escolhidos, o clique no chão manda ir; num armazém ou monte, pegar; num inimigo, atacar. Bancadas e obras continuam abrindo. Esc solta a seleção.
+  O que foi pego por ordem fica na mão até outra ordem. Segurando o botão direito, a roda é dos Gelmos: atacar o inimigo à vista, largar o item, ficar parado, voltar ao trabalho e tirar a arma (`Colonia.Ordens.cs`). Parado não pega serviço nem passeia, mas come, descansa e se defende.
+- Mãos cheias: se a tarefa acabou antes de o Gelmo chegar, ele pensa 3 s, procura por perto outra que use o que está levando e, se não houver, guarda o item e segue (`Colonia.MaosCheias.cs`).
+- O mundo tem 15 camadas abaixo do vale.
 - Picareta (botão próprio, ou C pela terceira vez): a área arrastada marca as rochas, a pedra e os minérios à mostra, sem tocar na terra nem nas construções. R aumenta a profundidade e aí cava tudo.
 - Ctrl + clique direito marca um bloco só, do terreno ou de uma construção, com qualquer ferramenta na mão; de novo, desmarca. Largar a carga passou para Shift + direito.
 - Visão por camadas (Ctrl + roda): esconde o que está acima da altura escolhida, para ver túneis, cavernas e o interior das casas. Home mostra tudo.
@@ -383,7 +390,7 @@ Decisão: a função do Gelmo vem do equipamento que ele usa, não de uma profis
   Só ela faz o bronze: 4 barras de ferro + 3 de cobre + 1 de estanho = 4 de bronze, em 20 s, sem tora. Para a liga, guarda no máximo duas levas de cada barra.
   Guarda 150 minérios no estoque de metal, 4 toras atrás, 18 barras na frente (3 pilhas de 6) e 24 no abrigo (3 pilhas de 8). Com a frente quase cheia, um Gelmo passa as barras para o abrigo; com tudo cheio, ela para e mostra o motivo.
 - Quem funde fica diante da boca; se a frente estiver tapada, trabalha pelo lado. O contorno das barras que faltam aparece enquanto o forno trabalha.
-- Estrado de barras (4x2): um lado com 32 barras de ferro ou de bronze e o outro com 32 de cobre ou de estanho, sem misturar, com 8 por camada e no máximo 4 camadas.
+- Barras: 32 por armazém, 8 por camada, no máximo 4 camadas.
 - No `postos.json`, um lugar que começa com `#` fica dentro do corpo: ninguém pisa, e quem está ao lado põe ou tira. `#1` e `#2` são ingredientes, `#>` é a saída e `#>>` é o abrigo. `cabe` diz quanto cada um guarda.
   O jogador escolhe o metal com um clique na fornalha; trocar devolve ao chão o material que não serve mais.
 - Carga por viagem: 2 toras; 4 barras; 4 cordas; 20 fibras ou minérios; 25 cascalhos.

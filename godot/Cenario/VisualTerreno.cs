@@ -61,6 +61,7 @@ public partial class VisualTerreno : Node3D
         _material.SetShaderParameter("versoes", quantas);
         _material.SetShaderParameter("texturas", Texturas);
         _material.SetShaderParameter("manchas", Manchas());
+        VisualPecas.Preparar(_material, _inteiro);
         AtualizarAlterados();
     }
 
@@ -133,26 +134,30 @@ public partial class VisualTerreno : Node3D
         var mesh = (ArrayMesh)instancia.Mesh;
         mesh.ClearSurfaces();
         if (_malha.Indices.Count == 0) return;
+        Preencher(mesh, _malha);
+        mesh.SurfaceSetMaterial(0, _material);
+    }
 
+    internal static void Preencher(ArrayMesh mesh, MalhaPedaco malha)
+    {
         var dados = new Godot.Collections.Array();
         dados.Resize((int)Mesh.ArrayType.Max);
-        dados[(int)Mesh.ArrayType.Vertex] = ParaGodot(_malha.Vertices);
-        dados[(int)Mesh.ArrayType.Normal] = ParaGodot(_malha.Normais);
+        dados[(int)Mesh.ArrayType.Vertex] = ParaGodot(malha.Vertices);
+        dados[(int)Mesh.ArrayType.Normal] = ParaGodot(malha.Normais);
         dados[(int)Mesh.ArrayType.TexUV] =
-            MemoryMarshal.Cast<System.Numerics.Vector2, Vector2>(CollectionsMarshal.AsSpan(_malha.TexturaEBrilho)).ToArray();
-        dados[(int)Mesh.ArrayType.Custom0] = MemoryMarshal.Cast<System.Numerics.Vector4, float>(CollectionsMarshal.AsSpan(_malha.NaPeca)).ToArray();
-        dados[(int)Mesh.ArrayType.Index] = _malha.Indices.ToArray();
+            MemoryMarshal.Cast<System.Numerics.Vector2, Vector2>(CollectionsMarshal.AsSpan(malha.TexturaEBrilho)).ToArray();
+        dados[(int)Mesh.ArrayType.Custom0] = MemoryMarshal.Cast<System.Numerics.Vector4, float>(CollectionsMarshal.AsSpan(malha.NaPeca)).ToArray();
+        dados[(int)Mesh.ArrayType.Index] = malha.Indices.ToArray();
         // O canal extra leva quatro floats por vértice; a Godot precisa saber o formato.
         var formato = (Mesh.ArrayFormat)((long)Mesh.ArrayCustomFormat.RgbaFloat << (int)Mesh.ArrayFormat.FormatCustom0Shift);
         // As quinas das peças que não são caixas só ocupam memória nos pedaços que têm alguma.
-        if (_malha.Quinas[0].Count > 0)
-            for (var i = 0; i < _malha.Quinas.Length; i++)
+        if (malha.Quinas[0].Count > 0)
+            for (var i = 0; i < malha.Quinas.Length; i++)
             {
-                dados[(int)Mesh.ArrayType.Custom1 + i] = MemoryMarshal.Cast<System.Numerics.Vector4, float>(CollectionsMarshal.AsSpan(_malha.Quinas[i])).ToArray();
+                dados[(int)Mesh.ArrayType.Custom1 + i] = MemoryMarshal.Cast<System.Numerics.Vector4, float>(CollectionsMarshal.AsSpan(malha.Quinas[i])).ToArray();
                 formato |= (Mesh.ArrayFormat)((long)Mesh.ArrayCustomFormat.RgbaFloat << ((int)Mesh.ArrayFormat.FormatCustom1Shift + i * (int)Mesh.ArrayFormat.FormatCustomBits));
             }
         mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, dados, null, null, formato);
-        mesh.SurfaceSetMaterial(0, _material);
     }
 
     public static ImageTexture CarregarTextura(string pastaDeMods, string id)

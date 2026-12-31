@@ -101,7 +101,7 @@ public class ColossoTestes
         var colonia = Criar();
         colonia.ConstrucaoInstantanea = true;
         colonia.CriarPosto("base:coracao", Em(23, 38));
-        var porta = colonia.CriarPosto("base:porta_madeira", Em(24, 29))!;
+        var porta = colonia.CriarPosto("base:porta_madeira", Em(24, 30))!;
         colonia.Tick();
         for (var y = Chao; y < Chao + 5; y++)
         for (var x = 0; x < 48; x++)

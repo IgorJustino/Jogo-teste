@@ -45,7 +45,7 @@ internal sealed record GelmoSalvo(string Id, string Nome, LugarSalvo Celula, Pon
     bool Nadando, bool Caindo, float Vida, string? Inimigo, bool Desmaiado, bool Ferido, bool LutaOrdenada,
     float Golpe, double DesmaiadoAte, double SemLutarAte, double ProximoDescanso, float VelocidadeDeQueda,
     float InicioDaQueda, bool Tonto, double TontoAte, float Saciedade, string MotivoDaFome, double ProximaRefeicao, float Trabalho,
-    int Flechas = 0, string? TipoDeFlecha = null, LugarSalvo? Guarda = null, float Levantada = 1f, int? Setor = null);
+    int Flechas = 0, string? TipoDeFlecha = null, LugarSalvo? Guarda = null, float Levantada = 1f, int? Setor = null, bool Parado = false, bool Segurando = false);
 internal sealed record FlechaSalva(string Tipo, PontoSalvo De, string Alvo, float Dano, float Voo, float Falta, float Atravessa = 0f);
 internal sealed record OcoSalvo(string Id, LugarSalvo Saida, LugarSalvo Celula, PontoSalvo Posicao, float Vida,
     bool ComCoracao, bool DaOnda, float Tempo, float Perdido, double ProximaBusca,

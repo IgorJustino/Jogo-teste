@@ -36,7 +36,7 @@ public partial class VisualQuedas : Node3D
         var material = new ShaderMaterial { Shader = GD.Load<Shader>("res://Shaders/queda.gdshader") };
         material.SetShaderParameter("texturas", texturas);
         // As posições mudam a todo quadro: uma caixa fixa do tamanho do mapa evita recalcular os limites.
-        AddChild(new MultiMeshInstance3D { Multimesh = _blocos, MaterialOverride = material, CustomAabb = new Aabb(Vector3.Zero, new Vector3(256, 64, 256)) });
+        AddChild(new MultiMeshInstance3D { Multimesh = _blocos, MaterialOverride = material, CustomAabb = new Aabb(Vector3.Zero, new Vector3(256, 80, 256)) });
 
         _grao = new SphereMesh { Radius = 0.22f, Height = 0.44f, RadialSegments = 6, Rings = 3, Material = _poeira };
         _sumico = new Curve();

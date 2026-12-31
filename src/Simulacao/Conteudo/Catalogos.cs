@@ -74,10 +74,14 @@ public sealed record Porta(int Altura, float Resistencia = 100f);
 /// Em cada metade, as células da outra ficam em branco ("").
 /// Trilho é marcado em linha: cada bloco gasta o custo e a montagem, e o que fica no mapa é só o trilho.
 /// Carrinho, em quem guarda, é quanto leva o carrinho que sai dali pelo trilho; Descarga marca onde ele se esvazia.
+/// "*tudo", em quem guarda, aceita qualquer item, um tipo por vez. Num lugar de Lado 2 cabem quatro pilhas, ou o que Cabe disser para o item.
+/// Antigo existe só para as partidas salvas: não aparece para construir.
 /// "#." é corpo do posto pronto e, durante a obra, recebe o material dela.
 /// </summary>
-public sealed record TipoPosto(string Id, string Nome, string[][] Lugares, Receita? Receita, Dictionary<string, int>? Custo = null, float Montagem = 0f, int Vagas = 1, float Refeicao = 0f, Geracao? Gera = null, bool Fixo = false, Receita[]? Receitas = null, Porta? Porta = null, bool SobEncomenda = false, bool Guarda = false, int Lado = 1, Proximidade? Perto = null, Dictionary<string, int>? Cabe = null, string? Ala = null, TipoColmeia? Colmeia = null, TipoEnfeite? Enfeite = null, TipoSentinela? Sentinela = null, bool Trilho = false, int Carrinho = 0, bool Descarga = false)
+public sealed record TipoPosto(string Id, string Nome, string[][] Lugares, Receita? Receita, Dictionary<string, int>? Custo = null, float Montagem = 0f, int Vagas = 1, float Refeicao = 0f, Geracao? Gera = null, bool Fixo = false, Receita[]? Receitas = null, Porta? Porta = null, bool SobEncomenda = false, bool Guarda = false, int Lado = 1, Proximidade? Perto = null, Dictionary<string, int>? Cabe = null, string? Ala = null, TipoColmeia? Colmeia = null, TipoEnfeite? Enfeite = null, TipoSentinela? Sentinela = null, bool Trilho = false, int Carrinho = 0, bool Descarga = false, bool Antigo = false)
 {
+    public const string Tudo = "*tudo";
+
     public const string Corpo = "#";
     public const string CorpoDaObra = "#.";
     public const string DaOutraMetade = "";
@@ -115,7 +119,13 @@ public sealed record TipoPosto(string Id, string Nome, string[][] Lugares, Recei
 
     /// <summary>Quantos deste item vão no lugar, ou 0 se o posto não diz e vale a pilha.</summary>
     internal int QuantoCabe(string lugar, string item) =>
-        Cabe is null ? 0 : Ingrediente(lugar) is not null && Cabe.TryGetValue(item, out var doItem) ? doItem : Cabe.GetValueOrDefault(lugar);
+        Cabe is null ? 0 : (Universal || Ingrediente(lugar) is not null) && Cabe.TryGetValue(item, out var doItem) ? doItem : Cabe.GetValueOrDefault(lugar);
+
+    /// <summary>Guarda qualquer coisa: o jogo mostra o que ele tem dentro.</summary>
+    public bool Universal { get; init; }
+
+    /// <summary>Quantos cabem no lugar: o que o posto diz, ou a pilha do item, que num armazém para tudo vai em cada bloco dele.</summary>
+    internal int Capacidade(string lugar, string item, int pilha) => QuantoCabe(lugar, item) is > 0 and var cabe ? cabe : Universal ? pilha * Lado * Lado : pilha;
 
     internal static int? Ingrediente(string lugar) => lugar is [>= '1' and <= '9'] or ['#', >= '1' and <= '9'] ? lugar[^1] - '0' : null;
 
@@ -168,9 +178,9 @@ public sealed class Catalogos
         var maior = Math.Max(Itens[item].Pilha, Itens[item].Carga);
         foreach (var posto in _postos.Values)
         {
-            if (posto.Cabe is null) continue;
+            if (posto.Cabe is null && !posto.Universal) continue;
             foreach (var lugar in posto.Lugares.SelectMany(l => l).Distinct())
-                if (posto.Opcoes.Count == 0 ? lugar == item || TipoPosto.Alternativas(lugar)?.Contains(item) == true : posto.Opcoes.Any(r => TipoPosto.ItemDoLugar(lugar, r) == item)) maior = Math.Max(maior, posto.QuantoCabe(lugar, item));
+                if (posto.Opcoes.Count == 0 ? lugar == item || TipoPosto.Alternativas(lugar)?.Contains(item) == true : posto.Opcoes.Any(r => TipoPosto.ItemDoLugar(lugar, r) == item)) maior = Math.Max(maior, posto.Universal ? posto.Capacidade(lugar, item, Itens[item].Pilha) : posto.QuantoCabe(lugar, item));
         }
         return maior;
     }
@@ -250,6 +260,11 @@ public sealed class Catalogos
         {
             if (lido is { Receitas: not null, Receita: not null } or { Receitas.Length: 0 }) throw new FormatException($"Posto '{lido.Id}': use receita ou receitas, com pelo menos uma.");
             var posto = lido.Receitas is null ? lido : lido with { Receita = lido.Receitas[0] };
+            if (posto is { Guarda: true, Lugares: not null } && posto.Lugares.Any(l => l.Contains(TipoPosto.Tudo)))
+            {
+                var tudo = string.Join('|', Itens.Todos.Where(i => !i.ForaDoArmazem).Select(i => i.Id));
+                posto = posto with { Universal = true, Lugares = [.. posto.Lugares.Select(l => l.Select(c => c == TipoPosto.Tudo ? tudo : c).ToArray())] };
+            }
             ConferirId(mod, posto.Id, _postos.ContainsKey(posto.Id ?? ""));
             Conferir(posto);
             _postos.Add(posto.Id!, posto.PorCelula());
@@ -312,7 +327,7 @@ public sealed class Catalogos
         for (var z = 1; z < posto.Profundidade - 1; z++)
             for (var x = 1; x < posto.Largura - 1; x++)
                 Exigir(!TipoPosto.NoCorpo(posto.Lugares![z][x]), $"ninguém alcança '{posto.Lugares[z][x]}' no meio do corpo: ponha na beirada.");
-        foreach (var (lugar, quantos) in posto.Cabe ?? []) Exigir(quantos > 0 && (lugares.Contains(lugar) || posto.Opcoes.Any(r => r.Entra.ContainsKey(lugar))), $"cabe '{lugar}' precisa de um lugar ou ingrediente que exista e de uma quantidade.");
+        foreach (var (lugar, quantos) in posto.Cabe ?? []) Exigir(quantos > 0 && (lugares.Contains(lugar) || (posto.Universal && Itens[lugar] is not null) || posto.Opcoes.Any(r => r.Entra.ContainsKey(lugar))), $"cabe '{lugar}' precisa de um lugar ou ingrediente que exista e de uma quantidade.");
         Exigir(posto.Guarda || !lugares.Any(l => TipoPosto.Alternativas(l) is not null), "só quem guarda tem lugar para um item ou outro.");
         foreach (var lugar in lugares.SelectMany(l => TipoPosto.Alternativas(l) ?? [l]))
         {

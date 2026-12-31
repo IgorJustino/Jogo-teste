@@ -1,25 +1,38 @@
 [
   {
-    "id": "base:estrado", "nome": "estrado", "guarda": true, "lado": 2,
+    "id": "base:deposito", "nome": "armazém", "guarda": true, "lado": 2,
+    "lugares": [["*tudo"]],
+    "cabe": { "base:lenha": 9, "base:bloco_pedra": 4, "base:cascalho": 100, "base:fibra": 100, "base:minerio_cobre": 100, "base:minerio_ferro": 100, "base:minerio_estanho": 100,
+      "base:flecha_pedra": 100, "base:flecha_cobre": 100, "base:flecha_ferro": 100, "base:flecha_liga": 100, "base:flecha_mel": 100 },
+    "custo": { "base:lenha": 2 }, "montagem": 4
+  },
+  {
+    "id": "base:estrado", "nome": "estrado", "antigo": true, "guarda": true, "lado": 2,
     "lugares": [["base:cascalho", "base:cascalho"], ["base:bloco_pedra", "base:bloco_pedra"]]
   },
   {
-    "id": "base:armazem", "nome": "armazém", "guarda": true, "lado": 2,
+    "id": "base:armazem", "nome": "armazém", "antigo": true, "guarda": true, "lado": 2,
     "lugares": [["base:cascalho", "base:minerio_ferro"], ["base:minerio_cobre|base:minerio_estanho", "base:fibra"]],
     "custo": { "base:lenha": 4 }, "montagem": 6
   },
   {
-    "id": "base:deposito_madeira", "nome": "depósito de madeira", "guarda": true,
+    "id": "base:deposito_madeira", "nome": "depósito de madeira", "antigo": true, "guarda": true,
     "lugares": [["base:lenha", "base:tabua"], ["base:lenha", "base:tabua"]],
     "custo": { "base:lenha": 2 }, "montagem": 5
   },
   {
-    "id": "base:estrado_barras", "nome": "estrado de barras", "guarda": true, "lado": 2,
+    "id": "base:estrado_barras", "nome": "estrado de barras", "antigo": true, "guarda": true, "lado": 2,
     "lugares": [["base:barra_ferro|base:barra_bronze", "base:barra_cobre|base:barra_estanho"]], "cabe": { "base:barra_ferro|base:barra_bronze": 32, "base:barra_cobre|base:barra_estanho": 32 },
     "custo": { "base:lenha": 2 }, "montagem": 5
   },
   {
     "id": "base:serraria", "nome": "serraria",
+    "lugares": [["1", "#", ">"], ["1", "#", ">"], [".", "x", "."]], "cabe": { "1": 2 },
+    "custo": { "base:lenha": 4, "base:bloco_pedra": 1 }, "montagem": 8,
+    "receita": { "entra": { "base:lenha": 1 }, "sai": "base:tabua", "quantidade": 4, "segundos": 6, "acao": "serrando tora" }
+  },
+  {
+    "id": "base:serraria_v10", "nome": "serraria", "antigo": true,
     "lugares": [["1", "#", ">"], ["1", "x", ">"]],
     "custo": { "base:lenha": 4, "base:bloco_pedra": 1 }, "montagem": 8,
     "receita": { "entra": { "base:lenha": 1 }, "sai": "base:tabua", "quantidade": 4, "segundos": 6, "acao": "serrando tora" }
@@ -102,7 +115,7 @@
     "custo": { "base:tabua": 4, "base:barra_ferro": 1 }, "montagem": 6
   },
   {
-    "id": "base:suporte_armas", "nome": "armeiro", "guarda": true,
+    "id": "base:suporte_armas", "nome": "armeiro", "antigo": true, "guarda": true,
     "lugares": [["base:espada_cobre|base:espada|base:espada_liga|base:lanca|base:lanca_liga|base:arco|base:besta", "base:escudo_cobre|base:escudo|base:escudo_liga|base:escudo_grande", "base:capacete_cobre|base:capacete|base:capacete_liga|base:capacete_chapeu|base:capacete_lanca"]], "cabe": { "base:espada_cobre|base:espada|base:espada_liga|base:lanca|base:lanca_liga|base:arco|base:besta": 5, "base:escudo_cobre|base:escudo|base:escudo_liga|base:escudo_grande": 5, "base:capacete_cobre|base:capacete|base:capacete_liga|base:capacete_chapeu|base:capacete_lanca": 5 },
     "custo": { "base:lenha": 2, "base:tabua": 8 }, "montagem": 6
   },
@@ -136,7 +149,7 @@
     ]
   },
   {
-    "id": "base:caixa_flechas", "nome": "caixa de flechas", "guarda": true,
+    "id": "base:caixa_flechas", "nome": "caixa de flechas", "antigo": true, "guarda": true,
     "lugares": [["base:flecha_pedra|base:flecha_cobre|base:flecha_ferro|base:flecha_liga|base:flecha_mel"]],
     "custo": { "base:tabua": 4 }, "montagem": 4
   },
@@ -162,17 +175,32 @@
     "receita": { "entra": { "base:batata_geodo": 4, "base:cascalho": 12, "base:lasca_coracao": 1 }, "nasce": true, "segundos": 5, "cresce": 240, "acao": "plantando semente" }
   },
   {
-    "id": "base:porta_madeira", "nome": "porta de madeira", "porta": { "altura": 2, "resistencia": 100 },
+    "id": "base:porta_madeira", "nome": "porta de madeira", "porta": { "altura": 3, "resistencia": 100 },
+    "lugares": [["|", "|"]],
+    "custo": { "base:tabua": 16 }, "montagem": 5
+  },
+  {
+    "id": "base:porta_ferragens", "nome": "porta com ferragens", "porta": { "altura": 3, "resistencia": 250 },
+    "lugares": [["|", "|"]],
+    "custo": { "base:tabua": 16, "base:barra_ferro": 2 }, "montagem": 7
+  },
+  {
+    "id": "base:portao_reforcado", "nome": "portão reforçado", "porta": { "altura": 3, "resistencia": 600 },
+    "lugares": [["|", "|"]],
+    "custo": { "base:tabua": 16, "base:barra_ferro": 4 }, "montagem": 10
+  },
+  {
+    "id": "base:porta_madeira_v10", "nome": "porta de madeira", "antigo": true, "porta": { "altura": 2, "resistencia": 100 },
     "lugares": [["."], ["|"], ["."]],
     "custo": { "base:tabua": 16 }, "montagem": 5
   },
   {
-    "id": "base:porta_ferragens", "nome": "porta com ferragens", "porta": { "altura": 2, "resistencia": 250 },
+    "id": "base:porta_ferragens_v10", "nome": "porta com ferragens", "antigo": true, "porta": { "altura": 2, "resistencia": 250 },
     "lugares": [["."], ["|"], ["."]],
     "custo": { "base:tabua": 16, "base:barra_ferro": 1, "base:barra_cobre": 1 }, "montagem": 7
   },
   {
-    "id": "base:portao_reforcado", "nome": "portão reforçado", "porta": { "altura": 3, "resistencia": 600 },
+    "id": "base:portao_reforcado_v10", "nome": "portão reforçado", "antigo": true, "porta": { "altura": 3, "resistencia": 600 },
     "lugares": [[".", "."], ["|", "|"], [".", "."]],
     "custo": { "base:tabua": 16, "base:barra_ferro": 4 }, "montagem": 10
   },

@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.Linq;
+using System.Runtime.InteropServices;
 using Godot;
 using Simulacao.Conteudo;
 using Simulacao.Terreno;
@@ -11,20 +12,14 @@ public static class VisualPecas
 {
     private static readonly Dictionary<(string Forma, bool Espelho), ArrayMesh> Modelos = [];
 
-    /// <summary>A origem é o meio da célula da âncora. O brilho da malha vira cor de vértice.</summary>
+    /// <summary>A origem é o meio da célula da âncora. Leva os mesmos dados do terreno, para a silhueta ter a textura e as quinas da pedra pronta.</summary>
     public static ArrayMesh Modelo(CatalogoBlocos catalogo, TipoForma forma, bool espelho = false)
     {
         if (Modelos.TryGetValue((forma.Id, espelho), out var pronto)) return pronto;
         var malha = new MalhaPedaco();
         malha.MontarSozinha(catalogo, forma, catalogo.IndiceDe("base:pedra_talhada"), espelho);
-        var dados = new Godot.Collections.Array();
-        dados.Resize((int)Mesh.ArrayType.Max);
-        dados[(int)Mesh.ArrayType.Vertex] = malha.Vertices.Select(VisualColonia.ParaGodot).ToArray();
-        dados[(int)Mesh.ArrayType.Normal] = malha.Normais.Select(VisualColonia.ParaGodot).ToArray();
-        dados[(int)Mesh.ArrayType.Color] = malha.TexturaEBrilho.Select(t => new Color(t.Y, t.Y, t.Y)).ToArray();
-        dados[(int)Mesh.ArrayType.Index] = malha.Indices.ToArray();
         var mesh = new ArrayMesh();
-        mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, dados);
+        VisualTerreno.Preencher(mesh, malha);
         Modelos.Add((forma.Id, espelho), mesh);
         return mesh;
     }
@@ -34,13 +29,22 @@ public static class VisualPecas
         new Basis(Vector3.Up, -peca.Rot * Mathf.Pi / 2f).Scaled(Vector3.One * escala),
         VisualColonia.ParaGodot(peca.Ancora.Centro) + Vector3.Up * 0.5f);
 
-    /// <summary>Translúcido, mas com luz e sombra, para dar para ver os degraus.</summary>
-    public static StandardMaterial3D Material(Color cor) => new()
+    private static ShaderMaterial? _doTerreno;
+    private static Shader? _fantasma;
+
+    /// <summary>O terreno empresta as texturas dele às silhuetas.</summary>
+    internal static void Preparar(ShaderMaterial doTerreno, Shader inteiro)
     {
-        AlbedoColor = cor,
-        VertexColorUseAsAlbedo = true,
-        Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
-        EmissionEnabled = true,
-        Emission = new Color(cor, 1f) * 0.35f,
-    };
+        _doTerreno = doTerreno;
+        _fantasma ??= new Shader { Code = inteiro.Code.Replace("shader_type spatial;", "shader_type spatial;\n#define FANTASMA") };
+    }
+
+    /// <summary>A pedra de verdade, um pouco transparente. Quanto diz o peso da cor, que se multiplica pela de cada cópia.</summary>
+    public static void Pintar(ShaderMaterial material, Color cor, float quanto)
+    {
+        material.Shader = _fantasma;
+        foreach (var nome in (string[])["variacao", "versoes", "texturas", "manchas"]) material.SetShaderParameter(nome, _doTerreno!.GetShaderParameter(nome));
+        material.SetShaderParameter("tinta", cor);
+        material.SetShaderParameter("quanto_tinge", quanto);
+    }
 }

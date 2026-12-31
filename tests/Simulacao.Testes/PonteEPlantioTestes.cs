@@ -164,7 +164,7 @@ public class PonteEPlantioTestes(ITestOutputHelper saida)
         for (var largura = 6; largura <= 30; largura++)
         {
             Celula oeste = NoChao(x, z), leste = NoChao(x + largura, z);
-            if (oeste.Y < 7 || leste.Y < 7 || NoChao(x + largura / 2, z).Y >= 6) continue;
+            if (oeste.Y < 14 || leste.Y < 14 || NoChao(x + largura / 2, z).Y >= 13) continue;
             if (melhor is { } m && Colonia.Colonia.Comprimento(m.A, m.B) <= largura) break;
             testadas++;
             if (colonia.ConferirPonte(leste, oeste) != ProblemaDePonte.Nenhum) continue;

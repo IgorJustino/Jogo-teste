@@ -3,8 +3,8 @@ using System.Text.Json;
 namespace Simulacao.Conteudo;
 
 /// <summary>Tipo de item definido por um mod. Cor no formato #rrggbb; Forma escolhe o modelo provisório.</summary>
-/// <remarks>Pilha é quantos cabem num lugar do chão; Carga é quantos um Gelmo leva por viagem. Alimento é quanto uma unidade mata da fome, de 0 a 100. Flecha é o dano de quem é atirado por um arco; Gruda é por quantos segundos ela deixa o alvo lento.</remarks>
-public sealed record TipoItem(string Id, string Nome, string Cor, string Forma, int Pilha = 1, int Carga = 1, float Alimento = 0f, Equipamento? Equipamento = null, Vira? Vira = null, Recheio? Recheio = null, float Flecha = 0f, float Gruda = 0f);
+/// <remarks>Pilha é quantos cabem num lugar do chão; Carga é quantos um Gelmo leva por viagem. Alimento é quanto uma unidade mata da fome, de 0 a 100. Flecha é o dano de quem é atirado por um arco; Gruda é por quantos segundos ela deixa o alvo lento. ForaDoArmazem é o que o lugar "*tudo" não aceita.</remarks>
+public sealed record TipoItem(string Id, string Nome, string Cor, string Forma, int Pilha = 1, int Carga = 1, float Alimento = 0f, Equipamento? Equipamento = null, Vira? Vira = null, Recheio? Recheio = null, float Flecha = 0f, float Gruda = 0f, bool ForaDoArmazem = false);
 
 /// <summary>Como o item aparece solto dentro de uma vasilha: a peça do molde e as cores que se misturam nela, no formato #rrggbb.</summary>
 /// <remarks>As peças do jogo base são Pedra, Folha, Cristal e Redondo. Caixa: nos postos, o item fica num caixote. Brilho: a peça acende.</remarks>

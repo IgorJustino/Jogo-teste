@@ -11,7 +11,7 @@ namespace Jogo;
 /// <summary>Transforma cliques e teclas em ordens, com resposta imediata: som e marcador no chão.</summary>
 public partial class Controles : Node
 {
-    private enum Ferramenta { Nenhuma, Cavar, Buraco, Tunel, Construir, Peca, Posto, Cortar, Colher, Batata, Plantar, Semear, Ponte, Urgente, Desmarcar, Cristal, Criar, Trilho, Setor }
+    private enum Ferramenta { Nenhuma, Cavar, Buraco, Tunel, Construir, Peca, Posto, Cortar, Colher, Batata, Plantar, Semear, Ponte, Urgente, Cristal, Criar, Trilho, Setor }
 
     private const int AlturaMaxima = 12;
     private const int LadoMaximo = 40;
@@ -20,8 +20,9 @@ public partial class Controles : Node
     private const int MaximoDeProblemas = 6;
     private const string Ajuda =
         "Clique: selecionar Gelmo ou item (Shift soma)     1 a 9: escolher Gelmo     T: todos     Esc: soltar\n" +
-        "Botão direito: ir, pegar ou vestir equipamento     Shift + direito: largar     X: cancelar ordens\n" +
-        "Botão direito segurado: roda de ordens; solte em cima da que quiser\n" +
+        "Segure o esquerdo e arraste: escolher Gelmos, obras e construções     Delete: desmarcar ou desmontar\n" +
+        "Com Gelmos escolhidos, clique (esquerdo ou direito): ir, pegar do chão ou do armazém, atacar     Shift + direito: largar     X: cancelar\n" +
+        "Botão direito segurado: roda de ferramentas, ou, com Gelmos escolhidos, ordens para eles (atacar, largar, parar, trabalhar)\n" +
         "Item selecionado + direito no chão: pedir que alguém leve\n" +
         "Clique numa bancada: ver receita, opções e fila     Clique numa porta: trancar ou abrir\n" +
         "Clique numa colmeia: ver abelhas e mel; depois, direito no chão: levar para lá\n\n" +
@@ -42,7 +43,7 @@ public partial class Controles : Node
         "F1: fechar esta ajuda";
 
     // Dali para cima o mapa é de pinheiros; no vale, de carvalhos.
-    private const int AlturaDosPinheiros = 12;
+    private const int AlturaDosPinheiros = 19;
 
     private readonly List<(string Texto, Celula Lugar, int Total)> _problemas = [];
 
@@ -50,7 +51,6 @@ public partial class Controles : Node
     private Colonia? _colonia;
     private Catalogos _catalogos = null!;
     private CatalogoItens _itens = null!;
-    private static readonly string[] Guardas = ["base:estrado", "base:armazem", "base:deposito_madeira", "base:estrado_barras", "base:caixa_flechas"];
     private static readonly string[] Portas = ["base:porta_madeira", "base:porta_ferragens", "base:portao_reforcado"];
 
     private TipoPosto _posto = null!;
@@ -64,8 +64,7 @@ public partial class Controles : Node
     private Vector2 _cursor;
     private readonly MultiMeshInstance3D _previaDasPecas = CriarPrevia();
     private readonly MultiMeshInstance3D _previaDaBase = CriarPrevia();
-    private readonly StandardMaterial3D _pecaBoa = VisualPecas.Material(new Color(0.55f, 1f, 0.6f, 0.65f));
-    private readonly StandardMaterial3D _pecaRuim = VisualPecas.Material(new Color(1f, 0.3f, 0.25f, 0.65f));
+    private readonly ShaderMaterial _pecaBoa = new(), _pecaRuim = new();
     private readonly Label _motivo = new() { Visible = false, MouseFilter = Control.MouseFilterEnum.Ignore };
     private VisualColonia _visual = null!;
     private CameraEstrategia _camera = null!;
@@ -79,7 +78,8 @@ public partial class Controles : Node
     private Vector3I? _inicio;
     private Vector3I _fim;
     private bool _naLateral;
-    private MeshInstance3D _previa = null!;
+    private VisualPorta? _previaDaPorta;
+    private readonly AreaFina _previa = new() { Name = "Area", Visible = false };
     private MeshInstance3D _previaDaPonte = null!;
     private readonly LoteDeTrilhos _previaDoTrilho = new() { Visible = false };
     private (Celula, Celula, string, int)? _trilhoDaPrevia;
@@ -91,7 +91,6 @@ public partial class Controles : Node
     // A colmeia clicada: o botão direito no chão a leva para lá.
     private Posto? _colmeia;
 
-    private readonly ShaderMaterial _corNormal = VisualColonia.MaterialDeObra(new Color(1f, 0.88f, 0.25f, 0.42f));
     private readonly ShaderMaterial _corBoa = VisualColonia.MaterialDeObra(new Color(0.25f, 1f, 0.4f, 0.45f));
     private readonly ShaderMaterial _corRuim = VisualColonia.MaterialDeObra(new Color(1f, 0.22f, 0.18f, 0.5f));
     private Label _aviso = null!;
@@ -141,16 +140,17 @@ public partial class Controles : Node
         _marcador = VisualColonia.CriarAnel(0.7f, new Color("8fe388"));
         AddChild(_marcador);
 
-        _previa = new MeshInstance3D { Mesh = new BoxMesh(), Visible = false, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
         AddChild(_previa);
         _previaDaPonte = new MeshInstance3D { Visible = false, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
         AddChild(_previaDaPonte);
         AddChild(_previaDoTrilho);
         foreach (var forma in catalogos.Formas.Todas.Values)
             if (!forma.Cubo) _formas.Add(forma);
+        VisualPecas.Pintar(_pecaBoa, new Color(1f, 1f, 1f, 0.88f), 0.05f);
+        VisualPecas.Pintar(_pecaRuim, new Color(1f, 0.25f, 0.2f, 0.75f), 0.55f);
         AddChild(_previaDasPecas);
         AddChild(_previaDaBase);
-        _previaDaBase.Multimesh.Mesh = new BoxMesh { Size = Vector3.One * 0.98f };
+        _previaDaBase.Multimesh.Mesh = VisualPecas.Modelo(catalogos.Blocos, catalogos.Formas["base:inteiro"]);
         var destaque = VisualColonia.MaterialFantasma(new Color(0.5f, 0.89f, 1f, 0.85f));
         destaque.NoDepthTest = true;
         AddChild(new MultiMeshInstance3D { Name = "Destaques", Multimesh = _destaques, MaterialOverride = destaque, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
@@ -197,6 +197,11 @@ public partial class Controles : Node
         interfaceDoJogo.MoveChild(_ajuda, -1);
         _cantos.MaterialOverride = new StandardMaterial3D { ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded, AlbedoColor = Estilo.Laranja };
         AddChild(_cantos);
+        IniciarSelecao(interfaceDoJogo);
+        var balao = new BalaoDoItem { Name = "Balao" };
+        interfaceDoJogo.AddChild(balao);
+        interfaceDoJogo.MoveChild(balao, 0);
+        balao.Iniciar(camera, _itens, _visual.Selecionados);
         interfaceDoJogo.AddChild(_roda);
         AddChild(_linha);
         AddChild(_buraco);
@@ -232,13 +237,14 @@ public partial class Controles : Node
         var marcado = _janela.Atual ?? _ficha.Posto ?? _colmeia;
         if (_postoMarcado != marcado) MarcarPosto(marcado);
         _visual.ObraEscolhida = _ficha.Tarefa;
-        if (_direito is not null && !_roda.Aberto && (_segurando += Relogio.Real) >= EsperaDaRoda) _roda.Abrir(_roda.GetLocalMousePosition());
+        if (_direito is not null && !_roda.Aberto && (_segurando += Relogio.Real) >= EsperaDaRoda) AbrirRoda();
         if (_colonia is not null) _linha.Mostrar(_colonia, _visual.Selecionados, _visual);
         _espera -= Relogio.Real;
         if (_colonia is null || _espera > 0) return;
         _espera = 0.25;
         AtualizarProblemas(_colonia);
         _topo.MostrarDiario(_problemas);
+        MostrarEscolha(_colonia);
         Destacar(_colonia);
     }
 
@@ -261,6 +267,7 @@ public partial class Controles : Node
     {
         // Clicar em qualquer outro lugar, no mapa ou na interface, confirma o nome que estava sendo escrito.
         if (evento is InputEventMouseButton { Pressed: true } fora && GetViewport().GuiGetFocusOwner() is LineEdit nome && !nome.GetGlobalRect().HasPoint(nome.GetCanvasTransform().AffineInverse() * fora.Position)) nome.ReleaseFocus();
+        if (_colonia is not null) Arrastar(_colonia, evento);
         // Antes da interface: a roda pode abrir por cima de um painel, e o botão pode ser solto sobre ele.
         if (_direito is null) return;
         if (evento is InputEventMouseMotion && _roda.Aberto) _roda.Apontar(_roda.GetLocalMousePosition());
@@ -271,7 +278,9 @@ public partial class Controles : Node
         if (_roda.Aberto)
         {
             // A ordem que já está na mão continua nela.
-            if (_roda.Fechar() is { } ordem && ordem != Ordem) Ordenar(ordem);
+            if (_roda.Fechar() is not { } ordem) return;
+            if (ordem.StartsWith(PrefixoDoGelmo)) { if (_colonia is not null) OrdenarAosGelmos(_colonia, ordem); }
+            else if (ordem != Ordem) Ordenar(ordem);
         }
         else if (_ferramenta != Ferramenta.Nenhuma) Empunhar(Ferramenta.Nenhuma, 1);
         else if (_colonia is not null) Mandar(_colonia, clique);
@@ -299,7 +308,7 @@ public partial class Controles : Node
         switch (evento)
         {
             case InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left } clique:
-                Selecionar(_colonia, clique);
+                (_esquerdo, _arrastando) = (clique, false);
                 break;
             case InputEventKey { Pressed: true, Echo: false } tecla:
                 Teclar(_colonia, tecla);
@@ -324,7 +333,7 @@ public partial class Controles : Node
             case InputEventMouseButton { ButtonIndex: MouseButton.Left } clique:
                 if (clique.Pressed) _buraco.Apertar(clique.Position);
                 else _buraco.Soltar(clique.Position);
-                if (_buraco.TemArea) _aviso.Text = "Puxe as bordas ou a bolinha do fundo. Enter confirma";
+                if (_buraco.TemArea) _aviso.Text = "Puxe as bordas ou a bolinha do fundo. Enter confirma, Esc desiste da área";
                 return true;
             case InputEventMouseMotion movimento when (movimento.ButtonMask & MouseButtonMask.Middle) == 0:
                 _buraco.Mover(movimento.Position);
@@ -475,7 +484,7 @@ public partial class Controles : Node
                 }
                 break;
             case Key.P:
-                AlternarPosto(Guardas);
+                EmpunharPosto("base:deposito");
                 break;
             case Key.N:
                 EmpunharPosto("base:bancada");
@@ -542,8 +551,8 @@ public partial class Controles : Node
             case Key.G:
                 Empunhar(Ferramenta.Colher, 1);
                 break;
-            case Key.Z:
-                Empunhar(Ferramenta.Desmarcar, AlturaMaxima);
+            case Key.Delete when TemEscolha:
+                ApagarEscolha(colonia);
                 break;
             case Key.R when _ferramenta == Ferramenta.Posto:
                 _girado = !_girado;
@@ -561,6 +570,9 @@ public partial class Controles : Node
                 break;
             case Key.Escape when _ferramenta != Ferramenta.Nenhuma:
                 Empunhar(Ferramenta.Nenhuma, 1);
+                break;
+            case Key.Escape when TemEscolha:
+                LargarEscolha();
                 break;
             case Key.Escape when _janela.Visible || _barra.Aberta || _ajuda.Visible || _ficha.Visible || _setores.TemAba || _placa.TemJanela:
                 _ajuda.Visible = false;
@@ -599,6 +611,7 @@ public partial class Controles : Node
             Escolher(gelmo, clique.ShiftPressed);
             return;
         }
+        if (!clique.ShiftPressed && _visual.Selecionados.Count > 0 && MandarComOEsquerdo(colonia, clique, posto, item)) return;
 
         if (!clique.ShiftPressed) _visual.Selecionados.Clear();
         _visual.ItemSelecionado = item;
@@ -662,12 +675,12 @@ public partial class Controles : Node
         return (ate - direcao * ate.Dot(direcao)).Length() < 0.4f;
     }
 
-    /// <summary>Espaço que o posto ocupa. A porta pronta é só o vão, sem os lados que serviram à obra.</summary>
+    /// <summary>Espaço que o posto ocupa. A porta estreita das partidas antigas é só o vão, sem os lados que serviram à obra.</summary>
     private static Aabb Ocupa(Posto posto)
     {
         var canto = new Vector3(posto.Canto.X, posto.Canto.Y, posto.Canto.Z);
         var tamanho = new Vector3(posto.Largura, posto.Tipo.Porta?.Altura ?? 1.2f, posto.Profundidade);
-        if (posto is { Pronto: true, Tipo.Porta: not null })
+        if (posto is { Pronto: true, Tipo: { Porta: not null, Antigo: true } })
         {
             var eixo = posto.Girado ? Vector3.Right : Vector3.Back;
             (canto, tamanho) = (canto + eixo, tamanho - eixo * 2f);
@@ -811,6 +824,76 @@ public partial class Controles : Node
         Confirmar(VisualColonia.ParaGodot(destino.Centro));
     }
 
+    /// <summary>
+    /// Com Gelmos escolhidos, o clique esquerdo manda: atacar o inimigo, pegar do chão ou de onde se guarda, ou ir até o ponto.
+    /// Devolve falso quando o clique é em outra coisa (uma bancada, uma obra), que continua abrindo como sempre.
+    /// </summary>
+    private bool MandarComOEsquerdo(Colonia colonia, InputEventMouseButton clique, Posto? posto, Item? item)
+    {
+        if (OcoSobOCursor(colonia, clique.Position) is null)
+        {
+            if (posto is { Pronto: true, Tipo.Guarda: true })
+            {
+                var canto = posto.Canto;
+                var guardado = colonia.Itens.FirstOrDefault(i => i.Carregador is null && i.VestidoPor is null && i.Quantidade > 0 && i.Celula.Y == canto.Y &&
+                    i.Celula.X >= canto.X && i.Celula.X < canto.X + posto.Largura && i.Celula.Z >= canto.Z && i.Celula.Z < canto.Z + posto.Profundidade);
+                if (guardado is null)
+                {
+                    _aviso.Text = $"{posto.Tipo.Nome}: não há nada para pegar";
+                    return true;
+                }
+                var quem = _visual.Selecionados.MinBy(m => (m.Item is null && !colonia.SoLuta(m) ? 0f : 10000f) + Navegacao.Distancia(m.Celula, guardado.Celula))!;
+                colonia.OrdenarPegar(quem, guardado);
+                _aviso.Text = $"{quem.Nome} vai pegar {_itens[guardado.Tipo].Nome}";
+                Confirmar(VisualColonia.ParaGodot(guardado.Celula.Centro));
+                return true;
+            }
+            // Gelmo de mãos cheias ou equipado não pega; o resto do que tem dono abre como sempre.
+            if (posto is not null || (item is null && ObraSobOCursor(colonia, clique.Position) is not null)) return false;
+        }
+        Mandar(colonia, clique);
+        return true;
+    }
+
+    private void AbrirRoda()
+    {
+        // Segurar em cima de um Gelmo já o escolhe.
+        if (_colonia is not null && _ferramenta == Ferramenta.Nenhuma && _visual.Selecionados.Count == 0 && Apontar(_colonia, _direito!.Position).Gelmo is { } apontado)
+            _visual.Selecionados.Add(apontado);
+        var aosGelmos = _ferramenta == Ferramenta.Nenhuma && _visual.Selecionados.Count > 0;
+        _roda.Abrir(_roda.GetLocalMousePosition(), aosGelmos);
+    }
+
+    private const string PrefixoDoGelmo = "gelmo:";
+
+    private void OrdenarAosGelmos(Colonia colonia, string ordem)
+    {
+        var grupo = _visual.Selecionados.ToList();
+        if (grupo.Count == 0) return;
+        switch (ordem[PrefixoDoGelmo.Length..])
+        {
+            case "atacar":
+                _aviso.Text = colonia.OrdenarAtacarPerto(grupo) ? "Atacando" : "Nenhum inimigo à vista";
+                break;
+            case "soltar":
+                _aviso.Text = grupo.Any(g => g.Item is not null) ? "Largando o que carrega" : "Mãos vazias";
+                colonia.OrdenarSoltar(grupo);
+                break;
+            case "parar":
+                colonia.OrdenarParar(grupo);
+                _aviso.Text = "Parado até outra ordem";
+                break;
+            case "trabalhar":
+                colonia.OrdenarTrabalhar(grupo);
+                _aviso.Text = "De volta ao trabalho";
+                break;
+            case "tirar":
+                foreach (var gelmo in grupo.Where(g => g.Equipamentos.Count > 0)) colonia.OrdenarTirar(gelmo);
+                break;
+        }
+        _sons.Confirmar();
+    }
+
     private Oco? OcoSobOCursor(Colonia colonia, Vector2 tela)
     {
         var (origem, direcao) = (_camera.ProjectRayOrigin(tela), _camera.ProjectRayNormal(tela));
@@ -890,6 +973,7 @@ public partial class Controles : Node
         // A picareta começa só com o que está à mostra.
         if (_ferramenta == Ferramenta.Cavar) altura = 0;
         (_altura, _inicio, _previa.Visible) = (altura, null, false);
+        LargarEscolha();
         _buraco.Fechar();
         if (_ferramenta == Ferramenta.Tunel) _tunel.Empunhar(_moldeDoTunel);
         else _tunel.Fechar();
@@ -919,20 +1003,11 @@ public partial class Controles : Node
         Preencher(_previaDaBase, plano.Base.Count, i => new Transform3D(Basis.Identity, VisualColonia.ParaGodot(plano.Base[i].Centro) + Vector3.Up * 0.5f));
         var cabe = plano.Motivo == Motivo.Nenhum;
         _previaDasPecas.MaterialOverride = cabe ? _pecaBoa : _pecaRuim;
-        _previaDaBase.MaterialOverride = cabe ? _corNormal : _corRuim;
+        _previaDaBase.MaterialOverride = cabe ? _pecaBoa : _pecaRuim;
         _motivo.Visible = !cabe;
         if (cabe) return;
         _motivo.Text = plano.Motivo.Texto();
         _motivo.Position = _cursor + new Vector2(24, 8);
-
-        static void Preencher(MultiMeshInstance3D previa, int total, Func<int, Transform3D> lugar)
-        {
-            var lote = previa.Multimesh;
-            if (lote.InstanceCount < total) lote.InstanceCount = total * 2;
-            for (var i = 0; i < total; i++) lote.SetInstanceTransform(i, lugar(i));
-            lote.VisibleInstanceCount = total;
-            previa.Visible = total > 0;
-        }
     }
 
     private void MudarAltura(int passo)
@@ -957,13 +1032,12 @@ public partial class Controles : Node
             Ferramenta.Colher => "Colher fibra de capim e arbustos",
             Ferramenta.Urgente => "Muito alta: passe sobre obras ou postos",
             Ferramenta.Setor => $"Pôr em {_setorQueRecebe?.Nome}: arraste sobre o que já está marcado",
-            Ferramenta.Desmarcar => "Desmarcar obras, ou desmontar o posto ou a ponte clicada",
             _ => "",
         };
         Ordem = _ferramenta switch
         {
             Ferramenta.Nenhuma => "", Ferramenta.Construir => "forma:base:inteiro", Ferramenta.Peca => "forma:" + _forma.Id, Ferramenta.Posto or Ferramenta.Trilho => "posto:" + _posto.Id,
-            Ferramenta.Semear => "plantar:" + _especie, Ferramenta.Desmarcar => "desmontar", Ferramenta.Criar => "criar:" + _criar, Ferramenta.Tunel => $"tunel:{_moldeDoTunel}", _ => _ferramenta.ToString().ToLowerInvariant(),
+            Ferramenta.Semear => "plantar:" + _especie, Ferramenta.Criar => "criar:" + _criar, Ferramenta.Tunel => $"tunel:{_moldeDoTunel}", _ => _ferramenta.ToString().ToLowerInvariant(),
         };
         MostrarPrevia();
     }
@@ -1003,8 +1077,8 @@ public partial class Controles : Node
         }
         else
         {
-            var ferramenta = ordem switch { "desmontar" => Ferramenta.Desmarcar, _ => Enum.Parse<Ferramenta>(ordem, true) };
-            Empunhar(ferramenta, ferramenta is Ferramenta.Urgente or Ferramenta.Desmarcar ? AlturaMaxima : 1);
+            var ferramenta = Enum.Parse<Ferramenta>(ordem, true);
+            Empunhar(ferramenta, ferramenta is Ferramenta.Urgente ? AlturaMaxima : 1);
         }
     }
 
@@ -1066,14 +1140,6 @@ public partial class Controles : Node
                 if (!clique.Pressed && _ferramenta == Ferramenta.Ponte)
                 {
                     if (_inicio is { } ponta && ponta != _fim) LigarPonte(colonia, ParaCelula(ponta), ParaCelula(_fim));
-                    return true;
-                }
-                if (!clique.Pressed && _ferramenta == Ferramenta.Desmarcar && _inicio == _fim &&
-                    VisualPontes.NaTela(colonia, _camera, clique.Position) is { } ponte)
-                {
-                    colonia.RemoverPonte(ponte);
-                    Confirmar(VisualColonia.ParaGodot(ponte.A.Centro));
-                    _inicio = null;
                     return true;
                 }
                 if (!clique.Pressed && _inicio is not null)
@@ -1170,6 +1236,7 @@ public partial class Controles : Node
     /// <summary>Onde a ferramenta age. A de cavar pega o próprio bloco apontado, também pela lateral.</summary>
     private (Vector3I Celula, bool Lateral)? Mirar(Colonia colonia, Vector2 tela)
     {
+        if (_ferramenta is Ferramenta.Peca or Ferramenta.Construir) return Empilhar(colonia, tela);
         if (_ferramenta != Ferramenta.Cavar)
             return Apontar(colonia, tela).Celula is { } c ? (new Vector3I(c.X, c.Y, c.Z), false) : null;
 
@@ -1178,6 +1245,18 @@ public partial class Controles : Node
         return Raio.Lancar(_mundo, new(origem.X, origem.Y, origem.Z), new(direcao.X, direcao.Y, direcao.Z), Alcance, Corte.Altura) is { } b
             ? (new Vector3I(b.X, b.Y + 1, b.Z), b.NormalY == 0)
             : null;
+    }
+
+    /// <summary>Com pedra na mão, o cursor também para nas pedras marcadas: em cima delas vai a próxima. Ao lado, desce até o chão ou até outra pedra.</summary>
+    private (Vector3I Celula, bool Lateral)? Empilhar(Colonia colonia, Vector2 tela)
+    {
+        Vector3 o = _camera.ProjectRayOrigin(tela), d = _camera.ProjectRayNormal(tela);
+        if (Raio.Lancar(_mundo, new(o.X, o.Y, o.Z), new(d.X, d.Y, d.Z), Alcance, Corte.Altura, colonia.Marcado) is not { } b) return null;
+        var c = new Celula(b.X + b.NormalX, b.Y + b.NormalY, b.Z + b.NormalZ);
+        while (c.Y > 0 && !Firme(c with { Y = c.Y - 1 })) c = c with { Y = c.Y - 1 };
+        return Firme(c) ? null : (new Vector3I(c.X, c.Y, c.Z), false);
+
+        bool Firme(Celula onde) => _mundo.Obter(onde.X, onde.Y, onde.Z) != CatalogoBlocos.Ar || colonia.Marcado(onde);
     }
 
     /// <summary>Caixa desenhada pelo jogador. O muro é uma linha no eixo em que o arrasto foi maior.</summary>
@@ -1210,7 +1289,7 @@ public partial class Controles : Node
                     break;
                 }
                 // Na porta, o vão fica sob o cursor.
-                menor = _fim - (_girado ? new Vector3I(1, 0, 0) : new Vector3I(0, 0, 1));
+                menor = _fim;
                 maior = menor + (_girado ? new Vector3I(_posto.Profundidade - 1, _posto.Porta.Altura - 1, _posto.Largura - 1) : new Vector3I(_posto.Largura - 1, _posto.Porta.Altura - 1, _posto.Profundidade - 1));
                 break;
             // Um clique só pega também em volta: acertar o pé de uma árvore é difícil.
@@ -1220,7 +1299,7 @@ public partial class Controles : Node
             case Ferramenta.Criar:
                 (menor, maior) = (_fim, _fim);
                 break;
-            case Ferramenta.Desmarcar or Ferramenta.Urgente or Ferramenta.Setor:
+            case Ferramenta.Urgente or Ferramenta.Setor:
                 (menor.Y, maior.Y) = (inicio.Y - _altura, inicio.Y + _altura);
                 break;
         }
@@ -1231,6 +1310,11 @@ public partial class Controles : Node
     {
         _previa.Visible = _ferramenta is not (Ferramenta.Nenhuma or Ferramenta.Buraco or Ferramenta.Tunel) && _fim != Vector3I.Zero;
         _previaDasPecas.Visible = _previaDaBase.Visible = _motivo.Visible = _previaDoTrilho.Visible = false;
+        if (_previaDaPorta is { } antes && !(_previa.Visible && _ferramenta == Ferramenta.Posto && antes.Tipo == _posto))
+        {
+            antes.QueueFree();
+            _previaDaPorta = null;
+        }
         if (_ferramenta == Ferramenta.Trilho && _colonia is not null)
         {
             if (_previa.Visible) MostrarPreviaDoTrilho(_colonia);
@@ -1254,15 +1338,53 @@ public partial class Controles : Node
         (_previaDaPonte.Visible, _pontasDaPrevia) = (false, null);
         if (!_previa.Visible) return;
         var (menor, maior) = Area();
-        var tamanho = (Vector3)(maior - menor + Vector3I.One);
-        _previa.Position = (Vector3)menor + tamanho / 2f;
-        ((BoxMesh)_previa.Mesh).Size = tamanho + Vector3.One * 0.08f;
-        if (_ferramenta == Ferramenta.Posto && _colonia is not null && (_colonia.LongeDe(_posto.Id, ParaCelula(menor)) is not null || _colonia.NoLimite(_posto.Id) || (_girado && _posto.Enfeite?.Luz is not null && _colonia.TetoDe(ParaCelula(menor)) is null)))
+        if (_ferramenta == Ferramenta.Construir && _colonia is { } daObra)
         {
-            _previa.MaterialOverride = _corRuim;
+            // O muro já aparece com as pedras que ele vai ter, menos as que estão de pé ou marcadas.
+            _previa.Visible = false;
+            var blocos = DoMuro(menor, maior).Where(c => _mundo.Obter(c.X, c.Y, c.Z) == CatalogoBlocos.Ar && !daObra.Marcado(c)).ToList();
+            _previaDaBase.MaterialOverride = _pecaBoa;
+            Preencher(_previaDaBase, blocos.Count, i => new Transform3D(Basis.Identity, VisualColonia.ParaGodot(blocos[i].Centro) + Vector3.Up * 0.5f));
             return;
         }
-        _previa.MaterialOverride = _ferramenta != Ferramenta.Semear || _catalogos.Plantas[_especie].Crescimento > 0f || _colonia is null ? _corNormal : Cultivaveis(_colonia, menor, maior).Any() ? _corBoa : _corRuim;
+        if (_ferramenta == Ferramenta.Posto && _posto.Porta is not null)
+        {
+            // A silhueta da porta é ela mesma.
+            if (_previaDaPorta is null) AddChild(_previaDaPorta = new VisualPorta(_posto));
+            _previaDaPorta.Por(menor, _girado);
+            _previa.Visible = false;
+            return;
+        }
+        var cor = AreaFina.Comum;
+        if (_colonia is { } colonia)
+        {
+            if (_ferramenta == Ferramenta.Posto && (colonia.LongeDe(_posto.Id, ParaCelula(menor)) is not null || colonia.NoLimite(_posto.Id) || (_girado && _posto.Enfeite?.Luz is not null && colonia.TetoDe(ParaCelula(menor)) is null))) cor = AreaFina.Ruim;
+            else if (_ferramenta == Ferramenta.Semear && _catalogos.Plantas[_especie].Crescimento <= 0f) cor = Cultivaveis(colonia, menor, maior).Any() ? AreaFina.Boa : AreaFina.Ruim;
+        }
+        // Cavar para baixo ou pela lateral pega um volume; o resto é uma área no chão.
+        var volume = _ferramenta == Ferramenta.Cavar && (_altura > 0 || _naLateral);
+        _previa.Mostrar(menor, maior, cor, volume ? null : _ferramenta == Ferramenta.Posto || Corte.Ligado ? (_, _) => (_inicio ?? _fim).Y : _mundo.AlturaDoChao);
+    }
+
+    /// <summary>Os blocos do muro. Em terreno irregular, a base desce até encontrar o chão.</summary>
+    private IEnumerable<Celula> DoMuro(Vector3I menor, Vector3I maior)
+    {
+        for (var z = menor.Z; z <= maior.Z; z++)
+        for (var x = menor.X; x <= maior.X; x++)
+        {
+            var baixo = menor.Y;
+            while (baixo > 1 && _mundo.Obter(x, baixo - 1, z) == CatalogoBlocos.Ar) baixo--;
+            for (var y = baixo; y <= maior.Y; y++) yield return new Celula(x, y, z);
+        }
+    }
+
+    private static void Preencher(MultiMeshInstance3D previa, int total, Func<int, Transform3D> lugar)
+    {
+        var lote = previa.Multimesh;
+        if (lote.InstanceCount < total) lote.InstanceCount = total * 2;
+        for (var i = 0; i < total; i++) lote.SetInstanceTransform(i, lugar(i));
+        lote.VisibleInstanceCount = total;
+        previa.Visible = total > 0;
     }
 
     private IEnumerable<Celula> Cultivaveis(Colonia colonia, Vector3I menor, Vector3I maior)
@@ -1371,55 +1493,27 @@ public partial class Controles : Node
             _aviso.Text = total == 0 ? "Aqui não dá. " + DescreverPlantio() : $"A plantar, {_catalogos.Plantas[_especie].Nome}: {total}";
             if (total == 0) return;
         }
-        else if (_ferramenta == Ferramenta.Desmarcar)
-        {
-            // Só com um clique, para uma área grande não levar os postos junto sem querer.
-            if (menor.X == maior.X && menor.Z == maior.Z)
-                foreach (var posto in colonia.Postos.Where(p => Ocupa(p).HasPoint(new Vector3(menor.X + 0.5f, p.Canto.Y + 0.5f, menor.Z + 0.5f))).ToList())
-                {
-                    if (posto.Enxame is { Abelhas: > 0 }) _aviso.Text = "Tem abelhas: clique na colmeia e, com o botão direito, escolha para onde levar";
-                    if (posto.Tipo.Fixo) _aviso.Text = $"Isto não pode ser desmontado: {posto.Tipo.Nome}";
-                    colonia.RemoverPosto(posto);
-                }
-            foreach (var posto in colonia.Postos.Where(p => p.Trecho?.Any(Dentro) == true).ToList()) colonia.RemoverPosto(posto);
-            foreach (var c in colonia.Trilhos.Keys.Where(Dentro).ToList()) colonia.RemoverTrilho(c);
-            foreach (var t in colonia.Tarefas.Where(t => t.Dono is null && !t.Automatica && Dentro(t.Destino)).ToList()) colonia.Cancelar(t);
-        }
         else if (_ferramenta == Ferramenta.Cavar && _altura == 0 && !(_naLateral && _inicio == _fim) && !Corte.Ligado)
         {
             var total = colonia.PedirMinerar(new(menor.X, _inicio!.Value.Y, menor.Z), new(maior.X, _inicio.Value.Y, maior.Z));
             _aviso.Text = total == 0 ? "Nenhum minério nem pedra à mostra aqui. R cava o chão também" : $"Marcados para minerar: {total}";
             if (total == 0) return;
         }
-        else
+        else if (_ferramenta == Ferramenta.Cavar)
         {
             for (var z = menor.Z; z <= maior.Z; z++)
             for (var x = menor.X; x <= maior.X; x++)
-            {
-                if (_ferramenta == Ferramenta.Cavar)
+                // No chão, pega também o que está um pouco acima: terreno em degraus e rochas soltas.
+                // Na lateral de um muro, só os blocos apontados. Na visão por camadas também: o que está acima não se vê.
+                for (var y = maior.Y + (_naLateral || Corte.Ligado ? 0 : 3); y >= menor.Y; y--)
                 {
-                    // No chão, pega também o que está um pouco acima: terreno em degraus e rochas soltas.
-                    // Na lateral de um muro, só os blocos apontados.
-                    // Na visão por camadas também: o que está acima não se vê.
-                    for (var y = maior.Y + (_naLateral || Corte.Ligado ? 0 : 3); y >= menor.Y; y--)
-                    {
-                        colonia.PedirCavar(new Celula(x, y, z));
-                        colonia.PedirColeta(new Celula(x, y, z), "minerar");
-                        if (colonia.TocoEm(new Celula(x, y, z))) colonia.PedirColeta(new Celula(x, y, z), "cortar");
-                    }
+                    colonia.PedirCavar(new Celula(x, y, z));
+                    colonia.PedirColeta(new Celula(x, y, z), "minerar");
+                    if (colonia.TocoEm(new Celula(x, y, z))) colonia.PedirColeta(new Celula(x, y, z), "cortar");
                 }
-                else
-                {
-                    // Em terreno irregular, a base do muro desce até encontrar o chão.
-                    var baixo = menor.Y;
-                    while (baixo > 1 && _mundo.Obter(x, baixo - 1, z) == CatalogoBlocos.Ar) baixo--;
-                    for (var y = baixo; y <= maior.Y; y++) colonia.PedirConstruir(new Celula(x, y, z));
-                }
-            }
         }
+        else foreach (var c in DoMuro(menor, maior).ToList()) colonia.PedirConstruir(c);
         Confirmar(new Vector3((menor.X + maior.X + 1) / 2f, _inicio!.Value.Y, (menor.Z + maior.Z + 1) / 2f));
-
-        bool Dentro(Celula c) => c.X >= menor.X && c.X <= maior.X && c.Y >= menor.Y && c.Y <= maior.Y && c.Z >= menor.Z && c.Z <= maior.Z;
     }
 
     /// <summary>Tudo o que está marcado na área, em qualquer altura.</summary>

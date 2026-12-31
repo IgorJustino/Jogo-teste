@@ -62,6 +62,8 @@ public static class ModelosColonia
                 break;
             case "base:serraria":
                 return ModelosArmazem.Serraria;
+            case "base:serraria_v10":
+                return ModelosArmazem.SerrariaEstreita;
             case "base:deposito_madeira":
                 return ModelosArmazem.DepositoDeMadeira;
             default:

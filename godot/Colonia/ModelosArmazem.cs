@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 using Godot;
 using Simulacao.Conteudo;
 
@@ -21,6 +22,8 @@ public static class ModelosArmazem
     public const float RaioDaTora = 0.32f, ComprimentoDaTora = 2f;
     /// <summary>Lugar de uma coluna só: num estrado de 1 bloco de largura, cada célula empilha as toras de um lado.</summary>
     public const int EmColuna = -1;
+    /// <summary>Armazém de toras: três colunas lado a lado, todas no mesmo sentido, entre as estacas.</summary>
+    public const int EmFileira = -3;
 
     private static readonly (Dictionary<string, Mesh> Malhas, Dictionary<string, Transform3D> Lugares) Arquivo = Abrir("armazem", "madeira", "toras");
     private static readonly Dictionary<string, Mesh> Pecas = Arquivo.Malhas;
@@ -42,8 +45,22 @@ public static class ModelosArmazem
         return Estrados[(largura, profundidade)] = pronto;
     }
 
-    /// <summary>Um estrado de cada lado e o cavalete no meio, com a origem no canto.</summary>
+    /// <summary>
+    /// Toras à esquerda, entre estacas, e tábuas à direita, com o cavalete comprido no meio. Quem serra fica na frente, fora das pilhas.
+    /// </summary>
     public static ArrayMesh Serraria { get; } = Juntar(
+    [
+        (Pecas["Estrado"], new Transform3D(Basis.FromScale(new Vector3(0.5f, Piso / AltoDoModelo, 1f)), new Vector3(0.5f, 0f, 1f))),
+        (Pecas["Estrado"], new Transform3D(Basis.FromScale(new Vector3(0.5f, Piso / AltoDoModelo, 1f)), new Vector3(2.5f, 0f, 1f))),
+        // Esticado a partir de onde a serra entra: a tora inteira cabe nele.
+        (Pecas["Cavalete"], new Transform3D(Basis.FromScale(new Vector3(Escala, Escala, Escala * EsticaCavalete)), new Vector3(1.5f, 0f, 2.5f + 0.66f * (EsticaCavalete - 1f)))),
+        .. from x in (float[])[-0.17f, 1.17f] from z in (float[])[0.3f, 1.5f]
+           select (Pecas["Estaca"], new Transform3D(Basis.FromScale(new Vector3(Escala, 0.75f, Escala)), new Vector3(x, 0f, z))),
+    ]);
+    private const float EsticaCavalete = 1.8f;
+
+    /// <summary>A serraria de antes, das partidas antigas: um estrado de cada lado e o cavalete no meio, com a origem no canto.</summary>
+    public static ArrayMesh SerrariaEstreita { get; } = Juntar(
     [
         (Pecas["Estrado"], new Transform3D(Basis.FromScale(new Vector3(0.5f, Piso / AltoDoModelo, 1f)), new Vector3(0.5f, 0f, 1f))),
         (Pecas["Estrado"], new Transform3D(Basis.FromScale(new Vector3(0.5f, Piso / AltoDoModelo, 1f)), new Vector3(2.5f, 0f, 1f))),
@@ -60,7 +77,7 @@ public static class ModelosArmazem
     public static (Mesh Malha, Transform3D NaMao) Serra => (Pecas["Serra"], Arquivo.Lugares["Serra"]);
 
     /// <summary>O que se guarda neste posto fica em cima de um estrado.</summary>
-    public static bool TemEstrado(Mesh? posto) => posto is not null && (posto == Serraria || posto == DepositoDeMadeira || ComEstrado.Contains(posto));
+    public static bool TemEstrado(Mesh? posto) => posto is not null && (posto == Serraria || posto == SerrariaEstreita || posto == DepositoDeMadeira || ComEstrado.Contains(posto));
 
     /// <summary>Uma peça do armazém ou da serraria, pelo nome que ela tem no arquivo.</summary>
     public static Mesh Peca(string nome) => Pecas[nome];
@@ -91,6 +108,15 @@ public static class ModelosArmazem
     /// <summary>O desenho de tantos itens num lugar, com a origem no chão, ou nulo se a forma não muda com a quantidade.</summary>
     public static ArrayMesh? Pilha(TipoItem tipo, int quantidade, int lado = 1)
     {
+        if (Prontas.TryGetValue((tipo.Id, quantidade, lado), out var pronta)) return pronta;
+        // Num armazém, o que não tem arrumação própria vai em quatro montes, um por bloco.
+        if (lado == 2 && tipo.Forma is not ("bloco" or "barra" or "tora" or "flecha"))
+        {
+            var montes = new List<(Mesh, Transform3D)>();
+            for (var (k, resta) = (0, quantidade); k < 4 && resta > 0; k++, resta -= tipo.Pilha)
+                montes.Add((Pilha(tipo, Mathf.Min(resta, tipo.Pilha)) ?? ModelosColonia.Item(tipo), new Transform3D(Basis.Identity, new Vector3(k % 2 - 0.5f, 0f, k / 2 - 0.5f))));
+            return Prontas[(tipo.Id, quantidade, lado)] = Juntar(montes);
+        }
         if (tipo.Forma == "flecha")
         {
             var quantas = Mathf.Clamp((quantidade + 4) / 5, 1, 20);
@@ -98,7 +124,6 @@ public static class ModelosArmazem
         }
         if (ModelosJardim.Monte(tipo, quantidade) is { } monte) return monte;
         if (!EmCamadas(tipo.Forma)) return ModelosRecheio.Monte(tipo, quantidade);
-        if (Prontas.TryGetValue((tipo.Id, quantidade, lado), out var pronta)) return pronta;
 
         var partes = new List<(Mesh, Transform3D)>();
         if (tipo.Forma == "barra")
@@ -116,6 +141,11 @@ public static class ModelosArmazem
         };
         for (var i = 0; i < quantidade; i++)
         {
+            if (lado == EmFileira)
+            {
+                partes.Add((Pecas["Tora" + i % 2], new Transform3D(new Basis(Vector3.Up, Mathf.Pi / 2f), new Vector3((i % 3 - 1) * 2f * afastado, meio + i / 3 * sobe, 0f))));
+                continue;
+            }
             if (lado == EmColuna)
             {
                 partes.Add((Pecas["Tora" + i % 2], new Transform3D(new Basis(Vector3.Up, Mathf.Pi / 2f), Vector3.Up * (meio + i * sobe))));

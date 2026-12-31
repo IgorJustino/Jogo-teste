@@ -15,7 +15,7 @@ internal static class GeradorPlantas
     private const int AreaDeBosqueNaEncosta = 9500;
     private const float ParteDeBosqueNoVale = 0.7f;
     private const float ParteComTufos = 0.1f;
-    private const int InicioDaEncosta = 12;
+    private const int InicioDaEncosta = 12 + GeradorTerreno.Fundo;
 
     public static List<Planta> Gerar(int[,] chao, bool[,] gramado, int semente)
     {

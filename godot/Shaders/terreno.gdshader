@@ -5,6 +5,13 @@ render_mode cull_disabled;
 uniform float altura_do_corte = 1000.0;
 #endif
 
+// FANTASMA é definido por VisualPecas: a mesma pedra, translúcida e puxada para uma cor, nas obras marcadas e na prévia.
+#ifdef FANTASMA
+render_mode depth_draw_always;
+uniform vec4 tinta : source_color = vec4(1.0);
+uniform float quanto_tinge = 0.25;
+#endif
+
 // Projeta a textura pela posição no mundo: blocos vizinhos emendam sem repetir o desenho.
 // UV.x = número da textura, UV.y = brilho calculado na malha.
 // CUSTOM0 = lugar dentro da peça: xy na face, em blocos; z = largura + 8 x altura da face; w = semente da peça.
@@ -188,6 +195,12 @@ void fragment() {
 		NORMAL = normalize(NORMAL + mat3(VIEW_MATRIX) * (rumo_u * rampa.x + rumo_v * rampa.y));
 		SPECULAR = 0.1;
 	}
+#ifdef FANTASMA
+	vec4 cor_da_obra = tinta * COLOR;
+	ALBEDO = mix(ALBEDO, cor_da_obra.rgb, quanto_tinge);
+	EMISSION = ALBEDO * 0.22;
+	ALPHA = clamp(cor_da_obra.a, 0.0, 0.96);
+#endif
 #ifdef CORTE
 	if (!FRONT_FACING) {
 		// Ver uma face por trás é olhar por dentro da terra: aqui o corte passou por um bloco cheio. O desenho é o do plano do corte.

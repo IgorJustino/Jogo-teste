@@ -7,7 +7,7 @@ namespace Jogo;
 public partial class VisualSerraria : Node3D
 {
     // As mesmas medidas da pose em ferramentas/gelmo.py e do cavalete em ferramentas/madeira.py, em blocos.
-    private const float CorteX = 0.22f, CorteZ = -0.66f, Eixo = 0.56f, Comprida = 0.9f, Raio = 0.225f;
+    private const float CorteX = 0.22f, CorteZ = -0.66f, Eixo = 0.56f, Raio = 0.225f;
     private static readonly Basis AoComprido = new(Vector3.Up, -Mathf.Pi / 2f);
 
     private readonly MeshInstance3D _inteira = new() { Mesh = ModelosArmazem.Tora, Visible = false };
@@ -22,11 +22,15 @@ public partial class VisualSerraria : Node3D
         CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
     };
 
+    // Na serraria nova o cavalete é comprido e leva a tora quase inteira.
+    private readonly float _comprida;
+
     /// <summary>Quem está serrando agora; o visual da colônia preenche a cada quadro.</summary>
     public Gelmo? Quem { get; set; }
 
     public VisualSerraria(Posto posto)
     {
+        _comprida = posto.Tipo.Antigo ? 0.9f : 1.6f;
         var lugar = posto.LugarDoTrabalhador!.Value;
         Position = new Vector3(lugar.X - posto.Canto.X + 0.5f, 0, lugar.Z - posto.Canto.Z + 0.5f);
         AddChild(_inteira);
@@ -40,7 +44,7 @@ public partial class VisualSerraria : Node3D
         if (Quem is null) return;
         // Nunca chega a zero nem ao fim: uma malha de comprimento zero não tem normais.
         var andou = Mathf.Clamp(Quem.Trabalho / posto.Receita.Segundos, 0.02f, 0.98f);
-        var (corte, resto) = (Comprida * andou, Comprida * (1f - andou));
+        var (corte, resto) = (_comprida * andou, _comprida * (1f - andou));
         // A parte aberta mede 1 no arquivo; a tora inteira mede 2, com a origem no meio.
         _aberta.Transform = new Transform3D(AoComprido * Basis.FromScale(new Vector3(corte, ModelosArmazem.Escala, ModelosArmazem.Escala)), new Vector3(CorteX, Eixo, CorteZ - corte));
         _inteira.Transform = new Transform3D(AoComprido * Basis.FromScale(new Vector3(resto / ModelosArmazem.ComprimentoDaTora, Raio / ModelosArmazem.RaioDaTora, Raio / ModelosArmazem.RaioDaTora)), new Vector3(CorteX, Eixo, CorteZ - corte - resto / 2f));

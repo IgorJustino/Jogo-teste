@@ -75,7 +75,10 @@ e o que vier depois da etapa atual em `docs/mecanicas.md`.
   O menu inicial e o do Esc são o `MenuDoJogo` (ações em `Principal.Menu.cs`), por cima da mesma cena: `_comecarNoMenu` decide se ela abre no menu ou no mapa.
   O modo debug (`PainelDebug`, ligado no Esc) cria inimigos e Gelmos no clique e constrói na hora; as regras ficam em `Colonia.Debug.cs`. Inimigo novo no catálogo já ganha botão.
   `FerramentaBuraco` marca o buraco com escada de terra (regras em `Colonia.Buracos.cs`; a ordem por camadas, em `Colonia.Camadas.cs`); `FerramentaTunel`, os túneis puxados de 4 em 4 (regras em `Colonia.Tuneis.cs`). Os dois desenhos são `Molde.cs`, guardados no `Setor`, e o traço comum é o `Tracado`. `Cenario/Corte.cs` é a visão por camadas (Ctrl + roda): visual novo no mapa precisa se esconder com `Corte.Esconde`.
-  `MenuRadial` é a roda de ordens do botão direito segurado; `LinhaDoCaminho`, a linha do Gelmo selecionado até o objetivo.
+  `Controles.Selecao.cs` é o retângulo de seleção e o que se faz com o escolhido; `AreaFina`, a folha fina das áreas no chão. As silhuetas são o próprio modelo: pedra em `VisualPecas`, porta em `VisualPorta`.
+  `BalaoDoItem` mostra nome e carga dos selecionados. As ordens diretas (parar, soltar, atacar perto) estão em `Colonia.Ordens.cs`.
+  `MenuRadial` é a roda de ordens do botão direito segurado, uma para ferramentas e outra para os Gelmos escolhidos; `LinhaDoCaminho`, a linha do Gelmo selecionado até o objetivo.
+  O armazém único é o posto `base:deposito`, com o lugar `*tudo`; posto com `antigo` só existe para partidas salvas (ver `docs/salvamento.md`, versão 11). O Gelmo que sobrou com o item na mão está em `Colonia.MaosCheias.cs`.
   Quedas: o apoio de lado fica em `Estabilidade.cs`; a pedra que perde a de baixo, o tombo dos inimigos e as pedras na cabeça, em `Colonia.Quedas.cs`.
   Mover um script exige levar o `.uid` junto e corrigir o caminho na cena ou no `GD.Load`.
 - Compilar: `dotnet build Jogo.sln`. Testar: `dotnet test tests/Simulacao.Testes`.
@@ -107,6 +110,7 @@ e o que vier depois da etapa atual em `docs/mecanicas.md`.
   Forja, armeiro e bancadas de tiro saem do mesmo gerador, com o desenho de `oficina.py`: `-- modelo forja|armeiro|bancada_de_arco|bancada_avancada saida.glb`.
   Depois de gerar um modelo, `godot --headless --path godot --import` o atualiza para quem roda sem abrir o editor.
   Passa o desenho cheio para a versão leve, em 1 a 2 minutos por modelo; `LEVE_RAPIDO=1` faz uma prévia em 40 s, e `-- conferir modelo.glb foto.png` a fotografa. As medidas das pilhas se repetem em `VisualForno.cs`.
+- Portas: o mesmo comando, com `ferramentas/portas.py` e `godot/modelos/portas.glb`; os três ícones: `-- mods/base/interface/icones`; foto: `-- saida.png`. Quem as abre é `VisualPorta.cs`.
 - Árvore-mãe e semente: o mesmo comando, com `ferramentas/arvore.py` e `godot/modelos/arvore.glb`; o casulo, com `godot/modelos/casulo.glb`.
 - Fotos dos inimigos contaminados (proposta, fora do jogo): o mesmo comando, com `ferramentas/contaminados.py` e `-- docs/imagens/inimigos-fungo lasca|vulto|fundeiro|colosso|matriz|pedra|madeira [previa]`.
 - Inimigos leves, com esqueleto e animações: o mesmo comando, com `ferramentas/inimigos.py` e `-- modelo vulto|lasca|colosso|fundeiro|matriz arquivo.blend [previa]`; depois `-- poses arquivo.blend pasta [animação]`, `-- foto arquivo.blend saida.png`, `-- video arquivo.blend saida.mp4` ou `-- jogo arquivo.blend godot/modelos/vulto.glb`. Um Blender por vez. O arquivo do Vulto é `docs/imagens/inimigos-fungo/vulto.blend`. `VisualOco.cs` repete `ANDAR`, `ACERTA` e `ARREMESSA`. O arremesso do Colosso fica em `Colonia.Arremesso.cs`; a pedrada do Fundeiro, em `Colonia.Pedradas.cs`, e a pedra no ar, em `PedrasNoAr.cs`; as Lascas e os esporos da Matriz, em `Colonia.Ninhada.cs`. Os tempos de "atirar" (`SOLTA`) se repetem em `inimigos.json`.

@@ -21,6 +21,7 @@ public sealed partial class Colonia
         {
             if (gelmo.Desmaiado || !_ocos.Contains(oco)) continue;
             CancelarOrdens(gelmo);
+            gelmo.Parado = false;
             Enfrentar(gelmo, oco);
             gelmo.LutaOrdenada = true;
         }

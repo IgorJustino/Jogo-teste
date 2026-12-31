@@ -44,6 +44,8 @@ Versão 8: o forno de pedra passou a guardar tudo dentro do corpo, no mesmo 2x2,
 
 Versão 10: a forja e a fundição ganharam um terceiro lugar de material, e a obra da forja pede cobre em vez de ferro. Ao abrir uma partida da versão 9 ou anterior, o que estava num lugar que não serve mais vai para o chão ao lado, e quem trabalhava nelas recomeça a peça.
 
+Versão 11: as portas passaram a 2x2 e a serraria a 3x3. As de partidas da versão 10 ou anterior continuam do tamanho que tinham, com os tipos `_v10` do catálogo (`antigo`), para não abrir buraco no muro nem invadir o que está ao lado; as novas já saem no tamanho novo. Os guardadores antigos também continuam.
+
 API: `Partidas.Capturar(colonia, data, mods, nome, camera?)` → `RetratoPartida`; `Gravar(Stream)` ou `Gravar()` → bytes; `Partidas.Carregar(Stream/byte[], catalogos, modsDisponiveis)` → `PartidaCarregada`; `LerCabecalho(Stream)` para a lista. Fluxos continuam abertos. `Colonia.Mundo` e `Colonia.Plantas` permitem reconstruir o visual. Capturar exige catálogos e deve ocorrer entre ticks; gravação não consulta mais o estado vivo. `Carregar` lança `FormatException` em português.
 
 A Godot escreve temporário exclusivo, força o conteúdo ao disco e usa `File.Replace` (ou `File.Move` no primeiro arquivo). Só limpa os automáticos antigos depois do sucesso. Fechar e recomeçar aguardam as gravações pendentes. Não há garantia contra encerramento forçado do processo pelo sistema. Eventos dos visuais são desligados na saída da cena.

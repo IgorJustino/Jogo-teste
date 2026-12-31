@@ -95,6 +95,15 @@ public sealed class Gelmo
     public bool Passeando { get; internal set; }
     internal double ProximoPasseio { get; set; }
 
+    /// <summary>O jogador mandou esperar: não pega serviço nem passeia.</summary>
+    public bool Parado { get; internal set; }
+    /// <summary>Pegou o item por ordem do jogador: fica com ele até a próxima ordem.</summary>
+    public bool Segurando { get; internal set; }
+
+    /// <summary>O item que ficou na mão sem serviço, e desde quando ele procura o que fazer com isso.</summary>
+    internal Item? PensandoNo { get; set; }
+    internal double PensandoDesde { get; set; }
+
     /// <summary>De 0 a 100. Cai com o tempo e sobe ao comer. Chegar a zero não mata.</summary>
     public float Saciedade { get; internal set; } = 100f;
     public bool ComFome => Saciedade < Colonia.LimiteDaFome;

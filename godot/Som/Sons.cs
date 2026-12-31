@@ -248,7 +248,7 @@ public partial class Sons : Node3D
             TipoTarefa.Coletar => tarefa.Categoria switch { Categoria.Cortar => "bater_madeira", Categoria.Cavar => "bater_pedra", _ => "colher" },
             TipoTarefa.Produzir when tarefa.Posto is { Pronto: true } posto => posto.Tipo.Id switch
             {
-                "base:serraria" => "serrar",
+                "base:serraria" or "base:serraria_v10" => "serrar",
                 "base:fornalha" or "base:fundicao" or "base:armeiro" => "bater_metal",
                 "base:casulo" => "cavar_terra",
                 _ => "bater_madeira",

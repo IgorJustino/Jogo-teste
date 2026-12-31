@@ -1,6 +1,6 @@
 [
   { "nome": "Acampamento", "objetivos": [
-    { "id": "base:armazem", "texto": "Erguer um armazém", "icone": "posto_armazem", "conta": "posto:base:armazem", "quanto": 1 },
+    { "id": "base:armazem", "texto": "Erguer um armazém", "icone": "posto_armazem", "conta": "posto:base:deposito", "quanto": 1 },
     { "id": "base:tabuas", "texto": "Serrar 20 tábuas", "icone": "tabua", "conta": "produzir:base:tabua", "quanto": 20 },
     { "id": "base:gelmos_5", "texto": "Chegar a 5 Gelmos", "icone": "gelmo", "conta": "gelmos", "quanto": 5 },
     { "id": "base:invasao_1", "texto": "Vencer a primeira invasão", "icone": "oco", "conta": "invasoes", "quanto": 1 } ] },
