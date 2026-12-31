@@ -13,7 +13,7 @@ namespace Jogo;
 /// </summary>
 public partial class FerramentaBuraco : Node3D
 {
-    private const int LadoMaximo = 40, FundoMaximo = 24, LadoDoClique = 5, FundoInicial = 4;
+    private const int LadoMaximo = 40, FundoMaximo = 32, LadoDoClique = 5, FundoInicial = 4;
     private const float Pega = 20f, PegaDaBolinha = 26f, LarguraDoPainel = 330f, AlturaDoPainel = 76f;
 
     private enum Puxando { Nada, Desenho, Borda, Fundo, Tudo }

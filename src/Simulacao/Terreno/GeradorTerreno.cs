@@ -13,11 +13,11 @@ public sealed record Mapa(Mundo Mundo, IReadOnlyList<Planta> Plantas, float Nive
 public static class GeradorTerreno
 {
     public const int Lado = 256;
-    public const int Altura = 80;
+    public const int Altura = 96;
     public const int LadoAreaInicial = 40;
 
-    /// <summary>Camadas de pedra a mais embaixo do relevo. Do chão do começo até o fundo, que não se cava, são 15.</summary>
-    internal const int Fundo = 7;
+    /// <summary>Camadas de pedra a mais embaixo do relevo. Do chão do começo até o fundo, que não se cava, são 32.</summary>
+    internal const int Fundo = 24;
 
     internal const float NivelAgua = 6.7f + Fundo;
     internal const int AlturaDaNeve = 40 + Fundo;

@@ -353,7 +353,7 @@ Decisão: a função do Gelmo vem do equipamento que ele usa, não de uma profis
 - Ordens diretas: ao selecionar um Gelmo aparece em cima dele o nome e, se carrega algo, o item e a quantidade (`BalaoDoItem.cs`). Com Gelmos escolhidos, o clique no chão manda ir; num armazém ou monte, pegar; num inimigo, atacar. Bancadas e obras continuam abrindo. Esc solta a seleção.
   O que foi pego por ordem fica na mão até outra ordem. Segurando o botão direito, a roda é dos Gelmos: atacar o inimigo à vista, largar o item, ficar parado, voltar ao trabalho e tirar a arma (`Colonia.Ordens.cs`). Parado não pega serviço nem passeia, mas come, descansa e se defende.
 - Mãos cheias: se a tarefa acabou antes de o Gelmo chegar, ele pensa 3 s, procura por perto outra que use o que está levando e, se não houver, guarda o item e segue (`Colonia.MaosCheias.cs`).
-- O mundo tem 15 camadas abaixo do vale.
+- O mundo tem 32 camadas abaixo do vale.
 - Picareta (botão próprio, ou C pela terceira vez): a área arrastada marca as rochas, a pedra e os minérios à mostra, sem tocar na terra nem nas construções. R aumenta a profundidade e aí cava tudo.
 - Ctrl + clique direito marca um bloco só, do terreno ou de uma construção, com qualquer ferramenta na mão; de novo, desmarca. Largar a carga passou para Shift + direito.
 - Visão por camadas (Ctrl + roda): esconde o que está acima da altura escolhida, para ver túneis, cavernas e o interior das casas. Home mostra tudo.

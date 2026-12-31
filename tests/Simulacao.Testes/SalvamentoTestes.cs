@@ -494,7 +494,7 @@ public class SalvamentoTestes(ITestOutputHelper saida)
     {
         var mapa = GeradorTerreno.Gerar(Base.Blocos, semente);
         var colonia = InicioDeJogo.Criar(mapa, Base.Tudo);
-        Celula Centro(int x, int z) => new(x, 16, z);
+        Celula Centro(int x, int z) => new(x, 33, z);
         var estrado = colonia.CriarPosto("base:estrado", Centro(116, 116))!;
         var bancada = colonia.CriarPosto("base:bancada", Centro(121, 116))!;
         var armeiro = colonia.CriarPosto("base:armeiro", Centro(127, 116))!;
@@ -508,7 +508,7 @@ public class SalvamentoTestes(ITestOutputHelper saida)
         colonia.CriarItem(Colonia.Colonia.BlocoDePedra, Centro(116, 129), 12);
         var obras = new List<Tarefa>();
         for (var x = 134; x < 138; x++)
-        for (var y = 16; y <= 17; y++) obras.Add(colonia.PedirConstruir(new Celula(x, y, 134))!);
+        for (var y = 33; y <= 34; y++) obras.Add(colonia.PedirConstruir(new Celula(x, y, 134))!);
         Assert.All(obras, o => Assert.NotNull(o));
         // Um agricultor junto à margem permite exercitar o terreno real sem uma viagem pelo mapa inteiro.
         var margem = (from z in Enumerable.Range(20, 216) from x in Enumerable.Range(20, 216)
