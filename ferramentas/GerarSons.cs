@@ -178,6 +178,47 @@ fogo.Salvar(pasta, "ambiente_fogo", 0.5f);
 
 static string Nome(string nome, int versao) => versao == 1 ? nome : $"{nome}_{versao}";
 
+// Árvore marcada para cortar: folhas e galhos mexendo, um galho que parte e o resto assentando.
+{
+    var marcar = new Som(2.2f, 7);
+    var r = new Random(7);
+    float Entre(float a, float b) => a + (b - a) * r.NextSingle();
+    void Folhas(float de, float ate, int quantas, float grave, float agudo, float forca)
+    {
+        for (var i = 0; i < quantas; i++)
+        {
+            var u = r.NextSingle();
+            var meio = MathF.Sin(MathF.PI * (0.08f + 0.84f * u));
+            marcar.Estalo(de + u * (ate - de), Entre(0.0015f, 0.007f), Entre(grave, grave * 1.6f), Entre(agudo * 0.7f, agudo), forca * meio * MathF.Pow(r.NextSingle(), 2f));
+        }
+    }
+    void Graveto(float t, float forca)
+    {
+        marcar.Estalo(t, 0.004f, 900, 5200, forca);
+        marcar.Modos(t, [(Entre(520, 900), 0.012f, forca * 0.12f), (Entre(1500, 2300), 0.008f, forca * 0.08f)]);
+    }
+
+    Folhas(0.00f, 0.30f, 40, 2200, 8000, 0.22f);
+    marcar.Sopro(0.30f, 0.22f, 500, 3200, 0.30f);
+    Folhas(0.30f, 0.55f, 70, 1800, 7000, 0.75f);
+    Graveto(0.39f, 0.8f);
+    Folhas(0.50f, 1.40f, 260, 2800, 9500, 0.42f);
+    marcar.Sopro(0.50f, 0.95f, 2500, 7500, 0.07f);
+    foreach (var t in (float[])[0.66f, 0.91f, 1.04f, 1.22f]) Graveto(t + Entre(-0.03f, 0.03f), Entre(0.25f, 0.5f));
+
+    // O galho principal parte.
+    Graveto(1.40f, 0.6f);
+    marcar.Estalo(1.47f, 0.028f, 220, 4200, 1f);
+    marcar.Modos(1.47f, [(128, 0.035f, 0.28f), (470, 0.018f, 0.16f), (815, 0.012f, 0.1f)]);
+    marcar.Estalo(1.47f, 0.05f, 400, 2600, 0.9f);
+    marcar.Estalo(1.455f, 0.012f, 1500, 7000, 0.6f);
+    Folhas(1.50f, 1.75f, 70, 2000, 8000, 0.35f);
+    Folhas(1.74f, 2.10f, 80, 700, 3200, 0.45f);
+    Graveto(1.83f, 0.45f);
+    Graveto(1.97f, 0.35f);
+    marcar.Salvar(pasta, "marcar_arvore", 0.72f);
+}
+
 sealed class Som(float segundos, int semente, int taxa = 44100)
 {
     private float[] _a = new float[(int)(segundos * taxa)];

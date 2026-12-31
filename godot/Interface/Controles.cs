@@ -1514,6 +1514,7 @@ public partial class Controles : Node
         }
         else foreach (var c in DoMuro(menor, maior).ToList()) colonia.PedirConstruir(c);
         Confirmar(new Vector3((menor.X + maior.X + 1) / 2f, _inicio!.Value.Y, (menor.Z + maior.Z + 1) / 2f));
+        if (_ferramenta == Ferramenta.Cortar) _sons.MarcarCorte();
     }
 
     /// <summary>Tudo o que está marcado na área, em qualquer altura.</summary>
@@ -1540,7 +1541,7 @@ public partial class Controles : Node
 
     private void Confirmar(Vector3 ponto)
     {
-        _sons.Confirmar();
+        if (_ferramenta != Ferramenta.Cortar) _sons.Confirmar();
         _marcador.Position = ponto + Vector3.Up * 0.06f;
         _marcador.Scale = Vector3.One * 1.4f;
         _marcador.Visible = true;

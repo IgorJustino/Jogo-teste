@@ -113,6 +113,9 @@ public partial class Sons : Node3D
         Confirmar();
     }
 
+    /// <summary>A resposta de quem marca árvores para cortar.</summary>
+    public void MarcarCorte() => NaTela(_tela, "marcar_arvore", -7f);
+
     private void AplicarVolume()
     {
         AudioServer.SetBusVolumeLinear(0, Volumes[_volume]);
