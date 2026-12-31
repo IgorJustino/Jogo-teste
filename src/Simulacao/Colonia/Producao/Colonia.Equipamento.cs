@@ -78,6 +78,9 @@ public sealed partial class Colonia
         return Math.Min(1f, lentidao);
     }
 
+    /// <summary>Um Gelmo acabou de vestir ou empunhar uma peça.</summary>
+    public event Action<Gelmo>? GelmoVestiu;
+
     private void Vestir(Gelmo gelmo, Tarefa tarefa)
     {
         var item = tarefa.Item!;
@@ -104,6 +107,7 @@ public sealed partial class Colonia
         item.VestidoPor = gelmo;
         gelmo._equipamentos.Add(veste.Lugar, item);
         Concluir(tarefa);
+        GelmoVestiu?.Invoke(gelmo);
         ReverTarefasDeItens();
     }
 

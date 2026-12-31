@@ -27,6 +27,8 @@ public partial class Sons : Node3D
     private readonly AudioStreamPlayer3D[] _vozes = new AudioStreamPlayer3D[Vozes];
     private readonly AudioStreamPlayer _tela = new() { MaxPolyphony = 4 };
     private readonly AudioStreamPlayer _aviso = new() { MaxPolyphony = 3 };
+    // O da chegada tem voz própria, para não calar o alerta.
+    private readonly AudioStreamPlayer _grito = new();
     private readonly AudioStreamPlayer _dia = new(), _noite = new();
     private readonly AudioStreamPlayer3D _agua = new() { UnitSize = 9f, MaxDistance = 110f };
     private readonly AudioStreamPlayer3D _fogo = new() { UnitSize = 6f, MaxDistance = 80f };
@@ -55,6 +57,7 @@ public partial class Sons : Node3D
         for (var i = 0; i < Vozes; i++) AddChild(_vozes[i] = new AudioStreamPlayer3D { UnitSize = 14f, MaxDistance = 130f });
         AddChild(_tela);
         AddChild(_aviso);
+        AddChild(_grito);
 
         // A partida carregada já começa neste estado: nada disto é novidade para avisar.
         _prontos.UnionWith(colonia.Postos.Where(p => p.Pronto));
@@ -79,6 +82,7 @@ public partial class Sons : Node3D
         colonia.Golpeou += AoGolpear;
         colonia.OcoCaiu += AoCairOco;
         colonia.GelmoNasceu += AoNascer;
+        colonia.GelmoVestiu += AoVestir;
         colonia.BlocoCaiu += AoCairBloco;
         colonia.PlantaRemovida += AoTirarPlanta;
         colonia.PlantaCriada += AoCriarPlanta;
@@ -93,6 +97,7 @@ public partial class Sons : Node3D
         _colonia.Golpeou -= AoGolpear;
         _colonia.OcoCaiu -= AoCairOco;
         _colonia.GelmoNasceu -= AoNascer;
+        _colonia.GelmoVestiu -= AoVestir;
         _colonia.BlocoCaiu -= AoCairBloco;
         _colonia.PlantaRemovida -= AoTirarPlanta;
         _colonia.PlantaCriada -= AoCriarPlanta;
@@ -133,7 +138,7 @@ public partial class Sons : Node3D
         foreach (var planta in _tiradas.Values)
         {
             var arvore = ModelosArvores.EmPe(planta.Tipo);
-            Tocar(arvore ? "arvore_cai" : planta.Tipo is "base:toco" || planta.Tipo.StartsWith("base:rocha") ? "desmoronar" : "colher", new Vector3(planta.X, planta.Y, planta.Z), arvore ? 0f : -5f);
+            Tocar(arvore ? "arvore_cai" : planta.Tipo is "base:toco" || planta.Tipo.StartsWith("base:rocha") ? "desmoronar" : SomDeColher(planta.Tipo), new Vector3(planta.X, planta.Y, planta.Z), arvore ? 0f : -5f);
         }
         _tiradas.Clear();
 
@@ -163,6 +168,8 @@ public partial class Sons : Node3D
         // O anúncio da onda, um Oco fora de onda (F9) e as mãos no Coração.
         if (onda > _ondaAvisada || (_ocos == 0 && _colonia.Ocos.Count > 0 && onda == 0) || (arrancando && !_arrancando)) NaTela(_aviso, "alerta", -7f);
         _ondaAvisada = Math.Max(_ondaAvisada, onda);
+        // Os inimigos chegaram: o grito vem da tela, porque eles entram longe, pela borda do mapa.
+        if (_ocos == 0 && _colonia.Ocos.Count > 0) NaTela(_grito, "grito", -6f);
         (_ocos, _arrancando) = (_colonia.Ocos.Count, arrancando);
 
         if (_colonia.Acabou && !_acabou) NaTela(_aviso, "derrota", -5f);
@@ -219,17 +226,29 @@ public partial class Sons : Node3D
 
     private static Vector3 Centro(Posto posto) => new(posto.Canto.X + posto.Largura / 2f, posto.Canto.Y + 0.5f, posto.Canto.Z + posto.Profundidade / 2f);
 
-    private void AoGolpear(System.Numerics.Vector3 onde) => Tocar("golpe", VisualColonia.ParaGodot(onde), 0f);
+    private void AoGolpear(System.Numerics.Vector3 onde) =>
+        Tocar(_colonia.GolpeDeEspada ? "espada" : "golpe", VisualColonia.ParaGodot(onde), _colonia.GolpeDeEspada ? -2f : 0f);
     /// <summary>Quanto mais depressa a tora vinha, mais alto ela soa; encostar devagar não faz barulho.</summary>
     private void AoBaterTora(Vector3 onde, float rapidez)
     {
         if (rapidez > 0.8f) Tocar("bater_madeira", onde, Mathf.LinearToDb(Mathf.Clamp(rapidez / 7f, 0.08f, 1.1f)));
     }
 
-    private void AoCairOco(Oco oco) => Tocar("oco_cai", VisualColonia.ParaGodot(oco.Posicao), 3f);
+    private void AoCairOco(Oco oco)
+    {
+        var onde = VisualColonia.ParaGodot(oco.Posicao);
+        Tocar("oco_cai", onde, 3f);
+        Tocar(oco.Tipo.Altura <= 1 ? "grito_pequeno" : "grito", onde, 0f);
+    }
     private void AoNascer(Gelmo gelmo) => Tocar("nascer", VisualColonia.ParaGodot(gelmo.Posicao), 3f);
+    private void AoVestir(Gelmo gelmo) => Tocar("equipar", VisualColonia.ParaGodot(gelmo.Posicao), -2f);
     private void AoCairBloco(System.Numerics.Vector3 onde) => Tocar("desmoronar", VisualColonia.ParaGodot(onde), 2f);
-    private void AoTirarPlanta(Planta planta) => _tiradas[(planta.X, planta.Z)] = planta;
+    private void AoTirarPlanta(Planta planta)
+    {
+        // A de cristal colhida volta no mesmo tick como outra planta, então toca já aqui.
+        if (planta.Tipo.StartsWith("base:cristaleira_") && planta.Tipo.EndsWith("_madura")) Tocar("colher_cristal", new Vector3(planta.X, planta.Y, planta.Z), -3f);
+        _tiradas[(planta.X, planta.Z)] = planta;
+    }
     private void AoCriarPlanta(Planta planta) => _tiradas.Remove((planta.X, planta.Z));
 
     private void AoMudarBloco(int x, int y, int z)
@@ -248,7 +267,7 @@ public partial class Sons : Node3D
             TipoTarefa.Cavar => Macio(tarefa.Destino) ? "cavar_terra" : "bater_pedra",
             TipoTarefa.Plantar => "cavar_terra",
             TipoTarefa.ColherMel => "colher",
-            TipoTarefa.Coletar => tarefa.Categoria switch { Categoria.Cortar => "bater_madeira", Categoria.Cavar => "bater_pedra", _ => "colher" },
+            TipoTarefa.Coletar => tarefa.Categoria switch { Categoria.Cortar => "bater_madeira", Categoria.Cavar => "bater_pedra", _ => SomDeColher(_colonia.TipoDaPlantaEm(tarefa.Destino)) },
             TipoTarefa.Produzir when tarefa.Posto is { Pronto: true } posto => posto.Tipo.Id switch
             {
                 "base:serraria" or "base:serraria_v10" => "serrar",
@@ -261,6 +280,14 @@ public partial class Sons : Node3D
         };
         Tocar(nome, VisualColonia.ParaGodot(gelmo.Posicao), -4f);
     }
+
+    private static string SomDeColher(string? planta) => planta switch
+    {
+        null => "colher",
+        _ when planta.StartsWith("base:arbusto") || planta.StartsWith("base:tufo") => "colher_arbusto",
+        _ when planta.StartsWith("base:batateira") || planta.StartsWith("base:pe_") => "colher_plantacao",
+        _ => "colher",
+    };
 
     private bool Macio(Celula c) => _visual.TipoDoBloco(c) is "base:terra" or "base:grama" or "base:neve";
 

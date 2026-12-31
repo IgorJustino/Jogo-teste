@@ -178,6 +178,133 @@ fogo.Salvar(pasta, "ambiente_fogo", 0.5f);
 
 static string Nome(string nome, int versao) => versao == 1 ? nome : $"{nome}_{versao}";
 
+// Colher arbusto ou capim: a mão entra na folhagem, um puxão seco e as folhas voltando.
+for (var v = 1; v <= 3; v++)
+{
+    var d = 1f + (v - 2) * 0.09f;
+    var r = new Random(100 + v);
+    float Entre(float a, float b) => a + (b - a) * r.NextSingle();
+
+    var arbusto = new Som(0.34f, 100 + v);
+    arbusto.Modos(0, [(105 * d, 0.020f, 0.45f)]);
+    for (var i = 0; i < 46; i++)
+    {
+        var u = r.NextSingle();
+        arbusto.Estalo(u * u * 0.22f, Entre(0.0015f, 0.006f), Entre(2200, 3800) * d, Entre(6500, 10000), 0.65f * (1f - 0.7f * u) * r.NextSingle());
+    }
+    arbusto.Sopro(0, 0.10f, 1500 * d, 7000, 0.35f);
+    arbusto.Estalo(0.045f * d, 0.010f, 700, 3800, 0.75f);
+    arbusto.Sopro(0.10f, 0.20f, 2500, 8000, 0.12f);
+    arbusto.Salvar(pasta, Nome("colher_arbusto", v), 0.5f);
+}
+
+// Colher plantação: a mão passa nas folhas, corta o talo num "tec" e puxa. Leve e curto.
+for (var v = 1; v <= 3; v++)
+{
+    var d = 1f + (v - 2) * 0.09f;
+    var r = new Random(200 + v);
+    float Entre(float a, float b) => a + (b - a) * r.NextSingle();
+
+    var planta = new Som(0.26f, 200 + v);
+    planta.Sopro(0, 0.085f, 1800 * d, 6500, 0.55f);
+    for (var i = 0; i < 24; i++) planta.Estalo(Entre(0, 0.07f), Entre(0.0015f, 0.004f), Entre(2500, 3500) * d, 9000, 0.35f * r.NextSingle());
+    planta.Estalo(0.075f * d, 0.006f, 1100 * d, 5200, 1f);
+    planta.Modos(0.075f * d, [(640 * d, 0.008f, 0.25f), (190 * d, 0.014f, 0.2f)]);
+    planta.Sopro(0.085f, 0.14f, 1200 * d, 5000, 0.28f);
+    for (var i = 0; i < 10; i++) planta.Estalo(Entre(0.10f, 0.20f), Entre(0.0015f, 0.004f), 2000, 7500, 0.25f * r.NextSingle());
+    planta.Salvar(pasta, Nome("colher_plantacao", v), 0.45f);
+}
+
+// Golpe de espada: o choque seco e a lâmina cantando.
+for (var v = 1; v <= 3; v++)
+{
+    var d = 1f + (v - 2) * 0.07f;
+
+    // Espada: o choque seco e a lâmina cantando.
+    var g = new Som(1.15f, 310 + v);
+    g.Sopro(0, 0.09f, 2500, 8000, 0.18f);
+    g.Estalo(0.06f, 0.010f, 1800, 9000, 0.9f);
+    g.Estalo(0.06f, 0.030f, 300, 2500, 0.45f);
+    g.Modos(0.06f, [(140 * d, 0.035f, 0.55f)]);
+    // Pares quase iguais batem entre si e o metal "vibra".
+    g.Modos(0.06f, [(1780 * d, 0.34f, 0.30f), (1794 * d, 0.30f, 0.20f), (2085 * d, 0.16f, 0.12f), (2930 * d, 0.18f, 0.24f),
+        (3615 * d, 0.30f, 0.34f), (3633 * d, 0.26f, 0.22f), (4120 * d, 0.14f, 0.20f), (5240 * d, 0.16f, 0.12f)]);
+    g.Salvar(pasta, Nome("espada", v), 0.6f);
+}
+
+// Vestir uma peça, de perto: pano e couro, o escudo assentando, a malha, a fivela e a correia rangendo.
+for (var v = 1; v <= 3; v++)
+{
+    var d = 1f + (v - 2) * 0.08f;
+    var r = new Random(400 + v);
+    float Entre(float a, float b) => a + (b - a) * r.NextSingle();
+
+    // Equipar, de perto: pano e couro, o escudo de madeira assentando, a malha de ferro, a fivela e a correia rangendo.
+    var e = new Som(1.0f, 400 + v);
+    e.Sopro(0, 0.16f, 350, 2400, 0.30f);
+    e.Sopro(0.05f, 0.11f, 1500, 6000, 0.12f);
+    // Madeira: quase tudo ruído em faixas estreitas, que soa menos "eletrônico" que um seno.
+    const float Bate = 0.15f;
+    e.Estalo(Bate, 0.030f, 90, 260, 1.0f);
+    e.Estalo(Bate, 0.022f, 300, 620, 0.8f);
+    e.Estalo(Bate, 0.014f, 750, 1400, 0.55f);
+    e.Estalo(Bate, 0.004f, 2000, 8000, 0.7f);
+    e.Modos(Bate, [(163 * d, 0.030f, 0.45f), (287 * d, 0.020f, 0.25f), (521 * d, 0.014f, 0.15f)]);
+    // O quique do escudo.
+    e.Estalo(Bate + 0.085f * d, 0.016f, 250, 900, 0.35f);
+    // Malha: dezenas de anéis pequenos se tocando.
+    for (var i = 0; i < 70; i++)
+    {
+        var u = r.NextSingle();
+        var t = 0.17f + 0.38f * u * u;
+        var forca = 0.11f * (1f - 0.8f * u) * r.NextSingle();
+        e.Modos(t, [(Entre(3200, 8200), Entre(0.003f, 0.012f), forca)]);
+        e.Estalo(t, 0.0012f, 4000, 11000, forca * 1.6f);
+    }
+    // Fivela.
+    foreach (var (t, f) in ((float, float)[])[(0.50f, 0.45f), (0.565f, 0.3f)])
+    {
+        e.Estalo(t * d, 0.003f, 2500, 9000, f);
+        e.Modos(t * d, [(2630 * d, 0.020f, f * 0.16f), (4410 * d, 0.012f, f * 0.1f)]);
+    }
+    // Correia de couro apertando: estalinhos cada vez mais juntos.
+    for (var (t, passo) = (0.60f, 0.022f); t < 0.82f; t += passo, passo *= 0.9f)
+        e.Estalo(t + Entre(-0.003f, 0.003f), 0.004f, 500, 1900, 0.22f * MathF.Sin(MathF.PI * (t - 0.59f) / 0.24f));
+    e.Salvar(pasta, Nome("equipar", v), 0.7f);
+}
+
+// Grito dos inimigos, um médio, um agudo e um grave: na morte e na chegada da onda.
+foreach (var (versao, semente, dur, f0, subida, boca) in ((int, int, float, float, float, float)[])[(1, 5, 1.15f, 190, 1.9f, 1f), (2, 9, 0.95f, 250, 1.6f, 1.15f), (3, 17, 1.30f, 135, 2.1f, 0.85f)])
+{
+    var grito = new Som(dur + 0.25f, semente);
+    grito.Grito(dur, f0, subida, boca);
+    grito.Salvar(pasta, Nome("grito", versao), 0.7f, 1.8f);
+}
+
+// Inimigo pequeno (a Lasca) morrendo: um "iááu" fino e curto, que sobe um nada e despenca.
+foreach (var (versao, semente, dur, tom, subida, boca) in ((int, int, float, float, float, float)[])[(1, 41, 0.32f, 500, 1.3f, 2.0f), (2, 43, 0.27f, 600, 1.4f, 2.25f), (3, 47, 0.37f, 440, 1.25f, 1.85f)])
+{
+    var grito = new Som(dur + 0.16f, semente);
+    grito.Grito(dur, tom, subida, boca);
+    grito.Salvar(pasta, Nome("grito_pequeno", versao), 0.6f, 1.6f);
+}
+
+// Cristal colhido: um chacoalhar de lascas que sobe, com um sopro grave por baixo.
+{
+    var cristal = new Som(0.95f, 500);
+    var r = new Random(500);
+    float Entre(float x, float y) => x + (y - x) * r.NextSingle();
+    float[] escala = [1174.66f, 1318.51f, 1760f, 1975.53f, 2349.32f, 2637.02f, 3520f];
+    cristal.Sopro(0, 0.55f, 60, 260, 0.35f);
+    for (var i = 0; i < 60; i++)
+    {
+        var u = i / 60f;
+        var nota = escala[Math.Clamp((int)(u * 5) + r.Next(3), 0, escala.Length - 1)] * 2;
+        cristal.Modos(0.05f + u * 0.6f + Entre(-0.012f, 0.012f), [(nota * Entre(0.995f, 1.005f), Entre(0.012f, 0.045f), 0.05f + 0.10f * MathF.Sin(MathF.PI * u))]);
+    }
+    cristal.Salvar(pasta, "colher_cristal", 0.4f, 1.2f);
+}
+
 // Árvore marcada para cortar: folhas e galhos mexendo, um galho que parte e o resto assentando.
 {
     var marcar = new Som(2.2f, 7);
@@ -399,13 +526,59 @@ sealed class Som(float segundos, int semente, int taxa = 44100)
 
     private bool _continuo;
 
-    public void Salvar(string pasta, string nome, float pico)
+    /// <summary>Cordas vocais (dente de serra trêmulo) nas ressonâncias de uma garganta, com sopro e um eco curto.</summary>
+    public void Grito(float duracao, float tom, float subida, float boca)
+    {
+        var n = (int)(duracao * taxa);
+        var fonte = new float[n];
+        float fase = 0, fase2 = 0, tremor = 0;
+        for (var i = 0; i < n; i++)
+        {
+            var u = i / (float)n;
+            // Sobe depressa, segura tremendo e despenca.
+            var altura = u < 0.3f ? 1 + (subida - 1) * MathF.Sin(u / 0.3f * MathF.PI / 2) : subida * (1 - 0.55f * MathF.Pow((u - 0.3f) / 0.7f, 2));
+            tremor += (Acaso(-1, 1) - tremor) * 0.004f;
+            var hz = tom * 1.25f * altura * (1 + 0.5f * tremor + 0.025f * MathF.Sin(MathF.Tau * 7.5f * i / taxa));
+            fase = (fase + hz / taxa) % 1f;
+            fase2 = (fase2 + hz * 0.503f / taxa) % 1f;
+            var rouco = 0.7f + 0.3f * MathF.Sin(MathF.Tau * 43 * i / taxa + 5 * tremor);
+            fonte[i] = ((2 * fase - 1) + 0.55f * (2 * fase2 - 1)) * rouco + Acaso(-0.5f, 0.5f) * (0.35f + 0.9f * u * u);
+        }
+        // Realça os agudos: sem isto o grito sai abafado.
+        for (var i = n - 1; i > 0; i--) fonte[i] -= 0.92f * fonte[i - 1];
+
+        var voz = new float[n];
+        foreach (var (hz, largura, forca) in ((float, float, float)[])[(430, 110, 0.7f), (760, 130, 1.3f), (1150, 180, 0.9f), (2600, 400, 0.12f)])
+        {
+            float y1 = 0, y2 = 0;
+            for (var i = 0; i < n; i++)
+            {
+                var u = i / (float)n;
+                // A boca abre no começo e fecha no fim.
+                var f = hz * boca * (0.78f + 0.3f * MathF.Sin(MathF.PI * MathF.Min(1, u * 1.2f)));
+                var p = MathF.Exp(-MathF.PI * largura / taxa);
+                var y = (1 - p) * fonte[i] + 2 * p * MathF.Cos(MathF.Tau * f / taxa) * y1 - p * p * y2;
+                (y2, y1) = (y1, y);
+                voz[i] += forca * y;
+            }
+        }
+
+        for (var i = 0; i < n && i < _a.Length; i++)
+        {
+            var u = i / (float)n;
+            _a[i] += voz[i] * MathF.Min(1, u / 0.06f) * MathF.Min(1, (1 - u) / 0.22f);
+        }
+        foreach (var (atraso, ganho) in ((float, float)[])[(0.047f, 0.28f), (0.083f, 0.2f), (0.131f, 0.14f)])
+            for (var i = _a.Length - 1; i >= (int)(atraso * taxa); i--) _a[i] += ganho * _a[i - (int)(atraso * taxa)];
+    }
+
+    public void Salvar(string pasta, string nome, float pico, float saturacao = 1.4f)
     {
         var maior = _a.Max(MathF.Abs);
         for (var i = 0; i < _a.Length; i++)
         {
             // Satura de leve, para o corpo do som aparecer mais do que o estalo.
-            _a[i] = MathF.Tanh(_a[i] / maior * 1.4f) / MathF.Tanh(1.4f) * pico;
+            _a[i] = MathF.Tanh(_a[i] / maior * saturacao) / MathF.Tanh(saturacao) * pico;
             if (!_continuo) _a[i] *= MathF.Min(1f, (_a.Length - 1 - i) / (0.02f * taxa));
         }
 

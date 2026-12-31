@@ -513,10 +513,15 @@ public sealed partial class Colonia
         }
     }
 
-    private void Ferir(Oco oco, float dano)
+    /// <summary>Vale só enquanto <see cref="Golpeou"/> avisa: o golpe é a espada de um Gelmo acertando.</summary>
+    public bool GolpeDeEspada { get; private set; }
+
+    private void Ferir(Oco oco, float dano, bool espada = false)
     {
         oco.Vida -= dano;
+        GolpeDeEspada = espada;
         Golpeou?.Invoke(oco.Posicao + new System.Numerics.Vector3(0, 0.5f * oco.Tipo.Altura, 0));
+        GolpeDeEspada = false;
         if (oco.Vida <= 0f) Derrubar(oco);
     }
 

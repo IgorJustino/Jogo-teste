@@ -30,6 +30,8 @@ public sealed partial class Colonia
     /// <summary>Vida que resta a uma árvore, ou nulo se não há árvore de corte ali.</summary>
     public float? VidaDaArvore(Celula c) => ArvoreEm(c) is { } tipo ? tipo.Vida - _cortes.GetValueOrDefault(c).Dano : null;
 
+    public string? TipoDaPlantaEm(Celula c) => _plantas.TryGetValue(c, out var planta) ? planta.Tipo : null;
+
     /// <summary>Há aqui o toco de uma árvore derrubada: ele impede cavar, construir e plantar até ser arrancado.</summary>
     public bool TocoEm(Celula c) => _plantas.TryGetValue(c, out var planta) && _catalogos!.Plantas.Values.Any(t => t.Toco == planta.Tipo);
 

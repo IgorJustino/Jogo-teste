@@ -64,7 +64,7 @@ public sealed partial class Colonia
             gelmo.Trabalho = DuracaoDoTick;
             if (gelmo.Golpe < IntervaloDoGolpe) return true;
             gelmo.Golpe = 0f;
-            Ferir(oco, GolpeDe(gelmo) * ForcaDe(gelmo));
+            Ferir(oco, GolpeDe(gelmo) * ForcaDe(gelmo), ComEspada(gelmo));
             return true;
         }
 
@@ -157,6 +157,9 @@ public sealed partial class Colonia
         }
         LimparCaminho(gelmo);
     }
+
+    private bool ComEspada(Gelmo gelmo) =>
+        gelmo.Equipamentos.TryGetValue("mao_d", out var arma) && _tiposDeItem![arma.Tipo].Forma.StartsWith("espada");
 
     private void Ferir(Gelmo gelmo, float dano)
     {
