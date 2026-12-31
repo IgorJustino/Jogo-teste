@@ -7,12 +7,41 @@ namespace Simulacao.Conteudo;
 /// Crescimento, em segundos até ficar adulta; Espaco é a distância mínima até outra árvore.
 /// Com Rebrota, a colheita não mata a planta: ela rende de novo depois desses segundos.
 /// Com Semente, é de plantação: plantar gasta um desses itens, e a colônia colhe sozinha. Agua é a distância máxima até o rio, em blocos.
+/// Com Vida, é uma árvore de corte: cada golpe tira um tanto, os Segundos não contam, e ela cai deixando o Toco, que é outra planta.
+/// Com Vira, a planta crescida se transforma em outra: com o tempo, com visitas de abelhas, ou com os dois.
+/// Com Depois, a colheita só tira o fruto, e a planta passa a ser essa outra. Flor conta para as abelhas. Sombra pede árvore ou teto por perto.
+/// Grupo é onde ela aparece no menu de plantar e o vaso que a aceita; quem tem Grupo, Rebrota e nenhuma Semente se planta de graça.
+/// Coleta "enfeite" é o que não se colhe.
 /// </summary>
 public sealed record TipoPlanta(string Id, string Nome, string Coleta, string Acao, string Solta, float Quantidade, float Segundos, float Crescimento = 0f, float Espaco = 1f, float Rebrota = 0f,
-    string? Semente = null, int Agua = 0);
+    string? Semente = null, int Agua = 0, float Vida = 0f, string? Toco = null, Virada? Vira = null, string? Depois = null, bool Flor = false, bool Sombra = false, string? Grupo = null)
+{
+    public const string Enfeite = "enfeite";
 
-/// <summary>O que entra, o que sai e o tempo de trabalho. Com Nasce, o resultado é um Gelmo novo, que cresce no posto pelos segundos de Cresce; sem nada disso, o próprio posto montado.</summary>
-public sealed record Receita(Dictionary<string, int> Entra, string? Sai, float Segundos, string Acao, int Quantidade = 1, bool Nasce = false, float Cresce = 0f);
+    /// <summary>O jogador pode mandar plantar.</summary>
+    public bool Plantavel => Crescimento > 0f || Semente is not null || (Grupo is not null && Rebrota > 0f);
+
+    /// <summary>Ocupa o bloco inteiro: ninguém passa por ela.</summary>
+    public bool Barra => Vida > 0f || Coleta == "minerar";
+}
+
+/// <summary>No que a planta se transforma, depois de quantos segundos e de quantas visitas de abelhas.</summary>
+public sealed record Virada(string Planta, float Segundos = 0f, int Visitas = 0);
+
+/// <summary>O que entra, o que sai e o tempo de trabalho. Devolve volta junto com o que sai, como o pote vazio. Com Nasce, o resultado é um Gelmo novo, que cresce no posto pelos segundos de Cresce; sem nada disso, o próprio posto montado.</summary>
+public sealed record Receita(Dictionary<string, int> Entra, string? Sai, float Segundos, string Acao, int Quantidade = 1, bool Nasce = false, float Cresce = 0f, Dictionary<string, int>? Devolve = null);
+
+/// <summary>Colmeia: não produz por receita, e sim com as visitas das abelhas às flores. Abelhas é com quantas ela começa. A Natural não se constrói nem se desmonta.</summary>
+public sealed record TipoColmeia(int Abelhas = 0, bool Natural = false);
+
+/// <summary>Só enfeita: Luz é a cor da lanterna, e Vaso é o grupo de plantas que cabe nele.</summary>
+public sealed record TipoEnfeite(string? Luz = null, string? Vaso = null);
+
+/// <summary>
+/// Sentinela: atira sozinha no que enxerga, de Altura blocos acima do pé. Carga é quantas lascas cabem, de qualquer tipo de Municao, e cada uma rende
+/// TirosPorLasca. PorEstagio diz quantas a árvore-mãe sustenta em cada tamanho dela.
+/// </summary>
+public sealed record TipoSentinela(float Alcance, float Intervalo, float Dano, string[] Municao, int Carga = 4, int TirosPorLasca = 10, int[]? PorEstagio = null, float Altura = 2.3f);
 
 /// <summary>O posto só pode ser marcado com no máximo esta distância, em blocos livres, até um posto do outro tipo.</summary>
 public sealed record Proximidade(string Posto, int Distancia);
@@ -42,10 +71,14 @@ public sealed record Porta(int Altura, float Resistencia = 100f);
 /// SobEncomenda só trabalha para a fila do jogador e só recebe os ingredientes da próxima peça.
 /// Ala é a outra metade de uma bancada para dois: um posto do mesmo tamanho, com fila e trabalhador próprios, que nasce e some junto.
 /// Em cada metade, as células da outra ficam em branco ("").
+/// Trilho é marcado em linha: cada bloco gasta o custo e a montagem, e o que fica no mapa é só o trilho.
+/// Carrinho, em quem guarda, é quanto leva o carrinho que sai dali pelo trilho; Descarga marca onde ele se esvazia.
+/// "#." é corpo do posto pronto e, durante a obra, recebe o material dela.
 /// </summary>
-public sealed record TipoPosto(string Id, string Nome, string[][] Lugares, Receita? Receita, Dictionary<string, int>? Custo = null, float Montagem = 0f, int Vagas = 1, float Refeicao = 0f, Geracao? Gera = null, bool Fixo = false, Receita[]? Receitas = null, Porta? Porta = null, bool SobEncomenda = false, bool Guarda = false, int Lado = 1, Proximidade? Perto = null, Dictionary<string, int>? Cabe = null, string? Ala = null)
+public sealed record TipoPosto(string Id, string Nome, string[][] Lugares, Receita? Receita, Dictionary<string, int>? Custo = null, float Montagem = 0f, int Vagas = 1, float Refeicao = 0f, Geracao? Gera = null, bool Fixo = false, Receita[]? Receitas = null, Porta? Porta = null, bool SobEncomenda = false, bool Guarda = false, int Lado = 1, Proximidade? Perto = null, Dictionary<string, int>? Cabe = null, string? Ala = null, TipoColmeia? Colmeia = null, TipoEnfeite? Enfeite = null, TipoSentinela? Sentinela = null, bool Trilho = false, int Carrinho = 0, bool Descarga = false)
 {
     public const string Corpo = "#";
+    public const string CorpoDaObra = "#.";
     public const string DaOutraMetade = "";
     public const string Assento = "@";
     public const string Leito = "=";
@@ -113,13 +146,16 @@ public sealed class Catalogos
 
     private readonly Dictionary<string, TipoPlanta> _plantas = [];
     private readonly Dictionary<string, TipoPosto> _postos = [];
+    private readonly Dictionary<string, TipoInimigo> _inimigos = [];
 
     public CatalogoBlocos Blocos { get; } = new();
     public CatalogoFormas Formas { get; } = new();
     public CatalogoItens Itens { get; } = new();
     public TipoInvasoes? Invasoes { get; private set; }
+    public IReadOnlyList<Marco> Marcos { get; private set; } = [];
     public IReadOnlyDictionary<string, TipoPlanta> Plantas => _plantas;
     public IReadOnlyDictionary<string, TipoPosto> Postos => _postos;
+    public IReadOnlyDictionary<string, TipoInimigo> Inimigos => _inimigos;
 
     /// <summary>O maior monte deste item que pode existir: no chão, nas costas ou num lugar de posto.</summary>
     public int MaiorMonte(string item)
@@ -140,11 +176,38 @@ public sealed class Catalogos
         catalogos.Itens.CarregarJson(mod, Ler("itens.json"));
         catalogos.CarregarPlantas(mod, Ler("plantas.json"));
         catalogos.CarregarPostos(mod, Ler("postos.json"));
+        catalogos.CarregarInimigos(mod, Ler("inimigos.json"));
         catalogos.CarregarInvasoes(Ler("invasoes.json"));
+        if (File.Exists(Path.Combine(pastaDeMods, mod, "marcos.json"))) catalogos.CarregarMarcos(Ler("marcos.json"));
         return catalogos;
     }
 
-    public void CarregarInvasoes(string json) => Invasoes = TipoInvasoes.Ler(json);
+    public void CarregarMarcos(string json) => Marcos = Marco.Ler(json, this);
+
+    /// <summary>Depois dos inimigos: as ondas só chamam tipos que existem.</summary>
+    public void CarregarInvasoes(string json)
+    {
+        var invasoes = TipoInvasoes.Ler(json);
+        foreach (var id in invasoes.Ondas.SelectMany(o => o.Outros?.Keys.ToArray() ?? []))
+            if (!_inimigos.ContainsKey(id)) throw new FormatException($"Invasões: não existe o inimigo '{id}'.");
+        Invasoes = invasoes;
+    }
+
+    public void CarregarInimigos(string mod, string json)
+    {
+        foreach (var tipo in JsonSerializer.Deserialize<List<TipoInimigo>>(json, Opcoes) ?? [])
+        {
+            ConferirId(mod, tipo.Id, _inimigos.ContainsKey(tipo.Id ?? ""));
+            if (string.IsNullOrWhiteSpace(tipo.Nome) || string.IsNullOrWhiteSpace(tipo.Plural)) throw new FormatException($"Inimigo '{tipo.Id}' precisa de nome e plural.");
+            if (!((float[])[tipo.Vida, tipo.Golpe, tipo.Velocidade, tipo.VelocidadeComCoracao, tipo.Altura, tipo.Intervalo, tipo.Obra]).All(v => float.IsFinite(v) && v > 0f))
+                throw new FormatException($"Inimigo '{tipo.Id}': vida, golpe, velocidades, altura, intervalo e obra devem ser positivos.");
+            if (tipo.Corpo is < 1 or > 2 || tipo.Arremesso is { } a && !(a.Altura is > 0f and <= 8f && a.Distancia is >= 1 and <= 12 && a.ACada >= 1))
+                throw new FormatException($"Inimigo '{tipo.Id}': corpo é 1 ou 2, e o arremesso tem altura até 8, distância até 12 e aCada positivo.");
+            if (tipo.Pedrada is { } p && !(p.Dano is > 0f and <= 1000f && p.Alcance is >= 2f and <= 40f && p.Solta > 0f && p.Solta < p.Duracao && p.Duracao <= p.Intervalo && p.Intervalo <= 600f))
+                throw new FormatException($"Inimigo '{tipo.Id}': a pedrada tem dano positivo, alcance de 2 a 40, e solta antes do fim da duração, que cabe no intervalo.");
+            _inimigos.Add(tipo.Id!, tipo);
+        }
+    }
 
     public void CarregarPlantas(string mod, string json)
     {
@@ -155,9 +218,15 @@ public sealed class Catalogos
                 throw new FormatException($"Planta '{planta.Id}' precisa de nome, coleta, acao e solta.");
             _ = Itens[planta.Solta];
             if (planta.Semente is not null) _ = Itens[planta.Semente];
+            if (planta.Vira is { } vira && (vira.Segundos < 0f || vira.Visitas < 0 || vira.Segundos + vira.Visitas <= 0f)) throw new FormatException($"Planta '{planta.Id}': vira precisa de segundos ou de visitas.");
             if (planta.Semente is not null && planta.Rebrota <= 0f) throw new FormatException($"Planta '{planta.Id}' tem semente e precisa de rebrota, o tempo para amadurecer.");
             _plantas.Add(planta.Id!, planta);
         }
+        foreach (var planta in _plantas.Values)
+        foreach (var outra in (ReadOnlySpan<string?>)[planta.Vira?.Planta, planta.Depois])
+            if (outra is not null && !_plantas.ContainsKey(outra)) throw new FormatException($"Planta '{planta.Id}' vira uma que não existe: '{outra}'.");
+        foreach (var planta in _plantas.Values)
+            if (planta.Toco is { } toco && !_plantas.ContainsKey(toco)) throw new FormatException($"Planta '{planta.Id}' deixa um toco que não existe: '{toco}'.");
     }
 
     public void CarregarPostos(string mod, string json)
@@ -200,14 +269,24 @@ public sealed class Catalogos
 
         Exigir(posto.Nome is not null, "falta o nome.");
         Exigir(posto.Lugares is { Length: > 0 } && posto.Lugares[0].Length > 0 && posto.Lugares.All(l => l.Length == posto.Largura), "lugares deve ser um retângulo.");
-        var papeis = (posto.Receita is null ? 0 : 1) + (posto.Refeicao > 0f ? 1 : 0) + (posto.Gera is null ? 0 : 1) + (posto.Cama ? 1 : 0) + (posto.Porta is null ? 0 : 1) + (posto.Guarda ? 1 : 0);
-        Exigir(papeis == 1, "precisa de uma coisa só: receita, refeicao, gera, cama, porta ou guarda.");
+        var papeis = (posto.Receita is null ? 0 : 1) + (posto.Refeicao > 0f ? 1 : 0) + (posto.Gera is null ? 0 : 1) + (posto.Cama ? 1 : 0) + (posto.Porta is null ? 0 : 1) + (posto.Guarda ? 1 : 0) + (posto.Colmeia is null ? 0 : 1) + (posto.Enfeite is null ? 0 : 1) + (posto.Sentinela is null ? 0 : 1) + (posto.Trilho ? 1 : 0);
+        Exigir(papeis == 1, "precisa de uma coisa só: receita, refeicao, gera, cama, porta, guarda, colmeia, enfeite, sentinela ou trilho.");
+        Exigir(!posto.Trilho || (posto.Lugares is [["."]] && posto.Custo is { Count: 1 } && posto.Custo.Values.All(q => q > 0) && posto.Montagem > 0f), "o trilho tem um lugar só, \".\", e custa um tipo de item, com montagem positiva.");
+        Exigir(posto.Carrinho >= 0 && ((posto.Carrinho == 0 && !posto.Descarga) || (posto.Guarda && (posto.Carrinho == 0 || !posto.Descarga))), "carrinho e descarga valem em quem guarda, e nunca os dois juntos.");
         Exigir(posto.Porta is null or { Altura: >= 2 and <= 4 }, "a altura da porta vai de 2 a 4.");
         Exigir(posto.Opcoes.All(r => r is { Entra.Count: > 0, Acao: not null, Quantidade: > 0 } && r.Sai is null == r.Nasce), "a receita precisa de entra, acao e de sai ou nasce.");
         Exigir(posto.Opcoes.All(r => r.Cresce == 0f || (r.Nasce && float.IsFinite(r.Cresce) && r.Cresce > 0f)), "cresce só vale em receita com nasce, em segundos.");
         Exigir(posto.Lado is 1 or 2 && (posto.Lado == 1 || posto.Guarda), "lado vai de 1 a 2, e só quem guarda pode mudar.");
         Exigir(posto.Vagas > 0, "vagas deve ser pelo menos 1.");
         Exigir(!posto.SobEncomenda || (posto.Vagas == 1 && posto.Opcoes.Count > 0 && posto.Opcoes.All(r => r.Sai is not null && r.Segundos > 0f)), "sob encomenda precisa de uma vaga e de receitas com saída e tempo positivo.");
+        Exigir((posto.Colmeia is null && posto.Enfeite is null && posto.Sentinela is null) || (posto.Largura == 1 && posto.Profundidade == 1 && TipoPosto.NoCorpo(posto.Lugares![0][0] + ".")), "colmeia, enfeite e sentinela ocupam um bloco só, de corpo.");
+        if (posto.Sentinela is { } sentinela)
+        {
+            Exigir(sentinela is { Alcance: > 0f and <= 64f, Intervalo: > 0f and <= 60f, Dano: > 0f and <= 1e6f, Altura: > 0f and < 8f, Carga: > 0, TirosPorLasca: > 0 }, "alcance, intervalo, dano, altura, carga e tiros por lasca da sentinela devem ser positivos.");
+            Exigir(sentinela.Municao is { Length: > 0 } && sentinela.PorEstagio is null or { Length: > 0 }, "a sentinela precisa de municao, e porEstagio não pode ser vazio.");
+            foreach (var id in sentinela.Municao) Exigir(sentinela.Carga <= Itens[id].Pilha, $"a carga de '{id}' não cabe numa pilha.");
+        }
+        Exigir(posto.Colmeia is null || Itens.Todos.Any(i => i.Id == posto.Id), "a colmeia precisa de um item com o mesmo id, para ser carregada.");
         var lugares = posto.Lugares!.SelectMany(l => l).Where(l => l is not (TipoPosto.Corpo or TipoPosto.DaOutraMetade)).ToList();
         Exigir(lugares.Contains(TipoPosto.Assento) == posto.Refeicao > 0f, "assentos e refeicao andam juntos.");
         Exigir(!lugares.Contains(TipoPosto.Trabalhador) || (posto.Receita is not null && posto.Vagas == 1 && lugares.Count(l => l == TipoPosto.Trabalhador) == 1), "o lugar de quem trabalha é um só, em posto com receita e uma vaga.");
@@ -234,6 +313,7 @@ public sealed class Catalogos
         foreach (var receita in posto.Opcoes)
         {
             if (receita.Sai is not null) _ = Itens[receita.Sai];
+            foreach (var (volta, quantos) in receita.Devolve ?? []) Exigir(quantos > 0 && quantos <= Itens[volta].Pilha, $"não cabe '{volta}' que a receita devolve.");
             Exigir(receita.Nasce || lugares.Any(l => TipoPosto.ItemDoLugar(l, receita) == receita.Sai), "não há lugar para o que sai.");
             foreach (var (id, quantos) in receita.Entra)
                 Exigir(quantos > 0 && quantos <= lugares.Where(l => TipoPosto.ItemDoLugar(l, receita) == id).Sum(l => posto.Cabe?.GetValueOrDefault(l) is > 0 and var cabe ? cabe : Itens[id].Pilha), $"não cabe '{id}' suficiente para a receita.");

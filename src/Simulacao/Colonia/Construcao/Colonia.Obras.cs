@@ -39,16 +39,19 @@ public sealed partial class Colonia
     public Tarefa? PedirConstruir(Celula lugar)
     {
         if (!_navegacao.Mundo.Contem(lugar.X, lugar.Y, lugar.Z) || _navegacao.Cheio(lugar.X, lugar.Y, lugar.Z) || _lugares.ContainsKey(lugar) ||
-            _navegacao.TemPonte(lugar) || _navegacao.TemPonte(lugar with { Y = lugar.Y - 1 }) || _postos.Exists(p => p.NoVao(lugar)) ||
+            NoTrilho(lugar) || NoTrilho(lugar with { Y = lugar.Y - 1 }) || _navegacao.TemPonte(lugar) || _navegacao.TemPonte(lugar with { Y = lugar.Y - 1 }) || _postos.Exists(p => p.NoVao(lugar)) ||
             AmeiaEm(lugar with { Y = lugar.Y - 1 })) return null;
         return RegistrarObra(TipoTarefa.Construir, lugar);
     }
 
     /// <summary>Marca uma planta ou rocha para coleta. Com <paramref name="coleta"/>, só se for desse jeito: "cortar", "colher" ou "minerar".</summary>
-    public Tarefa? PedirColeta(Celula celula, string? coleta = null) =>
-        !_mudas.ContainsKey(celula) && _plantas.TryGetValue(celula, out var planta) && TipoDa(planta) is { } tipo && (coleta is null || tipo.Coleta == coleta)
-            ? RegistrarObra(TipoTarefa.Coletar, celula, tipo.Acao)
-            : null;
+    /// <remarks>A árvore com frutas também se corta: as frutas caem junto.</remarks>
+    public Tarefa? PedirColeta(Celula celula, string? coleta = null)
+    {
+        if (_mudas.ContainsKey(celula) || !_plantas.TryGetValue(celula, out var planta) || TipoDa(planta) is not { Coleta: not TipoPlanta.Enfeite } tipo) return null;
+        if (coleta is null || tipo.Coleta == coleta) return RegistrarObra(TipoTarefa.Coletar, celula, tipo.Acao);
+        return coleta == "cortar" && tipo is { Vida: > 0f, Depois: { } nua } ? RegistrarObra(TipoTarefa.Coletar, celula, _catalogos!.Plantas[nua].Acao, nua) : null;
+    }
 
     /// <summary>Plantas de um tipo de coleta que já podem ser colhidas e ainda não foram marcadas.</summary>
     public IEnumerable<Celula> ProntasPara(string coleta)
@@ -98,7 +101,7 @@ public sealed partial class Colonia
                 espera = tarefa.Peca?.Celulas.All(TeraApoio) ?? TeraApoio(c) ? Motivo.AguardaCamada : Motivo.SemApoio;
             else if (!_haBloco) espera = Motivo.FaltaBloco;
         }
-        else if (SementeDe(tarefa) is { } semente)
+        else if (LevaPara(tarefa) is { } semente)
         {
             espera = EsperaDaSemente(semente);
             // Alguém está se servindo do monte: é só esperar a vez, sem alarme.
@@ -140,8 +143,12 @@ public sealed partial class Colonia
             case TipoTarefa.Coletar:
                 return _plantas.ContainsKey(c) ? Motivo.Nenhum : Motivo.DestinoInvalido;
             case TipoTarefa.Plantar:
-                if (!PodePlantar(c)) return Motivo.DestinoInvalido;
+                if (!PodePlantar(c) && VasoEm(c) is null) return Motivo.DestinoInvalido;
                 return SementeDe(tarefa) is { } semente ? EsperaDaSemente(semente) : Motivo.Nenhum;
+            case TipoTarefa.ColherMel:
+                return !TemMel(tarefa) ? Motivo.DestinoInvalido : tarefa.Especie is { } pote ? EsperaDaSemente(pote) : Motivo.Nenhum;
+            case TipoTarefa.Empurrar:
+                return Motivo.Nenhum;
             case TipoTarefa.Produzir:
                 return ImpedimentoDeProducao(tarefa.Posto!);
             default:
@@ -178,6 +185,7 @@ public sealed partial class Colonia
         TipoTarefa.Produzir => tarefa.Posto!.Receita.Segundos,
         TipoTarefa.Comer => DuracaoDaRefeicao,
         TipoTarefa.Plantar => DuracaoDoPlantio,
+        TipoTarefa.ColherMel => DuracaoDeColherMel,
         TipoTarefa.Construir => DuracaoDaMontagem,
         _ => DuracaoDoManuseio,
     };
@@ -273,14 +281,20 @@ public sealed partial class Colonia
                 break;
 
             case TipoTarefa.Coletar:
+                var soOFruto = Corta(tarefa) is null;
                 Encerrar(tarefa);
                 var haPlanta = _plantas.TryGetValue(c, out var colhida);
-                ColherPlanta(c);
+                if (haPlanta && soOFruto && TipoDa(colhida) is { Depois: { } depois })
+                {
+                    ColherFruto(c, colhida, depois);
+                    break;
+                }
+                ColherPlanta(c, gelmo);
                 if (haPlanta) Rebrotar(c, colhida);
                 break;
 
             case TipoTarefa.Plantar:
-                var pode = PodePlantar(c);
+                var pode = PodePlantar(c) || VasoEm(c) is not null;
                 if (pode && gelmo.Item is { } plantada)
                 {
                     gelmo.Item = null;
@@ -293,6 +307,10 @@ public sealed partial class Colonia
 
             case TipoTarefa.Produzir:
                 TerminarProducao(tarefa);
+                break;
+
+            case TipoTarefa.ColherMel:
+                TerminarDeColherMel(gelmo, tarefa);
                 break;
 
             default:
@@ -323,21 +341,30 @@ public sealed partial class Colonia
         }
     }
 
-    /// <summary>Tira a planta do mapa e solta o que ela rende.</summary>
-    private void ColherPlanta(Celula c)
+    /// <summary>Tira a planta do mapa e solta o que ela rende. A árvore cai para o lado oposto ao de quem a cortou.</summary>
+    private void ColherPlanta(Celula c, Gelmo? quem = null)
     {
         if (!_plantas.TryGetValue(c, out var planta)) return;
         var nova = _mudas.ContainsKey(c);
         TirarPlanta(c);
         if (TipoDa(planta) is not { } tipo) return;
+        // Derrubada com frutas: elas caem junto com a madeira.
+        if (tipo is { Vida: > 0f, Depois: { } nua })
+        {
+            SoltarFruto(c, planta, tipo);
+            tipo = _catalogos!.Plantas[nua];
+        }
         var rende = tipo.Quantidade * planta.Escala;
         var total = (int)(nova ? MathF.Floor(rende) : MathF.Round(rende));
-        if (total > 0) CriarItem(tipo.Solta, c, total, true);
+        if (total <= 0) return;
+        if (tipo.Vida <= 0f) CriarItem(tipo.Solta, c, total, true);
+        else Derrubar(c, planta, tipo, total, quem);
     }
 
     private void Encerrar(Tarefa tarefa)
     {
         EsquecerObra(tarefa);
+        ContarFeito(tarefa);
         Concluir(tarefa);
     }
 
@@ -348,6 +375,8 @@ public sealed partial class Colonia
         if (!_plantas.Remove(c, out var planta)) return;
         _mudas.Remove(c);
         _cultivos.Remove(c);
+        _fases.Remove(c);
+        _cortes.Remove(c);
         if (_navegacao.TemObstaculo(c))
         {
             _navegacao.TirarObstaculo(c);

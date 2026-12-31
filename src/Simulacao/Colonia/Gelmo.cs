@@ -21,9 +21,14 @@ public sealed class Gelmo
     /// <summary>Uma peça por lugar do corpo. Não ocupa as mãos de carga nem entra nos itens soltos da colônia.</summary>
     public IReadOnlyDictionary<string, Item> Equipamentos => _equipamentos;
     public Tarefa? Tarefa { get; internal set; }
+    /// <summary>O setor em que o jogador o designou para trabalhar, ou null se faz o que houver.</summary>
+    public Setor? Setor { get; internal set; }
 
     /// <summary>Por que está parado, mesmo sem tarefa atual.</summary>
     public Motivo Motivo { get; internal set; }
+
+    /// <summary>Vai a algum lugar por um motivo: trabalho, ordem ou luta. Passear não conta.</summary>
+    public bool TemObjetivo => !Desmaiado && !Voando && (Tarefa is not null || Inimigo is not null) && Busca == EstadoBusca.Nenhuma && Passo < Caminho.Count;
 
     public bool Andando => Tarefa is not null && Busca == EstadoBusca.Nenhuma && Passo < Caminho.Count;
 
@@ -33,6 +38,10 @@ public sealed class Gelmo
     public bool Nadando { get; internal set; }
 
     public bool Caindo { get; internal set; }
+
+    /// <summary>Arremessado por um inimigo. A célula já é a da queda; a posição faz a curva até lá.</summary>
+    public bool Voando => Voo is not null;
+    internal (Vector3 De, float Altura, float Tempo)? Voo { get; set; }
 
     /// <summary>De 0 a 100. Em zero desmaia; ninguém morre.</summary>
     public float Vida { get; internal set; } = 100f;
@@ -70,6 +79,14 @@ public sealed class Gelmo
     public bool Tonto { get; internal set; }
     internal double TontoAte { get; set; }
 
+    /// <summary>De 0, deitado de costas, a 1, em pé. Sentado é 0,5.</summary>
+    public float Levantada { get; internal set; } = 1f;
+    /// <summary>Sem nada para fazer, sentou no chão.</summary>
+    public bool Sentado { get; internal set; }
+    /// <summary>Sem nada para fazer, anda em volta da árvore-mãe.</summary>
+    public bool Passeando { get; internal set; }
+    internal double ProximoPasseio { get; set; }
+
     /// <summary>De 0 a 100. Cai com o tempo e sobe ao comer. Chegar a zero não mata.</summary>
     public float Saciedade { get; internal set; } = 100f;
     public bool ComFome => Saciedade < Colonia.LimiteDaFome;
@@ -79,11 +96,11 @@ public sealed class Gelmo
     internal double ProximaRefeicao { get; set; }
     internal HashSet<Item> ComidasRecusadas { get; } = [];
 
-    internal List<Celula> Caminho { get; } = [];
+    public List<Celula> Caminho { get; } = [];
     /// <summary>Resultado da última busca, antes de ser adotado como caminho.</summary>
     internal List<Celula> Rota { get; } = [];
 
-    internal int Passo { get; set; }
+    public int Passo { get; internal set; }
     internal EstadoBusca Busca { get; set; }
 
     /// <summary>A busca atual confere o segundo trecho (item até destino) antes de aceitar a tarefa.</summary>

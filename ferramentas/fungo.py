@@ -451,7 +451,7 @@ def principal():
         return
     g.PEITO = "semente"
     if "rascunho" in resto:
-        g.pintar_textura = lambda *_: None
+        g.pintar_textura = g.assar_escultura = lambda *_: None
     prefixo = os.path.join(pasta, "fungo-" + nome)
     cena, armadura, gelmo, _, camera, texto, foto = e.estudio(prefixo)
     armadura.scale = (g.ESCALA,) * 3

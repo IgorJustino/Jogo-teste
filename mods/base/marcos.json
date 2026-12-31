@@ -1,0 +1,24 @@
+[
+  { "nome": "Acampamento", "objetivos": [
+    { "id": "base:armazem", "texto": "Erguer um armazém", "icone": "posto_armazem", "conta": "posto:base:armazem", "quanto": 1 },
+    { "id": "base:tabuas", "texto": "Serrar 20 tábuas", "icone": "tabua", "conta": "produzir:base:tabua", "quanto": 20 },
+    { "id": "base:gelmos_5", "texto": "Chegar a 5 Gelmos", "icone": "gelmo", "conta": "gelmos", "quanto": 5 },
+    { "id": "base:invasao_1", "texto": "Vencer a primeira invasão", "icone": "oco", "conta": "invasoes", "quanto": 1 } ] },
+  { "nome": "Vila", "objetivos": [
+    { "id": "base:barras", "texto": "Forjar 20 barras de ferro", "icone": "barra_ferro", "conta": "produzir:base:barra_ferro", "quanto": 20 },
+    { "id": "base:gelmos_10", "texto": "Chegar a 10 Gelmos", "icone": "gelmo", "conta": "gelmos", "quanto": 10 },
+    { "id": "base:viagens", "texto": "Fazer 5 viagens de carrinho", "icone": "posto_estacao_carga", "conta": "viagens", "quanto": 5 },
+    { "id": "base:invasao_5", "texto": "Vencer 5 invasões", "icone": "oco", "conta": "invasoes", "quanto": 5 } ] },
+  { "nome": "Fortaleza", "objetivos": [
+    { "id": "base:muro", "texto": "Erguer 200 peças de pedra", "icone": "forma_ameia", "conta": "construir", "quanto": 200 },
+    { "id": "base:equipados", "texto": "Ter 6 Gelmos equipados", "icone": "espada", "conta": "equipados", "quanto": 6 },
+    { "id": "base:sentinelas", "texto": "Levantar 2 sentinelas", "icone": "posto_sentinela", "conta": "posto:base:sentinela", "quanto": 2 },
+    { "id": "base:invasao_10", "texto": "Vencer 10 invasões", "icone": "oco", "conta": "invasoes", "quanto": 10 } ] },
+  { "nome": "Reino", "objetivos": [
+    { "id": "base:gelmos_20", "texto": "Chegar a 20 Gelmos", "icone": "gelmo", "conta": "gelmos", "quanto": 20 },
+    { "id": "base:mel", "texto": "Guardar 20 potes de mel", "icone": "pote_mel", "conta": "guardar:base:pote_mel", "quanto": 20 },
+    { "id": "base:invasao_18", "texto": "Vencer 18 invasões", "icone": "oco", "conta": "invasoes", "quanto": 18 } ] },
+  { "nome": "Lenda", "objetivos": [
+    { "id": "base:muro_grande", "texto": "Erguer 1000 peças de pedra", "icone": "forma_duplo", "conta": "construir", "quanto": 1000 },
+    { "id": "base:invasao_25", "texto": "Vencer as 25 invasões", "icone": "oco", "conta": "invasoes", "quanto": 25 } ] }
+]

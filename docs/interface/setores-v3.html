@@ -1,0 +1,267 @@
+<!doctype html><html lang="pt-BR"><meta charset="utf-8"><title>Pedravento: setores, versão 3</title>
+<!-- Proposta de interface, fora do jogo. Abra no navegador: tudo o que parece botão funciona. ?tela=obras&vidro=55&so=1 abre direto numa tela, sem a faixa de cima. -->
+<link href="https://fonts.googleapis.com/css2?family=Alegreya+Sans:wght@500;700;800&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0}
+html,body{height:100%;background:#15110e;overflow:hidden}
+body,button{font:700 16px/1.2 "Alegreya Sans","Segoe UI",sans-serif;color:#f1e8d6;font-variant-numeric:lining-nums tabular-nums}
+button{background:none;border:0;padding:0;cursor:pointer;text-align:inherit}
+button:focus-visible{outline:2px solid #fff;outline-offset:1px}
+#guia{height:40px;display:flex;align-items:center;gap:6px;padding:0 12px;background:#221b16;border-bottom:1px solid #c9b78f55;white-space:nowrap;overflow-x:auto}
+#guia button{padding:5px 11px;border:1px solid #c9b78f55;border-radius:4px;font-size:15px}
+#guia button.on{background:#8a5118;border-color:#ffad4a}
+#palco{position:absolute;left:0;top:0;width:1920px;height:1080px;transform-origin:0 0;overflow:hidden}
+#palco>img,#mapa{position:absolute;inset:0;width:1920px;height:1080px}
+.fi{position:absolute;border:2px solid #c9b78f;border-radius:5px;background:rgb(43 35 29/var(--a,.9));box-shadow:0 0 0 1px #1a1410aa,0 2px 6px #0005}
+.leve{border-color:#c9b78f59;background:#231c17b8}
+.lin{display:flex;align-items:center}
+.sub{color:#c9bca4;font-weight:500}
+.ico{display:block;flex:none;filter:drop-shadow(0 1px 1px #0008)}
+.cx{border:1px solid #c9b78f77;border-radius:4px;background:#4a3628;display:grid;place-items:center;position:relative;flex:none}
+.cx:hover,.bo:hover,.set:hover{filter:brightness(1.14)}
+.cx.on{background:#8a5118;box-shadow:0 0 0 1px #ffad4a;border-color:#ffad4a}
+.cx.vz{background:#1a1410c4}
+.tc{position:absolute;left:4px;top:1px;font-size:13px;color:#ffe9bd;text-shadow:0 0 2px #000,0 1px 2px #000}
+.qt{position:absolute;right:-5px;top:-6px;min-width:18px;height:18px;border-radius:9px;background:#d9822b;border:1px solid #1a1410;font-size:13px;line-height:16px;text-align:center;padding:0 4px}
+.bo{border:1px solid #c9b78f99;border-radius:4px;background:#4a3628;padding:4px 10px 5px;font-size:15px;white-space:nowrap}
+.bo.on{background:#8a5118;border-color:#ffad4a}
+.cab{height:38px;padding:0 10px;gap:9px;background:#5a402da8;border-bottom:1px solid #c9b78f77;font-size:18px}
+.bl{padding:9px 12px;border-top:1px solid #c9b78f2e}
+.ro{font-size:14px;color:#c9bca4;font-weight:500;margin-bottom:6px}
+.bar{height:7px;border-radius:4px;background:#14100d;overflow:hidden;flex:1}.bar i{display:block;height:100%;background:#e09238}
+.set{display:block;width:100%;padding:8px 12px;border-top:1px solid #c9b78f2e}
+.cor{width:12px;height:12px;border-radius:3px;flex:none;box-shadow:0 0 0 1px #0008}
+.pr{display:flex;gap:5px}.pr button{height:34px;flex:1;border:1px solid #c9b78f55;border-radius:4px;background:#1a1410b0;display:grid;place-items:center}
+.pr button.on{background:#4a3628;border-color:currentColor;box-shadow:0 0 0 1px currentColor}
+.mm{width:28px;height:28px;border:1px solid #c9b78f99;border-radius:4px;background:#4a3628;font-size:20px;line-height:22px;text-align:center}
+.mm:disabled{opacity:.35;cursor:default}
+.ck{width:18px;height:18px;border:1px solid #c9b78f;border-radius:3px;background:#1a1410;flex:none;display:grid;place-items:center}
+.rolar{overflow-y:auto;scrollbar-width:thin;scrollbar-color:#c9b78f88 transparent}
+th{font:500 14px "Alegreya Sans";color:#c9bca4;text-align:left;padding:7px 8px}td{padding:7px 8px;border-top:1px solid #c9b78f2e}
+.fi:has(>.cab),.fi:has(>.bl){--a:var(--vidro)}
+.claro .fi:has(>.cab),.claro .fi:has(>.bl){text-shadow:0 1px 2px #000,0 0 3px #000b}
+.claro .sub,.claro .ro,.claro th{color:#e6dac2}
+.pr button{height:50px!important;flex:1 1 auto!important;padding:3px 5px;align-content:center;justify-items:center;gap:2px;font-size:13px}
+.pr button:not(.on){color:#b7aa92!important}
+.pr{gap:0!important;border:1px solid #c9b78f77;border-radius:5px;overflow:hidden}.pr button{height:34px!important;border:0!important;border-radius:0!important;box-shadow:none!important;font-size:14px}
+.pr button.on{background:var(--c)!important;color:#1d1712!important;text-shadow:none}
+.placa{position:absolute;transform:translate(-50%,-100%);width:184px;border:2px solid #c9b78f;border-radius:5px;background:#2b231df2;box-shadow:0 2px 6px #0007;padding:5px 8px 7px}
+.placa:hover,.cartao:hover{filter:brightness(1.18)}.placa.on{border-color:#ffad4a}
+.placa:after{content:"";position:absolute;left:50%;top:100%;width:6px;height:22px;margin-left:-3px;background:linear-gradient(90deg,#8a5a34,#5b3820);border:1px solid #1a1410}
+.col{flex:1;min-width:0;border-left:1px solid #c9b78f40;display:flex;flex-direction:column}.col:first-child{border:0}.col.alvo,.cartao.alvo{background:#8a511866}
+.cartao{display:block;margin:0 7px 7px;padding:6px 9px 7px;border:1px solid #c9b78f66;border-radius:4px;background:#4a3628;cursor:grab}.cartao.on{border-color:#ffad4a;box-shadow:0 0 0 1px #ffad4a}
+.gm{cursor:grab}
+</style><body><nav id="guia"></nav><div id="palco"></div><script>
+const q = new URLSearchParams(location.search), so = q.has('so');
+let vidro = +(q.get('vidro') || 97);
+const S = { tela: q.get('tela') || 'colonia', aberto: {}, sel: q.get('sel') || '', ativo: 'muro', secao: 1, lado: 'direita', rumo: 'reto', comp: 10, estrela: 1, planta: 0, quem: q.get('quem') || 'bancada' };
+const IC = '../../mods/base/interface/icones/';
+const ico = (n, t = 24) => `<img class="ico" src="${IC + n}.png" width="${t}" height="${t}" alt="">`;
+const sv = (d, t = 16, c = '#e8d9b8', w = 1.7) => `<svg width="${t}" height="${t}" viewBox="0 0 16 16" fill="none" stroke="${c}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" style="display:block;flex:none">${d}</svg>`;
+const T = { x: '<path d="M4.500 4.500L11.500 11.500M11.500 4.500L4.500 11.500"/>', pausa: '<path d="M5.500 3.500V12.500M10.500 3.500V12.500"/>', v1: '<path d="M5.500 3.500L10.500 8L5.500 12.500"/>', v2: '<path d="M3 3.500L8 8L3 12.500M8 3.500L13 8L8 12.500"/>', v3: '<path d="M.8 3.500L5.800 8L.8 12.500M5.300 3.500L10.300 8L5.300 12.500M9.800 3.500L14.800 8L9.800 12.500"/>', som: '<path d="M2 6V10H4.500L8 13V3L4.500 6ZM10.500 6C11.500 7.200 11.500 8.800 10.500 10M12.700 4C14.700 6.500 14.700 9.500 12.700 12"/>', menu: '<path d="M3 4.500H13M3 8H13M3 11.500H13"/>', abre: '<path d="M4 6.500L8 10L12 6.500"/>', mira: '<circle cx="8" cy="8" r="4.500"/><path d="M8 1.500V5M8 11V14.500M1.500 8H5M11 8H14.500"/>', lixo: '<path d="M3 4.500H13M6 4.500V2.500H10V4.500M4.500 4.500L5.200 13.500H10.800L11.500 4.500"/>', laco: '<path d="M2.500 2.500H5M7 2.500H9M11 2.500H13.500V5M13.500 7V9M2.500 5V7M2.500 9V13.500H5M8 9L14 11.500L11.300 12.300L10.200 15Z"/>', ok: '<path d="M3.500 8.500L6.500 11.500L12.500 4.500"/>', lapis: '<path d="M3 13L3.600 10.300L10.800 3.100L12.900 5.200L5.700 12.400Z"/>' };
+const estrela = (t, cheia, on) => `<svg width="${t}" height="${t}" viewBox="0 0 24 24" style="display:block"><path d="M12 2.500L14.900 8.700L21.600 9.500L16.700 14.200L18 20.900L12 17.600L6 20.900L7.300 14.200L2.400 9.500L9.100 8.700Z" fill="${cheia ? '#ffc04d' : '#1a1410'}" stroke="${on ? '#fff0cf' : cheia ? '#8a5118' : '#a5936f'}" stroke-width="1.600" stroke-linejoin="round"/></svg>`;
+// Martelo e serra cruzados: o ícone das obras, ainda em esboço.
+const obraIco = t => `<svg width="${t}" height="${t}" viewBox="0 0 48 48" style="display:block;filter:drop-shadow(0 1px 1px #0008)"><g transform="rotate(45 24 24)"><path d="M10 19H38V29L36 26L34 29L32 26L30 29L28 26L26 29L24 26L22 29L20 26L18 29L16 26L14 29L12 26L10 29Z" fill="#b9c2ca" stroke="#3a3f45" stroke-width="1.500"/><path d="M36 17H45V31H36Z" fill="#a8693a" stroke="#3c2415" stroke-width="1.500"/></g><g transform="rotate(-45 24 24)"><path d="M4 21.500H34V26.500H4Z" fill="#b87a45" stroke="#3c2415" stroke-width="1.500"/><path d="M32 13H42V35H32Z" fill="#8e8f92" stroke="#33353a" stroke-width="1.500"/><path d="M33 14H36V34H33Z" fill="#b9babd"/></g></svg>`;
+
+// ---- Os setores: um só formato para os cinco tipos ----
+const PRI = [['Interrompida', '#a9a196'], ['Baixa', '#8fc1dd'], ['Neutra', '#efe4cc'], ['Alta', '#ffb547'], ['Muito alta', '#ff7f5c']];
+const TIPOS = { obras: ['Obras', 'martelo', 'Novo setor de obra'], escavacao: ['Escavação', 'cavar', 'Nova escavação'], derrubada: ['Derrubada', 'cortar', 'Marcar árvores'], colheita: ['Colheita', 'colher', 'Marcar plantas'], plantacao: ['Plantação', 'plantar', 'Marcar canteiro'] };
+const D = [
+  { id: 'muro', t: 'obras', n: 'Muro norte', c: '#5fb8ff', p: 3, g: 3, f: .38, mat: [['bloco_pedra', 'Bloco de pedra', 18, 48, 6]], l: [['forma_duplo', 'Pedra de 2', 16, 36], ['forma_ameia', 'Ameia', 2, 10], ['forma_escada', 'Escada', 0, 2]] },
+  { id: 'patio', t: 'obras', n: 'Pátio das oficinas', c: '#c79bff', p: 2, g: 1, f: .15, mat: [['lenha', 'Tora', 1, 7, 6], ['tabua', 'Tábua', 0, 8, 12], ['barra_ferro', 'Barra de ferro', 0, 3, 5], ['trilho_ferro', 'Trilho de ferro', 4, 18, 14]], l: [['posto_bancada', 'Bancada', 0, 1], ['posto_armazem', 'Armazém', 0, 1], ['posto_estacao_carga', 'Estação de carga', 0, 1], ['trilho_ferro', 'Trilho', 4, 18]] },
+  { id: 'torre', t: 'obras', n: 'Torre leste', c: '#6fe0c0', p: 0, g: 0, f: 0, mat: [['bloco_pedra', 'Bloco de pedra', 0, 64, 6]], l: [['forma_duplo', 'Pedra de 2', 0, 56], ['forma_meio_arco', 'Meio-arco', 0, 8]] },
+  { id: 'tunel', t: 'escavacao', n: 'Túnel da mina', c: '#ff9d4a', p: 4, g: 2, f: .3, l: [['cascalho', 'Cascalho, cerca de', 340, 1125], ['minerio_ferro', 'Minério à vista', 20, 60]] },
+  { id: 'lenha', t: 'derrubada', n: 'Bosque do oeste', c: '#e8cf5a', p: 2, g: 1, f: .25, l: [['planta_carvalho', 'Carvalho', 2, 6], ['planta_pinheiro', 'Pinheiro', 0, 2]] },
+  { id: 'fibra', t: 'colheita', n: 'Capinzal', c: '#a6e060', p: 1, g: 0, f: .4, l: [['planta_tufo_plantado', 'Capim', 10, 22], ['planta_arbusto_plantado', 'Arbusto', 0, 4]] },
+  { id: 'horta', t: 'plantacao', n: 'Horta', c: '#ff9fc4', p: 2, g: 0, f: .6, l: [['cenoura', 'Cenoura', 6, 8], ['beterraba', 'Beterraba', 3, 8]] }];
+const GELMOS = 10, livres = () => GELMOS - D.reduce((s, d) => s + d.g, 0);
+const cor = d => `<span class="cor" style="background:${d.c}"></span>`;
+// Seta para baixo: depois. Traço: na vez. Seta para cima: antes. Duas setas: larga tudo e vem.
+const SETA = ['<path d="M5.500 3.500V12.500M10.500 3.500V12.500"/>', '<path d="M3.500 6L8 10.500L12.500 6"/>', '<path d="M3.500 8H12.500"/>', '<path d="M3.500 10L8 5.500L12.500 10"/>', '<path d="M3.500 7.500L8 3L12.500 7.500M3.500 13L8 8.500L12.500 13"/>'];
+const forca = (p, t = 20) => sv(SETA[p], t, PRI[p][1], 2.3);
+const prioridade = (id, p) => `<div class="ro">Prioridade</div><div class="pr">${PRI.map((x, k) => `<button data-a="pri:${id}:${k}" class="${k === p ? 'on' : ''}" style="--c:${x[1]};text-align:center">${x[0]}</button>`).join('')}</div>`;
+const equipe = d => `<div class="lin" style="gap:8px">${ico('gelmo', 26)}<span style="flex:1">Gelmos aqui <span class="sub" style="font-size:14px">${livres()} sem setor</span></span><button class="mm" data-a="g:${d.id}:-1" ${d.g ? '' : 'disabled'} aria-label="Tirar um">−</button><span style="width:24px;text-align:center;font-size:19px">${d.g}</span><button class="mm" data-a="g:${d.id}:1" ${livres() ? '' : 'disabled'} aria-label="Pôr mais um">+</button></div>`;
+const marca = (k, t, on = true) => `<button class="lin" data-a="ck:${k}" style="gap:8px;font-size:15px;font-weight:500">${`<span class="ck">${(S[k] ?? on) ? sv(T.ok, 14, '#bfe07a', 2.4) : ''}</span>`}${t}</button>`;
+const linha = ([i, n, a, b], extra = '') => `<div class="lin" style="gap:8px;height:30px">${ico(i, 24)}<span style="flex:1;font-size:15px">${n}</span>${extra}<span style="color:${a >= b ? '#bfe07a' : ''}">${a}<span class="sub"> de ${b}</span></span></div>`;
+const bot = (a, t, i, on) => `<button class="bo ${on ? 'on' : ''}" data-a="${a}"><span class="lin" style="gap:6px">${i ? sv(T[i], 15) : ''}${t}</span></button>`;
+const escolha = (k, op) => `<div class="lin" style="gap:5px">${op.map(([v, t]) => bot(`def:${k}:${v}`, t, '', String(S[k]) === v)).join('')}</div>`;
+
+function material(d) {
+  return `<div class="bl"><div class="ro">Material entregue</div>${d.mat.map(m => linha(m, `<span class="sub" style="font-size:13px;color:${m[4] >= m[3] - m[2] ? '' : '#ffab9d'}">${m[4]} no armazém</span>`)).join('')}</div>`;
+}
+function secao(k, on) { // Corte do túnel: parede de pedra, vão e o lado do trilho.
+  const [w, h] = [[1, 2], [3, 3], [5, 3]][k], u = 13, x0 = 48 - w * u / 2, y0 = 56 - h * u;
+  let s = `<rect width="96" height="66" fill="#6f675b"/><path d="M0 12H96M0 34H96M0 56H96M20 0V12M66 0V12M8 12V34M84 12V34M18 34V56M78 34V56" stroke="#544d43"/>`;
+  for (let i = 0; i < w; i++) for (let j = 0; j < h; j++) s += `<rect x="${x0 + i * u}" y="${y0 + j * u}" width="${u}" height="${u}" fill="#1f1915" stroke="#ff9d4a" stroke-opacity=".55"/>`;
+  if (S.lado !== 'nenhum' && w > 1) { const i = S.lado === 'esquerda' ? 0 : w - 1; s += `<rect x="${x0 + i * u + 2}" y="47" width="9" height="6" fill="#8c5a33"/><path d="M${x0 + i * u + 1} 55H${x0 + i * u + 12}" stroke="#aab4bd" stroke-width="2"/>`; }
+  return `<button class="cx ${on ? 'on' : ''}" data-a="def:secao:${k}" style="width:104px;height:92px;overflow:hidden;padding:3px"><svg width="96" height="66">${s}</svg><span style="font-size:14px">${['1 por 2', '3 por 3', '5 por 3'][k]}</span></button>`;
+}
+function corpo(d) {
+  let h = `<div class="bl">${prioridade(d.id, d.p)}</div><div class="bl">${equipe(d)}<div style="margin-top:8px">${marca('ajuda_' + d.id, 'Ajudam outros setores quando falta serviço')}</div></div>`;
+  if (d.t === 'escavacao') {
+    const cel = [2, 9, 15][+S.secao] * S.comp, total = Math.round(cel * 12.5);
+    h += `<div class="bl"><div class="ro">Tamanho da abertura</div><div class="lin" style="gap:7px;justify-content:space-between">${[0, 1, 2].map(k => secao(k, k === +S.secao)).join('')}</div></div>
+    <div class="bl"><div class="lin" style="gap:8px;margin-bottom:9px"><span class="sub" style="width:92px">Comprimento</span><button class="mm" data-a="comp:-1" ${S.comp > 1 ? '' : 'disabled'} aria-label="Menor">−</button><span style="width:70px;text-align:center">${S.comp} blocos</span><button class="mm" data-a="comp:1" aria-label="Maior">+</button></div>
+    <div class="lin" style="gap:8px;margin-bottom:9px"><span class="sub" style="width:92px">Rumo</span>${escolha('rumo', [['reto', 'Reto'], ['sobe', 'Sobe'], ['desce', 'Desce']])}</div>
+    <div class="lin" style="gap:8px"><span class="sub" style="width:92px">Trilho</span>${escolha('lado', [['esquerda', 'Esquerda'], ['direita', 'Direita'], ['nenhum', 'Sem']])}</div></div>
+    <div class="bl" style="font-size:15px;font-weight:500">Rende cerca de <b>${total.toLocaleString('pt-BR')}</b> cascalhos: ${S.lado === 'nenhum' ? `<b>${Math.ceil(total / 25)}</b> viagens a pé.` : `<b>${Math.ceil(total / 200)}</b> viagens de carrinho e <b>${S.comp}</b> trilhos.`}</div>`;
+  } else {
+    if (d.mat) h += material(d);
+    const t = { obras: 'Já erguido', derrubada: 'Árvores marcadas, já cortadas', colheita: 'Plantas marcadas, já colhidas', plantacao: 'Canteiro, já plantado' }[d.t];
+    h += `<div class="bl"><div class="ro">${t}</div>${d.l.map(x => linha(x)).join('')}</div>`;
+    if (d.t === 'derrubada') h += `<div class="bl" style="display:grid;gap:7px">${marca('replanta', 'Replantar no lugar')}${marca('jovens', 'Deixar as árvores jovens', true)}</div>`;
+    if (d.t === 'colheita') h += `<div class="bl">${marca('repete', 'Colher de novo quando crescer')}</div>`;
+    if (d.t === 'plantacao') h += `<div class="bl"><div class="ro">Plantar aqui</div><div class="lin" style="gap:5px">${['cenoura', 'beterraba', 'repolho', 'tomate', 'trigo', 'planta_carvalho', 'planta_macieira'].map((i, k) => `<button class="cx ${k === +S.planta ? 'on' : 'vz'}" data-a="def:planta:${k}" style="width:44px;height:44px" aria-label="${i}">${ico(i, 36)}</button>`).join('')}</div></div>`;
+  }
+  const mais = { obras: 'Pôr obras do mapa', escavacao: 'Esticar no mapa', derrubada: 'Marcar mais', colheita: 'Marcar mais', plantacao: 'Aumentar' }[d.t];
+  return h + `<div class="bl lin" style="gap:6px">${bot('nada', mais, 'laco')}${bot('nada', 'Ver', 'mira')}<span style="flex:1"></span>${bot('nada', 'Desfazer', 'lixo')}</div>`;
+}
+const resumo = (d, on) => `<div class="lin" style="gap:8px">${cor(d)}<span style="flex:1;font-size:17px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${d.n}</span>${ico('gelmo', 20)}<span style="width:16px">${d.g}</span>${forca(d.p)}<span style="transform:rotate(${on ? 180 : 0}deg)">${sv(T.abre, 14)}</span></div><div class="lin" style="gap:9px;margin-top:6px"><div class="bar"><i style="width:${d.f * 100}%;background:${d.p ? '#e09238' : '#8c8273'}"></i></div><span class="sub" style="font-size:14px;width:34px;text-align:right">${Math.round(d.f * 100)}%</span></div>`;
+const icoTipo = (t, n) => t === 'obras' ? obraIco(n) : ico(TIPOS[t][1], n);
+
+// Versão 3: cada setor tem uma placa fincada no lugar dele, e a prioridade é a coluna do mural em que ele está.
+const LUGAR = { muro: [390, 392], patio: [735, 470], tunel: [1085, 672], lenha: [560, 172], fibra: [150, 690], torre: [1665, 366], horta: [1370, 330] };
+const caras = (d, t) => Array.from({ length: d.g }, () => `<span class="gm" draggable="true" data-m="g:${d.id}">${ico('gelmo', t)}</span>`).join('');
+const placas = () => D.map((d, k) => { const [x, y] = LUGAR[d.id] || [960, 560 - (k % 3) * 80]; if (TIPOS[S.tela] && d.t !== S.tela) return '';
+  return `<button class="placa ${S.sel === d.id ? 'on' : ''}" data-a="sel:${d.id}" data-card="${d.id}" style="left:${x}px;top:${y}px;border-top:5px solid ${d.c}"><span class="lin" style="gap:6px">${icoTipo(d.t, 20)}<span style="flex:1;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${d.n}</span>${ico('gelmo', 17)}<span style="font-size:15px">${d.g}</span></span><span class="lin" style="margin-top:5px;gap:7px"><span class="bar" style="display:block"><i style="width:${d.f * 100}%;background:${d.p ? '#e09238' : '#8c8273'}"></i></span><span style="font-size:13px;color:${PRI[d.p][1]}">${PRI[d.p][0]}</span></span></button>`; }).join('');
+function detalhe() {
+  const d = D.find(x => x.id === S.sel); if (!d) return '';
+  const [x, y] = LUGAR[d.id] || [960, 560], m = TIPOS[S.tela] || S.tela === 'colonia', topo = m ? 108 : Math.max(108, Math.min(y - 100, 330));
+  return `<div class="fi" style="left:${x + 480 < 1912 ? x + 104 : x - 480}px;top:${topo}px;width:376px;max-height:${(S.tela === 'colonia' ? 652 : m ? 754 : 970) - topo}px;display:flex;flex-direction:column"><div class="lin cab" style="flex:none">${icoTipo(d.t, 26)}${cor(d)}<span style="flex:1">${d.n}</span><button data-a="sel:" aria-label="Fechar">${sv(T.x, 18)}</button></div><div class="rolar" style="min-height:0">${corpo(d)}</div></div>`;
+}
+const AVISO = { muro: 'Faltam 24 pedras', torre: 'Parada por você' };
+function mural() {
+  const f = TIPOS[S.tela] ? S.tela : null, l = D.filter(d => !f || d.t === f), solto = livres();
+  return `<div class="fi" style="left:200px;top:${f ? 762 : 660}px;width:1520px;height:${f ? 210 : 312}px;display:flex;flex-direction:column"><div class="lin cab" style="flex:none">${f ? icoTipo(f, 28) : ico('gelmo', 28)}<span>${f ? TIPOS[f][0] : 'Mural de trabalho'}</span><button class="bo on" data-a="novo:${f || 'obras'}">+ ${TIPOS[f || 'obras'][2]}</button><span style="flex:1"></span><span class="lin" data-pool="1" style="gap:5px;padding:3px 10px;border:1px dashed #c9b78f99;border-radius:4px"><span class="sub" style="font-size:15px">Sem setor</span>${solto ? Array.from({ length: solto }, () => `<span class="gm" draggable="true" data-m="g:">${ico('gelmo', 26)}</span>`).join('') : '<span class="sub">ninguém</span>'}</span><button data-a="tela:jogo" aria-label="Fechar">${sv(T.x, 18)}</button></div>
+  <div style="flex:1;min-height:0;display:flex">${PRI.map((p, k) => `<div class="col" data-col="${k}"><div class="lin" style="justify-content:center;padding:7px;font-size:16px;color:${p[1]};border-bottom:3px solid ${p[1]};margin-bottom:8px">${p[0]}</div><div class="rolar" style="flex:1;min-height:0">${l.filter(d => d.p === k).map(d => `<div class="cartao ${S.sel === d.id ? 'on' : ''}" draggable="true" data-m="s:${d.id}" data-card="${d.id}" data-a="sel:${d.id}" style="border-left:5px solid ${d.c}"><div class="lin" style="gap:7px">${icoTipo(d.t, 20)}<span style="flex:1;font-size:16px">${d.n}</span><span class="sub" style="font-size:14px">${Math.round(d.f * 100)}%</span></div><div class="lin" style="gap:2px;margin-top:4px;min-height:26px">${d.g ? caras(d, 24) : '<span class="sub" style="font-size:14px">Ninguém aqui</span>'}<button class="mm" data-a="g:${d.id}:1" ${solto ? '' : 'disabled'} aria-label="Pôr mais um" style="width:22px;height:22px;font-size:16px;line-height:17px;margin-left:4px">+</button><span style="flex:1"></span><span style="font-size:13px;color:#ffd08a">${AVISO[d.id] || ''}</span></div></div>`).join('')}</div></div>`).join('')}</div></div>`;
+}
+const FICHAS = {
+  bancada: ['posto_bancada', 'Bancada', 'Trança folhas em corda ou tece pano.', 'patio', [['lenha', 'Tora', 1, 3, 6]], .33, 712, 236, 'Esperando material'],
+  pedra: ['forma_duplo', 'Pedra de 2', 'A pedra padrão: 2 de largura e 1 de altura.', 'muro', [['bloco_pedra', 'Bloco de pedra', 0, 1, 6]], 0, 690, 250, 'Na fila']
+};
+function ficha() {
+  const [i, n, ds, sid, m, f, x, y, est] = FICHAS[S.quem], d = D.find(k => k.id === sid), p = S['fp_' + S.quem] ?? null, muda = p !== null;
+  return `<div class="fi" style="left:1090px;top:176px;width:372px"><div class="lin cab">${ico(i, 30)}<span style="flex:1">${n} <span class="sub" style="font-size:15px">em obra</span></span><button data-a="tela:jogo" aria-label="Fechar">${sv(T.x, 18)}</button></div>
+  <div style="padding:9px 12px;font-size:15px;font-weight:500">${ds}</div>
+  <div class="bl"><div class="lin" style="gap:9px"><div class="bar" style="height:10px"><i style="width:${f * 100}%"></i></div><span style="font-size:15px;color:#ffd08a">${est}</span></div><div style="margin-top:7px">${m.map(k => linha(k, `<span class="sub" style="font-size:13px">${k[4]} no armazém</span>`)).join('')}</div></div>
+  <div class="bl"><div class="lin" style="gap:8px">${cor(d)}<span style="flex:1">Setor: ${d.n}</span>${bot('nada', 'Trocar')}${bot(`ir:obras:${sid}`, 'Abrir')}</div></div>
+  <div class="bl"><div class="lin" style="gap:5px;margin-bottom:10px">${bot('herda', 'Igual ao setor', '', !muda)}${bot('propria', 'Só para esta obra', '', muda)}</div>${prioridade('ficha', muda ? p : d.p)}</div>
+  <div class="bl">${muda ? `<div class="lin" style="gap:8px">${ico('gelmo', 26)}<span style="flex:1">Gelmos só nesta obra</span><button class="mm" data-a="fg:-1" ${S.fg ? '' : 'disabled'} aria-label="Tirar um">−</button><span style="width:24px;text-align:center;font-size:19px">${S.fg || 0}</span><button class="mm" data-a="fg:1" ${(S.fg || 0) < d.g ? '' : 'disabled'} aria-label="Pôr mais um">+</button></div>` : `<div class="lin" style="gap:8px">${ico('gelmo', 26)}<span>${d.g} ${d.g === 1 ? 'Gelmo' : 'Gelmos'} no setor</span></div>`}</div>
+  <div class="bl lin" style="gap:6px">${S.quem === 'pedra' ? bot('nada', 'Selecionar o muro todo', 'laco') : bot('nada', 'Copiar', 'lapis')}<span style="flex:1"></span>${bot('nada', 'Desfazer', 'lixo')}</div></div>`;
+}
+const MARCOS = [
+  ['Acampamento', [['posto_armazem', 'Erguer um armazém', 1, 1], ['tabua', 'Serrar 20 tábuas', 20, 20], ['gelmo', 'Chegar a 5 Gelmos', 5, 5], ['oco', 'Vencer a invasão 1', 1, 1]], 'Bancada do armeiro'],
+  ['Vila', [['barra_ferro', 'Forjar 20 barras de ferro', 13, 20], ['gelmo', 'Chegar a 10 Gelmos', 10, 10], ['posto_estacao_carga', 'Fazer 5 viagens de carrinho', 1, 5], ['oco', 'Vencer 5 invasões', 2, 5]], 'Fundição e besta'],
+  ['Fortaleza', [['forma_ameia', 'Erguer 200 pedras de muro', 18, 200], ['espada', 'Equipar 6 Gelmos', 3, 6], ['posto_sentinela', 'Levantar 2 sentinelas', 0, 2], ['oco', 'Vencer 10 invasões', 2, 10]], 'Portão reforçado'],
+  ['Reino', [['gelmo', 'Chegar a 20 Gelmos', 10, 20], ['pote_mel', 'Guardar 20 potes de mel', 0, 20], ['flecha_ferro', 'Fazer 200 flechas de metal', 0, 200], ['oco', 'Vencer 18 invasões', 2, 18]], 'Um enfeite para a árvore-mãe'],
+  ['Lenda', [['oco', 'Vencer as 25 invasões', 2, 25], ['posto_coracao', 'Terminar com a árvore-mãe inteira', 0, 1], ['ferido', 'Nenhum Gelmo desmaiado na última invasão', 0, 1]], 'Modo sem fim']];
+function marcos() {
+  const [n, l, r] = MARCOS[S.estrela], ok = l.filter(m => m[2] >= m[3]).length;
+  return `<div class="fi" style="left:720px;top:84px;width:480px"><div class="lin" style="justify-content:space-around;padding:12px 10px 8px;background:#5a402d80;border-bottom:1px solid #c9b78f77">${MARCOS.map((m, k) => `<button data-a="def:estrela:${k}" style="display:grid;justify-items:center;gap:3px;font-size:14px;width:86px;color:${k === +S.estrela ? '#ffd08a' : '#c9bca4'}">${estrela(40, k < 1, k === +S.estrela)}${m[0]}</button>`).join('')}</div>
+  <div class="lin" style="padding:10px 14px 4px;font-size:19px"><span style="flex:1">${n}</span><span class="sub" style="font-size:15px">${ok} de ${l.length} feitos</span></div>
+  <div style="padding:2px 14px 10px">${l.map(([i, t, a, b]) => `<div class="lin" style="gap:10px;height:42px">${ico(i, 30)}<div style="flex:1"><div class="lin" style="justify-content:space-between;font-size:16px"><span>${t}</span>${a >= b ? sv(T.ok, 17, '#bfe07a', 2.4) : `<span class="sub" style="font-size:14px">${a} de ${b}</span>`}</div><div class="bar" style="height:5px;margin-top:4px"><i style="width:${Math.min(1, a / b) * 100}%;background:${a >= b ? '#8fb84a' : '#e09238'}"></i></div></div></div>`).join('')}</div>
+  <div class="bl lin" style="gap:8px;font-size:15px"><span class="sub">Ao completar, abre:</span>${r}</div></div>`;
+}
+function estoque() {
+  const L = [['cascalho', 'Cascalho', 160, '+45'], ['bloco_pedra', 'Bloco de pedra', 6, '−30'], ['lenha', 'Tora', 6, '+2'], ['tabua', 'Tábua', 12, '−8'], ['minerio_ferro', 'Minério de ferro', 45, '+20'], ['barra_ferro', 'Barra de ferro', 5, '−3'], ['batata_geodo', 'Comida', 14, '−10']];
+  return `<div class="fi" style="left:720px;top:84px;width:480px"><div class="lin cab">${ico('posto_armazem', 28)}<span style="flex:1">Estoque</span><button data-a="tela:jogo" aria-label="Fechar">${sv(T.x, 18)}</button></div><table style="width:100%;border-collapse:collapse"><tr><th>Material</th><th style="text-align:right">Tem</th><th style="text-align:right">Por dia</th><th style="text-align:right">As obras pedem</th></tr>${L.map(([i, n, t, d], k) => { const pede = [0, 94, 6, 8, 0, 3, 0][k]; return `<tr><td><span class="lin" style="gap:9px">${ico(i, 26)}${n}</span></td><td style="text-align:right">${t}</td><td style="text-align:right;color:${d[0] === '+' ? '#bfe07a' : '#ffab9d'}">${d}</td><td style="text-align:right;color:${pede > t ? '#ffab9d' : '#c9bca4'}">${pede || ''}</td></tr>`; }).join('')}</table></div>`;
+}
+function invasoes() {
+  return `<div class="fi" style="left:720px;top:84px;width:480px"><div class="lin cab">${ico('oco', 28)}<span style="flex:1">Invasões</span><span class="sub" style="font-size:15px">2 vencidas de 25</span><button data-a="tela:jogo" aria-label="Fechar">${sv(T.x, 18)}</button></div>
+  <div style="padding:12px 14px"><div class="lin" style="gap:10px;font-size:18px">${ico('ampulheta', 28)}<span style="flex:1">A próxima chega em 4:32</span>${bot('nada', 'Ver de onde', 'mira')}</div><div class="sub" style="margin-top:6px;font-size:15px">3 inimigos, pelo norte. O Muro norte está ${Math.round(D[0].f * 100)}% pronto.</div></div>
+  <div class="bl"><div class="ro">Sua defesa</div>${linha(['espada', 'Gelmos equipados', 3, 6])}${linha(['posto_sentinela', 'Sentinelas com lascas', 0, 0])}${linha(['flecha_pedra', 'Flechas guardadas', 40, 100])}</div></div>`;
+}
+
+// ---- O mapa: silhuetas desenhadas com a câmera da foto ----
+const CAM = { o: [176.7934, 19.10603, 93.79343], x: [.707107, 0, -.707107], y: [-.307567, .900447, -.307567], z: [.636712, .434966, .636712] };
+const pt = (x, y, z) => { const v = [x - CAM.o[0], y - CAM.o[1], z - CAM.o[2]], dot = a => a[0] * v[0] + a[1] * v[1] + a[2] * v[2], w = -dot(CAM.z) * Math.tan(25 * Math.PI / 180) / 540; return [960 + dot(CAM.x) / w, 540 - dot(CAM.y) / w]; };
+const face = (ps, f, s, w = 1.5) => `<path d="M${ps.map(p => pt(...p).map(v => v.toFixed(1)).join(' ')).join('L')}Z" fill="${f}" stroke="${s}" stroke-width="${w}" stroke-linejoin="round"/>`;
+function cubo(x, y, z, a, b, c, tom, s, w) { const [X, Y, Z] = [x + a, y + b, z + c]; return face([[x, Y, z], [X, Y, z], [X, Y, Z], [x, Y, Z]], tom[0], s, w) + face([[x, y, Z], [X, y, Z], [X, Y, Z], [x, Y, Z]], tom[1], s, w) + face([[X, y, z], [X, y, Z], [X, Y, Z], [X, Y, z]], tom[2], s, w); }
+const tons = (c, a) => [c + a, c + (a === '40' ? '30' : '40'), c + '26'];
+const PEDRA = ['#cbbd9f', '#a89a80', '#8d816b'];
+const marcaMapa = (x, y, i, c, a = '') => `<g transform="translate(${x} ${y})" ${a}><path d="M0 24L-7 13H7Z" fill="${c}"/><circle r="17" fill="#2b231d" stroke="${c}" stroke-width="2.500"/><image href="${IC + i}.png" x="-13" y="-13" width="26" height="26"/></g>`;
+function mapa() {
+  const [X, A, Z] = [155, 9, 78], t = S.tela, tem = k => ['jogo', 'colonia', 'marcos', 'estoque', 'invasoes'].includes(t) || t === k || (t === 'ficha' && k === 'obras');
+  let h = '';
+  if (tem('derrubada')) h += [[118, 236], [300, 128], [452, 146], [680, 100], [858, 138], [590, 58]].map(([x, y], k) => k < 2 && t !== 'derrubada' ? '' : marcaMapa(x, y, 'cortar', D[4].c)).join('');
+  if (tem('colheita')) h += [[52, 742], [108, 812], [170, 772], [232, 838], [92, 900], [184, 916]].map(([x, y]) => marcaMapa(x, y, 'colher', D[5].c)).join('');
+  if (tem('obras')) {
+    for (let y = 0; y < 3; y++) for (let k = 0; k < 6; k++) { const feita = y === 0 || (y === 1 && k < 2), sel = t === 'ficha' && S.quem === 'pedra' && y === 2 && k === 4; h += `<g data-a="${feita ? '' : 'quem:pedra'}" style="cursor:pointer;pointer-events:auto">${cubo(X + 1.5 + k * 2, A + y, Z + 9, 2, 1, 1, feita ? PEDRA : tons(D[0].c, sel ? '99' : '40'), feita ? '#6b604f' : sel ? '#ffad4a' : D[0].c, sel ? 3 : 1.5)}</g>`; }
+    h += `<g data-a="quem:bancada" style="cursor:pointer;pointer-events:auto">${cubo(X + 4, A + .1, Z + 4, 2, 1.1, 2, tons(D[1].c, '40'), t === 'ficha' && S.quem === 'bancada' ? '#ffad4a' : D[1].c, t === 'ficha' && S.quem === 'bancada' ? 3 : 1.5)}</g>`;
+  }
+  if (tem('escavacao')) {
+    const w = [1, 3, 5][+S.secao], n = t === 'escavacao' ? S.comp : 4, q0 = t === 'escavacao' ? [X + 3, Z + 4] : [X + 12, Z + 4];
+    for (let i = 0; i < n; i++) for (let j = 0; j < w; j++) { const tr = w > 1 && S.lado !== 'nenhum' && j === (S.lado === 'esquerda' ? 0 : w - 1), y = A + .04; h += face([[q0[0] + i, y, q0[1] + j], [q0[0] + i + 1, y, q0[1] + j], [q0[0] + i + 1, y, q0[1] + j + 1], [q0[0] + i, y, q0[1] + j + 1]], tr ? '#9fb4c488' : D[3].c + (i < 2 ? '99' : '55'), tr ? '#dfe8ee' : D[3].c); }
+    if (t === 'escavacao') { const [a, b] = [pt(q0[0] + n + .3, A, q0[1] + w / 2), pt(q0[0] + n + 2, A, q0[1] + w / 2)]; h += `<path d="M${a}L${b}" stroke="#fff" stroke-width="5" stroke-linecap="round"/><circle cx="${b[0]}" cy="${b[1]}" r="11" fill="#ff9d4a" stroke="#fff" stroke-width="3"/><text x="${b[0] + 20}" y="${b[1] + 6}" fill="#fff" font-size="17" stroke="#1a1410" stroke-width="4" paint-order="stroke">arraste para esticar</text>`; }
+  }
+  if (t === 'plantacao') for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) { const x = X + 3 + i, z = Z + 6 + j, p = pt(x + .5, A, z + .5); h += face([[x, A + .03, z], [x + 1, A + .03, z], [x + 1, A + .03, z + 1], [x, A + .03, z + 1]], '#5a3a24cc', D[6].c) + `<image href="${IC}${i < 2 ? 'cenoura' : 'beterraba'}.png" x="${p[0] - 17}" y="${p[1] - 24}" width="34" height="34" opacity="${i + j < 5 ? 1 : .45}"/>`; }
+  return `<svg id="mapa" viewBox="0 0 1920 1080" style="font-family:'Alegreya Sans',sans-serif;font-weight:700">${h}</svg>`;
+}
+
+// ---- O que fica sempre na tela ----
+function fixo() {
+  const dado = ([i, n]) => `<div class="lin" style="flex:1;gap:6px">${ico(i, 22)}${n}</div>`;
+  let h = `<div class="fi lin" style="left:8px;top:8px;width:236px;height:28px;padding:0 8px;gap:7px">${ico('gelmo', 22)}<span style="flex:1">Gelmos</span>10 <span class="sub">de 15</span></div><div class="fi leve lin" style="left:8px;top:40px;width:236px;height:28px;padding:0 8px">${[['martelo', GELMOS - livres()], ['descanso', livres()], ['espada', 3], ['ferido', 0]].map(dado).join('')}</div>`;
+  [['bloco_pedra', 166], ['lenha', 18], ['fibra', 83], ['minerio_ferro', 82], ['batata_geodo', 14], ['lasca_coracao', 1], ['escudo', 4]].forEach(([i, n], k) => { h += `<div class="fi lin" style="left:${252 + k * 74}px;top:8px;width:70px;height:28px;padding:0 5px;gap:5px">${ico(i, 21)}<span style="flex:1">${n}</span>${sv(T.abre, 11, '#c9b78f')}</div>`; });
+  // O nome do mundo no meio, com dois botões de cada lado e as estrelas embaixo.
+  const b = (t, i, n) => `<button class="cx ${S.tela === t ? 'on' : ''}" data-a="tela:${t}" title="${n}" aria-label="${n}" style="width:38px;height:38px">${i}</button>`;
+  h += `<div class="fi lin" style="left:786px;top:6px;width:348px;height:50px;padding:0 5px;gap:4px;justify-content:space-between">${b('colonia', ico('gelmo', 31), 'Mural de trabalho')}${b('estoque', ico('posto_armazem', 31), 'Estoque')}<span style="flex:1;text-align:center;font-size:23px;letter-spacing:.5px">Pedravento</span>${b('marcos', estrela(29, 1), 'Marcos')}${b('invasoes', ico('oco', 31), 'Invasões')}</div>`;
+  if (!['marcos', 'estoque', 'invasoes'].includes(S.tela)) h += `<button class="fi leve lin" data-a="tela:marcos" title="Marcos" style="left:890px;top:58px;width:140px;height:26px;justify-content:center;gap:5px">${MARCOS.map((m, k) => estrela(18, k < 1)).join('')}</button>`;
+  h += `<div class="fi lin" style="left:1602px;top:8px;width:180px;height:28px;padding:0 8px;gap:7px">${ico('sol', 21)}<span style="flex:1">Dia 3</span></div><div class="fi lin" style="left:1788px;top:8px;width:124px;height:28px;justify-content:space-around;padding:0 4px">${['pausa', 'v1', 'v2', 'v3'].map((v, i) => sv(T[v], 17, i === 1 ? '#ffad4a' : '#d9caa9')).join('')}</div>
+  <div class="fi" style="left:1602px;top:40px;width:180px;height:28px;background:linear-gradient(90deg,#8e7440 29%,#e3b154 29%,#e3b154 48%,#cf7434 60%,#5d4a8d 70%,#3d3468)"></div><div class="fi lin" style="left:1788px;top:40px;width:124px;height:28px;padding:0 8px;gap:7px">${ico('ampulheta', 21)}<span style="color:#ffc872">4:32</span></div><div class="fi leve lin" style="left:1788px;top:72px;width:124px;height:28px;justify-content:space-around;padding:0 14px">${sv(T.som, 17)}${sv(T.menu, 17)}</div>`;
+  // Embaixo, no meio: só o que se constrói. O serviço que se marca no mapa foi para a direita.
+  const c = (i, k, n, on) => `<button class="cx ${on ? 'on' : ''}" data-a="nada" title="${n}" aria-label="${n}" style="width:50px;height:50px">${ico(i, 42)}<span class="tc">${k}</span></button>`;
+  const B = [['forma_duplo', 'B', 'Pedra'], ['grupo_madeira', 'O', 'Madeira'], ['posto_armazem', 'P', 'Guardar'], ['trilho_ferro', '', 'Trilhos'], ['grupo_oficina', '', 'Oficinas'], ['grupo_moradia', '', 'Moradia'], ['grupo_defesa', '', 'Defesa'], ['posto_vaso_pequeno', '', 'Jardim']];
+  const lw = 10 * 54 + 24, lx = 960 - lw / 2, at = D.find(d => d.id === S.ativo);
+  h += `<div class="fi lin" style="left:${lx}px;top:1014px;width:${lw}px;height:60px;padding:0 5px;gap:4px">${c('selecionar', '', 'Selecionar', S.tela !== 'escavacao')}${c('desmontar', 'Z', 'Desmontar')}<i style="width:1px;height:36px;background:#c9b78f88;margin:0 4px"></i>${B.map(x => c(...x)).join('')}</div>`;
+  h += `<button class="fi leve lin" data-a="ativo" title="Trocar o setor que recebe o que você posicionar" style="left:810px;top:980px;width:300px;height:28px;justify-content:center;gap:8px;font-size:15px"><span class="sub">Novas obras vão para</span>${cor(at)}${at.n}${sv(T.abre, 12)}</button>`;
+  const K = Object.keys(TIPOS), rw = 5 * 58 + 8;
+  h += `<div class="fi lin" style="left:${1912 - rw}px;top:1010px;width:${rw}px;height:64px;padding:0 5px;gap:4px">${K.map((t, k) => { const n = D.filter(d => d.t === t).length; return `<button class="cx ${S.tela === t ? 'on' : ''}" data-a="tela:${t}" title="${TIPOS[t][0]}" aria-label="${TIPOS[t][0]}" style="width:54px;height:54px">${icoTipo(t, 45)}<span class="tc">${['', 'C', 'V', 'G', 'H'][k]}</span><span class="qt">${n}</span></button>`; }).join('')}</div>`;
+  return h;
+}
+const GUIA = [['jogo', 'Tela limpa'], ['colonia', 'Mural de trabalho'], ['ficha', 'Clique numa obra'], ['obras', 'Obras'], ['escavacao', 'Escavação'], ['derrubada', 'Derrubada'], ['colheita', 'Colheita'], ['plantacao', 'Plantação'], ['marcos', 'Marcos'], ['estoque', 'Estoque'], ['invasoes', 'Invasões']];
+function mostrar() {
+  const rol = document.querySelector('.rolar')?.scrollTop || 0;
+  let h = `<img src="fundo-setores.jpg" alt="">` + mapa() + fixo();
+  if (S.tela !== 'ficha') h += placas();
+  if (TIPOS[S.tela] || S.tela === 'colonia') h += mural();
+  h += detalhe();
+  if (!TIPOS[S.tela]) h += { ficha, marcos, estoque, invasoes }[S.tela]?.() || '';
+  palco.innerHTML = h; const r = document.querySelector('.rolar'); if (r) r.scrollTop = rol;
+  guia.innerHTML = `<span class="sub">Maquete:</span>` + GUIA.map(([t, n]) => `<button data-a="tela:${t}" class="${S.tela === t ? 'on' : ''}">${n}</button>`).join('') + `<label class="sub lin" style="margin-left:14px;gap:8px">Painéis transparentes <input id="vd" type="range" min="40" max="100" value="${vidro}" oninput="vidrar(+this.value)" style="width:150px;accent-color:#ffad4a"> opacos</label><b id="vn">${vidro}%</b>`;
+}
+document.addEventListener('click', e => {
+  const [a, b, c] = (e.target.closest('[data-a]')?.dataset.a || '').split(':'), d = D.find(x => x.id === b);
+  if (!a || a === 'nada') return;
+  if (a === 'sel') { S.sel = S.sel === b ? '' : b; if (S.tela === 'ficha') S.tela = 'jogo'; }
+  if (a === 'tela' || a === 'quem') S.sel = '';
+  if (a === 'tela') S.tela = S.tela === b && b !== 'jogo' ? 'jogo' : b;
+  if (a === 'def') S[b] = c;
+  if (a === 'abre') { const l = D.filter(x => x.t === b), at = S.aberto[b] === undefined ? l[0]?.id : S.aberto[b]; S.aberto[b] = at === c ? null : c; }
+  if (a === 'ir') { S.tela = 'jogo'; S.sel = c; }
+  if (a === 'pri') { if (b === 'ficha') S['fp_' + S.quem] = +c; else d.p = +c; }
+  if (a === 'g') d.g += +c;
+  if (a === 'fg') S.fg = (S.fg || 0) + +b;
+  if (a === 'ck') S[b] = !(S[b] ?? true);
+  if (a === 'comp') S.comp += +b;
+  if (a === 'herda') { S['fp_' + S.quem] = null; S.fg = 0; }
+  if (a === 'propria') S['fp_' + S.quem] ??= D.find(x => x.id === FICHAS[S.quem][3]).p;
+  if (a === 'quem') { S.quem = b; S.tela = 'ficha'; }
+  if (a === 'ativo') { const l = D.filter(x => x.t === 'obras'); S.ativo = l[(l.findIndex(x => x.id === S.ativo) + 1) % l.length].id; }
+  if (a === 'novo') { const n = { id: 'novo' + D.length, t: b, n: 'Novo setor ' + (D.filter(x => x.t === b).length + 1), c: ['#f27d72', '#8fd0e8', '#e6e37a'][D.length % 3], p: 2, g: 0, f: 0, l: [], ...(b === 'obras' ? { mat: [] } : {}) }; D.push(n); S.sel = n.id; if (b === 'obras') S.ativo = n.id; }
+  mostrar();
+});
+function vidrar(v) { vidro = v; palco.style.setProperty('--vidro', v / 100); palco.classList.toggle('claro', v < 80); const n = document.getElementById('vn'); if (n) n.textContent = v + '%'; }
+vidrar(vidro);
+// Arrastar: cartão para outra coluna muda a prioridade; Gelmo para um cartão ou placa muda de setor.
+let pego = null;
+const alvoDe = e => pego && (pego[0] === 's' ? e.target.closest('[data-col]') : e.target.closest('[data-card],[data-pool]'));
+addEventListener('dragstart', e => { const m = e.target.closest?.('[data-m]'); if (m) { pego = m.dataset.m.split(':'); e.dataTransfer.setData('text', m.dataset.m); } });
+addEventListener('dragover', e => { const a = alvoDe(e); document.querySelectorAll('.alvo').forEach(x => x !== a && x.classList.remove('alvo')); if (a) { a.classList.add('alvo'); e.preventDefault(); } });
+addEventListener('drop', e => { const a = alvoDe(e); if (!a) return; e.preventDefault(); const de = D.find(d => d.id === pego[1]);
+  if (pego[0] === 's') de.p = +a.dataset.col; else { if (de) de.g--; const para = D.find(d => d.id === a.dataset.card); if (para) para.g++; } pego = null; mostrar(); });
+addEventListener('dragend', () => { pego = null; document.querySelectorAll('.alvo').forEach(x => x.classList.remove('alvo')); });
+const caber = () => { const t = so ? 0 : 40, k = Math.min(innerWidth / 1920, (innerHeight - t) / 1080); palco.style.transform = `translate(${(innerWidth - 1920 * k) / 2}px,${t}px) scale(${k})`; };
+if (so) guia.style.display = 'none';
+addEventListener('resize', caber); caber(); mostrar();
+</script></body></html>

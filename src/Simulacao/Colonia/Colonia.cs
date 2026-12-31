@@ -54,7 +54,8 @@ public sealed partial class Colonia
         foreach (var planta in plantas ?? [])
         {
             _plantas[CelulaDa(planta)] = planta;
-            if (TipoDa(planta)?.Semente is not null) _cultivos.Add(CelulaDa(planta));
+            Acompanhar(CelulaDa(planta), planta);
+            if (TipoDa(planta)?.Barra == true) navegacao.PorObstaculo(CelulaDa(planta));
         }
         _buscador = new BuscadorDeCaminhos(navegacao);
         // Antes da colônia, para ela já encontrar as distâncias atualizadas.
@@ -137,6 +138,7 @@ public sealed partial class Colonia
     {
         var tarefa = new Tarefa { Id = _proximoId++, Tipo = tipo, Destino = destino, Item = item, Dono = dono, Automatica = automatica, Descricao = descricao, Posto = posto, Especie = especie, Peca = peca };
         Classificar(tarefa);
+        PorNoSetor(tarefa);
         _tarefas.Add(tarefa);
         return tarefa;
     }
@@ -149,6 +151,7 @@ public sealed partial class Colonia
         RetomarAposCarga();
         _tick++;
         AtualizarInvasoes();
+        if (ConstrucaoInstantanea) ConstruirNaHora();
 
         foreach (var tarefa in _tarefas)
         {
@@ -161,13 +164,24 @@ public sealed partial class Colonia
         Desabar();
         if (_tick % TicksPorPassoDaAgua == 0) CorrerAgua();
         if (_mudas.Count > 0 && _tick % TicksPorSegundo == 0) Crescer();
+        if (_tick % TicksPorSegundo == 0)
+        {
+            MudarDeFase();
+            CuidarDasColmeias();
+            ConferirMarcos();
+        }
+        SararArvores();
         if (_tick % TicksEntreOrganizacoes == 0) Organizar();
         _sementes.Clear();
         _haBloco = _itens.Exists(i => i.Tipo == BlocoDePedra && Disponivel(i) && !EmEntrada(i.Celula));
         _buscador.Processar(CelulasDeBuscaPorTick);
+        if (_tick % TicksPorSegundo == 0) ChamarParaMuitoAlta();
         foreach (var gelmo in _gelmos) Atualizar(gelmo);
         AtualizarOcos();
+        CuidarDasSentinelas();
         VoarFlechas();
+        VoarPedras();
+        MoverCarrinhos();
         Gerar();
         CrescerCasulos();
         Nascer();
@@ -181,13 +195,20 @@ public sealed partial class Colonia
     {
         gelmo.PosicaoAnterior = gelmo.Posicao;
         SentirFome(gelmo);
+        if (Voar(gelmo)) return;
         if (SairDaAgua(gelmo)) return;
         if (!_navegacao.PodeFicar(gelmo.Celula)) Reposicionar(gelmo);
-        if (CairGelmo(gelmo) || Recuperar(gelmo) || Lutar(gelmo)) return;
+        if (CairGelmo(gelmo)) return;
+        var erguendo = Erguer(gelmo);
+        if (Recuperar(gelmo) || erguendo || Lutar(gelmo)) return;
         UsarEscada(gelmo);
         // Quem está à toa olha o quadro 5 vezes por segundo, cada um na sua vez.
         if (gelmo.Tarefa is null && (_tick + gelmo.Id) % 4 == 0) Escolher(gelmo);
-        if (gelmo.Tarefa is not { } tarefa) return;
+        if (gelmo.Tarefa is not { } tarefa)
+        {
+            Passear(gelmo);
+            return;
+        }
 
         switch (gelmo.Busca)
         {
@@ -250,14 +271,24 @@ public sealed partial class Colonia
         }
     }
 
+    /// <summary>Quem tem setor olha primeiro o serviço dele, e só depois ajuda os outros.</summary>
     private Tarefa? MaisProxima(Gelmo gelmo)
+    {
+        if (gelmo.Setor is not { } setor) return MaisProxima(gelmo, null);
+        if (MaisProxima(gelmo, setor) is { } dele) return dele;
+        if (setor.Ajudam || !TemServico(setor)) return MaisProxima(gelmo, null);
+        gelmo.Motivo = Motivo.SemServicoNoSetor;
+        return null;
+    }
+
+    private Tarefa? MaisProxima(Gelmo gelmo, Setor? setor)
     {
         Tarefa? melhor = null;
         var menor = float.MaxValue;
         var maiorNivel = 0;
         foreach (var tarefa in _tarefas)
         {
-            if (tarefa.Dono is not null || tarefa.Estado != EstadoTarefa.Livre) continue;
+            if (tarefa.Dono is not null || tarefa.Estado != EstadoTarefa.Livre || (setor is not null && tarefa.Setor != setor)) continue;
             var nivel = Nivel(tarefa);
             if (nivel < maiorNivel || ConferirPausa(tarefa) || !Pronta(tarefa)) continue;
             var distancia = Navegacao.Distancia(gelmo.Celula, tarefa.Local);
@@ -276,7 +307,7 @@ public sealed partial class Colonia
         }
 
         if (tarefa.Tipo == TipoTarefa.Construir) tarefa.Item = AcharItem(gelmo, BlocoDePedra);
-        if (SementeDe(tarefa) is { } semente)
+        if (LevaPara(tarefa) is { } semente)
         {
             tarefa.Item = AcharItem(gelmo, semente);
             _sementes.Clear();
@@ -336,7 +367,7 @@ public sealed partial class Colonia
         var livres = new List<Celula>();
         var haviaLugar = false;
         var obra = alvo == tarefa.Destino && tarefa.Tipo is TipoTarefa.Cavar or TipoTarefa.Construir && !BuscandoItem(gelmo, tarefa);
-        var raio = tarefa.Tipo is TipoTarefa.Ir or TipoTarefa.Descansar || tarefa.Assento is not null || (tarefa.Tipo == TipoTarefa.Produzir && (tarefa.Destino == tarefa.Posto!.LugarDoTrabalhador || tarefa.Destino == FrenteDoCorpo(tarefa.Posto))) ? 0 : 1;
+        var raio = tarefa.Tipo is TipoTarefa.Ir or TipoTarefa.Descansar or TipoTarefa.Empurrar || tarefa.Assento is not null || (tarefa.Tipo == TipoTarefa.Produzir && (tarefa.Destino == tarefa.Posto!.LugarDoTrabalhador || tarefa.Destino == FrenteDoCorpo(tarefa.Posto))) ? 0 : 1;
         // Dentro da água, a pedra é solta de cima e afunda até o lugar.
         var submersa = obra && tarefa.Tipo == TipoTarefa.Construir && (tarefa.Peca?.Celulas.Any(_navegacao.FundoDemais) ?? _navegacao.FundoDemais(alvo));
         var alturas = submersa ? AlcanceNaAgua : obra ? AlcanceVertical : raio;
@@ -401,7 +432,7 @@ public sealed partial class Colonia
             }
 
             // Antes de sair, confere se também dá para chegar do item até a entrega.
-            if (tarefa.Tipo is TipoTarefa.Levar or TipoTarefa.Construir or TipoTarefa.Plantar && tarefa.Item is not null && gelmo.Item is null && tarefa.Estado == EstadoTarefa.Reservada)
+            if (tarefa.Tipo is TipoTarefa.Levar or TipoTarefa.Construir or TipoTarefa.Plantar or TipoTarefa.ColherMel && tarefa.Item is not null && gelmo.Item is null && tarefa.Estado == EstadoTarefa.Reservada)
             {
                 gelmo.ConferindoEntrega = true;
                 Procurar(gelmo, tarefa, fim, tarefa.Destino);
@@ -416,7 +447,7 @@ public sealed partial class Colonia
 
     private void Andar(Gelmo gelmo)
     {
-        var resta = (gelmo.Item is null ? Velocidade : VelocidadeComCarga) * Ritmo(gelmo) * (1f - LentidaoDe(gelmo)) * DuracaoDoTick;
+        var resta = (gelmo.Passeando ? VelocidadeDoPasseio : gelmo.Item is null ? Velocidade : VelocidadeComCarga) * Ritmo(gelmo) * (1f - LentidaoDe(gelmo)) * DuracaoDoTick;
         while (resta > 0f && gelmo.Passo < gelmo.Caminho.Count)
         {
             var proxima = gelmo.Caminho[gelmo.Passo];
@@ -463,6 +494,7 @@ public sealed partial class Colonia
         if (tarefa.Tipo == TipoTarefa.Ir)
         {
             Concluir(tarefa);
+            gelmo.ProximoPasseio = Agora + EsperaDepoisDaOrdem;
             return;
         }
 
@@ -472,12 +504,23 @@ public sealed partial class Colonia
             return;
         }
 
+        if (tarefa.Tipo == TipoTarefa.Empurrar)
+        {
+            Empurrar(gelmo, tarefa);
+            return;
+        }
+
         var pegando = BuscandoItem(gelmo, tarefa);
         if (!pegando && tarefa.Tipo == TipoTarefa.Construir && !PodeErguer(gelmo, tarefa)) return;
 
+        var antes = gelmo.Trabalho;
         gelmo.Trabalho += DuracaoDoTick * Ritmo(gelmo);
         RegistrarProgresso(gelmo);
-        if (gelmo.Trabalho < (pegando ? DuracaoDoManuseio : Duracao(tarefa))) return;
+        if (!pegando && tarefa.Tipo == TipoTarefa.Coletar && Corta(tarefa) is { } arvore)
+        {
+            if (!Golpear(gelmo, tarefa.Destino, arvore, antes)) return;
+        }
+        else if (gelmo.Trabalho < (pegando ? DuracaoDoManuseio : Duracao(tarefa))) return;
         gelmo.Trabalho = 0f;
 
         if (pegando)
@@ -566,12 +609,12 @@ public sealed partial class Colonia
         gelmo.Tarefa = null;
         gelmo.Motivo = tarefa.Dono == gelmo ? tarefa.Motivo : Motivo.Nenhum;
         LimparCaminho(gelmo);
-        if (tarefa.Tipo is TipoTarefa.Levar or TipoTarefa.Construir or TipoTarefa.Plantar or TipoTarefa.Comer && gelmo.Item is { } carga && carga == tarefa.Item)
+        if (tarefa.Tipo is TipoTarefa.Levar or TipoTarefa.Construir or TipoTarefa.Plantar or TipoTarefa.ColherMel or TipoTarefa.Comer && gelmo.Item is { } carga && carga == tarefa.Item)
         {
             gelmo.Item = null;
             PorNoChao(carga, gelmo.Celula, true);
         }
-        if (tarefa.Tipo is TipoTarefa.Construir or TipoTarefa.Plantar) tarefa.Item = null;
+        if (tarefa.Tipo is TipoTarefa.Construir or TipoTarefa.Plantar or TipoTarefa.ColherMel) tarefa.Item = null;
     }
 
     private void LimparCaminho(Gelmo gelmo)
@@ -615,7 +658,9 @@ public sealed partial class Colonia
         _buscador.AoMudarBloco(x, y, z);
         _danos.Remove(new Celula(x, y, z));
         DesfazerPostoSobre(x, y, z);
+        SoltarPendurada(x, y, z);
         if (_pontes.Count > 0) ConferirPontes(x, y, z);
+        if (_trilhos.Count > 0) ConferirTrilhos(x, y, z);
 
         foreach (var gelmo in _gelmos)
             if (gelmo.Tarefa is not null && gelmo.Busca != EstadoBusca.Pendente && CaminhoPassaPor(gelmo, x, y, z))

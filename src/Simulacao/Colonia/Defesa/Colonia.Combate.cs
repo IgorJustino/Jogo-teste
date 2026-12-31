@@ -51,7 +51,7 @@ public sealed partial class Colonia
 
         // Arma o golpe já na corrida: senão, quem foge andando nunca seria acertado.
         if (Navegacao.Distancia(gelmo.Celula, oco.Celula) < 3f) gelmo.Golpe += DuracaoDoTick * Ritmo(gelmo);
-        if (Junto(gelmo.Celula, oco.Celula))
+        if (AoAlcance(gelmo.Celula, oco))
         {
             if (gelmo.Caminho.Count > 0 || gelmo.Busca != EstadoBusca.Nenhuma) LimparCaminho(gelmo);
             gelmo.Trabalho = DuracaoDoTick;
@@ -101,12 +101,15 @@ public sealed partial class Colonia
         gelmo.AlvoDaLuta = oco.Celula;
         var volta = new List<Celula>();
         var vagas = new List<Celula>();
+        // Em volta do corpo dele; sem espaço, mais perto.
+        for (var raio = oco.Tipo.Corpo; raio >= 1 && volta.Count == 0; raio--)
         for (var dy = -1; dy <= 1; dy++)
-        for (var dz = -1; dz <= 1; dz++)
-        for (var dx = -1; dx <= 1; dx++)
+        for (var dz = -raio; dz <= raio; dz++)
+        for (var dx = -raio; dx <= raio; dx++)
         {
+            if (raio > 1 && Math.Max(Math.Abs(dx), Math.Abs(dz)) < raio) continue;
             var c = new Celula(oco.Celula.X + dx, oco.Celula.Y + dy, oco.Celula.Z + dz);
-            if (!_navegacao.PodeFicar(c)) continue;
+            if (!_navegacao.PodeFicar(c) || !AoAlcance(c, oco)) continue;
             volta.Add(c);
             // Cada um no seu lugar em volta dele.
             if (c != oco.Celula && !_gelmos.Exists(g => g != gelmo && g.Inimigo == oco && (g.Caminho.Count > 0 ? g.Caminho[^1] : g.Celula) == c)) vagas.Add(c);
@@ -118,6 +121,7 @@ public sealed partial class Colonia
     private void Enfrentar(Gelmo gelmo, Oco oco)
     {
         LargarTudo(gelmo);
+        LimparCaminho(gelmo);
         (gelmo.Inimigo, gelmo.LutaOrdenada, gelmo.Motivo) = (oco, false, Motivo.Nenhum);
     }
 

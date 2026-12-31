@@ -56,7 +56,7 @@ public class TiroTestes
         Assert.InRange(primeiro, 10f, 18f);
         Assert.All(tiros.Zip(tiros.Skip(1), (a, b) => b - a), d => Assert.InRange(d, 1.95, 2.1));
         Assert.True(Ate(colonia, 2, () => colonia.Flechas.Count == 0));
-        Assert.Equal((16, 186f, 100f), (gelmo.Flechas, oco.Vida, gelmo.Vida));
+        Assert.Equal((16, 96f, 100f), (gelmo.Flechas, oco.Vida, gelmo.Vida));
     }
 
     [Fact]
@@ -177,8 +177,8 @@ public class TiroTestes
         var tiros = 0;
         colonia.Atirou += _ => tiros++;
         Assert.True(Ate(colonia, 60, () => colonia.Ocos.Count == 0));
-        // 16 flechas de 16 bastam para 250 de vida; um golpe de perto pode poupar alguma.
-        Assert.InRange(tiros, 13, 16);
+        // 10 flechas de 16 bastam para 160 de vida; um golpe de perto pode poupar alguma.
+        Assert.InRange(tiros, 7, 10);
         Assert.Equal(100 - tiros, gelmos.Sum(g => g.Flechas));
     }
 

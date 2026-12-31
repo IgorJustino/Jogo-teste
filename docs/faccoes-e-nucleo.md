@@ -37,10 +37,31 @@ Um fungo corrompeu o mundo. Dois povos resistiram porque o núcleo deles continu
 - Quer corromper tudo o que é vivo. Vem à noite, atrás do núcleo.
 - Não rouba o núcleo: infecta. A árvore perde folhas e apodrece; a fornalha entope de micélio. O jogador tem tempo de reagir e curar.
 - Pode avançar pelo chão. O jogador limpa ou queima.
-- Os Ocos viram armaduras antigas movidas pelo fungo. O modelo e o combate atuais continuam servindo.
-- Cor: roxo frio #7A5FA8. Luz quente é aliada, roxo frio é ameaça.
-- Propostas de inimigo em 29/12/2026, aguardando escolha e só em foto (`imagens/inimigo-fungo-frente.png`, `-costas` e `-noite`; modelo em `ferramentas/fungo.py`):
-  Tomado (armadura velha vestida pelo fungo), Chapelão (cogumelo que anda) e Fera (javali infectado). Os três podem conviver, como tipos de uma mesma onda.
+- Os Ocos do jogo são provisórios, até entrarem os contaminados.
+- Cor em prova: micélio cinza #A29E95 e olhos magenta #FF0F96, no lugar do roxo #7A5FA8.
+- As três propostas de 29/12/2026 (Tomado, Chapelão e Fera) foram trocadas pelos contaminados, abaixo.
+
+## Os contaminados
+Seres tomados por fungo, que só querem contaminar tudo. Duas famílias com os mesmos cinco corpos: de pedra e de madeira (o desenvolvedor pretende usar as duas).
+Cada corpo é uma pilha de rochas ou toras colada por micélio cinza #A29E95. Cogumelos e orelhas-de-pau cinza brotam das juntas, como detalhe. Só os olhos acendem, em magenta #FF0F96.
+Postura curvada: braços compridos, corcunda, cabeça baixa e punhos no chão. A forma já nasce assim; o andar apoiado nos punhos fica para as animações.
+Visual das duas famílias aprovado em 30/12/2026: `imagens/inimigos-fungo/`, feitas por `ferramentas/contaminados.py`. O Vulto, a Lasca, o Colosso e o Fundeiro já estão no jogo (o Fundeiro só pelo modo debug); a Matriz, ainda não. Ver `plano-contaminados.md`.
+Descartados antes: bichos de pelo e couro, seres de pedra com cogumelos roxos e golens de fenda verde acesa.
+
+| | O que é | Tamanho | O que faz | Contra um Gelmo sem armadura |
+|---|---|---|---|---|
+| 1. Lasca | caco que anda, quase só cabeça | 1 bloco | soca e arranha | um vence e sai com 50% da vida |
+| 2. Vulto | corcunda de braço comprido | igual ao Gelmo | soca | um sozinho perde; dois vencem |
+| 3. Colosso | um dos braços é um aríete | bem maior que o Gelmo | arremessa o Gelmo a 2 blocos de altura e 4 de distância | 600 de vida, 34 por golpe: 3 golpes derrubam um Gelmo sem armadura |
+| 4. Fundeiro | apoia um braço e atira com o outro | pouco maior que o Gelmo | joga pedras ou nós de madeira contaminados, com bom dano | 120 de vida, 20 por pedrada: 5 derrubam um Gelmo sem armadura |
+| 5. Matriz | corpo oco, cheio de poros | a mais larga | cria Lascas nos poros e as joga, em bola, nos muros e nos Gelmos | um vence no soco e sai com 35% a 45% da vida |
+
+- Os poros da Matriz deixam o Gelmo perto dela lento e causando menos dano.
+- A Matriz é ideia em estudo ("tava pensando em um 5º"); os quatro primeiros são o plano inicial.
+- A decidir: se pedra e madeira só mudam a aparência ou também a resistência.
+- Regras do desenvolvedor: a coluna "contra um Gelmo", o arremesso de 2 por 4 e os poros. Nomes são sugestão.
+- Ponto de partida para os números, só de conta, sem teste: Gelmo com 100 de vida e golpe de 8 a cada 0,9 s; inimigos batem a cada 1,2 s.
+  Lasca 80 de vida e golpe 7; Vulto 160 e 8; Matriz 120 e 4, com os poros tirando 25% do dano do Gelmo.
 
 ## O que muda no que já existe
 - Coração de cristal -> árvore-mãe. Lasca do Coração -> semente. Forja que molda Gelmos -> casulo na raiz.

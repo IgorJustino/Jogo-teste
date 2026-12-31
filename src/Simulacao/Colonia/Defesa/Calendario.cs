@@ -71,8 +71,31 @@ public sealed class Calendario(TipoInvasoes regras)
     public int OndasAteOntem => Dia <= Regras.PrimeiraNoite ? 0 : Onda(Dia - 1);
 
     public int Quantidade(int noite) => (int)NaOnda(noite, p => p.Ocos);
-    public float Vida(int noite) => MathF.Round((float)NaOnda(noite, p => p.Vida));
-    public float Golpe(int noite) => MathF.Round((float)NaOnda(noite, p => p.Golpe), 1);
+
+    /// <summary>Quantos de cada tipo vêm nesta noite, com o Vulto primeiro. Só entra na lista quem vem.</summary>
+    public IReadOnlyList<(string Tipo, int Quantos)> Tipos(int noite)
+    {
+        var outros = Regras.Ondas.SelectMany(p => p.Outros?.Keys.ToArray() ?? []).Distinct()
+            .Select(id => (Tipo: id, Quantos: (int)NaOnda(noite, p => p.Outros?.GetValueOrDefault(id) ?? 0))).ToList();
+        outros.Insert(0, (TipoInimigo.Vulto.Id, Quantidade(noite) - outros.Sum(o => o.Quantos)));
+        return outros.Where(o => o.Quantos > 0).ToList();
+    }
+
+    /// <summary>De que tipo é o inimigo que entra nesta vez, de 0 em diante. O primeiro é um Vulto; depois, os tipos chegam misturados.</summary>
+    public string TipoNaVez(int noite, int vez)
+    {
+        var tipos = Tipos(noite);
+        var (total, entraram, escolhido) = ((double)tipos.Sum(t => t.Quantos), new int[tipos.Count], 0);
+        for (var i = 0; i <= vez; i++)
+        {
+            escolhido = 0;
+            // Entra o tipo mais atrasado em relação à parte dele na onda.
+            for (var t = 1; i > 0 && t < tipos.Count; t++)
+                if (tipos[t].Quantos * (i + 1) / total - entraram[t] > tipos[escolhido].Quantos * (i + 1) / total - entraram[escolhido] + 1e-9) escolhido = t;
+            entraram[escolhido]++;
+        }
+        return tipos[escolhido].Tipo;
+    }
 
     private double NaOnda(int noite, Func<PontoDaOnda, double> valor)
     {
@@ -85,9 +108,17 @@ public sealed class Calendario(TipoInvasoes regras)
         return valor(pontos[^1]);
     }
 
-    /// <summary>Tempo entre uma chegada e outra. Nas ondas grandes ele encolhe, para todos entrarem até a metade da noite.</summary>
-    public long TicksEntreEntradas(int quantidade) =>
-        Math.Min((long)Regras.IntervaloEntradasSegundos * Colonia.TicksPorSegundo, (long)Regras.NoiteSegundos * Colonia.TicksPorSegundo / 2 / quantidade);
+    /// <summary>
+    /// Tempo até a próxima chegada, depois de tantas. Nas ondas grandes ele encolhe, para todos entrarem até a metade da noite,
+    /// e eles vêm em bandos: um por segundo e, no fim do bando, uma pausa com o tempo que sobrou.
+    /// </summary>
+    public long TicksEntreEntradas(int quantidade, int entraram)
+    {
+        var normal = (long)Regras.IntervaloEntradasSegundos * Colonia.TicksPorSegundo;
+        var media = (long)Regras.NoiteSegundos * Colonia.TicksPorSegundo / 2 / quantidade;
+        if (media >= normal) return normal;
+        return entraram % Regras.Grupo == 0 ? media * Regras.Grupo - (Regras.Grupo - 1L) * Colonia.TicksPorSegundo : Colonia.TicksPorSegundo;
+    }
 
     internal void Atualizar(long tick) => Tick = tick;
 

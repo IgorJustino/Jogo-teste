@@ -39,7 +39,8 @@
     "custo": { "base:bloco_pedra": 2, "base:lenha": 2 }, "montagem": 8,
     "receitas": [
       { "entra": { "base:minerio_cobre": 10, "base:lenha": 1 }, "sai": "base:barra_cobre", "segundos": 15, "acao": "fundindo cobre" },
-      { "entra": { "base:minerio_ferro": 10, "base:lenha": 1 }, "sai": "base:barra_ferro", "segundos": 20, "acao": "fundindo ferro" }
+      { "entra": { "base:minerio_ferro": 10, "base:lenha": 1 }, "sai": "base:barra_ferro", "segundos": 20, "acao": "fundindo ferro" },
+      { "entra": { "base:cascalho": 10, "base:lenha": 1 }, "sai": "base:pote", "quantidade": 4, "segundos": 15, "acao": "queimando potes" }
     ]
   },
   {
@@ -60,8 +61,28 @@
       { "entra": { "base:barra_ferro": 2, "base:lenha": 1 }, "sai": "base:espada", "segundos": 20, "acao": "forjando espada" },
       { "entra": { "base:barra_ferro": 1, "base:tabua": 8 }, "sai": "base:escudo", "segundos": 15, "acao": "montando escudo" },
       { "entra": { "base:barra_ferro": 1, "base:barra_cobre": 1 }, "sai": "base:capacete", "segundos": 15, "acao": "forjando capacete" },
-      { "entra": { "base:barra_ferro": 3, "base:fibra": 10 }, "sai": "base:armadura", "segundos": 30, "acao": "montando armadura" }
+      { "entra": { "base:barra_ferro": 3, "base:fibra": 10 }, "sai": "base:armadura", "segundos": 30, "acao": "montando armadura" },
+      { "entra": { "base:barra_ferro": 1, "base:tabua": 1 }, "sai": "base:trilho_ferro", "quantidade": 4, "segundos": 10, "acao": "forjando trilhos" },
+      { "entra": { "base:barra_cobre": 1, "base:tabua": 1 }, "sai": "base:trilho_cobre", "quantidade": 4, "segundos": 10, "acao": "forjando trilhos" }
     ]
+  },
+  {
+    "id": "base:trilho_ferro", "nome": "trilho de ferro", "trilho": true,
+    "lugares": [["."]], "custo": { "base:trilho_ferro": 1 }, "montagem": 0.7
+  },
+  {
+    "id": "base:trilho_cobre", "nome": "trilho de cobre", "trilho": true,
+    "lugares": [["."]], "custo": { "base:trilho_cobre": 1 }, "montagem": 0.7
+  },
+  {
+    "id": "base:estacao_carga", "nome": "estação de carga", "guarda": true, "lado": 2, "carrinho": 200,
+    "lugares": [["base:cascalho", "base:minerio_ferro|base:minerio_cobre"]],
+    "custo": { "base:tabua": 8, "base:barra_ferro": 3 }, "montagem": 10
+  },
+  {
+    "id": "base:estacao_descarga", "nome": "estação de descarga", "guarda": true, "lado": 2, "descarga": true,
+    "lugares": [["base:cascalho", "base:minerio_ferro|base:minerio_cobre"]],
+    "custo": { "base:tabua": 4, "base:barra_ferro": 1 }, "montagem": 6
   },
   {
     "id": "base:suporte_armas", "nome": "armeiro", "guarda": true,
@@ -93,12 +114,13 @@
       { "entra": { "base:tabua": 1, "base:cascalho": 5 }, "sai": "base:flecha_pedra", "quantidade": 20, "segundos": 15, "acao": "fazendo flechas" },
       { "entra": { "base:tabua": 1, "base:barra_cobre": 1 }, "sai": "base:flecha_cobre", "quantidade": 20, "segundos": 15, "acao": "fazendo flechas de cobre" },
       { "entra": { "base:tabua": 1, "base:barra_ferro": 1 }, "sai": "base:flecha_ferro", "quantidade": 20, "segundos": 15, "acao": "fazendo flechas de ferro" },
-      { "entra": { "base:tabua": 2, "base:barra_ferro": 1, "base:barra_cobre": 1 }, "sai": "base:flecha_liga", "quantidade": 40, "segundos": 15, "acao": "fazendo flechas de liga" }
+      { "entra": { "base:tabua": 2, "base:barra_ferro": 1, "base:barra_cobre": 1 }, "sai": "base:flecha_liga", "quantidade": 40, "segundos": 15, "acao": "fazendo flechas de liga" },
+      { "entra": { "base:tabua": 1, "base:cascalho": 5, "base:pote_mel": 1 }, "sai": "base:flecha_mel", "quantidade": 20, "segundos": 15, "acao": "fazendo flechas de mel", "devolve": { "base:pote": 1 } }
     ]
   },
   {
     "id": "base:caixa_flechas", "nome": "caixa de flechas", "guarda": true,
-    "lugares": [["base:flecha_pedra|base:flecha_cobre|base:flecha_ferro|base:flecha_liga"]],
+    "lugares": [["base:flecha_pedra|base:flecha_cobre|base:flecha_ferro|base:flecha_liga|base:flecha_mel"]],
     "custo": { "base:tabua": 4 }, "montagem": 4
   },
   {
@@ -136,5 +158,46 @@
     "id": "base:portao_reforcado", "nome": "portão reforçado", "porta": { "altura": 3, "resistencia": 600 },
     "lugares": [[".", "."], ["|", "|"], [".", "."]],
     "custo": { "base:tabua": 16, "base:barra_ferro": 4 }, "montagem": 10
+  },
+  {
+    "id": "base:sentinela", "nome": "sentinela de cristal",
+    "sentinela": { "alcance": 14, "intervalo": 1.5, "dano": 10, "carga": 4, "tirosPorLasca": 10, "porEstagio": [2, 4, 6, 8], "altura": 2.3,
+      "municao": ["base:lasca_ciano", "base:lasca_verde", "base:lasca_amarela", "base:lasca_vermelha", "base:lasca_branca", "base:lasca_preta", "base:lasca_cinza"] },
+    "lugares": [["#."]],
+    "custo": { "base:lenha": 4 }, "montagem": 10
+  },
+  {
+    "id": "base:colmeia", "nome": "colmeia", "colmeia": {},
+    "lugares": [["#."]],
+    "custo": { "base:tabua": 6 }, "montagem": 6
+  },
+  {
+    "id": "base:colmeia_natural", "nome": "colmeia natural", "colmeia": { "abelhas": 6, "natural": true },
+    "lugares": [["#"]]
+  },
+  {
+    "id": "base:lanterna_ferro", "nome": "lanterna de ferro", "enfeite": { "luz": "#ff9a45" },
+    "lugares": [["#."]],
+    "custo": { "base:barra_ferro": 1 }, "montagem": 3
+  },
+  {
+    "id": "base:lanterna_cobre", "nome": "lanterna de cobre", "enfeite": { "luz": "#4fe0c0" },
+    "lugares": [["#."]],
+    "custo": { "base:barra_cobre": 1 }, "montagem": 3
+  },
+  {
+    "id": "base:vaso_pequeno", "nome": "vaso de flor", "enfeite": { "vaso": "flor" },
+    "lugares": [["#."]],
+    "custo": { "base:cascalho": 5 }, "montagem": 2
+  },
+  {
+    "id": "base:vaso_medio", "nome": "vaso de cogumelo", "enfeite": { "vaso": "cogumelo" },
+    "lugares": [["#."]],
+    "custo": { "base:cascalho": 8 }, "montagem": 2
+  },
+  {
+    "id": "base:vaso_grande", "nome": "vaso de muda", "enfeite": { "vaso": "arvore" },
+    "lugares": [["#."]],
+    "custo": { "base:cascalho": 12 }, "montagem": 2
   }
 ]

@@ -47,6 +47,13 @@ public partial class CameraEstrategia : Camera3D
         _distanciaDesejada = Mathf.Min(_distanciaDesejada, 30f);
     }
 
+    /// <summary>Volta lenta em torno do foco, atrás do menu inicial.</summary>
+    public void Passear(float segundos)
+    {
+        _giro += segundos * 0.03f;
+        Posicionar();
+    }
+
     public override void _UnhandledInput(InputEvent evento)
     {
         switch (evento)
@@ -100,6 +107,7 @@ public partial class CameraEstrategia : Camera3D
     }
 
     // Tecla física: a posição no teclado vale mesmo em leiautes diferentes do QWERTY.
-    private static float Eixo(Key negativa, Key positiva) =>
+    // Quem está escrevendo um nome não quer mexer a câmera.
+    private float Eixo(Key negativa, Key positiva) => GetViewport().GuiGetFocusOwner() is LineEdit ? 0f :
         (Input.IsPhysicalKeyPressed(positiva) ? 1f : 0f) - (Input.IsPhysicalKeyPressed(negativa) ? 1f : 0f);
 }

@@ -173,6 +173,7 @@ public class PlantacaoTestes(ITestOutputHelper saida)
         saida.WriteLine($"RESUMO plantação {semente}: {lugares.Count} lugares, campo em {campo[0]} a {Navegacao.Distancia(inicio, campo[0]):0} m; os 8 plantados aos {plantado:0} s; sobram {colonia.Comida} batatas (pico {maior}); {comFome / 20} s com fome");
         Assert.True(comFome < 60 * 20);
         Assert.True(plantado > 0);
-        Assert.InRange(maior, 9, 10 * colonia.Gelmos.Count + 3 * 8);
+        // O que já estava marcado quando a comida bastou: os 8 pés e umas poucas frutíferas de perto.
+        Assert.InRange(maior, 9, 10 * colonia.Gelmos.Count + 3 * 8 + 5 * 4);
     }
 }

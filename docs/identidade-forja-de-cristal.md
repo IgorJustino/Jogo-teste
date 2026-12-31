@@ -18,16 +18,16 @@ ofício vestindo o que os antigos deixaram. Desde então, cada novo Gelmo é mol
 Mistério para revelar aos poucos: os inimigos são as armaduras dos antigos ferreiros.
 
 ## Os Gelmos
-- 1,7 bloco de altura, 1,3 de largura com os braços. Largos, baixos, pernas curtas, mãos grandes.
-- Corpo de gelatina firme, laranja e opaca. Não são humanos.
-- São gordos e barrigudos, de pele laranja com dobras e textura, e só usam um cinto cinza. O cristal arde
-  numa cavidade funda no peito, com pedrinhas em volta. Musgo cresce nas costas, na touca e nessas pedras.
-- A barba é um gramado, com flores miúdas rosa, vermelhas e azuis.
-- Detalhes em cinza: gorro de pedra, punhos e ponta dos pés.
-- Barba grande e sobrancelhas verdes, que balançam. A barba nunca cobre o cristal.
+- 1,7 bloco de altura, 1,3 de largura com os braços. Cabeça e corpo em bloco arredondado, barriga redonda, pernas curtas, mãos grandes.
+- Feitos de placas de pedra terracota, com rachaduras fundas. Musgo cresce na cabeça, nos ombros, nos pés e nas costas.
+- Vestem avental de couro com alças, cinto e luvas. A semente fica no peito, num ninho de musgo.
+- Por padrão andam sem nada na cabeça: o capacete de bronze é equipamento.
+- A barba é de musgo, com flores miúdas rosa, vermelhas e azuis.
+- As ferramentas de trabalho são de pedra: machado para cortar, picareta para minerar, martelo para construir. Plantar e colher são com as mãos.
+- Barba grande e sobrancelhas verdes, que balançam. A barba nunca cobre a semente.
 - Mão de luva: os dedos são uma peça só, e apenas o polegar é separado para abrir e fechar.
 - A cor dos punhos e a ferramenta mostram a função. Espada ou escudo: guarda; martelo: construtor. Sem isso,
-  vale o último ofício: cortar, cavar ou construir. Cinza para quem produz, planta, colhe ou ainda não trabalhou.
+  vale o último ofício: cortar, cavar ou construir. Couro para quem produz, planta, colhe ou ainda não trabalhou.
 - O cristal do peito mostra o estado: brilho forte (bem), fraco (com fome ou cansado),
   piscando (ferido).
 - Jeito: teimosos, orgulhosos do trabalho, um pouco desastrados. Ao tropeçar, achatam e voltam.

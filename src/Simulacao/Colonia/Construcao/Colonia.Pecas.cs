@@ -132,7 +132,7 @@ public sealed partial class Colonia
 
     /// <summary>Lugar livre no mapa, mas já em uso por um posto, uma ponte ou outra ordem do jogador.</summary>
     private bool Tomado(Celula c) =>
-        _lugares.ContainsKey(c) || _navegacao.TemPonte(c) || _navegacao.TemPonte(c with { Y = c.Y - 1 }) ||
+        _lugares.ContainsKey(c) || NoTrilho(c) || NoTrilho(c with { Y = c.Y - 1 }) || _navegacao.TemPonte(c) || _navegacao.TemPonte(c with { Y = c.Y - 1 }) ||
         _postos.Exists(p => p.NoVao(c)) || _obras.GetValueOrDefault(c) is { Automatica: false };
 
     private Tarefa? ConstruirEm(Celula c) => _obras.GetValueOrDefault(c) is { Tipo: TipoTarefa.Construir } obra ? obra : null;
@@ -204,7 +204,7 @@ public sealed partial class Colonia
     /// de pedra, o caminho é uma rampa que começa e termina nas bordas dela.
     /// </summary>
     public float AlturaDosPes(Gelmo gelmo, Vector3 posicao) =>
-        gelmo.Caindo ? posicao.Y : AlturaDosPes(gelmo.Celula, gelmo.Passo < gelmo.Caminho.Count ? gelmo.Caminho[gelmo.Passo] : null, posicao);
+        gelmo.Caindo || gelmo.Voando ? posicao.Y : AlturaDosPes(gelmo.Celula, gelmo.Passo < gelmo.Caminho.Count ? gelmo.Caminho[gelmo.Passo] : null, posicao);
 
     public float AlturaDosPes(Oco oco, Vector3 posicao) =>
         AlturaDosPes(oco.Celula, oco.Passo < oco.Rota.Count ? oco.Rota[oco.Passo] : null, posicao);

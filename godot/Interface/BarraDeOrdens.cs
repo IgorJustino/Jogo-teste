@@ -14,6 +14,8 @@ namespace Jogo;
 public partial class BarraDeOrdens : Control
 {
     private const float Lado = 50, Passo = 54;
+    // Os tipos de planta são muitos: quebram em fileiras.
+    private const int PorFileira = 19;
 
     private sealed record Botao(string Nome, string Icone, string Tecla, string[] Ordens, string Dica);
 
@@ -25,8 +27,8 @@ public partial class BarraDeOrdens : Control
 
     private static readonly Dictionary<string, string> Textos = new()
     {
-        ["colher"] = "Fibra de capim e arbustos.", ["batata"] = "Batata-geodo selvagem. A plantada é colhida sozinha.",
-        ["plantar"] = "Carvalho no vale, pinheiro no alto.", ["plantar_batata"] = "Terra livre a até 6 blocos da água. Gasta 1 batata por pé.",
+        ["colher"] = "Fibra de capim e arbustos.", ["batata"] = "Batatas, hortaliças, cogumelos e frutas. O que é plantado é colhido sozinho.", ["cristal"] = "Só os maduros. Perto da colônia, são colhidos sozinhos.",
+        ["plantar"] = "Carvalho no vale, pinheiro no alto.",
         ["ponte"] = "Ligue dois pontos firmes. O custo depende do comprimento.",
         ["forma:base:duplo"] = "A pedra padrão: 2 de largura e 1 de altura.", ["forma:base:inteiro"] = "Muro de cubos. R e F mudam a altura.",
         ["forma:base:escada"] = "Arraste no sentido da subida para fazer um lance.", ["forma:base:meio_arco"] = "Dois, de frente um para o outro, fecham um arco.",
@@ -40,13 +42,18 @@ public partial class BarraDeOrdens : Control
         ["posto:base:bancada_arco"] = "Faz arco e flechas de pedra, por encomenda.", ["posto:base:bancada_avancada"] = "Dois Gelmos ao mesmo tempo: um faz besta e arco, o outro, flechas.", ["posto:base:caixa_flechas"] = "Guarda 100 flechas de um tipo. O arqueiro enche a aljava nela.",
         ["posto:base:cama"] = "Onde um Gelmo ferido se recupera.", ["posto:base:casulo"] = "Uma semente vira um Gelmo. Só perto da árvore-mãe.",
         ["posto:base:fogueira"] = "Quem come sentado aproveita melhor a comida.", ["posto:base:porta_madeira"] = "Gelmos passam. Clique nela para trancar.",
+        ["posto:base:colmeia"] = "Começa vazia. Recebe abelhas de uma colmeia cheia a até 8 blocos.", ["posto:base:lanterna_ferro"] = "Acende ao anoitecer. R pendura num teto.", ["posto:base:lanterna_cobre"] = "Luz verde-água, ao anoitecer. R pendura num teto.",
+        ["posto:base:vaso_pequeno"] = "Para uma flor. As abelhas também a visitam.", ["posto:base:vaso_medio"] = "Para cogumelos, mesmo sem sombra.", ["posto:base:vaso_grande"] = "Para uma muda, que não cresce.",
         ["posto:base:porta_ferragens"] = "Aguenta mais golpes que a de madeira.", ["posto:base:portao_reforcado"] = "Largo e alto. O que mais aguenta golpes.",
+        ["posto:base:trilho_ferro"] = "Arraste no chão. Curva e subida se fazem sozinhas. A forja faz 4 por vez.", ["posto:base:trilho_cobre"] = "Igual ao de ferro. A forja faz 4 por vez.",
+        ["posto:base:estacao_carga"] = "Já vem com o carrinho. Ponha ao lado do trilho.", ["posto:base:estacao_descarga"] = "Esvazia o carrinho nos armazéns a até 3 blocos.",
+        ["posto:base:sentinela"] = "Atira sozinha no que enxerga, a até 14 blocos. Gasta lascas de cristal, que os Gelmos trazem.",
     };
 
     private Catalogos _catalogos = null!;
     private Controles _controles = null!;
     private Estoque _estoque = null!;
-    private readonly List<(Botao Dados, Quadro Quadro)> _botoes = [];
+    private readonly List<(Botao Dados, Quadro? Quadro)> _botoes = [];
     private readonly List<(string Ordem, Quadro Quadro)> _opcoes = [];
     private readonly List<(string Item, int Precisa, Label Texto)> _custos = [];
     private Panel _fileira = null!, _ficha = null!;
@@ -64,19 +71,20 @@ public partial class BarraDeOrdens : Control
 
         string[] pedras = [.. catalogos.Formas.Todas.Values.OrderBy(f => f.Id == "base:duplo" ? 0 : f.Cubo ? 1 : 2).Select(f => "forma:" + f.Id)];
         string[] madeira = ["posto:base:porta_madeira", "posto:base:porta_ferragens", "posto:base:portao_reforcado", "ponte"], moradia = ["posto:base:cama", "posto:base:casulo", "posto:base:fogueira"];
-        string[] guardar = [.. catalogos.Postos.Values.Where(p => p.Guarda).Select(p => "posto:" + p.Id)];
+        string[] guardar = [.. catalogos.Postos.Values.Where(p => p.Guarda && p.Carrinho == 0 && !p.Descarga).Select(p => "posto:" + p.Id)];
+        string[] jardim = [.. catalogos.Postos.Values.Where(p => p.Enfeite is not null || p.Colmeia is { Natural: false }).Select(p => "posto:" + p.Id)];
+        string[] sentinelas = [.. catalogos.Postos.Values.Where(p => p.Sentinela is not null).Select(p => "posto:" + p.Id)];
+        string[] trilhos = [.. catalogos.Postos.Values.Where(p => p.Trilho || p.Carrinho > 0 || p.Descarga).Select(p => "posto:" + p.Id)];
+        string[] grupoDasPlantas = ["arvore", "mato", "horta", "cogumelo", "flor", "cristal"];
+        // As árvores comuns já estão em "plantar", que escolhe pela altura; aqui elas servem também para os vasos.
+        string[] plantar = ["plantar", .. catalogos.Plantas.Values.Where(p => p.Plantavel).OrderBy(p => Array.IndexOf(grupoDasPlantas, p.Grupo)).Select(p => "plantar:" + p.Id)];
         // O que um mod acrescentar aparece nas oficinas.
-        string[] oficinas = [.. catalogos.Postos.Values.Where(p => !p.Fixo && !catalogos.Postos.Values.Any(q => q.Ala == p.Id)).Select(p => "posto:" + p.Id).Except([.. madeira, .. moradia, .. guardar])];
-        string[] defesa = ["forma:base:ameia", "forma:base:ameia_dupla", "forma:base:ameia_canto", "forma:base:parapeito", "posto:base:porta_ferragens", "posto:base:portao_reforcado"];
+        string[] oficinas = [.. catalogos.Postos.Values.Where(p => !p.Fixo && p.Colmeia is null && p.Enfeite is null && !catalogos.Postos.Values.Any(q => q.Ala == p.Id)).Select(p => "posto:" + p.Id).Except([.. madeira, .. moradia, .. guardar, .. sentinelas, .. trilhos])];
+        string[] defesa = ["forma:base:ameia", "forma:base:ameia_dupla", "forma:base:ameia_canto", "forma:base:parapeito", "posto:base:porta_ferragens", "posto:base:portao_reforcado", .. sentinelas];
 
         Botao[] ordens =
         [
             new("Selecionar", "selecionar", "", [""], "Selecionar (Esc)"),
-            new("Cavar", "cavar", "C", ["cavar"], "Cavar e minerar: arraste no terreno"),
-            new("Cortar", "cortar", "V", ["cortar"], "Cortar árvores: arraste sobre elas"),
-            new("Colher", "colher", "G", ["colher", "batata"], "Colher"),
-            new("Plantar", "plantar", "H", ["plantar", "plantar_batata"], "Plantar"),
-            new("Urgente", "urgente", "U", ["urgente"], "Urgente: passa a obra ou o posto na frente"),
             new("Desmontar", "desmontar", "Z", ["desmontar"], "Desmarcar obras ou desmontar o que clicar"),
         ];
         Botao[] grupos =
@@ -84,10 +92,16 @@ public partial class BarraDeOrdens : Control
             new("Pedra", "forma_duplo", "B", pedras, "Construir com pedra"),
             new("Madeira", "grupo_madeira", "O", madeira, "Construir com madeira"),
             new("Guardar", "posto_armazem", "P", guardar, "Guardar materiais"),
+            new("Trilhos", "posto_trilho_ferro", "", trilhos, "Trilhos, carrinho e estações"),
             new("Oficinas", "grupo_oficina", "", oficinas, "Oficinas e bancadas"),
             new("Moradia", "grupo_moradia", "", moradia, "Moradia"),
             new("Defesa", "grupo_defesa", "", defesa, "Defesa"),
+            new("Jardim", "posto_vaso_pequeno", "", jardim, "Colmeia, lanternas e vasos"),
         ];
+
+        // O serviço que se marca no mapa tem botões à direita, mas as opções dele abrem na mesma fileira.
+        Botao[] daDireita = [new("Colher", "colher", "G", ["colher", "batata", "cristal"], ""), new("Plantar", "plantar", "H", plantar, "")];
+        foreach (var dados in daDireita) _botoes.Add((dados, null));
 
         var largura = (ordens.Length + grupos.Length) * Passo + 24;
         var barra = Estilo.Painel(this, (1920 - largura) / 2, 1014, largura, 60);
@@ -133,12 +147,14 @@ public partial class BarraDeOrdens : Control
         if (grupo is not null)
         {
             _controles.FecharJanela();
-            var largura = grupo.Ordens.Length * Passo + 6;
-            (_fileira.Position, _fileira.Size) = (new Vector2((1920 - largura) / 2, 948), new Vector2(largura, 60));
+            var colunas = Mathf.Min(grupo.Ordens.Length, PorFileira);
+            var fileiras = (grupo.Ordens.Length + PorFileira - 1) / PorFileira;
+            var largura = colunas * Passo + 6;
+            (_fileira.Position, _fileira.Size) = (new Vector2((1920 - largura) / 2, 948 - (fileiras - 1) * Passo), new Vector2(largura, 6 + fileiras * Passo));
             for (var i = 0; i < grupo.Ordens.Length; i++)
             {
                 var ordem = grupo.Ordens[i];
-                var quadro = Quadro.Criar(_fileira, Icone(ordem), 5 + i * Passo, 5, Lado, () => _controles.Ordenar(ordem), "", Teclas.GetValueOrDefault(ordem, ""), Nome(ordem));
+                var quadro = Quadro.Criar(_fileira, Icone(ordem), 5 + i % PorFileira * Passo, 5 + i / PorFileira * Passo, Lado, () => _controles.Ordenar(ordem), "", Teclas.GetValueOrDefault(ordem, ""), Nome(ordem));
                 quadro.MouseEntered += () => _sobOMouse = ordem;
                 quadro.MouseExited += () => { if (_sobOMouse == ordem) _sobOMouse = null; };
                 _opcoes.Add((ordem, quadro));
@@ -150,7 +166,8 @@ public partial class BarraDeOrdens : Control
     private void Marcar()
     {
         var ordem = _controles.Ordem;
-        foreach (var (dados, quadro) in _botoes) quadro.Ligado = dados == _aberto || (_aberto is null && dados.Ordens.Contains(ordem) && (dados.Ordens.Length == 1 || ordem != ""));
+        foreach (var (dados, quadro) in _botoes)
+            if (quadro is not null) quadro.Ligado = dados == _aberto || (_aberto is null && dados.Ordens.Contains(ordem) && (dados.Ordens.Length == 1 || ordem != ""));
         foreach (var (opcao, quadro) in _opcoes) quadro.Ligado = opcao == ordem;
     }
 
@@ -173,9 +190,11 @@ public partial class BarraDeOrdens : Control
         ContarCustos();
     }
 
-    private static Texture2D? Icone(string ordem) => ordem switch
+    private Texture2D? Icone(string ordem) => ordem switch
     {
-        "batata" => Estilo.Icone("batata_geodo"), "plantar_batata" => Estilo.Icone("batata_geodo"),
+        "batata" => Estilo.Icone("maca"), "cristal" => Estilo.Icone("lasca_ciano"),
+        // Da horta se mostra o que se colhe; das outras plantas, a própria planta.
+        _ when ordem.StartsWith("plantar:") && _catalogos.Plantas[ordem[8..]] is var planta => planta.Grupo is "horta" or "cogumelo" ? Estilo.Icone(planta.Solta) : Estilo.Icone(planta.Id, "planta_"),
         _ when ordem.StartsWith("forma:") => Estilo.Icone(ordem[6..], "forma_"),
         _ when ordem.StartsWith("posto:") => Estilo.Icone(ordem[6..], "posto_"),
         _ => Estilo.Icone(ordem),
@@ -183,11 +202,32 @@ public partial class BarraDeOrdens : Control
 
     private string Nome(string ordem) => ordem switch
     {
-        "colher" => "Colher fibra", "batata" => "Colher batata-geodo", "plantar" => "Plantar árvores", "plantar_batata" => "Plantar batata-geodo", "ponte" => "Ponte de corda",
+        "colher" => "Colher fibra", "batata" => "Colher comida", "cristal" => "Colher cristais", "plantar" => "Plantar árvores",
+        _ when ordem.StartsWith("plantar:") && _catalogos.Plantas[ordem[8..]].Nome is var nome => char.ToUpper(nome[0]) + nome[1..],
+        "ponte" => "Ponte de corda",
         _ when ordem.StartsWith("forma:") => _catalogos.Formas[ordem[6..]].Nome,
         _ when ordem.StartsWith("posto:") && _catalogos.Postos[ordem[6..]].Nome is var nome => char.ToUpper(nome[0]) + nome[1..],
         _ => ordem,
     };
+
+    /// <summary>A explicação de uma ordem que não depende da partida, ou vazio.</summary>
+    public static string Descricao(string ordem) => Textos.GetValueOrDefault(ordem, "");
+
+    private string Explicar(string ordem)
+    {
+        if (!ordem.StartsWith("plantar:")) return "";
+        var tipo = _catalogos.Plantas[ordem[8..]];
+        return tipo.Grupo switch
+        {
+            "arvore" when tipo.Vira is not null => "Terra livre, longe de outras árvores. Dá frutas de novo depois de cada colheita.",
+            "arvore" => "Terra livre, longe de outras árvores, ou o vaso grande.",
+            "mato" => $"Terra livre. Rende {tipo.Quantidade:0} fibras e cresce de novo depois de colhido.",
+            "cogumelo" => "Perto de uma árvore ou sob um teto, ou o vaso médio.",
+            "flor" => "Terra livre ou o vaso pequeno. As abelhas fazem mel dela.",
+            "cristal" => "Terra livre. Depois de 3 visitas de abelhas, dá um fruto com 3 lascas.",
+            _ => $"Terra livre a até {tipo.Agua} blocos da água.",
+        };
+    }
 
     private void MontarFicha(string? ordem)
     {
@@ -196,13 +236,15 @@ public partial class BarraDeOrdens : Control
         _custos.Clear();
         _ficha.Visible = ordem is not null;
         if (ordem is null) return;
-        _ficha.Position = new Vector2(Mathf.Min(_fileira.Position.X, 1920 - 330), 822);
+        _ficha.Position = new Vector2(Mathf.Min(_fileira.Position.X, 1920 - 330), _fileira.Position.Y - 126);
         _ficha.Em(new ColorRect { Color = new Color("4a3628"), MouseFilter = MouseFilterEnum.Ignore }, 2, 2, 316, 32);
         Estilo.Figura(_ficha, Icone(ordem), 9, 4, 28);
         Estilo.Texto(_ficha, Nome(ordem), 45, 2, 200, 32, 17);
-        var texto = Estilo.Texto(_ficha, Textos.GetValueOrDefault(ordem, ""), 11, 38, 300, 40, 14);
+        var texto = Estilo.Texto(_ficha, Textos.GetValueOrDefault(ordem) ?? Explicar(ordem), 11, 38, 300, 40, 14);
         (texto.AutowrapMode, texto.VerticalAlignment) = (TextServer.AutowrapMode.WordSmart, VerticalAlignment.Top);
         texto.AddThemeConstantOverride("line_spacing", -2);
+        // Antes de quebrar linhas o rótulo se alarga para caber o texto todo; agora volta à largura certa.
+        texto.Size = new Vector2(300, 40);
 
         var (gira, tempo) = (false, 0f);
         IEnumerable<KeyValuePair<string, int>> custo = [];
@@ -214,11 +256,11 @@ public partial class BarraDeOrdens : Control
         else if (ordem.StartsWith("posto:"))
         {
             var posto = _catalogos.Postos[ordem[6..]];
-            (gira, tempo, custo) = (posto.Porta is not null, posto.Montagem, posto.Custo ?? []);
+            (gira, tempo, custo) = (posto.Porta is not null || posto.Enfeite?.Luz is not null, posto.Trilho ? 0f : posto.Montagem, posto.Custo ?? []);
         }
         else if (ordem == "ponte") custo = [new(Colonia.Corda, 0)];
-        else if (ordem == "plantar_batata") custo = [new("base:batata_geodo", 1)];
-        if (gira) Estilo.Texto(Estilo.Painel(_ficha, 254, 6, 58, 24, true), "R gira", 0, 0, 58, 24, 13, lado: HorizontalAlignment.Center);
+        else if (ordem.StartsWith("plantar:") && _catalogos.Plantas[ordem[8..]].Semente is { } semente) custo = [new(semente, 1)];
+        if (gira) Estilo.Texto(Estilo.Painel(_ficha, 254, 6, 58, 24, true), ordem.Contains("lanterna") ? "R teto" : "R gira", 0, 0, 58, 24, 13, lado: HorizontalAlignment.Center);
         var x = 9f;
         // Com quatro materiais, eles se apertam para não cobrir o tempo.
         var passo = custo.Count() > 3 ? 64f : 88f;

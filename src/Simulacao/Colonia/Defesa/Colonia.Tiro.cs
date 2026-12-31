@@ -12,6 +12,8 @@ public sealed class FlechaNoAr
     public required float Dano { get; init; }
     /// <summary>Até quantos blocos atrás do alvo ela ainda acerta outro, com metade da força.</summary>
     public float Atravessa { get; init; }
+    /// <summary>Tiro de sentinela: voa reto, e o Tipo é o do posto.</summary>
+    public bool Faisca { get; init; }
     /// <summary>Segundos de voo, do arco ao alvo.</summary>
     public required float Voo { get; init; }
     public float Falta { get; internal set; }
@@ -20,7 +22,7 @@ public sealed class FlechaNoAr
     public Vector3 Em(float depois)
     {
         var t = Math.Clamp(1f - (Falta - depois) / Voo, 0f, 1f);
-        return Vector3.Lerp(De, Colonia.PeitoDe(Alvo), t) + new Vector3(0f, Voo * 1.6f * t * (1f - t), 0f);
+        return Vector3.Lerp(De, Colonia.PeitoDe(Alvo), t) + new Vector3(0f, (Faisca ? 0f : Voo) * 1.6f * t * (1f - t), 0f);
     }
 }
 
@@ -37,10 +39,10 @@ public sealed partial class Colonia
     private readonly List<FlechaNoAr> _flechas = [];
     public IReadOnlyList<FlechaNoAr> Flechas => _flechas;
 
-    /// <summary>Um Gelmo soltou a corda neste ponto.</summary>
+    /// <summary>Um Gelmo soltou a corda, ou uma sentinela atirou, neste ponto.</summary>
     public event Action<Vector3>? Atirou;
 
-    internal static Vector3 PeitoDe(Oco oco) => oco.Posicao + new Vector3(0f, 1.1f, 0f);
+    internal static Vector3 PeitoDe(Oco oco) => oco.Posicao + new Vector3(0f, 0.55f * oco.Tipo.Altura, 0f);
     private static Vector3 OlhoDe(Gelmo gelmo) => gelmo.Posicao + new Vector3(0f, AlturaDoOlho, 0f);
 
     /// <summary>A arma de tiro que ele veste, ou null.</summary>
@@ -135,15 +137,15 @@ public sealed partial class Colonia
         if (gelmo.Inimigo is null && (gelmo.Ferido || gelmo.Tarefa is { Dono: not null, Automatica: false })) return null;
 
         // Encostado, ele larga o tiro e se defende.
-        if (gelmo.Inimigo is not { } atual || !Junto(gelmo.Celula, atual.Celula))
+        if (gelmo.Inimigo is not { } atual || !AoAlcance(gelmo.Celula, atual))
             foreach (var oco in _ocos)
-                if (Junto(gelmo.Celula, oco.Celula))
+                if (AoAlcance(gelmo.Celula, oco))
                 {
                     Mirar(gelmo, oco);
                     gelmo.Golpe = 0f;
                     break;
                 }
-        if (gelmo.Inimigo is { } colado && _ocos.Contains(colado) && Junto(gelmo.Celula, colado.Celula)) return null;
+        if (gelmo.Inimigo is { } colado && _ocos.Contains(colado) && AoAlcance(gelmo.Celula, colado)) return null;
 
         if (gelmo.Tarefa?.Tipo == TipoTarefa.Encher && gelmo.Flechas == 0) return Esperar(gelmo);
         if (gelmo.Flechas == 0)
@@ -244,6 +246,7 @@ public sealed partial class Colonia
                 _flechas.RemoveAt(i);
                 // Antes de ferir: quem cai sai da lista.
                 var atras = AtrasDoAlvo(flecha);
+                if (!flecha.Faisca && _tiposDeItem![flecha.Tipo].Gruda is > 0f and var gruda) flecha.Alvo.GrudadoAte = Agora + gruda;
                 Ferir(flecha.Alvo, flecha.Dano);
                 if (atras is not null) Ferir(atras, flecha.Dano / 2f);
             }

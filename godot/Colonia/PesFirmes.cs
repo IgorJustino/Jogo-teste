@@ -38,7 +38,7 @@ public partial class PesFirmes : SkeletonModifier3D
             Pe = esqueleto.FindBone("pe" + lado),
             Sola = [new Vector3(x, 0, 0.07f), new Vector3(x, 0, -0.15f)],
         };
-        _pernas = [Criar("_d", 0.14f), Criar("_e", -0.14f)];
+        _pernas = [Criar("_d", 0.157f), Criar("_e", -0.157f)];
     }
 
     public override void _ProcessModificationWithDelta(double delta)

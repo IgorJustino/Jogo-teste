@@ -136,6 +136,7 @@ public class SalvamentoTestes(ITestOutputHelper saida)
                 receitas.Clear(); foreach (var r in copias) receitas.Add(r);
             }
         catalogos.CarregarPostos("base", postos.ToJsonString());
+        catalogos.CarregarInimigos("base", Ler("inimigos.json"));
         catalogos.CarregarInvasoes(Ler("invasoes.json"));
         var carregada = Carregar(bytes, catalogos);
         Assert.NotEqual(Base.Blocos.IndiceDe("base:terra"), catalogos.Blocos.IndiceDe("base:terra"));
@@ -239,12 +240,28 @@ public class SalvamentoTestes(ITestOutputHelper saida)
     }
 
     [Fact]
+    public void Arvore_ferida_e_toco_continuam()
+    {
+        var colonia = Plano(1, true, new Planta("base:carvalho", 28.5f, 8, 20.5f, 0.4f, 1), new Planta("base:pinheiro", 24.5f, 8, 20.5f, 0.4f, 1));
+        colonia.PedirColeta(Em(24, 20));
+        Ate(colonia, () => colonia.TocoEm(Em(24, 20)));
+        var corte = colonia.PedirColeta(Em(28, 20))!;
+        Ate(colonia, () => colonia.VidaDaArvore(Em(28, 20)) == 60f);
+        colonia.Cancelar(corte);
+        var carregada = IdaEVolta(colonia);
+        Assert.True(carregada.TocoEm(Em(24, 20)));
+        Assert.Equal(60f, carregada.VidaDaArvore(Em(28, 20)));
+        Passar(carregada, 23);
+        Assert.Equal(180f, carregada.VidaDaArvore(Em(28, 20)));
+    }
+
+    [Fact]
     public void Plantas_mudas_rebrota_e_agua_represada_com_vazoes_continuam()
     {
         var colonia = Plano(2, true, new Planta("base:batateira", 28.5f, 8, 20.5f, 0.4f, 1));
         colonia.CriarItem("base:batata_geodo", Em(24, 12), 8);
         var plantio = colonia.PedirPlantio(Em(26, 14), "base:batateira_plantada")!;
-        var arvore = colonia.PedirPlantio(Em(20, 14), "base:pinheiro")!;
+        var arvore = colonia.PedirPlantio(Em(20, 14), "base:carvalho")!;
         var colheita = colonia.PedirColeta(Em(28, 20))!;
         Ate(colonia, () => plantio.Estado == EstadoTarefa.Concluida && arvore.Estado == EstadoTarefa.Concluida && colheita.Estado == EstadoTarefa.Concluida);
         for (var x = 30; x < 48; x++) colonia.Mundo.Definir(x, 5, 24, Base.Blocos.IndiceDe("base:pedra_talhada"));
@@ -257,7 +274,7 @@ public class SalvamentoTestes(ITestOutputHelper saida)
         Assert.Equal(antes.ParaX, depois.ParaX); Assert.Equal(antes.ParaZ, depois.ParaZ);
         // Continua até a próxima etapa, ainda com água disponível.
         Passar(carregada, 160);
-        Assert.Contains(carregada.Plantas, p => p.Tipo == "base:pinheiro" && p.Escala > 0.2f);
+        Assert.Contains(carregada.Plantas, p => p.Tipo == "base:carvalho" && p.Escala > 0.2f);
     }
 
     [Fact]
@@ -457,7 +474,7 @@ public class SalvamentoTestes(ITestOutputHelper saida)
         colonia.Tick();
         Assert.Equal(1, colonia.OndaAtual!.Entraram);
         var carregada = IdaEVolta(colonia);
-        Assert.Equal((330f, 330f, 13f), (carregada.Ocos[0].Vida, carregada.Ocos[0].VidaCheia, carregada.Ocos[0].Dano));
+        Assert.Equal((160f, 160f, 8f), (carregada.Ocos[0].Vida, carregada.Ocos[0].VidaCheia, carregada.Ocos[0].Dano));
         var pendente = carregada.OndaAtual!.ProximaEntradaTick;
         Passar(carregada, 14.95);
         Assert.Equal(1, carregada.OndaAtual.Entraram);
@@ -515,14 +532,22 @@ public class SalvamentoTestes(ITestOutputHelper saida)
         var carregada = IdaEVolta(colonia);
         // O amanhecer cancela os invasores nas duas partidas, preservando o plano e os horários salvos.
         colonia.PularParaProximoEntardecer(); carregada.PularParaProximoEntardecer();
-        Passar(colonia, 150); Passar(carregada, 150);
+        // Com pouca comida, eles também param para colher as frutas de perto.
+        Passar(colonia, 260); Passar(carregada, 260);
         Assert.All(obras, o => Assert.True(o.Estado == EstadoTarefa.Concluida, $"{o.Tipo} em {o.Destino}: {o.Estado}, {o.Motivo}"));
         Assert.DoesNotContain(carregada.Tarefas, t => obras.Any(o => o.Id == t.Id));
         Assert.All(carregada.Postos.Where(p => p.Tipo.Id is "base:estrado" or "base:bancada" or "base:armeiro"), p => Assert.True(p.Pronto));
         Assert.Empty(colonia.Postos.Single(p => p.Id == armeiro.Id).Encomendas);
         Assert.Empty(carregada.Postos.Single(p => p.Id == armeiro.Id).Encomendas);
         Assert.Contains(carregada.Itens, i => i.Tipo == "base:espada");
-        Iguais(Materiais(colonia), Materiais(carregada));
+        // No meio da onda, as lutas das duas partidas não andam iguais: o Coração pode estar na árvore, no chão ou nas costas de um deles.
+        var (antes, depois) = (Materiais(colonia), Materiais(carregada));
+        foreach (var (c, materiais) in new[] { (colonia, antes), (carregada, depois) })
+        {
+            materiais.Remove(Colonia.Colonia.CristalDoCoracao, out var noChao);
+            Assert.Equal(1, noChao + c.Ocos.Count(o => o.ComCoracao) + c.Postos.Count(p => p.Tipo.Id == Colonia.Colonia.Coracao && !p.SemCristal));
+        }
+        Iguais(antes, depois);
         saida.WriteLine($"Semente {semente}: obras concluídas nas duas partidas, aos {carregada.Agora:0.00} s.");
     }
 

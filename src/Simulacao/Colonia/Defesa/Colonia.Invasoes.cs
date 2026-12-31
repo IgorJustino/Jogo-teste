@@ -1,3 +1,5 @@
+using Simulacao.Conteudo;
+
 namespace Simulacao.Colonia;
 
 public sealed partial class Colonia
@@ -60,6 +62,11 @@ public sealed partial class Colonia
         if (onda.Cancelada || onda.Entradas.Count < ladosEsperados || falta > 0 || onda.Entraram >= onda.Quantidade) return;
         var tickCalendario = calendario.Tick + calendario.DeslocamentoTicks;
         if (tickCalendario < onda.ProximaEntradaTick) return;
+        var vivos = 0;
+        foreach (var oco in _ocos)
+            if (oco.DaOnda) vivos++;
+        // Sem lugar no mapa, o próximo espera na borda até um deles cair.
+        if (vivos >= calendario.Regras.VivosAoMesmoTempo) return;
         var entrada = onda.Entradas[onda.Entraram % onda.Entradas.Count];
         // Tampar o ponto anunciado não segura a onda: entram pelo lugar livre mais perto, na mesma borda.
         var celula = _navegacao.PodeFicar(entrada.Celula) && !OcoOcupa(entrada.Celula, null) ? entrada.Celula : AcharEntrada(entrada.Borda);
@@ -69,9 +76,9 @@ public sealed partial class Colonia
             return;
         }
         onda.Motivo = null;
-        CriarOco(c0, true, calendario.Vida(noite), calendario.Golpe(noite));
+        CriarOco(c0, true, TipoDoInimigo(calendario.TipoNaVez(noite, onda.Entraram)));
         onda.Entraram++;
-        onda.ProximaEntradaTick = tickCalendario + calendario.TicksEntreEntradas(onda.Quantidade);
+        onda.ProximaEntradaTick = tickCalendario + calendario.TicksEntreEntradas(onda.Quantidade, onda.Entraram);
     }
 
     private Celula? AcharEntrada(BordaDoMapa borda)
@@ -95,10 +102,13 @@ public sealed partial class Colonia
         return null;
     }
 
-    private Oco CriarOco(Celula c, bool daOnda, float vida, float dano)
+    /// <summary>O tipo do catálogo. Sem catálogo só existe o Vulto.</summary>
+    public TipoInimigo TipoDoInimigo(string id) => _catalogos?.Inimigos.GetValueOrDefault(id) ?? (id == TipoInimigo.Vulto.Id ? TipoInimigo.Vulto : throw new FormatException($"Não existe o inimigo '{id}'."));
+
+    private Oco CriarOco(Celula c, bool daOnda, TipoInimigo tipo, Celula? saida = null)
     {
-        var oco = new Oco { Id = _proximoId++, Saida = c, Celula = c, Posicao = c.Centro, PosicaoAnterior = c.Centro, DaOnda = daOnda,
-            Vida = vida, VidaCheia = vida, Dano = dano, Pesquisa = new BuscaDoOco(PassosDoOco) };
+        var oco = new Oco { Tipo = tipo, Id = _proximoId++, Saida = saida ?? c, Celula = c, Posicao = c.Centro, PosicaoAnterior = c.Centro, DaOnda = daOnda,
+            Vida = tipo.Vida, VidaCheia = tipo.Vida, Dano = tipo.Golpe, Pesquisa = BuscaDe(tipo) };
         _ocos.Add(oco);
         return oco;
     }

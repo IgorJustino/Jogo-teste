@@ -65,63 +65,47 @@ public class OndaTestes(ITestOutputHelper saida)
     [Theory]
     [InlineData(1, 1)]
     [InlineData(3, 3)]
-    [InlineData(8, 8)]
-    [InlineData(9, 8)]
-    [InlineData(10, 9)]
-    [InlineData(16, 12)]
-    [InlineData(25, 16)]
-    [InlineData(50, 25)]
-    [InlineData(70, 30)]
-    [InlineData(500, 30)]
+    [InlineData(4, 5)]
+    [InlineData(8, 12)]
+    [InlineData(9, 13)]
+    [InlineData(16, 22)]
+    [InlineData(25, 32)]
+    [InlineData(50, 48)]
+    [InlineData(70, 60)]
+    [InlineData(500, 60)]
     public void A_quantidade_sobe_ate_a_onda_70(int onda, int ocos)
     {
         var calendario = new Calendario(Base.Tudo.Invasoes!);
         Assert.Equal((onda, ocos), (calendario.Onda(onda), calendario.Quantidade(onda)));
     }
 
-    [Theory]
-    [InlineData(1, 250, 10)]
-    [InlineData(2, 277, 11)]
-    [InlineData(4, 330, 13)]
-    [InlineData(6, 390, 15)]
-    [InlineData(7, 495, 19.5)]
-    [InlineData(8, 600, 24)]
-    [InlineData(25, 950, 36)]
-    [InlineData(500, 1050, 40)]
-    public void Vida_e_golpe_sobem_com_a_onda(int onda, float vida, float golpe)
-    {
-        var calendario = new Calendario(Base.Tudo.Invasoes!);
-        Assert.Equal((vida, golpe), (calendario.Vida(onda), calendario.Golpe(onda)));
-    }
-
     [Fact]
-    public void Oco_da_onda_entra_mais_forte_e_o_chamado_por_teste_continua_comum()
+    public void Oco_de_uma_onda_alta_tem_a_mesma_forca_do_chamado_por_teste()
     {
         var colonia = Criar();
         Entardecer(colonia, 8);
         Passar(colonia, 120);
         var oco = Assert.Single(colonia.Ocos);
-        Assert.Equal((600f, 600f, 24f), (oco.Vida, oco.VidaCheia, oco.Dano));
+        Assert.Equal((160f, 160f, 8f), (oco.Vida, oco.VidaCheia, oco.Dano));
         var comum = colonia.ChamarOco()!;
         Assert.Equal((Oco.VidaComum, Oco.VidaComum, Oco.GolpeComum), (comum.Vida, comum.VidaCheia, comum.Dano));
-        // Um Gelmo com o cristal na mão, ao lado dele, leva o golpe desta onda.
+        // Um Gelmo com o cristal na mão, ao lado dele, leva o golpe dele.
         colonia.Ocos.ToList().ForEach(o => Por(o, o == oco ? 20 : 40, 20));
         var gelmo = colonia.CriarGelmo("Alvo", new Celula(21, 8, 20));
         colonia.OrdenarAtacar([gelmo], oco);
         for (var i = 0; i < 60 && gelmo.Vida >= 100f; i++) colonia.Tick();
-        Assert.InRange(gelmo.Vida, 75.9f, 76.5f);
+        Assert.InRange(gelmo.Vida, 91.9f, 92.5f);
     }
 
     [Theory]
     [InlineData(1, 1, 1, 300)]
     [InlineData(2, 2, 1, 300)]
     [InlineData(3, 3, 1, 300)]
-    [InlineData(4, 4, 2, 300)]
-    [InlineData(8, 8, 2, 300)]
-    [InlineData(16, 12, 2, 200)]
-    [InlineData(25, 16, 2, 150)]
-    [InlineData(70, 30, 2, 80)]
-    public void Noites_quantidades_lados_e_intervalo_real_entre_as_chegadas(int noite, int quantidade, int lados, int ticks)
+    [InlineData(4, 5, 2, 300)]
+    [InlineData(6, 8, 2, 300)]
+    [InlineData(8, 12, 2, 1100)]
+    [InlineData(16, 22, 2, 554)]
+    public void Noites_quantidades_lados_e_intervalo_real_entre_as_chegadas(int noite, int quantidade, int lados, int pausa)
     {
         var colonia = Criar();
         Entardecer(colonia, noite);
@@ -137,6 +121,8 @@ public class OndaTestes(ITestOutputHelper saida)
         Por(colonia.Ocos[0], 20, 20);
         for (var i = 1; i < quantidade; i++)
         {
+            // Acima de 8 eles vêm em bandos de 6: um por segundo e uma pausa.
+            var ticks = quantidade > 8 && i % 6 != 0 ? 20 : pausa;
             for (var t = 1; t < ticks; t++) colonia.Tick();
             Assert.Equal(i, onda.Entraram);
             colonia.Tick();
@@ -556,9 +542,6 @@ public class OndaTestes(ITestOutputHelper saida)
     [InlineData("""[{ "onda": 1, "ocos": 5 }, { "onda": 8, "ocos": 4 }]""")]
     [InlineData("""[{ "onda": 1, "ocos": 1 }, { "onda": 1, "ocos": 4 }]""")]
     [InlineData("""[{ "onda": 1, "ocos": 500 }]""")]
-    [InlineData("""[{ "onda": 1, "ocos": 1, "vida": 0 }]""")]
-    [InlineData("""[{ "onda": 1, "ocos": 1, "vida": 300 }, { "onda": 8, "ocos": 4, "vida": 250 }]""")]
-    [InlineData("""[{ "onda": 1, "ocos": 1, "golpe": 12 }, { "onda": 8, "ocos": 4, "golpe": 11 }]""")]
     [InlineData("[]")]
     public void Catalogo_recusa_ondas_fora_de_ordem_ou_que_nao_cabem_na_noite(string ondas) => Assert.Throws<FormatException>(() => new Catalogos().CarregarInvasoes(
         $$"""{ "diaSegundos": 360, "entardecerSegundos": 120, "noiteSegundos": 240, "primeiraNoite": 1, "intervaloNoites": 1, "ondas": {{ondas}}, "doisLadosDesdeNoite": 4, "intervaloEntradasSegundos": 15, "avisoSegundos": 60 }"""));

@@ -121,7 +121,10 @@ public class PonteEPlantioTestes(ITestOutputHelper saida)
         Assert.Equal(1, Total(colonia, "base:cascalho"));
         Assert.NotNull(colonia.PedirColeta(Em(20, 20), "cortar"));
         Passar(colonia, 30);
-        Assert.InRange(Total(colonia, "base:lenha"), 5, 7);
+        Assert.InRange(Total(colonia, "base:lenha"), 2, 2);
+        Assert.Null(colonia.PedirPlantio(Em(20, 20), "base:pinheiro"));
+        Assert.NotNull(colonia.PedirColeta(Em(20, 20), "cortar"));
+        Passar(colonia, 20);
         Assert.NotNull(colonia.PedirPlantio(Em(20, 20), "base:pinheiro"));
     }
 
@@ -131,7 +134,7 @@ public class PonteEPlantioTestes(ITestOutputHelper saida)
         var colonia = Criar(abismo: false);
         _mundo.Definir(10, Chao - 1, 30, Base.Blocos.IndiceDe("base:pedra"));
         Assert.Null(colonia.PedirPlantio(Em(10, 30), "base:pinheiro"));
-        colonia.PedirPlantio(Em(20, 20), "base:pinheiro");
+        colonia.PedirPlantio(Em(20, 20), "base:carvalho");
         Passar(colonia, 30);
         for (var y = 0; y < 5; y++) _mundo.Definir(21, Chao + y, 20, Base.Blocos.IndiceDe("base:pedra"));
         _mundo.Definir(20, Chao + 4, 20, Base.Blocos.IndiceDe("base:pedra"));

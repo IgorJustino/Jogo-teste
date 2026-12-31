@@ -20,7 +20,23 @@ public static class ModelosCarga
     public static Transform3D BocaDoCesto { get; } = new(Basis.Identity, Cesto.Lugares["Nivel3"].Origin);
 
     /// <summary>O item aparece com o modelo dele, deitado na boca do cesto.</summary>
-    public static bool PorCima(TipoItem tipo) => tipo.Recheio is null && NoShoiko(tipo.Forma) is null;
+    public static bool PorCima(TipoItem tipo) => tipo.Recheio is null && NoShoiko(tipo.Forma) is null && tipo.Forma != "colmeia";
+
+    // As toras vão em pé, lado a lado, no tamanho real. O shoiko mede 0,865 por bloco, como o Gelmo em repouso; o pé e a
+    // frente da carga são os mesmos da pedra, e a corda do feixe antigo é alargada até dar a volta nelas.
+    private const float Bloco = 0.865f, Frente = 0.4f, FeixeLargo = 0.37f, FeixeFundo = 0.366f;
+    private const float RaioNasCostas = ModelosArmazem.RaioDaTora * Bloco;
+
+    private static Transform3D LugarDaTora(int i, int quantas) => new(
+        new Basis(Vector3.Back, Mathf.Pi / 2f).Scaled(Vector3.One * Bloco),
+        new Vector3(quantas == 1 ? 0f : (i - 0.5f) * 2.02f * RaioNasCostas, Shoiko.Lugares["LugarPedra0"].Origin.Y, Frente + RaioNasCostas));
+
+    // Cresce a partir da frente da carga, que fica encostada nas costas.
+    private static Transform3D VoltaDaCorda(int quantas)
+    {
+        var cresce = new Vector3((quantas == 1 ? 1f : 2f) * RaioNasCostas / FeixeLargo, 1f, 2f * RaioNasCostas / FeixeFundo);
+        return new Transform3D(Basis.FromScale(cresce), Vector3.Back * Frente * (1f - cresce.Z));
+    }
 
     private static (string Peca, int PorCamada)? NoShoiko(string forma) =>
         forma switch { "bloco" => ("Pedra", 1), "tora" => ("Tora", 2), "tabua" => ("Tabua", 2), "barra" => ("Barra", 1), _ => null };
@@ -34,19 +50,29 @@ public static class ModelosCarga
 
         var carga = new List<(Mesh, Transform3D)>();
         List<(Mesh, Transform3D)> perto, longe;
-        if (NoShoiko(tipo.Forma) is var (peca, porCamada))
+        if (tipo.Forma == "colmeia")
+        {
+            perto = [(Shoiko.Malhas["Shoiko"], Transform3D.Identity), ModelosJardim.NasCostas(tipo)];
+            longe = [(Shoiko.Malhas["ShoikoLonge"], Transform3D.Identity), ModelosJardim.NasCostas(tipo)];
+        }
+        else if (NoShoiko(tipo.Forma) is var (peca, porCamada))
         {
             var cabem = 0;
             while (Shoiko.Lugares.ContainsKey($"Lugar{peca}{cabem}")) cabem++;
             quanto = Mathf.Min(quanto, cabem);
             for (var i = 0; i < quanto; i++)
             {
+                if (peca == "Tora")
+                {
+                    carga.Add((ModelosArmazem.Peca("Tora" + i % 2), LugarDaTora(i, quanto)));
+                    continue;
+                }
                 var lugar = Shoiko.Lugares[$"Lugar{peca}{i}"];
                 // Sozinha na camada, a peça fica no meio.
                 if (porCamada == 2 && i % 2 == 0 && i == quanto - 1) lugar.Origin = (lugar.Origin + Shoiko.Lugares[$"Lugar{peca}{i + 1}"].Origin) / 2f;
                 carga.Add((peca == "Barra" ? ModelosForno.Barra(tipo.Id) : ModelosArmazem.Peca(peca + i % 2), lugar));
             }
-            perto = [(Shoiko.Malhas["Shoiko"], Transform3D.Identity), (Shoiko.Malhas[$"Corda{peca}{(quanto + porCamada - 1) / porCamada}"], Transform3D.Identity), .. carga];
+            perto = [(Shoiko.Malhas["Shoiko"], Transform3D.Identity), (Shoiko.Malhas[$"Corda{peca}{(quanto + porCamada - 1) / porCamada}"], peca == "Tora" ? VoltaDaCorda(quanto) : Transform3D.Identity), .. carga];
             longe = [(Shoiko.Malhas["ShoikoLonge"], Transform3D.Identity), .. carga];
         }
         else

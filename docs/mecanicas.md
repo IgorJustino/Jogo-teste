@@ -6,6 +6,9 @@ Decisão: a função do Gelmo vem do equipamento que ele usa, não de uma profis
 
 - F5 salva a partida em `user://salvamentos`, sempre num arquivo novo: nenhum salvamento manual é apagado sozinho.
 - F6 abre a lista com nome, dia e data. Carregar abre a partida escolhida numa cena nova; Apagar pede confirmação.
+- O jogo abre no menu inicial: Continuar (último salvamento), Novo mundo, Abrir partida salva, som, sombras e Sair.
+- Esc guarda a ferramenta, fecha janelas e solta a seleção; sem nada disso, pausa e abre o menu. Sair por ele oferece salvar antes.
+- Modo debug, ligado nesse menu: criar qualquer inimigo do catálogo ou um Gelmo onde clicar, construir na hora e sem material, e ir para o entardecer. F9 e F10 só valem com ele ligado. Ele não vai para o salvamento.
   A simulação espera enquanto a lista está aberta. Arquivo inválido mostra o erro e conserva a partida atual.
 - Cada amanhecer gera um salvamento automático; ficam os três últimos, além dos manuais. O aviso confirma: "Partida salva".
 - O retrato acontece entre ticks. Compactação e disco ficam em segundo plano, e fechar a janela espera a gravação terminar.
@@ -93,6 +96,13 @@ Decisão: a função do Gelmo vem do equipamento que ele usa, não de uma profis
 - A peça toma forma em cima da bigorna, com a silhueta do que falta. Ninguém pisa na forja; pronta, a peça vai para o armeiro.
 - Armeiro (`base:suporte_armas`, 3x1): 2 toras e 8 tábuas. Guarda 5 espadas, 5 arcos ou 5 bestas (sem misturar), 5 escudos e 5 capacetes; quem veste tira uma peça só. A armadura do peito ainda não tem lugar nele.
 
+### Sentinela de cristal
+- `base:sentinela`, 1x1 e quase 3 de altura: 4 toras. Fica no menu Defesa e precisa de espaço livre em cima.
+- Atira sozinha a cada 1,5 s, 10 de dano, a até 14 blocos, só no que enxerga: bloco e porta tapam. Escolhe como o arqueiro: quem mexe no Coração, depois o mais perto, e ninguém que já vá cair.
+- Gasta lascas de cristal: cabem 4, de qualquer cor, com 10 tiros cada. Os Gelmos trazem sozinhos, também para completar. Vazia, avisa "sem lascas de cristal".
+- As lascas do tronco mostram a carga. Desmontada, devolve as que não foram usadas; derrubada, metade.
+- A árvore-mãe sustenta 2, 4, 6 e 8, conforme o tamanho dela. As obras também contam.
+
 ### Arqueiro: arco, flecha de pedra, bancada e caixa
 - Bancada do arqueiro (`base:bancada_arco`, 3x2): 4 toras, 4 tábuas e 2 cordas. Por encomenda: arco (1 tora e 2 cordas, 20 s) e 20 flechas de pedra (1 tábua e 5 cascalhos, 15 s).
 - Caixa de flechas (`base:caixa_flechas`, 1x1): 4 tábuas, guarda 100.
@@ -133,13 +143,12 @@ Decisão: a função do Gelmo vem do equipamento que ele usa, não de uma profis
   escolher uma manda tirá-la e largá-la, e "tirar tudo" larga o conjunto inteiro de uma vez. Equipamento vestido mantém sua identidade, sai dos itens soltos e não ocupa a carga.
 - O golpe vem da arma equipada (o maior golpe, se um mod permitir armas em lugares diferentes); sem arma, usa o martelo.
   As frações de defesa de todos os lugares se somam, limitadas a 100%, e multiplicam o dano recebido por `1 − defesa`.
-  As quatro peças podem ser vestidas juntas: a espada dá golpe 16, e escudo, capacete e armadura somam 65% de defesa (cada golpe de 10 tira 3,5 de vida).
+  As quatro peças podem ser vestidas juntas: a espada dá golpe 16, e escudo, capacete e armadura somam 65% de defesa (cada golpe de 8 tira 2,8 de vida).
 - `equipamento.lentidao` é opcional (padrão 0), uma fração finita de 0 a 1 validada no catálogo. Soma entre peças, limitada a 100%,
   e multiplica somente o deslocamento ao andar por `1 − lentidao`, inclusive ao subir escadas e perseguir na luta.
   Combina com o ritmo da fome; não muda intervalo dos golpes, nado nem queda. Tirar a peça restaura a velocidade imediatamente.
   A passada animada usa a velocidade realmente percorrida, acompanhando essa redução.
-- No teste de duelo em terreno plano, um Gelmo sozinho com o conjunto completo vence um Oco com **61,50 de vida** (11 golpes recebidos de 3,5),
-  em vez dos aproximadamente 58 estimados. Os valores de vida, golpe, defesa e intervalo não foram alterados para ajustar o resultado.
+- No teste de duelo em terreno plano, um Gelmo sozinho com o conjunto completo vence um Vulto com **80,4 de vida** (7 golpes recebidos de 2,8).
 - Equipado, o Gelmo só luta. Com qualquer peça de combate no corpo ele não cava, constrói, produz, planta nem carrega; ainda anda, come,
   descansa e troca de peça. As tarefas do quadro ficam livres para os colegas; se todos estiverem equipados, a lista de problemas avisa.
   Mandá-lo pegar algo deixa a ordem esperando com "equipado só luta: tire o equipamento (F3)". Parado, aparece "de guarda".
@@ -198,12 +207,14 @@ Decisão: a função do Gelmo vem do equipamento que ele usa, não de uma profis
 
 ## Prioridades de trabalho
 
-- Ordem de escolha: ordem direta, urgente, prioridade do tipo de trabalho e, no empate, a mais perto.
-- Tipos: construir, produzir, transportar, cavar, cortar, colher fibra, plantar, colher batata.
-  Níveis: alta, normal, baixa, parado. Começa tudo em normal, menos construir e colher batata, em alta.
-- Tarefa que não pode ser feita agora não segura as de prioridade menor.
-- Urgente se marca sobre obras ou postos e vale até para um tipo parado. No posto, vale para o abastecimento.
-- Mudar a prioridade não interrompe quem já começou.
+- Tudo que se marca entra num setor de obra, escavação, derrubada, colheita ou plantação. Vai para o setor ativo; sem nenhum, o jogo cria um.
+- Níveis: interrompida, baixa, neutra, alta e muito alta. A obra segue o setor, a não ser que receba uma prioridade só dela.
+- Ordem de escolha: ordem direta, prioridade e, no empate, a mais perto. O que não pode ser feito agora não segura o resto.
+- Só "muito alta" tira um Gelmo do que ia fazer, e nunca quem já está com a mão na massa, carrega algo, cumpre ordem direta ou é de outro setor.
+- Gelmo designado trabalha no setor dele e termina antes o que começou. Sem serviço possível ali, ajuda os outros, se a opção estiver ligada.
+- Quem está equipado para lutar não é designado.
+- Produzir, carregar e colher comida madura não têm setor: a prioridade fica na janela Colônia.
+- Marcos: cinco estrelas em `mods/base/marcos.json`. Os objetivos são exemplos.
 
 ## Batata-geodo e fome (valores iniciais, a ajustar)
 
@@ -220,6 +231,17 @@ Decisão: a função do Gelmo vem do equipamento que ele usa, não de uma profis
 - Fogueira com mesa (3x4): custa 25 cascalhos e 3 toras. Seis assentos e lugar para 16 batatas, que a colônia abastece sozinha.
   Quem pega a batata a até 30 blocos dela vai comer sentado, e a refeição rende 25% a mais.
   Sem mesa perto, sem assento livre ou sem caminho, come onde está.
+
+## Frutas, horta, cogumelos e jardim (valores iniciais, a ajustar)
+
+- Tudo fica em `plantas.json`. Flores, colmeias, mel, cristais, lanternas e vasos: `plano-colmeias-lanternas-vasos.md`.
+- Horta: cenoura, beterraba, repolho, tomate e trigo, em terra arada a até 6 blocos da água. Gasta 1 do próprio vegetal por pé e rebrota em 8 min, como a batata. O mapa nasce com 12 pés de cada.
+- Cogumelos: vermelho, bege e azul. Só crescem à sombra (perto de uma árvore ou sob um teto) ou no vaso médio.
+- Frutíferas: macieira, mangueira, laranjeira, pessegueiro, limoeiro e goiabeira, 5 de cada no mapa. Uma muda cresce em 12 min; carregada, rende 5 frutas em 4 s e volta a dar em 8 min. Cortada, rende 2 toras.
+- Saciedade: batata 60, repolho 50, cenoura, beterraba, favo e a maioria das frutas 40, tomate 35, cogumelos 30, limão e trigo 25. Fazer pão e outras receitas fica para depois.
+- A comida plantada e a das frutíferas perto da colônia são colhidas sozinhas, dentro do mesmo limite de 10 por Gelmo.
+- Na interface: Plantar mostra todas as espécies; Colher tem "comida" e "cristais"; o grupo Jardim tem colmeia, lanternas (R pendura no teto) e vasos.
+  Clicar numa colmeia mostra abelhas, favos e flores; o botão direito no chão a leva para lá.
 
 ## Coração, camas e nascimento (valores iniciais, a ajustar)
 
@@ -239,12 +261,14 @@ Decisão: a função do Gelmo vem do equipamento que ele usa, não de uma profis
   O primeiro dia tem 13 minutos de luz e o segundo, 7 (`primeirosDias`), para o começo ser mais calmo.
   O relógio no alto mostra o dia, a fase e o tempo até o próximo ataque. A luz passa suavemente do dia conhecido para o laranja e o azul da noite;
   enquanto não há tochas, a iluminação ambiente permite jogar. O Environment é duplicado antes de mudar; o sol varia só um grau, sem chegar perto do horizonte.
-- Toda noite tem ataque: aos 15 minutos, aos 28 e depois a cada 12. Vem 1 Oco na 1ª onda, 8 na 8ª, 12 na 16ª, 16 na 25ª, 25 na 50ª e 30 da 70ª em diante;
+- Toda noite tem ataque: aos 15 minutos, aos 28 e depois a cada 12. Vem 1 inimigo na 1ª onda, 5 na 4ª, 12 na 8ª, 22 na 16ª, 32 na 25ª, 48 na 50ª e 60 da 70ª em diante, perto de metade Lascas a partir da 6ª;
+  o Colosso vem junto, no lugar de um Vulto: 1 da 10ª em diante, 2 da 25ª e 3 da 50ª (aprovado em 30/12/2026);
   entre esses pontos, a quantidade sobe aos poucos. Entram um a cada 15 segundos, contando do início da noite; nas ondas com mais de 8, o intervalo encolhe
   para todos entrarem até a metade da noite. Até a 3ª onda usam um lado; da 4ª em diante, dois.
-- Os Ocos ficam mais fortes a cada onda (`vida` e `golpe` em `mods/base/invasoes.json`): vida 250 e golpe 10 na 1ª, 330 e 13 na 4ª, 390 e 15 na 6ª, 600 e 24 na 8ª,
-  850 e 32 na 16ª, 950 e 36 na 25ª, 1050 e 40 da 50ª em diante. O golpe em muros e portas não cresce, para o castelo valer cada vez mais.
-  O aviso da tarde mostra a vida e o golpe da onda. O Oco do F9 continua com 250 e 10.
+- A vida e o golpe de cada inimigo são fixos (`mods/base/inimigos.json`): Vulto 160 e 8, Lasca 80 e 7, Colosso 600 e 34. A dificuldade vem da quantidade e dos tipos novos (decisão de 30/12/2026).
+  Nas ondas com mais de 8, eles vêm em bandos de 6 (`grupo`), um por segundo, com uma pausa entre os bandos. No máximo 30 da onda ficam vivos ao mesmo tempo
+  (`vivosAoMesmoTempo`): os outros entram conforme esses caem, e o aviso diz quantos faltam. O aviso da tarde mostra quantos vêm de cada tipo.
+  O golpe em muros e portas é o mesmo para todos.
 - Uma onda está vencida quando todos os Ocos dela entraram e caíram, ou quando amanhece; se um Oco ainda foge com o Coração, ela espera o desfecho.
   O F10 pula a noite e também conta a onda: é só para teste.
 - A árvore-mãe sustenta 10 Gelmos; depois da onda 8, 15; da 16, 20; da 50, 23 (`limitesDeGelmos`). Ela cresce de tamanho junto. No limite, o casulo não recebe semente e diz qual onda falta.
@@ -258,7 +282,7 @@ Decisão: a função do Gelmo vem do equipamento que ele usa, não de uma profis
   entram pelo lugar livre mais perto na mesma borda; só a borda inteira fechada os faz esperar. Quem se atrasa não entra junto com o seguinte: o intervalo entre chegadas sempre vale. O que não entrar até o amanhecer é cancelado.
 - No amanhecer, os Ocos da onda sem o cristal se desfazem em névoa e as entradas pendentes são canceladas.
   O portador continua fugindo até cair ou sair do mapa. F9 continua chamando um Oco de teste pela borda norte ou sul, de dia ou à noite,
-  e esse Oco não se desfaz no amanhecer. Todos andam a 2 blocos/s e têm 250 de vida.
+  e esse Oco não se desfaz no amanhecer. Todos andam a 2 blocos/s.
 - F10 pula para o próximo início de entardecer. Só desloca o calendário; não avança fome, crescimento, tarefas, água ou golpes.
   Cruzar um amanhecer com esse pulo aplica o mesmo cancelamento e a mesma névoa. Apenas `InicioDeJogo` liga o calendário;
   uma colônia criada diretamente continua sem ataques automáticos.
@@ -273,9 +297,9 @@ Decisão: a função do Gelmo vem do equipamento que ele usa, não de uma profis
   a busca reutiliza seus buffers quando o alvo muda.
 - Gelmos a até 12 blocos largam o trabalho e lutam com o martelo (8 a cada 0,9 s). Se ele estiver arrancando ou levando
   o Coração, o alarme chega a 40 blocos. Ordem direta do jogador vem antes da luta; botão direito no Oco manda atacar.
-- Gelmo tem 100 de vida; o Oco tira o golpe da onda (10 na 1ª) a cada 1,2 s. Em zero, desmaia por 15 s e vai para uma cama livre, onde se recupera
+- Gelmo tem 100 de vida; o Vulto tira 8 e a Lasca 7 a cada 1,2 s; o Colosso, 34 a cada 1,7 s. Em zero, desmaia por 15 s e vai para uma cama livre, onde se recupera
   em 40 s. Sem cama, descansa no chão e volta com 60 de vida. Ninguém morre.
-- Com martelo, um Gelmo sozinho perde e três vencem. Sozinho com espada ainda perde; com espada e escudo vence.
+- Com martelo, um Gelmo sozinho perde e três vencem. Sozinho com espada vence um Vulto e sai com uns 45% da vida; com escudo, sai melhor.
 
 ## Economia da pedra
 
@@ -290,11 +314,19 @@ Decisão: a função do Gelmo vem do equipamento que ele usa, não de uma profis
 
 ## Madeira, fibra e ferro (valores iniciais, a ajustar)
 
-- Pinheiro: 4 toras, 5 s. Carvalho: 6 toras, 7 s. Variam com o tamanho.
+- Carvalho (a árvore média): 2 toras. Pinheiro (a grande): 3 toras. Toda tora tem 2 blocos de comprimento, como a pedra, em todo lugar.
+- Toda árvore de corte tem 180 de vida, e cada golpe do machado tira 60: cai no terceiro. Um golpe dura 1 s e conta aos 0,42 s. 20 s sem golpe, e ela recupera 60 a cada 2 s.
+- Ela cai para o lado oposto ao de quem a cortou e deixa um toco, que impede cavar, construir e plantar ali até ser arrancado (2 s, com a ordem de cortar ou de cavar). Desabamento e Oco levam o toco junto.
+- O monte de toras fica no meio da queda, se houver chão livre, e ninguém o recolhe nos primeiros 4 s. A queda é só desenho: a árvore tomba até 25°, vira toras, e a física da Godot cuida delas até pararem.
+- Só em foto, à espera de aprovação e de regra: macieira, mangueira, laranjeira, pessegueiro, limoeiro, goiabeira, beterraba, cenoura, repolho, tomate, trigo e três cogumelos.
+- Um degrau de um bloco é vencido com um pulo, para cima ou para baixo. Escada e rampa se sobem andando.
 - Plantar árvore não pede semente: o jogador marca a área, em grama ou terra, e os Gelmos plantam (3 s por árvore).
-  Pinheiro cresce em 10 min, a 3 blocos de outra árvore; carvalho em 15 min, a 5 blocos.
+  Pinheiro cresce em 15 min, a 3 blocos de outra árvore; carvalho em 10 min, a 5 blocos.
   A muda não barra o caminho nem pode ser cortada; sob um teto, ela espera para crescer.
 - Arbusto: 15 fibras. Tufo de capim: 5 fibras.
+  O capim nasce em moitas de vários tufos e os arbustos têm três aparências, que rendem o mesmo. Há dos dois na área inicial, a partir de 11 blocos da árvore-mãe.
+  Os dois se plantam em terra livre, longe da água também, e gastam 1 fibra. O capim plantado cresce em 240 s e o arbusto em 600 s; colhidos, crescem de novo.
+  Quem manda colher é o jogador. O que nasceu sozinho no mapa não volta depois de colhido.
 - Cobre: veios comuns e rasos, metade à vista nos paredões, em verde. 10 minérios por bloco.
 - Ferro: mais fundo, só um veio em cada quatro à vista. 10 minérios por bloco.
 - Bancada de corda e tecido (2x2): custa 3 toras. 15 fibras viram 1 corda em 8 s; 20 fibras viram 1 tecido em 12 s. O jogador escolhe qual.
@@ -310,6 +342,25 @@ Decisão: a função do Gelmo vem do equipamento que ele usa, não de uma profis
   O jogador escolhe o metal com um clique na fornalha; trocar devolve ao chão o material que não serve mais.
 - Carga por viagem: 2 toras; 4 barras; 4 cordas; 20 fibras ou minérios; 25 cascalhos.
 - Desmontar um posto devolve o custo inteiro.
+
+## Trilho
+Etapas 1 e 2 de `plano-trilho.md`. O túnel ainda não existe.
+- A forja faz 4 trilhos com 1 tábua e 1 barra, de ferro ou de cobre (10 s). Cada bloco de trilho gasta 1.
+- Marca-se arrastando, no grupo Trilhos da barra. O traçado acompanha o chão e, fora de linha, faz uma curva só, do lado em que der certo.
+- Sobe ou desce 1 bloco por vez, com trilho reto antes e depois da subida. Se não dá, a prévia fica vermelha e diz o motivo.
+- A forma vem dos vizinhos (`Colonia.FormaEm`): com um trilho 1 bloco acima, a peça de baixo se inclina; com dois lados opostos é reta; com dois lados vizinhos, curva. Ainda não há cruzamento.
+- A obra é dividida em trechos de até 4 blocos. Com poucos trilhos, os Gelmos completam um trecho antes de abastecer outro; os urgentes vêm primeiro. Marcado ou pronto, o lugar não aceita bloco, planta nem posto; os Gelmos andam por cima.
+- Desmontar, também arrastando, devolve o trilho. Se o chão some, ele se solta e devolve o item.
+
+### Carrinho e estações
+- Duas estações de 4x2, postas ao lado do trilho: a de carga já vem com o carrinho (8 tábuas e 3 barras de ferro); a de descarga custa 4 tábuas e 1 barra. Cada uma tem uma caixa de cascalho e uma de minério, que aceita ferro ou cobre.
+- A linha é a dos trilhos ligados uns aos outros. O carrinho para perto do meio de cada estação, nunca numa subida, e precisa de 1 bloco livre além de cada parada, para quem empurra. Um carrinho por linha.
+- Os Gelmos levam cascalho e minério para a estação de carga, como para um armazém. O carrinho leva 200, misturados. Parte cheio, ou com o que tiver depois de 15 s sem ninguém trazendo mais.
+- Empurrar é trabalho de transporte: qualquer Gelmo livre assume, a 1,8 bloco/s, e outro continua de onde o carrinho ficou.
+- Descarrega sozinho, 40 por segundo: primeiro nos armazéns a até 3 blocos da estação de descarga, depois nas caixas dela. Vazio, um Gelmo o leva de volta.
+- Parado, mostra o motivo em cima dele e na lista de problemas. Clicar na estação de carga diz quanto há no carrinho.
+- Sem o trilho embaixo, ou com a estação desmontada, a carga cai no chão e nada se perde. A viagem entra no salvamento.
+- Regras em `Colonia.Carrinhos.cs`, visual em `VisualCarrinhos.cs`. Em `postos.json`, `carrinho` é a capacidade e `descarga` marca onde ele se esvazia.
 
 ## Ponte de corda
 

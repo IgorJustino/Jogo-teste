@@ -1,0 +1,8 @@
+[
+  { "id": "base:vulto", "nome": "Vulto", "plural": "Vultos", "vida": 160, "golpe": 8, "velocidade": 2 },
+  { "id": "base:lasca", "nome": "Lasca", "plural": "Lascas", "feminino": true, "vida": 80, "golpe": 7, "velocidade": 2, "altura": 1 },
+  { "id": "base:colosso", "nome": "Colosso", "plural": "Colossos", "vida": 600, "golpe": 34, "velocidade": 1.6, "velocidadeComCoracao": 1.1, "altura": 2.8,
+    "intervalo": 1.7, "obra": 90, "corpo": 2, "arremesso": { "altura": 2, "distancia": 4, "aCada": 2 } },
+  { "id": "base:fundeiro", "nome": "Fundeiro", "plural": "Fundeiros", "vida": 120, "golpe": 10, "velocidade": 2, "altura": 2,
+    "intervalo": 1.4, "pedrada": { "dano": 20, "alcance": 12, "intervalo": 4, "duracao": 2.4, "solta": 1.1 } }
+]

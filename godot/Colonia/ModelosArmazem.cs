@@ -13,11 +13,16 @@ public static class ModelosArmazem
     /// <summary>Altura do piso do estrado: o que se guarda nele é desenhado a partir daí.</summary>
     public const float Piso = 0.11f;
 
-    /// <summary>Toras, tábuas e serraria ficam na metade do tamanho do arquivo. Pedra, estrado e caixote ficam no tamanho real.</summary>
+    /// <summary>Tábuas e serraria ficam na metade do tamanho do arquivo. Pedra, tora, estrado e caixote ficam no tamanho real.</summary>
     public const float Escala = 0.5f;
     private const float AltoDoModelo = 0.2f;
 
-    private static readonly (Dictionary<string, Mesh> Malhas, Dictionary<string, Transform3D> Lugares) Arquivo = Abrir("armazem", "madeira");
+    /// <summary>A tora tem 2 blocos de comprimento em todo lugar, como a pedra. As mesmas medidas de ferramentas/arvores.py.</summary>
+    public const float RaioDaTora = 0.32f, ComprimentoDaTora = 2f;
+    /// <summary>Lugar de uma coluna só: num estrado de 1 bloco de largura, cada célula empilha as toras de um lado.</summary>
+    public const int EmColuna = -1;
+
+    private static readonly (Dictionary<string, Mesh> Malhas, Dictionary<string, Transform3D> Lugares) Arquivo = Abrir("armazem", "madeira", "toras");
     private static readonly Dictionary<string, Mesh> Pecas = Arquivo.Malhas;
     private static readonly HashSet<Mesh> ComEstrado = [];
     private static readonly Dictionary<(int, int), ArrayMesh> Estrados = [];
@@ -64,7 +69,7 @@ public static class ModelosArmazem
     {
         foreach (var x in (float[])[0f, 2f])
             foreach (var z in (float[])[0.1f, 1f, 1.9f])
-                yield return (Pecas["Estaca"], new Transform3D(Basis.FromScale(Vector3.One * Escala), new Vector3(x, 0f, z)));
+                yield return (Pecas["Estaca"], new Transform3D(Basis.FromScale(new Vector3(Escala, x == 0f ? 1.15f : Escala, Escala)), new Vector3(x, 0f, z)));
     }
 
     /// <summary>Caixote de um lugar de 2x2, com a origem no meio do fundo.</summary>
@@ -91,6 +96,7 @@ public static class ModelosArmazem
             var quantas = Mathf.Clamp((quantidade + 4) / 5, 1, 20);
             return Prontas.TryGetValue((tipo.Id, quantas, 1), out var feixe) ? feixe : Prontas[(tipo.Id, quantas, 1)] = ModelosArqueiro.Feixe(tipo.Id, quantas);
         }
+        if (ModelosJardim.Monte(tipo, quantidade) is { } monte) return monte;
         if (!EmCamadas(tipo.Forma)) return ModelosRecheio.Monte(tipo, quantidade);
         if (Prontas.TryGetValue((tipo.Id, quantidade, lado), out var pronta)) return pronta;
 
@@ -105,18 +111,23 @@ public static class ModelosArmazem
         var (afastado, meio, sobe) = tipo.Forma switch
         {
             "bloco" => (0.5f, 0.5f, 1f),
-            "tora" => (0.47f * Escala, 0.44f * Escala, 0.86f * Escala),
+            "tora" => (RaioDaTora + 0.01f, RaioDaTora, RaioDaTora * 1.94f),
             _ => (0.5f * Escala, 0.111f * Escala, 0.222f * Escala),
         };
         for (var i = 0; i < quantidade; i++)
         {
+            if (lado == EmColuna)
+            {
+                partes.Add((Pecas["Tora" + i % 2], new Transform3D(new Basis(Vector3.Up, Mathf.Pi / 2f), Vector3.Up * (meio + i * sobe))));
+                continue;
+            }
             var (camada, desvio) = (i / 2, i % 2 == 0 ? -afastado : afastado);
             // Sozinha na camada, a peça fica no meio.
             if (i % 2 == 0 && i == quantidade - 1) desvio = 0f;
             var giro = new Basis(Vector3.Up, camada % 2 * Mathf.Pi / 2f);
             var lugar = giro * new Vector3(0f, 0f, desvio) + Vector3.Up * (meio + camada * sobe);
             var malha = tipo.Forma switch { "bloco" => Pecas["Pedra" + i % 2], "tora" => Pecas["Tora" + i % 2], _ => Pecas["Tabua" + i % 2] };
-            partes.Add((malha, new Transform3D(tipo.Forma == "bloco" ? giro : giro.Scaled(Vector3.One * Escala), lugar)));
+            partes.Add((malha, new Transform3D(tipo.Forma is "bloco" or "tora" ? giro : giro.Scaled(Vector3.One * Escala), lugar)));
         }
         return Prontas[(tipo.Id, quantidade, lado)] = Juntar(partes);
     }
@@ -146,7 +157,8 @@ public static class ModelosArmazem
         return pronta;
     }
 
-    /// <summary>As malhas e os lugares, por nome, de arquivos da pasta de modelos. Os lugares incluem os pontos sem malha.</summary>
+    /// <summary>As malhas e os lugares, por nome, de arquivos da pasta de modelos. Os lugares incluem os pontos sem malha.
+    /// Se dois arquivos têm uma peça de mesmo nome, vale a do último.</summary>
     public static (Dictionary<string, Mesh> Malhas, Dictionary<string, Transform3D> Lugares) Abrir(params string[] arquivos)
     {
         var (malhas, lugares) = (new Dictionary<string, Mesh>(), new Dictionary<string, Transform3D>());
@@ -156,8 +168,8 @@ public static class ModelosArmazem
             foreach (var no in modelo.FindChildren("*", "Node3D", true, false))
             {
                 if (no is not Node3D ponto) continue;
-                lugares.Add(no.Name, ponto.Transform);
-                if (no is MeshInstance3D m) malhas.Add(m.Name, m.Mesh);
+                lugares[no.Name] = ponto.Transform;
+                if (no is MeshInstance3D m) malhas[m.Name] = m.Mesh;
             }
             modelo.Free();
         }

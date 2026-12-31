@@ -2,13 +2,14 @@ using System;
 using System.Linq;
 using Godot;
 using Simulacao.Colonia;
+using Simulacao.Conteudo;
 
 namespace Jogo;
 
 /// <summary>Aviso de invasão no alto da tela, a tela de fim quando o Coração sai do mapa e a de vitória quando uma meta é cumprida.</summary>
 public partial class PainelInvasao : Control
 {
-    private const float MeioDoAviso = 1240;
+    private const float MeioDoAviso = 960;
 
     private Colonia _colonia = null!;
     private Action<Vector3> _focar = null!;
@@ -41,8 +42,8 @@ public partial class PainelInvasao : Control
             _bordaMostrada++;
         };
         AddChild(_aviso);
-        // Entre os itens guardados e o relógio.
-        _aviso.Position = new Vector2(MeioDoAviso, 44);
+        // Abaixo da placa do mundo e das estrelas.
+        _aviso.Position = new Vector2(MeioDoAviso, 88);
 
         var fundo = new ColorRect { Color = new Color(0.05f, 0.03f, 0.09f, 0.72f), Visible = false };
         AddChild(fundo);
@@ -91,7 +92,7 @@ public partial class PainelInvasao : Control
         else if (_colonia.Acabou)
         {
             _titulo.Text = "O Coração se foi";
-            _explicacao.Text = "Um Oco saiu do mapa com ele, e a árvore-mãe não solta mais sementes."
+            _explicacao.Text = "Um contaminado saiu do mapa com ele, e a árvore-mãe não solta mais sementes."
                 + (_colonia.OndasVencidas is > 1 and var vencidas ? $"\nA colônia venceu {vencidas} invasões." : "");
         }
         _fim.Visible = _colonia.Acabou || Comemorando;
@@ -112,19 +113,37 @@ public partial class PainelInvasao : Control
         var semCristal = _colonia.Postos.Any(p => p.SemCristal);
         var (texto, cor) = _fim.Visible ? ("", "ffffff")
             : onda is { Cancelada: false, Motivo: not null } ? (onda.Motivo, "ffcf5a")
-            : anunciada ? ($"À noite {(onda!.Quantidade == 1 ? "vem 1 Oco" : $"vêm {onda.Quantidade} Ocos")}: {string.Join(" e ", onda.Entradas.Select(e => e.Borda.ToString().ToLowerInvariant()))}, vida {_colonia.Calendario!.Vida(onda.Noite):0} e golpe {_colonia.Calendario.Golpe(onda.Noite):0}  (clique para ver)", "cdb4ff")
-            : _colonia.Ocos.Any(o => o.ComCoracao) ? ("Um Oco está fugindo com o Coração!  (clique para ver)", "ff8f7a")
-            : _colonia.Ocos.Any(o => o.Arrancando) ? ("Um Oco está arrancando o Coração!  (clique para ver)", "ff8f7a")
+            : anunciada ? ($"À noite {(onda!.Quantidade == 1 ? "vem" : "vêm")} {QuemVem(_colonia, onda.Noite)}, por {string.Join(" e ", onda.Entradas.Select(e => e.Borda.ToString().ToLowerInvariant()))}  (clique para ver)", "cdb4ff")
+            : _colonia.Ocos.FirstOrDefault(o => o.ComCoracao) is { } ladrao ? ($"{Um(ladrao)} está fugindo com o Coração!  (clique para ver)", "ff8f7a")
+            : _colonia.Ocos.FirstOrDefault(o => o.Arrancando) is { } arranca ? ($"{Um(arranca)} está arrancando o Coração!  (clique para ver)", "ff8f7a")
             : semCristal ? ("O Coração está fora da árvore  (clique para ver)", "ffcf5a")
-            : _colonia.Ocos.Count > 0 ? ((_colonia.Ocos.Count == 1 ? "Um Oco vem" : $"{_colonia.Ocos.Count} Ocos vêm") + " buscar o Coração  (clique para ver)", "cdb4ff")
+            : _colonia.Ocos.Count > 0 ? ((_colonia.Ocos.Count == 1 ? $"{Um(_colonia.Ocos[0])} vem" : $"{_colonia.Ocos.Count} inimigos vêm") + " buscar o Coração" + Faltam(onda) + "  (clique para ver)", "cdb4ff")
             : _tempoDoCrescimento > 0 ? ($"A árvore-mãe cresceu: agora ela sustenta {_colonia.LimiteDeGelmos} Gelmos  (clique para ver)", "c8f08a")
             : ("", "ffffff");
         _aviso.Visible = texto != "";
         if (_aviso.Text == texto) return;
         _aviso.Text = texto;
         _aviso.Size = _aviso.GetCombinedMinimumSize() + new Vector2(28, 0);
-        _aviso.Position = new Vector2(MeioDoAviso - _aviso.Size.X / 2f, 44);
+        _aviso.Position = new Vector2(MeioDoAviso - _aviso.Size.X / 2f, 88);
         foreach (var estado in (string[])["font_color", "font_hover_color", "font_pressed_color"]) _aviso.AddThemeColorOverride(estado, new Color(cor));
+    }
+
+    /// <summary>Quantos da onda ainda não entraram no mapa.</summary>
+    private static string Faltam(Onda? onda) => onda is { Cancelada: false } && onda.Quantidade - onda.Entraram is > 0 and var faltam
+        ? faltam == 1 ? ", e falta chegar 1" : $", e faltam chegar {faltam}" : "";
+
+    private static string Um(Oco oco) => $"{(oco.Tipo.Feminino ? "Uma" : "Um")} {oco.Tipo.Nome}";
+
+    /// <summary>"6 Vultos, 7 Lascas e 1 Colosso".</summary>
+    public static string QuemVem(Colonia colonia, int noite)
+    {
+        var calendario = colonia.Calendario!;
+        var partes = calendario.Tipos(noite).Select(t =>
+        {
+            var tipo = colonia.TipoDoInimigo(t.Tipo);
+            return $"{t.Quantos} {(t.Quantos == 1 ? tipo.Nome : tipo.Plural)}";
+        }).ToList();
+        return partes.Count < 2 ? string.Concat(partes) : string.Join(", ", partes.SkipLast(1)) + " e " + partes[^1];
     }
 
     private Vector3? Onde()

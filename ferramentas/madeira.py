@@ -352,7 +352,7 @@ def principal():
     pasta, pedida = sys.argv[sys.argv.index("--") + 1:][:2]
     prefixo = os.path.join(pasta, "madeira-" + pedida)
     if pedida not in ("cena",):
-        g.pintar_textura = lambda *_: None
+        g.pintar_textura = g.assar_escultura = lambda *_: None
     cena, armadura, corpo, metal, camera, texto, foto = e.estudio(prefixo)
     for luz in sorted((o.data for o in cena.objects if o.type == "LIGHT"), key=lambda l: -l.energy)[1:]:
         luz.use_shadow = False

@@ -32,11 +32,45 @@ public partial class VisualTerreno : Node3D
     {
         (_mundo, _catalogo) = (mundo, catalogo);
         _material.Shader = GD.Load<Shader>("res://Shaders/terreno.gdshader");
-        var variacoes = new int[MaximoDeTexturas];
-        Texturas = CarregarTexturas(catalogo, pastaDeMods, variacoes);
+        var (variacoes, quantas) = (new int[MaximoDeTexturas], new int[MaximoDeTexturas]);
+        Texturas = CarregarTexturas(catalogo, pastaDeMods, variacoes, quantas);
         _material.SetShaderParameter("variacao", variacoes);
+        _material.SetShaderParameter("versoes", quantas);
         _material.SetShaderParameter("texturas", Texturas);
+        _material.SetShaderParameter("manchas", Manchas());
         AtualizarAlterados();
+    }
+
+    /// <summary>Nuvens de claro e escuro que emendam consigo mesmas. No jogo cobrem 64x64 blocos.</summary>
+    private static ImageTexture Manchas()
+    {
+        const int lado = 128;
+        var sorteio = new System.Random(5);
+        var imagem = Image.CreateEmpty(lado, lado, false, Image.Format.R8);
+        var (largas, miudas) = (Pontos(9), Pontos(30));
+        for (var y = 0; y < lado; y++)
+        for (var x = 0; x < lado; x++)
+        {
+            var tom = Ler(largas, 9, x, y) * 0.6f + Ler(miudas, 30, x, y) * 0.4f;
+            tom = Mathf.SmoothStep(0.2f, 0.8f, tom);
+            imagem.SetPixel(x, y, new Color(tom, tom, tom));
+        }
+        return ImageTexture.CreateFromImage(imagem);
+
+        float[] Pontos(int n)
+        {
+            var pontos = new float[n * n];
+            for (var i = 0; i < pontos.Length; i++) pontos[i] = sorteio.NextSingle();
+            return pontos;
+        }
+
+        static float Ler(float[] pontos, int n, int x, int y)
+        {
+            float u = (float)x * n / lado, v = (float)y * n / lado;
+            int x0 = (int)u, y0 = (int)v, x1 = (x0 + 1) % n, y1 = (y0 + 1) % n;
+            float fx = Mathf.SmoothStep(0f, 1f, u - x0), fy = Mathf.SmoothStep(0f, 1f, v - y0);
+            return Mathf.Lerp(Mathf.Lerp(pontos[y0 * n + x0], pontos[y0 * n + x1], fx), Mathf.Lerp(pontos[y1 * n + x0], pontos[y1 * n + x1], fx), fy);
+        }
     }
 
     public override void _Process(double delta) => AtualizarAlterados();
@@ -112,19 +146,22 @@ public partial class VisualTerreno : Node3D
         return Image.LoadFromFile(caminho) ?? throw new FileNotFoundException("Textura não encontrada.", caminho);
     }
 
-    /// <summary>Junta as texturas dos mods numa pilha só, para o terreno usar um único material. Se existir
-    /// "nome_2.png", ele é a segunda versão de "nome.png": vai para o fim da pilha, e variacoes diz onde ficou.</summary>
-    private static Texture2DArray CarregarTexturas(CatalogoBlocos catalogo, string pastaDeMods, int[] variacoes)
+    /// <summary>Junta as texturas dos mods numa pilha só, para o terreno usar um único material. "nome_2.png", "nome_3.png"... são outras
+    /// versões de "nome.png": vão para o fim da pilha; variacoes diz onde a primeira delas ficou, e quantas, o total com a original.
+    /// Com duas, o terreno troca a cada 4x4 blocos, e a borda delas precisa ser igual. Com três ou mais, ele recorta pedaços de 2x2, gira e espelha.</summary>
+    private static Texture2DArray CarregarTexturas(CatalogoBlocos catalogo, string pastaDeMods, int[] variacoes, int[] quantas)
     {
         var imagens = new Godot.Collections.Array<Image>();
         if (catalogo.Texturas.Count > MaximoDeTexturas) throw new System.InvalidOperationException($"O terreno aceita até {MaximoDeTexturas} texturas; há {catalogo.Texturas.Count}.");
         var nomes = new List<string>(catalogo.Texturas);
         for (var i = 0; i < catalogo.Texturas.Count; i++)
         {
-            variacoes[i] = i;
-            if (!File.Exists(CaminhoDaTextura(pastaDeMods, nomes[i] + "_2"))) continue;
-            variacoes[i] = nomes.Count;
-            nomes.Add(nomes[i] + "_2");
+            (variacoes[i], quantas[i]) = (i, 1);
+            while (File.Exists(CaminhoDaTextura(pastaDeMods, $"{nomes[i]}_{quantas[i] + 1}")))
+            {
+                if (quantas[i] == 1) variacoes[i] = nomes.Count;
+                nomes.Add($"{nomes[i]}_{++quantas[i]}");
+            }
         }
         foreach (var textura in nomes)
         {

@@ -560,7 +560,7 @@ def principal():
             linhas.append(fotos)
     else:
         # A veste fechada cobre o cristal.
-        corpo[4].hide_render = True
+        corpo[3].hide_render = True
         for acao, vista in ((0, "frente"), (1, "frente"), (0, "costas")):
             fotos = []
             for classe, dados in CLASSES.items():

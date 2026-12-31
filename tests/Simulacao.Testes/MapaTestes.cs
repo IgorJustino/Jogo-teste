@@ -64,16 +64,21 @@ public class MapaTestes
         var porTipo = mapa.Plantas.CountBy(p => p.Tipo).ToDictionary();
         Assert.InRange(porTipo["base:pinheiro"] + porTipo["base:carvalho"], 800, 1000);
         Assert.InRange(porTipo["base:rocha"], 130, 170);
-        Assert.InRange(porTipo["base:arbusto"], 350, 450);
+        Assert.InRange(porTipo["base:arbusto"], 480, 600);
         Assert.InRange(porTipo["base:batateira"], 50, 70);
-        Assert.InRange(porTipo["base:flor_amarela"] + porTipo["base:flor_rosa"], 100, 360);
+        Assert.InRange(mapa.Plantas.Count(p => Base.Tudo.Plantas[p.Tipo] is { Flor: true, Grupo: "flor" }), 100, 360);
 
         var inicio = (Lado - GeradorTerreno.LadoAreaInicial) / 2;
         Assert.All(mapa.Plantas, p =>
         {
             Assert.Equal("base:grama", Superficie(mapa.Mundo, (int)p.X, (int)p.Z));
             Assert.Equal(mapa.Mundo.AlturaDoChao((int)p.X, (int)p.Z), p.Y);
-            Assert.False(p.X > inicio && p.X < inicio + 40 && p.Z > inicio && p.Z < inicio + 40, "Área inicial deve ficar vazia.");
+            var noInicio = p.X > inicio && p.X < inicio + 40 && p.Z > inicio && p.Z < inicio + 40;
+            Assert.True(!noInicio || p.Tipo is "base:tufo" or "base:arbusto", "Na área inicial só há mato para colher.");
+            Assert.True(MathF.Pow(p.X - Lado / 2f, 2) + MathF.Pow(p.Z - Lado / 2f, 2) > 100f, "Em volta da árvore-mãe fica vazio.");
         });
+        var perto = mapa.Plantas.Where(p => p.X > inicio && p.X < inicio + 40 && p.Z > inicio && p.Z < inicio + 40).CountBy(p => p.Tipo).ToDictionary();
+        Assert.InRange(perto["base:tufo"], 80, 260);
+        Assert.InRange(perto["base:arbusto"], 10, 14);
     }
 }

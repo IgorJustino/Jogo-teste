@@ -16,7 +16,7 @@ public sealed class Posto
     public Celula Canto { get; }
     public bool Pronto { get; internal set; }
 
-    /// <summary>Virado um quarto de volta. Só as portas usam, para caber em muros nas duas direções.</summary>
+    /// <summary>Virado um quarto de volta: as portas, para caber em muros nas duas direções. Na lanterna, quer dizer pendurada.</summary>
     public bool Girado { get; init; }
     public int Largura => Girado ? Tipo.Profundidade : Tipo.Largura;
     public int Profundidade => Girado ? Tipo.Largura : Tipo.Profundidade;
@@ -44,13 +44,16 @@ public sealed class Posto
     /// <summary>A ponte que esta obra vai abrir; null nos postos comuns.</summary>
     public Ponte? Ponte { get; init; }
 
+    /// <summary>Os blocos de trilho que esta obra vai montar; null nos postos comuns.</summary>
+    public IReadOnlyList<Celula>? Trecho { get; init; }
+
     /// <summary>O primeiro item que falta para trabalhar e quantos, ou null se há material.</summary>
     public (string Tipo, int Quantidade)? Falta { get; internal set; }
 
     /// <summary>Por que o casulo não recebe outra semente agora, mesmo com material. Enquanto vale, ele não é abastecido.</summary>
     public Motivo Impedimento { get; internal set; }
 
-    /// <summary>Segundos acumulados para o próximo item, nos postos que geram sozinhos.</summary>
+    /// <summary>Segundos acumulados para o próximo item, nos postos que geram sozinhos, ou para o próximo tiro, na sentinela.</summary>
     public float Gerado { get; internal set; }
     /// <summary>Há quantos segundos o Gelmo deste casulo cresce, ou null se nada foi plantado.</summary>
     public float? Crescido { get; internal set; }
@@ -63,7 +66,33 @@ public sealed class Posto
     /// <summary>De quem este posto é a ala. É o principal que se monta, se desmonta e se danifica.</summary>
     public Posto? Principal { get; internal set; }
 
-    public bool Urgente { get; internal set; }
+    /// <summary>Prioridade só deste posto; null segue a do setor.</summary>
+    public Prioridade? Propria { get; internal set; }
+    public bool Urgente => Propria == Prioridade.MuitoAlta;
+
+    /// <summary>O setor da obra. Depois de pronto, o posto sai dele.</summary>
+    public Setor? Setor { get; internal set; }
+
+    /// <summary>As abelhas e os favos, se for uma colmeia.</summary>
+    public Enxame? Enxame { get; internal set; }
+
+    /// <summary>As lascas que a sentinela ainda tem. A última é a que está sendo gasta.</summary>
+    public List<string> Lascas { get; } = [];
+
+    /// <summary>Quantos tiros a última lasca já deu.</summary>
+    public int Tiros { get; internal set; }
+
+    /// <summary>Quando a sentinela atirou pela última vez, para o brilho dela.</summary>
+    public double UltimoTiro { get; internal set; } = double.NegativeInfinity;
+
+    /// <summary>O carrinho desta estação de carga.</summary>
+    public Carrinho? Carrinho { get; internal set; }
+
+    /// <summary>A planta que está no vaso.</summary>
+    public string? Planta { get; internal set; }
+
+    /// <summary>Lanterna presa embaixo de um bloco: passa-se por baixo dela.</summary>
+    public bool Pendurada => Girado && Tipo.Enfeite?.Luz is not null;
     public bool EmUso { get; internal set; }
 
     /// <summary>Lugares onde entra material, na etapa atual.</summary>
@@ -79,6 +108,7 @@ public sealed class Posto
         (Id, Tipo, Canto) = (id, tipo, canto);
         _montagem = new Receita(tipo.Custo ?? [], null, tipo.Montagem, "montando " + tipo.Nome);
         Pronto = _montagem.Entra.Count == 0;
+        if (tipo.Colmeia is { } colmeia) Enxame = new Enxame { Abelhas = colmeia.Abelhas };
     }
 
     internal IEnumerable<(Celula Celula, string Lugar)> Celulas()

@@ -68,13 +68,29 @@ e o que vier depois da etapa atual em `docs/mecanicas.md`.
 - `tests/Simulacao.Testes`: testes. `mods/base`: conteúdo do jogo base. `ferramentas`: geradores de texturas e do Gelmo.
 - `godot`: visual. `Cenario` (terreno, água, plantas, peças), `Colonia` (Gelmos e Ocos), `Interface` (controles,
   câmera e painéis), `Shaders` e `modelos`. A cena `Principal.tscn` e `Principal.cs` ficam na raiz.
-  A interface é montada por código: `Estilo` (cores, molduras, ícones), `PainelTopo`, `BarraDeOrdens` e `JanelaBancada`. Pausa e velocidade usam
+  A interface é montada por código: `Estilo` (cores, molduras, ícones), `PainelTopo`, `BarraDeOrdens`, `JanelaBancada`, `PainelSetores` (aba da direita), `FichaDaObra` (clique na silhueta) e `PainelMundo` (nome do mundo, Colônia, Estoque, Marcos e Invasões). As peças comuns ficam em `PecasDaInterface.cs`.
+  Setores e prioridades: `Colonia.Setores.cs` e `Colonia.Prioridades.cs`; marcos: `Colonia.Marcos.cs` e `mods/base/marcos.json`. Plano em `docs/plano-setores.md`. Pausa e velocidade usam
   `Engine.TimeScale`: o que deve andar com o jogo pausado usa `Relogio.Real` no lugar do `delta`.
+  O menu inicial e o do Esc são o `MenuDoJogo` (ações em `Principal.Menu.cs`), por cima da mesma cena: `_comecarNoMenu` decide se ela abre no menu ou no mapa.
+  O modo debug (`PainelDebug`, ligado no Esc) cria inimigos e Gelmos no clique e constrói na hora; as regras ficam em `Colonia.Debug.cs`. Inimigo novo no catálogo já ganha botão.
+  `MenuRadial` é a roda de ordens do botão direito segurado; `LinhaDoCaminho`, a linha do Gelmo selecionado até o objetivo.
   Mover um script exige levar o `.uid` junto e corrigir o caminho na cena ou no `GD.Load`.
 - Compilar: `dotnet build Jogo.sln`. Testar: `dotnet test tests/Simulacao.Testes`.
 - Texturas do mod base: `dotnet run ferramentas/GerarTexturas.cs -- mods/base/texturas`.
+  O chão é desenhado em quadradinhos de 1/12 de bloco. `nome_2.png` é outra versão de `nome.png`; com três ou mais, `terreno.gdshader` recorta pedaços de 2x2 blocos, sorteia, gira e espelha.
+  Se o jogo ou o editor estiver aberto, gere numa pasta à parte e copie depois.
 - Sons do mod base: `dotnet run ferramentas/GerarSons.cs -- mods/base/sons`. Quem os toca é `godot/Som/Sons.cs`.
 - Modelo do Gelmo (Blender 5.3): `blender --background --factory-startup --python ferramentas/gelmo.py -- godot/modelos/gelmo.glb docs/imagens/gelmo-animacoes.png`.
+  A forma vem de `ferramentas/gelmo_bloco.py`; `gelmo.py` faz a versão leve, as animações e as ferramentas de pedra. Os momentos do pulo (`SAIU`, `POUSOU`) se repetem em `Pulo.cs`. "levantar" vai de deitado (0) a sentado (0,5) e em pé (1), e quem escolhe o ponto é `Gelmo.Levantada`; o passeio dos ociosos fica em `Colonia.Passeio.cs`.
+- Árvores do mapa (média, pinheiro e seis frutíferas, com e sem frutas, 3 níveis de detalhe), toco e toras: o mesmo comando, com `ferramentas/arvores.py` e `godot/modelos/arvores.glb godot/modelos/toras.glb`. Fotos, também das frutíferas: `-- foto saida.png macieira,mangueira`. A regra do corte fica em `Colonia.Corte.cs`. A queda e as toras soltas ficam em `TorasSoltas.cs`.
+- Jardim do jogo (flores, horta, cogumelos, cristais, colmeias, mel, lanternas e vasos): o mesmo comando, com `ferramentas/jardim.py` e `godot/modelos/jardim.glb`. Junta os desenhos de `horta.py`, `colmeia.py`, `mel.py` e `decoracao.py`; quem os abre é `ModelosJardim.cs`.
+- Capim e arbustos que dão fibra: o mesmo comando, com `ferramentas/mato.py` e `godot/modelos/mato.glb`. O desenho de cada arbusto vem de `ModelosJardim.Desenho`; as espigas do capim, de `folha.gdshader`. Sem sombra e sem vento, para não pesar.
+- Ícones do jardim, tirados dos próprios modelos: o mesmo comando, com `ferramentas/icones_jardim.py` e `mods/base/interface/icones [parte/total | nome,nome]`.
+- Terra arada: o mesmo comando, com `ferramentas/horta.py` e `godot/modelos/horta.glb`. Fotos das hortaliças e dos cogumelos: `-- foto saida.png`; das frutas de perto, com `frutas` no fim; da beterraba e da cenoura, com `raizes`.
+- Fotos das colmeias, abelhas e flores: o mesmo comando, com `ferramentas/colmeia.py` e `-- foto saida.png natural|transporte|flores`.
+- Fotos das lanternas e dos vasos: o mesmo comando, com `ferramentas/decoracao.py` e `-- foto saida.png lanternas|vasos`.
+- Trilhos: o mesmo comando, com `ferramentas/trilho.py` e `-- modelo godot/modelos/trilho.glb`. Regras em `Colonia.Trilhos.cs`, visual em `VisualTrilhos.cs`. Carrinho e peças das estações: `-- carrinho godot/modelos/carrinho.glb`; regras em `Colonia.Carrinhos.cs`, visual em `VisualCarrinhos.cs`, que repete as medidas dos eixos. Fotos: `-- foto saida.png [subida]` ou `-- video saida.mp4`; pedem o Gelmo com a animação "empurrar". Plano em `docs/plano-trilho.md`.
+- Fotos dos favos, potes, flecha de mel e plantas de cristal: o mesmo comando, com `ferramentas/mel.py` e `-- foto saida.png mel|cristal|cores|frutos`.
 - Conjunto do cavaleiro: `blender --background --factory-startup --python ferramentas/cavaleiro.py -- godot/modelos/cavaleiro.glb`.
 - Arco, besta, aljava e flechas: o mesmo comando, com `ferramentas/arqueiro.py` e `godot/modelos/arqueiro.glb`. A corda é do jogo (`ModelosArqueiro.cs`); os momentos de "atirar" e "besta" se repetem entre `gelmo.py`, `ArcoNaMao` e `BestaNaMao`.
 - Shoiko (com os lugares de pedra, toras, tábuas e barras) e cesto: o mesmo comando, com `ferramentas/mochilas.py` e `godot/modelos/shoiko.glb`; depois, com `godot/modelos/cesto.glb`.
@@ -88,6 +104,9 @@ e o que vier depois da etapa atual em `docs/mecanicas.md`.
   Depois de gerar um modelo, `godot --headless --path godot --import` o atualiza para quem roda sem abrir o editor.
   Passa o desenho cheio para a versão leve, em 1 a 2 minutos por modelo; `LEVE_RAPIDO=1` faz uma prévia em 40 s, e `-- conferir modelo.glb foto.png` a fotografa. As medidas das pilhas se repetem em `VisualForno.cs`.
 - Árvore-mãe e semente: o mesmo comando, com `ferramentas/arvore.py` e `godot/modelos/arvore.glb`; o casulo, com `godot/modelos/casulo.glb`.
+- Fotos dos inimigos contaminados (proposta, fora do jogo): o mesmo comando, com `ferramentas/contaminados.py` e `-- docs/imagens/inimigos-fungo lasca|vulto|fundeiro|colosso|matriz|pedra|madeira [previa]`.
+- Inimigos leves, com esqueleto e animações: o mesmo comando, com `ferramentas/inimigos.py` e `-- modelo vulto|lasca|colosso|fundeiro|matriz arquivo.blend [previa]`; depois `-- poses arquivo.blend pasta [animação]`, `-- foto arquivo.blend saida.png`, `-- video arquivo.blend saida.mp4` ou `-- jogo arquivo.blend godot/modelos/vulto.glb`. Um Blender por vez. O arquivo do Vulto é `docs/imagens/inimigos-fungo/vulto.blend`. `VisualOco.cs` repete `ANDAR`, `ACERTA` e `ARREMESSA`. O arremesso do Colosso fica em `Colonia.Arremesso.cs`; a pedrada do Fundeiro, em `Colonia.Pedradas.cs`, e a pedra no ar, em `PedrasNoAr.cs`. Os tempos de "atirar" (`SOLTA`) se repetem em `inimigos.json`.
+- Sentinela de cristal: o mesmo comando, com `ferramentas/sentinela.py` e `godot/modelos/sentinela.glb`; fotos: `-- docs/imagens/sentinela estados|perto [previa]`. Regras em `Colonia.Sentinelas.cs`, visual em `VisualSentinela.cs`.
 - Ícones da interface: `blender --background --factory-startup --python ferramentas/icones.py -- mods/base/interface/icones [nome,nome]`. O nome do arquivo vem do id:
-  item `tabua.png`, forma `forma_duplo.png`, posto `posto_serraria.png`. A maquete aprovada é `docs/interface/index.html`.
+  item `tabua.png`, forma `forma_duplo.png`, posto `posto_serraria.png`. As maquetes aprovadas são `docs/interface/index.html` e `setores.html`. O ícone `obras.png` sai de `docs/interface/obras.svg`, com `ferramentas/icone_obras.gd`.
 - Rodar: compilar e depois `godot --path godot`.

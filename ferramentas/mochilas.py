@@ -477,7 +477,7 @@ def principal():
     pasta, pedida, *resto = sys.argv[sys.argv.index("--") + 1:]
     prefixo = os.path.join(pasta, "-".join(["mochilas", pedida, *(resto[:2] if pedida == "andando" else [])]))
     if "rascunho" in resto:
-        g.pintar_textura = lambda *_: None
+        g.pintar_textura = g.assar_escultura = lambda *_: None
     cena, armadura, corpo, metal, camera, texto, foto = e.estudio(prefixo)
     for luz in sorted((o.data for o in cena.objects if o.type == "LIGHT"), key=lambda l: -l.energy)[1:]:
         luz.use_shadow = False

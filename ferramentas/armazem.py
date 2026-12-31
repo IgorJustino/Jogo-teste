@@ -720,7 +720,7 @@ def principal():
     prefixo = os.path.join(pasta, "armazem-" + foto_pedida)
     if foto_pedida != "cena":
         # Só a cena mostra os Gelmos: nas outras fotos, não vale o tempo de pintar a pele.
-        g.pintar_textura = lambda *_: None
+        g.pintar_textura = g.assar_escultura = lambda *_: None
     cena, armadura, corpo, metal, camera, texto, foto = e.estudio(prefixo)
     # Um sol só faz sombra: com os dois, elas se cruzavam numa diagonal em cima do bloco.
     luzes = sorted((o.data for o in cena.objects if o.type == "LIGHT"), key=lambda l: -l.energy)

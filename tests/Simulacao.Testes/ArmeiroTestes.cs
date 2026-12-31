@@ -344,8 +344,8 @@ public class ArmeiroTestes(ITestOutputHelper saida)
     }
 
     [Theory]
-    [InlineData(false, 10f)]
-    [InlineData(true, 7f)]
+    [InlineData(false, 8f)]
+    [InlineData(true, 5.6f)]
     public void Escudo_reduz_o_dano_recebido_de_cada_golpe(bool comEscudo, float esperado)
     {
         var colonia = Criar();
@@ -358,13 +358,13 @@ public class ArmeiroTestes(ITestOutputHelper saida)
         Ate(colonia, () => oco.Vida < Oco.VidaComum);
         Assert.Equal(Oco.VidaComum - 16f, oco.Vida);
         Ate(colonia, () => gelmo.Vida < 100f);
-        Assert.Equal(100f - esperado, gelmo.Vida);
+        Assert.Equal(100f - esperado, gelmo.Vida, 4);
     }
 
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public void Sozinho_com_espada_perde_e_com_espada_e_escudo_vence(bool comEscudo)
+    public void Sozinho_com_espada_vence_e_o_escudo_poupa_vida(bool comEscudo)
     {
         var colonia = Criar();
         colonia.CriarPosto("base:coracao", Em(23, 23));
@@ -375,8 +375,9 @@ public class ArmeiroTestes(ITestOutputHelper saida)
         colonia.OrdenarAtacar([gelmo], oco);
         Ate(colonia, () => gelmo.Desmaiado || colonia.Ocos.Count == 0);
         saida.WriteLine($"Espada{(comEscudo ? " e escudo" : "")}: Gelmo {gelmo.Vida:0.00}, Oco {oco.Vida:0.00}, desmaiou {gelmo.Desmaiado}, tempo {colonia.Agora:0.00} s.");
-        Assert.Equal(!comEscudo, gelmo.Desmaiado);
-        Assert.Equal(comEscudo, colonia.Ocos.Count == 0);
+        Assert.False(gelmo.Desmaiado);
+        Assert.Empty(colonia.Ocos);
+        Assert.InRange(gelmo.Vida, comEscudo ? 55f : 40f, comEscudo ? 70f : 50f);
         Assert.Equal(comEscudo ? 2 : 1, gelmo.Equipamentos.Count);
     }
 
@@ -385,7 +386,7 @@ public class ArmeiroTestes(ITestOutputHelper saida)
     {
         var colonia = Criar(3);
         var posto = Montar(colonia);
-        Assert.Equal(4, posto.Tipo.Opcoes.Count);
+        Assert.Equal(6, posto.Tipo.Opcoes.Count);
         var capacete = posto.Tipo.Opcoes[2];
         var armadura = posto.Tipo.Opcoes[3];
         Assert.Equal(Capacete, capacete.Sai);
@@ -547,13 +548,13 @@ public class ArmeiroTestes(ITestOutputHelper saida)
         var oco = colonia.ChamarOco()!;
         colonia.OrdenarAtacar([gelmo], oco);
         Ate(colonia, () => gelmo.Vida < 100f);
-        Assert.Equal(96.5f, gelmo.Vida, 4);
+        Assert.Equal(97.2f, gelmo.Vida, 4);
         Ate(colonia, () => gelmo.Desmaiado || colonia.Ocos.Count == 0);
         saida.WriteLine($"Conjunto completo: Gelmo {gelmo.Vida:0.00}, Oco {oco.Vida:0.00}, desmaiou {gelmo.Desmaiado}, tempo {colonia.Agora:0.00} s.");
         Assert.Empty(colonia.Ocos);
         Assert.False(gelmo.Desmaiado);
         Assert.Equal(4, gelmo.Equipamentos.Count);
-        // A aproximação deste cenário permite 11 golpes de 3,5: resultado medido 61,5, em vez dos 58 estimados.
-        Assert.Equal(61.5f, gelmo.Vida, 4);
+        // Sete golpes de 2,8.
+        Assert.Equal(80.4f, gelmo.Vida, 3);
     }
 }

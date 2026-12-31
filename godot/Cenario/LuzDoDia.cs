@@ -6,6 +6,7 @@ namespace Jogo;
 /// <summary>Conserva o dia da cena e mistura a luz até a noite. O recurso original fica intacto.</summary>
 public sealed class LuzDoDia
 {
+    private const string Preferencias = "user://preferencias.cfg";
     private readonly DirectionalLight3D _sol;
     private readonly VisualTerreno _terreno;
     private readonly Godot.Environment _ambiente;
@@ -22,7 +23,13 @@ public sealed class LuzDoDia
 
     public LuzDoDia(DirectionalLight3D sol, WorldEnvironment mundo, VisualTerreno terreno)
     {
+        // Cada faixa desenha de novo tudo o que faz sombra: com quatro, elas eram três quartos do que a placa de vídeo recebia.
+        // Duas bastam, a primeira curta para a sombra de perto continuar nítida; o alcance segue a altura da câmera.
+        sol.DirectionalShadowMode = DirectionalLight3D.ShadowMode.Parallel2Splits;
+        sol.DirectionalShadowSplit1 = 0.22f;
         (_sol, _terreno) = (sol, terreno);
+        var gravadas = new ConfigFile();
+        if (gravadas.Load(Preferencias) == Error.Ok) sol.ShadowEnabled = (bool)gravadas.GetValue("imagem", "sombras", true);
         _rotacaoDoSol = sol.Rotation;
         _ambiente = (Godot.Environment)mundo.Environment.Duplicate(true);
         mundo.Environment = _ambiente;
@@ -46,8 +53,23 @@ public sealed class LuzDoDia
         // Só um grau no ciclo inteiro, mantendo o sol longe do horizonte e as sombras curtas.
     }
 
+    /// <summary>Todas as sombras vêm do sol: sem elas, a placa de vídeo desenha a cena uma vez só.</summary>
+    public bool Sombras => _sol.ShadowEnabled;
+
+    /// <summary>Liga ou desliga as sombras e guarda a escolha para as próximas partidas.</summary>
+    public void TrocarSombras()
+    {
+        _sol.ShadowEnabled = !_sol.ShadowEnabled;
+        var gravadas = new ConfigFile();
+        gravadas.Load(Preferencias);
+        gravadas.SetValue("imagem", "sombras", _sol.ShadowEnabled);
+        gravadas.Save(Preferencias);
+    }
+
     public void Atualizar(Calendario calendario, float delta)
     {
+        // De perto, sombra só até onde a vista alcança; com a câmera no alto, ela precisa chegar ao chão.
+        if (_sol.GetViewport()?.GetCamera3D() is { } camera) _sol.DirectionalShadowMaxDistance = Mathf.Clamp(95f + 1.5f * (camera.GlobalPosition.Y - 10f), 120f, 300f);
         var fracao = (float)calendario.FracaoDaFase;
         var noite = calendario.Fase switch
         {

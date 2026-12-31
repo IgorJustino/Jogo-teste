@@ -23,15 +23,20 @@ public sealed partial class Colonia
 
     public IReadOnlyList<Posto> Postos => _postos;
 
-    /// <summary>Marca um posto com o canto na célula. Devolve null se o lugar não for plano e livre, ou se for longe demais (ver LongeDe).</summary>
+    /// <summary>Marca um posto com o canto na célula. Devolve null se o lugar não for plano e livre, se for longe demais (ver LongeDe) ou se a árvore-mãe não sustentar mais um (ver NoLimite).</summary>
     public Posto? CriarPosto(string tipo, Celula canto, bool girado = false) =>
-        LongeDe(tipo, canto) is not null ? null : Colocar(new Posto(_proximoId++, _catalogos!.Postos[tipo], canto) { Girado = girado && _catalogos.Postos[tipo].Porta is not null });
+        LongeDe(tipo, canto) is not null || NoLimite(tipo) ? null : PorNoSetor(Colocar(new Posto(_proximoId++, _catalogos!.Postos[tipo], canto) { Girado = girado && _catalogos.Postos[tipo] is { Porta: not null } or { Enfeite.Luz: not null } }));
 
     private Posto? Colocar(Posto posto)
     {
         if (posto.Tipo.Ala is { } outra) posto.Juntar(new Posto(_proximoId++, _catalogos!.Postos[outra], posto.Canto));
         foreach (var (c, _) in posto.Celulas().Concat(posto.Ala?.Celulas() ?? []))
-            if (!_navegacao.PodeFicar(c) || !_navegacao.Cheio(c.X, c.Y - 1, c.Z) || Mundo.SubidaSob(c) is not null || _lugares.ContainsKey(c) || _obras.ContainsKey(c)) return null;
+            if (!_navegacao.PodeFicar(c) || !_navegacao.Cheio(c.X, c.Y - 1, c.Z) || Mundo.SubidaSob(c) is not null || _lugares.ContainsKey(c) || _obras.ContainsKey(c) || NoTrilho(c)) return null;
+        if (posto.Pendurada && TetoDe(posto.Canto) is null) return null;
+        // O cristal da sentinela precisa de espaço em cima do pé.
+        if (posto.Tipo.Sentinela is { } sentinela)
+            for (var y = posto.Canto.Y + 1; y <= posto.Canto.Y + sentinela.Altura; y++)
+                if (_navegacao.Cheio(posto.Canto.X, y, posto.Canto.Z) || _obras.ContainsKey(posto.Canto with { Y = y })) return null;
         // O vão precisa estar livre até em cima, e ninguém pode ter marcado um bloco ali.
         foreach (var c in posto.Vao())
             for (var y = c.Y + 1; y < c.Y + posto.Tipo.Porta!.Altura; y++)
@@ -47,9 +52,24 @@ public sealed partial class Colonia
     }
 
     /// <summary>Desfaz o posto e devolve o material da montagem. O que estava nele fica no chão.</summary>
+    /// <remarks>Colmeia com abelhas não se desmonta: ela é levada para outro lugar.</remarks>
     public void RemoverPosto(Posto posto)
     {
-        if (!posto.Tipo.Fixo) Retirar(posto);
+        if (!posto.Tipo.Fixo && posto.Enxame is not { Abelhas: > 0 }) Retirar(posto);
+    }
+
+    /// <summary>Onde uma lanterna se prende: o bloco logo acima, com até 3 de corrente. Nulo se não houver teto.</summary>
+    public int? TetoDe(Celula c)
+    {
+        for (var y = c.Y + 2; y <= c.Y + 4; y++)
+            if (_navegacao.Cheio(c.X, y, c.Z)) return y;
+        return null;
+    }
+
+    private void SoltarPendurada(int x, int y, int z)
+    {
+        if (_navegacao.Cheio(x, y, z)) return;
+        if (_postos.Find(p => p.Pendurada && p.Canto.X == x && p.Canto.Z == z && p.Canto.Y < y && TetoDe(p.Canto) is null) is { } solta) Retirar(solta);
     }
 
     private void Retirar(Posto posto, float devolve = 1f)
@@ -65,6 +85,18 @@ public sealed partial class Colonia
             Retirar(ala, devolve);
         }
         if (!_postos.Remove(posto)) return;
+        if (posto.Carrinho is { } carrinho)
+        {
+            Tombar(posto, carrinho);
+            posto.Carrinho = null;
+        }
+        if (posto.Trecho is { } trecho)
+        {
+            _trilhosMarcados.ExceptWith(trecho);
+            VersaoDosTrilhos++;
+        }
+        // Há algo sendo plantado no vaso.
+        if (posto.Tipo.Enfeite is not null && _obras.TryGetValue(posto.Canto, out var plantio)) Cancelar(plantio);
         foreach (var (c, _) in posto.Celulas())
         {
             _lugares.Remove(c);
@@ -79,8 +111,18 @@ public sealed partial class Colonia
         CancelarAutomaticas(t => t.Posto == posto || posto.Celulas().Any(p => p.Celula == t.Destino));
         TestarDeNovo(m => m is Motivo.PlantaEmCima or Motivo.SemCaminho or Motivo.SemEspaco);
         if (!posto.Pronto) return;
+        if (posto.Enxame is { } enxame)
+        {
+            if (enxame.Abelhas > 0)
+            {
+                CriarItem(posto.Tipo.Id, posto.Canto).Enxame = enxame;
+                return;
+            }
+            if (enxame.Favos > 0) CriarItem(Favo, posto.Canto, enxame.Favos);
+        }
         foreach (var (tipo, quantos) in posto.Tipo.Custo ?? [])
             if ((int)(quantos * devolve) is > 0 and var volta) CriarItem(tipo, posto.Canto, volta);
+        foreach (var lasca in posto.Lascas.Take((int)(posto.Lascas.Count * devolve))) CriarItem(lasca, posto.Canto, 1, true);
         if (posto.Crescido is null) return;
         // O que foi plantado volta também, e nunca menos de um de cada: a semente não se perde.
         foreach (var (tipo, quantos) in posto.Receita.Entra) CriarItem(tipo, posto.Canto, Math.Max(1, (int)(quantos * devolve)));
@@ -126,7 +168,7 @@ public sealed partial class Colonia
     private bool NoCorpo(Celula c) => _lugares.TryGetValue(c, out var lugar) && lugar.NoCorpo;
 
     /// <summary>Quantos deste item vão na célula: o que o posto diz, ou a pilha comum.</summary>
-    private int Capacidade(Celula c, string tipo) => _lugares.TryGetValue(c, out var lugar) && lugar.Posto is { Tipo.Cabe: not null } ? lugar.Meta : Pilha(tipo);
+    private int Capacidade(Celula c, string tipo) => _lugares.TryGetValue(c, out var lugar) && lugar.Posto is { Tipo.Cabe: not null } or { Tipo.Sentinela: not null } ? lugar.Meta : Pilha(tipo);
 
     private bool EmEntrada(Celula c) => _lugares.TryGetValue(c, out var lugar) && lugar.Entrada;
 
@@ -144,8 +186,12 @@ public sealed partial class Colonia
         foreach (var (c, tipo) in posto.Celulas())
         {
             var lugar = new Lugar("", false, 0);
-            if (tipo is TipoPosto.Corpo or TipoPosto.NaMaquina && posto.Pronto || (posto.Pronto && TipoPosto.NoCorpo(tipo))) _navegacao.PorObstaculo(c);
-            if (tipo == TipoPosto.Corpo)
+            if (tipo is TipoPosto.Corpo or TipoPosto.NaMaquina && posto.Pronto || (posto.Pronto && TipoPosto.NoCorpo(tipo) && !posto.Pendurada)) _navegacao.PorObstaculo(c);
+            if (posto is { Pronto: true, Tipo.Sentinela: { } sentinela })
+            {
+                lugar = new Lugar(sentinela.Municao[0], true, sentinela.Carga - posto.Lascas.Count, posto, NoCorpo: true, Aceita: sentinela.Municao);
+            }
+            else if (tipo == TipoPosto.Corpo || (tipo == TipoPosto.CorpoDaObra && posto.Pronto))
             {
                 // Parede: não guarda nada.
             }
@@ -263,20 +309,9 @@ public sealed partial class Colonia
             return;
         }
 
+        var gelmoAoLado = tarefa.Executor?.Celula ?? posto.Canto;
         Concluir(tarefa);
-        foreach (var (tipo, quantos) in receita.Entra)
-        {
-            var falta = quantos;
-            foreach (var c in posto.Entradas)
-            {
-                if (falta == 0) break;
-                if (ItemEm(c) is not { } monte || monte.Tipo != tipo) continue;
-                var gasto = Math.Min(falta, monte.Quantidade);
-                monte.Quantidade -= gasto;
-                falta -= gasto;
-                if (monte.Quantidade == 0) Remover(monte);
-            }
-        }
+        GastarEntradas(posto, receita);
 
         if (receita.Nasce)
         {
@@ -298,6 +333,8 @@ public sealed partial class Colonia
                 _itensNoChao[saida.Value] = peca;
             }
             else CriarItem(receita.Sai!, saida.Value, receita.Quantidade);
+            Contar("produzir:" + receita.Sai, receita.Quantidade);
+            foreach (var (volta, quantos) in receita.Devolve ?? []) CriarItem(volta, gelmoAoLado, quantos, true);
             if (posto.Tipo.SobEncomenda)
             {
                 var pedido = posto._encomendas[0];
@@ -310,10 +347,40 @@ public sealed partial class Colonia
             }
             return;
         }
+        Inaugurar(posto);
+    }
+
+    private void GastarEntradas(Posto posto, Receita receita)
+    {
+        foreach (var (tipo, quantos) in receita.Entra)
+        {
+            var falta = quantos;
+            foreach (var c in posto.Entradas)
+            {
+                if (falta == 0) break;
+                if (ItemEm(c) is not { } monte || monte.Tipo != tipo) continue;
+                var gasto = Math.Min(falta, monte.Quantidade);
+                monte.Quantidade -= gasto;
+                falta -= gasto;
+                if (monte.Quantidade == 0) Remover(monte);
+            }
+        }
+    }
+
+    /// <summary>A montagem acabou: o posto passa a funcionar, e a ponte se abre.</summary>
+    private void Inaugurar(Posto posto)
+    {
+        ContarFeito(posto);
         if (posto.Ponte is { } ponte)
         {
             RemoverPosto(posto);
             AbrirPonte(ponte);
+            return;
+        }
+        if (posto.Trecho is not null)
+        {
+            RemoverPosto(posto);
+            AbrirTrilhos(posto);
             return;
         }
         foreach (var (c, lugar) in posto.Celulas())
@@ -334,8 +401,11 @@ public sealed partial class Colonia
     {
         CuidarDaPlantacao();
         DevolverCoracao();
+        AssentarColmeias();
+        CuidarDoMel();
         if (_postos.Count == 0) return;
         TransformarCheios();
+        CuidarDosCarrinhos();
 
         CancelarAutomaticas(t => !t.Ativa && t.Tipo switch
         {
@@ -355,6 +425,7 @@ public sealed partial class Colonia
 
         foreach (var posto in _postos) Escalar(posto);
 
+        EscolherTrechos();
         // Abastecer cria tarefas, mas não muda a lista de itens.
         foreach (var item in _itens)
         {
@@ -373,7 +444,7 @@ public sealed partial class Colonia
     {
         _cheios.Clear();
         foreach (var (c, lugar) in _lugares)
-            if (lugar.Posto is { Tipo.Guarda: true } && ItemEm(c) is { } monte && monte.Tipo == lugar.Tipo && monte.Quantidade >= Capacidade(c, monte.Tipo) &&
+            if (lugar.Posto is { Tipo: { Guarda: true, Carrinho: 0 } } && ItemEm(c) is { } monte && monte.Tipo == lugar.Tipo && monte.Quantidade >= Capacidade(c, monte.Tipo) &&
                 _tiposDeItem?[monte.Tipo].Vira is not null && Disponivel(monte)) _cheios.Add(c);
         foreach (var c in _cheios)
         {
@@ -411,13 +482,16 @@ public sealed partial class Colonia
             if (lugar is { Entrada: false, Posto.Tipo.SobEncomenda: true } or { NaMaquina: true } or { NoCorpo: true, Entrada: false, Abrigo: false }) continue;
             if (lugar.Abrigo && lugar.Posto != enchendo) continue;
             if ((lugar.Tipo != item.Tipo && !PodeTrocar(c, lugar, item.Tipo)) || (guardado && !lugar.Entrada && !lugar.Abrigo && !(prontos && lugar.Posto is { Tipo.Guarda: true })) || lugar is { Entrada: true, Posto: { Impedimento: not Motivo.Nenhum, Tipo.Cabe: null } }) continue;
+            if (_trechosEmEspera.Contains(c)) continue;
+            var importancia = lugar.Entrada && lugar.Posto is { } destino ? PrioridadeDaObra(destino) : Prioridade.Normal;
+            if (importancia == Prioridade.Parada) continue;
             var ha = ItemEm(c);
             // Cheio de outra coisa, como as pedras que o cascalho virou: espera alguém levar.
             if (ha is not null && ha.Tipo != item.Tipo) continue;
             var previsto = (ha?.Quantidade ?? 0) + _aCaminho.GetValueOrDefault(c);
             // Quem consome ou só guarda aceita a última viagem incompleta: só assim o lugar chega a encher.
             if (previsto >= lugar.Meta || (!lugar.Entrada && !lugar.Abrigo && lugar.Posto is not { Tipo.Guarda: true } && previsto + Viagem(item) > Pilha(item.Tipo))) continue;
-            var distancia = Navegacao.Distancia(item.Celula, c) + (lugar.Entrada ? 0f : lugar.Abrigo ? 20000f : 10000f);
+            var distancia = Navegacao.Distancia(item.Celula, c) + (lugar.Entrada ? 0f : lugar.Abrigo ? 20000f : 10000f) + (Prioridade.Normal - importancia) * 1000f;
             // Entre vizinhos, primeiro o mais cheio: um lugar completo vale mais que dois pela metade.
             if (lugar.Posto is { Tipo.Guarda: true }) distancia -= AtracaoDoCheio * previsto / Capacidade(c, item.Tipo);
             if (distancia < menor) (melhor, menor) = (c, distancia);
@@ -463,7 +537,7 @@ public sealed partial class Colonia
                 }
                 // Longe um passo de quem trabalha, para não fechar a frente da máquina.
                 else if (livre is null && Navegacao.Distancia(c, meio) > 1.5f && !_plantas.ContainsKey(c) && !_obras.ContainsKey(c) && Mundo.SubidaSob(c) is null &&
-                    !_navegacao.TemEscada(c) && !_navegacao.TemPonte(c) && _reservas.DonoDoDestino(c) is null) livre = c;
+                    !_navegacao.TemEscada(c) && !_navegacao.TemPonte(c) && !NoTrilho(c) && _reservas.DonoDoDestino(c) is null) livre = c;
             }
             foreach (var v in (ReadOnlySpan<Celula>)[c with { X = c.X + 1 }, c with { X = c.X - 1 }, c with { Z = c.Z + 1 }, c with { Z = c.Z - 1 }])
                 if (v.X >= posto.Canto.X - alcance && v.X < posto.Canto.X + posto.Largura + alcance && v.Z >= posto.Canto.Z - alcance && v.Z < posto.Canto.Z + posto.Profundidade + alcance &&
@@ -499,6 +573,7 @@ public sealed partial class Colonia
             tarefas++;
             posto.EmUso |= t.Ativa;
         }
+        if (posto is { Pronto: true, Tipo.Sentinela: { } sentinela, Lascas.Count: 0 }) posto.Falta = (sentinela.Municao[0], sentinela.Carga);
         if (posto is { Pronto: true, Tipo.Receita: null }) return;
         posto.Impedimento = posto.Receita.Nasce ? ImpedimentoDoNascimento(posto) : Motivo.Nenhum;
         if (posto is { Pronto: true, Tipo.SobEncomenda: true } && SaidaLivre(posto) is null) posto.Impedimento = Motivo.EstradoCheio;

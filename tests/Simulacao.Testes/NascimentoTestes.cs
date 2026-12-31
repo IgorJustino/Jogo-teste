@@ -291,7 +291,7 @@ public class NascimentoTestes
     public void A_partida_comeca_com_o_coracao_e_uma_semente(int semente)
     {
         var colonia = InicioDeJogo.Criar(GeradorTerreno.Gerar(Base.Blocos, semente), Base.Tudo);
-        var coracao = Assert.Single(colonia.Postos);
+        var coracao = Assert.Single(colonia.Postos, p => p.Enxame is null);
         Assert.Equal("base:coracao", coracao.Tipo.Id);
         Assert.Equal(1, colonia.ItemEm(coracao.Saidas[0])!.Quantidade);
     }

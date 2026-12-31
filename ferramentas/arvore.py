@@ -715,7 +715,7 @@ def principal():
     LEVE, g.PEITO = "leve" in resto, "cristal" if "cristal" in resto else "semente"
     doente = "doente" in resto
     if "rascunho" in resto:
-        g.pintar_textura = lambda *_: None
+        g.pintar_textura = g.assar_escultura = lambda *_: None
     prefixo = os.path.join(pasta, "arvore-" + nome + ("-doente" if doente else "") + "".join("-" + r for r in resto if r in ("leve", "cristal", "costas")))
     cena, armadura, corpo, _, camera, texto, foto = e.estudio(prefixo)
     armadura.scale = (g.ESCALA,) * 3

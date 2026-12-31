@@ -10,6 +10,10 @@ uniform sampler2DArray texturas : source_color, filter_linear_mipmap_anisotropic
 uniform float escuridao = 0.0;
 // Para cada textura, a posição da segunda versão dela, ou a dela mesma se não houver.
 uniform int variacao[64];
+// Quantas versões cada textura tem. Com três ou mais ela é "solta": pedaços de 2x2 blocos, sorteados, girados e espelhados.
+uniform int versoes[64];
+// Manchas grandes de tom do chão, já prontas: uma leitura sai bem mais barata que fazer a conta em cada ponto da tela.
+uniform sampler2D manchas : filter_linear, repeat_enable;
 
 const float BLOCOS_POR_TEXTURA = 4.0;
 // Medidas da borda, em blocos: são as mesmas numa pedra de 1 e numa de 2.
@@ -23,6 +27,8 @@ const float ENVOLVE = 0.3;
 
 varying vec2 plano;
 varying flat int camada;
+varying flat int primeira_versao;
+varying flat int quantas_versoes;
 varying flat float parede;
 varying vec2 na_face;
 varying flat vec2 tamanho;
@@ -58,11 +64,33 @@ void vertex() {
 	quinas2 = recortada ? CUSTOM2 : vec4(0.0);
 	quinas3 = recortada ? CUSTOM3 : vec4(0.0);
 	camada = int(UV.x + 0.5);
+	primeira_versao = variacao[camada];
+	quantas_versoes = versoes[camada];
 	parede = round(dot(p, NORMAL)) + NORMAL.x * 31.0 + NORMAL.z * 57.0;
 }
 
 float sorteio(vec2 lugar, float muro) {
 	return fract(sin(dot(vec3(lugar, muro), vec3(12.9898, 78.233, 37.719))) * 43758.5453);
+}
+
+// O chão solto: escolhe um dos quatro quadrantes de uma das versões, numa das oito posições, e pinta manchas grandes por cima.
+vec4 chao_solto(vec2 lugar, int base, int primeira, int quantas, float muro) {
+	vec2 pedaco = floor(lugar * 2.0), dentro = fract(lugar * 2.0) - 0.5, dx = dFdx(lugar), dy = dFdy(lugar);
+	float s = sorteio(pedaco + 0.5, muro), s2 = fract(s * 57.31), s3 = fract(s * 911.7);
+	// Um terço é a versão lisa; o resto se divide entre as que têm detalhes.
+	int extra = int(s2 * 1.5 * float(quantas - 1));
+	int desenho = extra >= quantas - 1 ? base : primeira + extra;
+	if (s3 > 0.5) { dentro.x = -dentro.x; dx.x = -dx.x; dy.x = -dy.x; }
+	if (fract(s3 * 4.0) > 0.5) { dentro.y = -dentro.y; dx.y = -dx.y; dy.y = -dy.y; }
+	if (fract(s3 * 16.0) > 0.5) { dentro = dentro.yx; dx = dx.yx; dy = dy.yx; }
+	// Um fio para dentro, para a imagem menor usada de longe não puxar a cor do quadrante ao lado.
+	vec2 canto = floor(vec2(fract(s * 23.7), fract(s * 131.3)) * 2.0) * 0.5;
+	vec4 cor = textureGrad(texturas, vec3(canto + (dentro * 0.996 + 0.5) * 0.5, float(desenho)), dx, dy);
+	// As manchas seguem os quadradinhos do desenho: 48 em cada 4 blocos.
+	vec2 miudo = (floor(lugar * 48.0) + 0.5) / 48.0;
+	float tom = textureLod(manchas, miudo / 16.0 + muro * 0.37, 0.0).r;
+	cor.rgb *= mix(vec3(0.72, 0.84, 0.80), vec3(1.22, 1.10, 0.95), tom);
+	return cor;
 }
 
 vec2 desempacotar(float numero) {
@@ -89,8 +117,9 @@ void medir_quina(vec2 lugar, vec2 pontas, inout vec4 perto1, inout vec4 perto2) 
 
 void fragment() {
 	// As duas versões têm a mesma borda: trocar a cada 4x4 blocos não deixa emenda.
-	int desenho = sorteio(floor(plano) + 0.5, parede) < 0.5 ? camada : variacao[camada];
-	vec4 cor = texture(texturas, vec3(plano, float(desenho)));
+	vec4 cor;
+	if (quantas_versoes > 2) cor = chao_solto(plano, camada, primeira_versao, quantas_versoes, parede);
+	else cor = texture(texturas, vec3(plano, float(sorteio(floor(plano) + 0.5, parede) < 0.5 ? camada : primeira_versao)));
 	// Pouco mais de um terço dos trechos de 2 blocos tem cristal, para o desenho não se repetir pelo muro inteiro.
 	vec2 trecho = floor(plano * 2.0);
 	float cristal = (1.0 - cor.a) * step(sorteio(trecho, parede), 0.35);

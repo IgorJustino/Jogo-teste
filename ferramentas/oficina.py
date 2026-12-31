@@ -1039,7 +1039,7 @@ def principal():
     prefixo = os.path.join(pasta, "oficina-" + pedidas[0])
     if not any(q in ("arco", "avancada", "forja", "armeiro") for q in pedidas):
         # Só essas mostram o Gelmo: nas outras, não vale o tempo de pintar a pele.
-        g.pintar_textura = lambda *_: None
+        g.pintar_textura = g.assar_escultura = lambda *_: None
     cena, armadura, corpo, metal, camera, texto, foto = e.estudio(prefixo)
     texto.hide_render = True
     luzes = sorted((q.data for q in cena.objects if q.type == "LIGHT"), key=lambda l: -l.energy)

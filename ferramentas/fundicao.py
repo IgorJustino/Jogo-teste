@@ -1226,7 +1226,7 @@ def principal():
     pasta, *pedidas = sys.argv[sys.argv.index("--") + 1:]
     pedida = pedidas[0]
     if pedida in ("barras",):
-        g.pintar_textura = lambda *_: None
+        g.pintar_textura = g.assar_escultura = lambda *_: None
     cena, armadura, corpo, metal, camera, texto, foto = e.estudio(os.path.join(pasta, "fundicao-" + pedida))
     texto.hide_render = True
     for luz in sorted((q.data for q in cena.objects if q.type == "LIGHT"), key=lambda l: -l.energy)[1:]:

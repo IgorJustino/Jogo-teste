@@ -46,7 +46,7 @@ public sealed record PartidaCarregada(Colonia.Colonia Colonia, CabecalhoSalvo Ca
 
 public static class Partidas
 {
-    public const int Versao = 8;
+    public const int Versao = 9;
     internal const string Casulo = "base:casulo", Bancada = "base:bancada", Fornalha = "base:fornalha", Forja = "base:armeiro";
     public const int LimiteDescomprimido = 64 * 1024 * 1024;
     private static readonly uint[] TabelaCrc = CriarTabelaCrc();
@@ -78,11 +78,14 @@ public static class Partidas
             if (bancadaAntiga) dados = SemProducaoEm(dados, Bancada);
             var fornalhaAntiga = dados.Cabecalho.Versao < 8;
             if (fornalhaAntiga) dados = SemProducaoEm(SemProducaoEm(dados, Fornalha), Forja);
+            var semJardim = dados.Cabecalho.Versao < 9;
+            if (semJardim) dados = dados with { Plantas = dados.Plantas.Select(ComFlorNova).ToArray() };
             var colonia = Colonia.Colonia.Restaurar(dados, catalogos, antiga);
             if (antiga) colonia.AtualizarDaVersao3();
             if (comForja) colonia.AtualizarDaVersao4();
             if (bancadaAntiga) colonia.AtualizarDaVersao6();
             if (fornalhaAntiga) colonia.AtualizarDaVersao7();
+            if (semJardim) colonia.AtualizarDaVersao8();
             return new(colonia, dados.Cabecalho with { Versao = Versao }, dados.Camera);
         }
         catch (Exception erro) when (erro is JsonException or IOException or ArgumentException or KeyNotFoundException or
@@ -274,6 +277,10 @@ public static class Partidas
             Gelmos = d.Gelmos.Select(g => parados.Contains(g.Id) ? g with { Trabalho = 0f } : g).ToArray(),
         };
     }
+
+    /// <summary>Até a versão 8 havia duas flores simples. Cada uma vira um dos dez tipos, sempre o mesmo para o mesmo lugar.</summary>
+    private static PlantaSalva ComFlorNova(PlantaSalva p) =>
+        p.Planta.Tipo is "base:flor_amarela" or "base:flor_rosa" ? p with { Planta = p.Planta with { Tipo = Terreno.GeradorPlantas.FlorDe((int)p.Planta.X, (int)p.Planta.Z) } } : p;
 
     private static uint[] CriarTabelaCrc()
     {

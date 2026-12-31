@@ -33,14 +33,14 @@ public partial class JanelaBancada : Control
     /// <summary>O posto que a janela mostra, ou null se está fechada.</summary>
     public Posto? Atual => Visible ? _principal : null;
 
-    /// <summary>Tem algo a mostrar: produz, ou ainda está sendo montado.</summary>
+    /// <summary>Tem algo a mostrar: produz, ou ainda está sendo montado. A obra se vê na ficha dela.</summary>
     public static bool Serve(Posto posto) => posto.Tipo.Porta is null && !posto.Tipo.Fixo && (posto.Tipo.Opcoes.Count > 0 || !posto.Pronto);
 
     public void Iniciar(Colonia colonia, CatalogoItens itens, Action<Vector3> focar)
     {
         (_colonia, _itens, _focar, Visible) = (colonia, itens, focar, false);
         MouseFilter = MouseFilterEnum.Ignore;
-        (Position, Size) = (new Vector2(788, 816), new Vector2(344, 186));
+        (Position, Size) = (new Vector2(788, 784), new Vector2(344, 186));
     }
 
     public void Fechar() => Visible = false;

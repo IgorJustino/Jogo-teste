@@ -14,7 +14,7 @@ public sealed partial class Colonia
 
     private int Pilha(string tipo) => _tiposDeItem?[tipo].Pilha ?? 1;
 
-    private bool Disponivel(Item item) => item.Carregador is null && item.VestidoPor is null && item.Quantidade > 0 && _reservas.DonoDoItem(item) is null;
+    private bool Disponivel(Item item) => item.Carregador is null && item.VestidoPor is null && item.Quantidade > 0 && Agora >= item.PousaEm && _reservas.DonoDoItem(item) is null;
 
     // Nos degraus não se guarda nada: é passagem.
     private bool Cabe(Celula c, string tipo) =>
@@ -27,7 +27,7 @@ public sealed partial class Colonia
     private void Pegar(Gelmo gelmo, Tarefa tarefa)
     {
         var monte = tarefa.Item!;
-        var carga = tarefa.Tipo is TipoTarefa.Comer or TipoTarefa.Plantar ? 1 : _tiposDeItem?[monte.Tipo].Carga ?? 1;
+        var carga = tarefa.Tipo is TipoTarefa.Comer or TipoTarefa.Plantar or TipoTarefa.ColherMel ? 1 : _tiposDeItem?[monte.Tipo].Carga ?? 1;
         if (tarefa.Tipo == TipoTarefa.Levar && _lugares.TryGetValue(tarefa.Destino, out var lugar) && lugar is { Entrada: true } or { Posto.Tipo.Guarda: true } or { Abrigo: true })
             carga = Math.Min(carga, (lugar.Posto is { Tipo.SobEncomenda: true } ? lugar.Meta : Capacidade(tarefa.Destino, monte.Tipo)) - (ItemEm(tarefa.Destino)?.Quantidade ?? 0));
         if (carga <= 0)
@@ -68,7 +68,7 @@ public sealed partial class Colonia
         if (juntar && MonteVizinho(item, perto) is { } vizinho) perto = vizinho;
         while (item.Quantidade > 0)
         {
-            var lugar = _navegacao.Assentar(perto, c => Cabe(c, item.Tipo) && !_navegacao.TemEscada(c) && !_navegacao.TemPonte(c) && (c == perto || (!_obras.ContainsKey(c) && !_lugares.ContainsKey(c))));
+            var lugar = _navegacao.Assentar(perto, c => Cabe(c, item.Tipo) && !_navegacao.TemEscada(c) && !_navegacao.TemPonte(c) && !_trilhos.ContainsKey(c) && (c == perto || (!_obras.ContainsKey(c) && !_lugares.ContainsKey(c))));
             if (_itensNoChao.TryGetValue(lugar, out var monte) && monte.Tipo == item.Tipo && monte.Quantidade < Capacidade(lugar, item.Tipo))
             {
                 var passa = Math.Min(item.Quantidade, Capacidade(lugar, item.Tipo) - monte.Quantidade);

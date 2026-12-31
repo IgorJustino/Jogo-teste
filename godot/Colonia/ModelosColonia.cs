@@ -100,6 +100,7 @@ public static class ModelosColonia
     public static ArrayMesh Item(TipoItem tipo, int quantidade = 1)
     {
         if (ModelosArmazem.Pilha(tipo, quantidade) is { } pilha) return pilha;
+        if (tipo.Forma == "trilho") return ModelosTrilho.Monte(tipo, quantidade);
         if (tipo.Forma == "tecido") return ModelosBancada.Tecido;
         if (tipo.Forma == "arco") return ModelosArqueiro.Solto;
         if (tipo.Forma == "besta") return ModelosArqueiro.BestaSolta;

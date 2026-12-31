@@ -6,10 +6,6 @@ public sealed partial class Colonia
     public const string Coracao = "base:coracao";
     public const string CristalDoCoracao = "base:cristal_coracao";
 
-    private const float VelocidadeDoOco = 2f;
-    private const float VelocidadeComOCristal = 1.3f;
-    private const float IntervaloDoGolpe = 1.2f;
-    private const float GolpeEmObra = 12f;
     private const float ResistenciaPorDureza = 120f;
     private const float ResistenciaDePosto = 150f;
     private const float ResistenciaDePlanta = 80f;
@@ -38,14 +34,15 @@ public sealed partial class Colonia
     public event Action<System.Numerics.Vector3>? Golpeou;
 
     /// <summary>Faz um Oco entrar por uma das bordas. Null se não houver lugar para ele.</summary>
-    public Oco? ChamarOco()
+    public Oco? ChamarOco(string id = "base:vulto")
     {
+        var tipo = TipoDoInimigo(id);
         for (var tentativa = 0; tentativa < 2; tentativa++)
         {
             var borda = (_ocosQueVieram + tentativa) % 2 == 0 ? BordaDoMapa.Norte : BordaDoMapa.Sul;
             if (AcharEntrada(borda) is not { } c) continue;
             _ocosQueVieram++;
-            return CriarOco(c, false, Oco.VidaComum, Oco.GolpeComum);
+            return CriarOco(c, false, tipo);
         }
         return null;
     }
@@ -80,13 +77,29 @@ public sealed partial class Colonia
             if (oco.Celula == desvio) { oco.Desvio = null; EsquecerRota(oco); }
             return;
         }
+        if (oco.Pausa > 0f)
+        {
+            oco.Pausa -= DuracaoDoTick;
+            // Conta para o golpe seguinte, se ainda houver em quem bater.
+            oco.Tempo += DuracaoDoTick;
+            oco.Golpe = oco.UltimoGolpe;
+            return;
+        }
+        oco.Arremessando = false;
         var portador = Portador();
         oco.Escoltando = !oco.ComCoracao && portador is not null;
         var inimigo = !oco.ComCoracao ? QuemEnfrenta(oco, portador) : null;
-        if (inimigo is not null && Junto(inimigo.Celula, oco.Celula))
+        var colado = inimigo is not null && AoAlcance(inimigo.Celula, oco);
+        if (Apedrejar(oco, colado)) return;
+        if (inimigo is not null && colado)
         {
             oco.Perdido = 0f;
-            if (Golpear(oco, inimigo.Posicao)) Ferir(inimigo, oco.Dano);
+            var arremesso = oco.Tipo.Arremesso;
+            oco.Arremessando = arremesso is not null && oco.Golpes % arremesso.ACada == arremesso.ACada - 1;
+            if (!Golpear(oco, inimigo.Posicao)) return;
+            oco.Golpes++;
+            Ferir(inimigo, oco.Dano);
+            if (oco.Arremessando) Arremessar(oco, inimigo, arremesso!);
             return;
         }
 
@@ -174,10 +187,10 @@ public sealed partial class Colonia
         var menor = float.MaxValue;
         foreach (var gelmo in _gelmos)
         {
-            if (gelmo.Desmaiado || !(gelmo.Inimigo == oco || gelmo.Item is { Tipo: CristalDoCoracao } ||
+            if (gelmo.Desmaiado || gelmo.Voando || !(gelmo.Inimigo == oco || gelmo.Item is { Tipo: CristalDoCoracao } ||
                 portador is not null && Navegacao.Distancia(gelmo.Celula, portador.Celula) <= 4f)) continue;
             var distancia = Navegacao.Distancia(gelmo.Celula, oco.Celula);
-            if (distancia < menor && (portador is not null || Junto(gelmo.Celula, oco.Celula))) (perto, menor) = (gelmo, distancia);
+            if (distancia < menor && (portador is not null || AoAlcance(gelmo.Celula, oco))) (perto, menor) = (gelmo, distancia);
         }
         return perto;
     }
@@ -204,7 +217,7 @@ public sealed partial class Colonia
     {
         oco.Golpe = onde;
         oco.Tempo += DuracaoDoTick;
-        if (oco.Tempo < IntervaloDoGolpe) return false;
+        if (oco.Tempo < oco.Tipo.Intervalo) return false;
         oco.Tempo = 0f;
         Golpeou?.Invoke(onde);
         return true;
@@ -271,12 +284,12 @@ public sealed partial class Colonia
         {
             var barreira = _barreiras[0];
             if (float.IsPositiveInfinity(barreira.Resta)) EsquecerRota(oco);
-            else if (Golpear(oco, barreira.Celula.Centro + new System.Numerics.Vector3(0, 0.5f, 0))) Danificar(barreira);
+            else if (Golpear(oco, barreira.Celula.Centro + new System.Numerics.Vector3(0, 0.5f, 0))) Danificar(barreira, oco.Tipo.Obra);
             return;
         }
 
         var naAgua = _navegacao.Agua.Cobre(proxima.X, proxima.Y, proxima.Z);
-        var resta = (oco.ComCoracao ? VelocidadeComOCristal : VelocidadeDoOco) * (naAgua ? 0.5f : 1f) * DuracaoDoTick;
+        var resta = (oco.ComCoracao ? oco.Tipo.VelocidadeComCoracao : oco.Tipo.Velocidade) * (naAgua || Agora < oco.GrudadoAte ? 0.5f : 1f) * DuracaoDoTick;
         var falta = proxima.Centro - oco.Posicao;
         var distancia = falta.Length();
         oco.Tempo = 0f;
@@ -323,12 +336,12 @@ public sealed partial class Colonia
         }
     }
 
-    private void Danificar(Barreira b)
+    private void Danificar(Barreira b, float golpe)
     {
-        var caiu = b.Resta <= GolpeEmObra;
+        var caiu = b.Resta <= golpe;
         if (b.Posto is { } posto)
         {
-            posto.Dano += GolpeEmObra;
+            posto.Dano += golpe;
             // Do que foi derrubado, só metade se aproveita.
             if (caiu) Retirar(posto, 0.5f);
             if (caiu) _portas.Remove(b.Celula);
@@ -336,7 +349,7 @@ public sealed partial class Colonia
         }
         if (!caiu)
         {
-            _danos[b.Celula] = _danos.GetValueOrDefault(b.Celula) + GolpeEmObra;
+            _danos[b.Celula] = _danos.GetValueOrDefault(b.Celula) + golpe;
             return;
         }
 
@@ -351,7 +364,9 @@ public sealed partial class Colonia
         Desmanchar(c);
     }
 
-    private int PassosDoOco(Celula c, List<(Celula Celula, float Custo)> passos)
+    private BuscaDoOco BuscaDe(Conteudo.TipoInimigo tipo) => new((c, passos) => PassosDoOco(tipo, c, passos));
+
+    private int PassosDoOco(Conteudo.TipoInimigo tipo, Celula c, List<(Celula Celula, float Custo)> passos)
     {
         Span<bool> livres = stackalloc bool[4];
         for (var i = 0; i < AoLado.Length; i++)
@@ -377,14 +392,26 @@ public sealed partial class Colonia
             var quina = c with { X = c.X + AoLado[x].X, Z = c.Z + AoLado[z].Z };
             if (livres[x] && livres[z] && _navegacao.PodeFicar(quina) && !_portas.ContainsKey(quina)) passos.Add((quina, 1.4142f));
         }
+        // O corpo largo passa raspando no aperto, mas dá a volta se houver caminho com folga.
+        if (tipo.Corpo > 1)
+            for (var i = 0; i < passos.Count; i++) passos[i] = passos[i] with { Custo = passos[i].Custo + Aperto(passos[i].Celula) };
         return passos.Count;
+
+        float Aperto(Celula onde)
+        {
+            var total = 0f;
+            for (var dz = -1; dz <= 1; dz++)
+            for (var dx = -1; dx <= 1; dx++)
+                if ((dx != 0 || dz != 0) && _navegacao.Cheio(onde.X + dx, onde.Y + 1, onde.Z + dz)) total += 0.75f;
+            return total;
+        }
 
         void Tentar(Celula para)
         {
             _barreiras.Clear();
             ListarBarreiras(c, para, _barreiras);
             var custo = para.Y == c.Y ? 1f : 1.4f;
-            foreach (var b in _barreiras) custo += MathF.Ceiling(b.Resta / GolpeEmObra) * IntervaloDoGolpe * VelocidadeDoOco;
+            foreach (var b in _barreiras) custo += MathF.Ceiling(b.Resta / tipo.Obra) * tipo.Intervalo * tipo.Velocidade;
             if (!float.IsPositiveInfinity(custo)) passos.Add((para, custo));
         }
     }
@@ -392,11 +419,11 @@ public sealed partial class Colonia
     private void Ferir(Oco oco, float dano)
     {
         oco.Vida -= dano;
-        Golpeou?.Invoke(oco.Posicao + new System.Numerics.Vector3(0, 1f, 0));
+        Golpeou?.Invoke(oco.Posicao + new System.Numerics.Vector3(0, 0.5f * oco.Tipo.Altura, 0));
         if (oco.Vida <= 0f) Derrubar(oco);
     }
 
-    private void Derrubar(Oco oco)
+    internal void Derrubar(Oco oco)
     {
         if (!_ocos.Remove(oco)) return;
         if (oco.ComCoracao) CriarItem(CristalDoCoracao, oco.Celula);
@@ -417,7 +444,7 @@ public sealed partial class Colonia
         {
             if (item.Tipo != CristalDoCoracao || !Disponivel(item) || _tarefas.Exists(t => t.Item == item && t.Estado != EstadoTarefa.Concluida)) continue;
             if (_postos.Find(p => p.SemCristal) is not { } caldeira) return;
-            Registrar(TipoTarefa.Levar, caldeira.Saidas[0], item, null, true).Urgente = true;
+            Registrar(TipoTarefa.Levar, caldeira.Saidas[0], item, null, true).Propria = Prioridade.MuitoAlta;
             return;
         }
     }

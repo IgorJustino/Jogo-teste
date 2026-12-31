@@ -52,7 +52,7 @@ public sealed partial class Colonia
         var ponte = new Ponte { Id = _proximoId++, A = a, B = b, Celulas = celulas, Cordas = CordasPara(a, b) };
         var tipo = new TipoPosto("base:ponte", "ponte", [[Corda]], new Receita([], null, 0f, ""),
             new Dictionary<string, int> { [Corda] = ponte.Cordas }, Comprimento(a, b) * MontagemPorBloco);
-        return Colocar(new Posto(_proximoId++, tipo, a) { Ponte = ponte });
+        return PorNoSetor(Colocar(new Posto(_proximoId++, tipo, a) { Ponte = ponte }));
     }
 
     /// <summary>Desfaz a ponte e devolve as cordas numa das pontas.</summary>

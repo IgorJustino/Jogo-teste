@@ -30,7 +30,9 @@ public static class ModelosArqueiro
     public static readonly Vector3 CordaSolta = new(0f, 0.064f, -0.2f), CordaArmada = new(0f, 0.076f, -0.03f);
 
     /// <summary>A flecha deste tipo; um mod que não traz a dele usa a de pedra.</summary>
-    public static Mesh Flecha(string? tipo) => Arquivo.Malhas[tipo switch { "base:flecha_cobre" => "FlechaCobre", "base:flecha_ferro" => "FlechaFerro", "base:flecha_liga" => "FlechaLiga", _ => "Flecha" }];
+    public static Mesh Flecha(string? tipo) => tipo == "base:flecha_mel" ? DeMel : Arquivo.Malhas[tipo switch { "base:flecha_cobre" => "FlechaCobre", "base:flecha_ferro" => "FlechaFerro", "base:flecha_liga" => "FlechaLiga", _ => "Flecha" }];
+    /// <summary>A de pedra com um torrão de mel atrás da ponta.</summary>
+    private static readonly ArrayMesh DeMel = ModelosArmazem.Juntar([(Arquivo.Malhas["Flecha"], Transform3D.Identity), (ModelosJardim.MelDaFlecha, Transform3D.Identity)]);
     public static (Mesh Malha, Transform3D Lugar) Peca(string nome) => (Arquivo.Malhas[nome], Arquivo.Lugares[nome]);
 
     /// <summary>O arco com a corda, deitado ao longo de X, com a origem no chão.</summary>
@@ -77,7 +79,8 @@ public static class ModelosArqueiro
         {
             var (fila, camada) = (i % 5, i / 5);
             var giro = new Basis(Vector3.Up, -Mathf.Pi / 2f + 0.05f * ((i * 7 % 5) - 2)).Scaled(Vector3.One * Escala);
-            partes.Add((Flecha(tipo), new Transform3D(giro, new Vector3(-0.38f + 0.02f * (i * 3 % 4), 0.045f + 0.06f * camada, (fila - 2) * 0.085f))));
+            var lugar = new Transform3D(giro, new Vector3(-0.38f + 0.02f * (i * 3 % 4), 0.045f + 0.06f * camada, (fila - 2) * 0.085f));
+            partes.Add((Flecha(tipo), lugar));
         }
         return ModelosArmazem.Juntar(partes);
     }

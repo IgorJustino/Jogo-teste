@@ -29,6 +29,7 @@ public sealed partial class Agua
     private readonly Mundo _mundo;
     private readonly int _largura, _fundo;
     private readonly float _nivel;
+    internal float Nivel => _nivel;
 
     // Espaço aberto por onde a água da coluna corre: do leito até o teto. O teto é a altura do mapa, a céu aberto.
     private readonly byte[] _leito, _teto;

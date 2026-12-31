@@ -18,8 +18,11 @@ public partial class Principal : Node3D
     private Colonia? _colonia;
     private VisualColonia? _visual;
     private readonly VisualQuedas _quedas = new() { Name = "Quedas" };
+    private readonly VisualCarrinhos _carrinhos = new() { Name = "Carrinhos" };
     private double _acumulado;
     private LuzDoDia? _luz;
+    public bool Sombras => _luz?.Sombras ?? true;
+    public void TrocarSombras() => _luz?.TrocarSombras();
     private int _velocidade = 1, _antesDaPausa = 1;
 
     /// <summary>0 pausa, 1 é o normal, 2 e 3 aceleram. Vale para regras e animações; câmera e interface seguem o Relogio.</summary>
@@ -30,6 +33,22 @@ public partial class Principal : Node3D
         {
             if (value > 0) _antesDaPausa = value;
             Engine.TimeScale = _velocidade = value;
+        }
+    }
+
+    private bool _debug;
+
+    /// <summary>Mostra o painel de testes. Desligar também volta às obras normais. Não vai para o salvamento.</summary>
+    public bool Debug
+    {
+        get => _debug;
+        set
+        {
+            _painelDebug.Visible = _debug = value;
+            if (value) return;
+            _colonia!.ConstrucaoInstantanea = false;
+            var controles = GetNode<Controles>("Controles");
+            if (controles.Ordem.StartsWith("criar:")) controles.Ordenar("");
         }
     }
 
@@ -47,6 +66,8 @@ public partial class Principal : Node3D
 
         var escolhida = _partidaEscolhida;
         _partidaEscolhida = null;
+        var inicial = _comecarNoMenu && escolhida is null;
+        _comecarNoMenu = false;
         var mapa = escolhida is null ? GeradorTerreno.Gerar(catalogo, Semente)
             : new Mapa(escolhida.Colonia.Mundo, escolhida.Colonia.Plantas.ToArray(), 0);
         GetNode<VisualTerreno>("Terreno").Iniciar(mapa.Mundo, catalogo, pastaDeMods);
@@ -61,6 +82,7 @@ public partial class Principal : Node3D
         if (escolhida is not null && _colonia.Calendario is { } tempo) _luz.Atualizar(tempo, 100f);
         _colonia.PlantaCriada += GetNode<VisualPlantas>("Plantas").Criar;
         _colonia.PlantaRemovida += GetNode<VisualPlantas>("Plantas").Remover;
+        _colonia.ArvoreGolpeada += GetNode<VisualPlantas>("Plantas").Balancar;
         _visual = GetNode<VisualColonia>("Colonia");
         _visual.Iniciar(_colonia, catalogos, VisualTerreno.CarregarTextura(pastaDeMods, "base:rachaduras"));
         var sons = new Sons { Name = "Sons" };
@@ -76,12 +98,22 @@ public partial class Principal : Node3D
         var pontes = new VisualPontes { Name = "Pontes" };
         AddChild(pontes);
         pontes.Iniciar(_colonia);
+        var trilhos = new VisualTrilhos { Name = "Trilhos" };
+        AddChild(trilhos);
+        trilhos.Iniciar(_colonia);
+        AddChild(_carrinhos);
+        _carrinhos.Iniciar(_colonia);
         _quedas.Iniciar(_colonia, catalogo, GetNode<VisualTerreno>("Terreno").Texturas);
         // A malha que está na cena era a água parada; quem desenha agora é o VisualAgua.
         GetNode<MeshInstance3D>("Agua").Visible = false;
         var agua = new VisualAgua { Name = "AguaCorrente" };
         AddChild(agua);
         agua.Iniciar(_colonia.Agua, mapa.Mundo);
+        GetNode("Interface").AddChild(_painelDebug);
+        _painelDebug.Iniciar(_colonia, catalogos, GetNode<Controles>("Controles"));
+        AddChild(_menu);
+        _menu.Iniciar(this, sons, GetNode<Controles>("Controles").AlternarAjuda, inicial);
+        if (inicial) PrepararMenuInicial();
         IniciarSalvamentos();
     }
 
@@ -90,7 +122,18 @@ public partial class Principal : Node3D
         Relogio.Avancar();
         if (_colonia is null || _visual is null) return;
         AtualizarSalvamentos();
-        if (_salvamentos.Aberto || _invasao.Comemorando || _fecharDepois || _recomecarDepois) return;
+        // Uma partida carregada troca a cena na hora: esta aqui já saiu.
+        if (!IsInsideTree()) return;
+        if (_menu.Inicial)
+        {
+            // O mundo novo já está pronto atrás do menu, parado no primeiro instante.
+            _camera.Passear((float)Relogio.Real);
+            _visual.Atualizar(0f, (float)delta);
+            _carrinhos.Atualizar(0f, (float)delta);
+            if (_colonia.Calendario is { } comeco) _luz?.Atualizar(comeco, (float)delta);
+            return;
+        }
+        if (_menu.Aberto || _salvamentos.Aberto || _invasao.Comemorando || _fecharDepois || _recomecarDepois) return;
         _acumulado = Mathf.Min(_acumulado + delta, MaximoDeTicksPorQuadro * Colonia.DuracaoDoTick);
         while (_acumulado >= Colonia.DuracaoDoTick)
         {
@@ -99,6 +142,7 @@ public partial class Principal : Node3D
             ConferirAmanhecer();
         }
         _visual.Atualizar((float)(_acumulado / Colonia.DuracaoDoTick), (float)delta);
+        _carrinhos.Atualizar((float)(_acumulado / Colonia.DuracaoDoTick), (float)delta);
         _quedas.Atualizar((float)(_acumulado / Colonia.DuracaoDoTick));
         if (_colonia.Calendario is { } calendario) _luz?.Atualizar(calendario, (float)delta);
     }

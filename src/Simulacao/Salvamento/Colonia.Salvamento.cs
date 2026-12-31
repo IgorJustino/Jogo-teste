@@ -14,6 +14,7 @@ public sealed partial class Colonia
     private static string? Referencia(int? id) => id is { } n ? Identidade(n) : null;
     // Receitas não têm id próprio no catálogo atual: resultado ou ação é a chave estável dentro do posto.
     private static string NomeDaReceita(Receita receita) => receita.Sai ?? receita.Acao;
+    private static EnxameSalvo? Retrato(Enxame? e) => e is null ? null : new(e.Abelhas, e.Favos, e.Voo, e.Visitas, e.Mel, e.Cria);
     private static PonteSalva RetratoDaPonte(Ponte p) => new(Identidade(p.Id), p.A, p.B,
         p.Celulas.Select(c => (LugarSalvo)c).ToArray(), p.Cordas);
 
@@ -30,26 +31,29 @@ public sealed partial class Colonia
             new(Mundo.Largura, Mundo.Altura, Mundo.Profundidade, _catalogos.Blocos.Nomes, []), Agua.TirarRetrato(),
             _tick, _proximoId, Calendario?.DeslocamentoTicks, _ultimoDiaDoCalendario, _ocosQueVieram, Acabou,
             _plantas.Select(p => _mudas.TryGetValue(p.Key, out var m)
-                ? new PlantaSalva(p.Value, m.Plantada, m.Etapa, m.EscalaFinal) : new PlantaSalva(p.Value, null, 0, 0)).ToArray(),
+                ? new PlantaSalva(p.Value, m.Plantada, m.Etapa, m.EscalaFinal) : new PlantaSalva(p.Value, null, 0, 0, _cortes.GetValueOrDefault(p.Key).Dano, _cortes.GetValueOrDefault(p.Key).Sara,
+                    _fases.TryGetValue(p.Key, out var fase) ? fase.Desde : null, fase.Visitas)).ToArray(),
             itens.Select(i => new ItemSalvo(Identidade(i.Id), i.Tipo, i.Quantidade, i.Celula,
-                Referencia(i.Carregador?.Id), Referencia(i.VestidoPor?.Id), soltos.Contains(i))).ToArray(),
+                Referencia(i.Carregador?.Id), Referencia(i.VestidoPor?.Id), soltos.Contains(i), Retrato(i.Enxame))).ToArray(),
             _gelmos.Select(g => new GelmoSalvo(Identidade(g.Id), g.Nome, g.Celula, g.Posicao, g.Motivo.ToString(),
-                g.Nadando, g.Caindo, g.Vida, Referencia(g.Inimigo is { } inimigo && _ocos.Contains(inimigo) ? inimigo.Id : null), g.Desmaiado, g.Ferido, g.LutaOrdenada, g.Golpe,
-                g.DesmaiadoAte, g.SemLutarAte, g.ProximoDescanso, g.VelocidadeDeQueda, g.InicioDaQueda, g.Tonto,
+                g.Nadando, g.Caindo || g.Voando, g.Vida, Referencia(g.Inimigo is { } inimigo && _ocos.Contains(inimigo) ? inimigo.Id : null), g.Desmaiado, g.Ferido, g.LutaOrdenada, g.Golpe,
+                g.DesmaiadoAte, g.SemLutarAte, g.ProximoDescanso, g.VelocidadeDeQueda, g.Voando ? Math.Clamp(g.Posicao.Y, 0f, Mundo.Altura) : g.InicioDaQueda, g.Tonto,
                 g.TontoAte, g.Saciedade, g.MotivoDaFome.ToString(), g.ProximaRefeicao, g.Trabalho,
-                g.Flechas, g.TipoDeFlecha, g.Guarda is { } guarda ? (LugarSalvo)guarda : null)).ToArray(),
+                g.Flechas, g.TipoDeFlecha, g.Guarda is { } guarda ? (LugarSalvo)guarda : null, g.Levantada, g.Setor?.Id)).ToArray(),
             _postos.Concat(_semChao).Select(p => new PostoSalvo(Identidade(p.Id), p.Tipo.Id, p.Canto, p.Pronto,
                 p.Girado, p.Trancada, p.Dano, p.SemCristal, p.Tipo.Opcoes.Count > 0 ? NomeDaReceita(p.Tipo.Opcoes[p.Escolhida]) : null,
                 p.Gerado, p.Urgente, p.Encomendas.Select(e => new PedidoSalvo(Identidade(e.Id), NomeDaReceita(p.Tipo.Opcoes[e.Receita]), e.Restante)).ToArray(),
-                p.Ponte is { } ponte ? RetratoDaPonte(ponte) : null, _semChao.Contains(p), p.Crescido)).ToArray(),
+                p.Ponte is { } ponte ? RetratoDaPonte(ponte) : null, _semChao.Contains(p), p.Crescido, Retrato(p.Enxame), p.Planta, p.Lascas.Count == 0 ? null : p.Lascas.ToArray(), p.Tiros, p.Trecho?.Select(c => (LugarSalvo)c).ToArray(),
+                p.Carrinho is { } carro ? new CarrinhoSalvo(carro.Etapa.ToString(), carro.Andado, carro._linha.Select(c => (LugarSalvo)c).ToArray(), new(carro._carga)) : null, p.Propria?.ToString(), p.Setor?.Id)).ToArray(),
             _pontes.Select(RetratoDaPonte).ToArray(),
-            _tarefas.Select(t => new TarefaSalva(Identidade(t.Id), t.Tipo.ToString(), t.Destino,
+            // Empurrar se refaz sozinho, no lugar em que o carrinho estiver.
+            _tarefas.Where(t => t.Tipo != TipoTarefa.Empurrar).Select(t => new TarefaSalva(Identidade(t.Id), t.Tipo.ToString(), t.Destino,
                 t.Assento is { } a ? (LugarSalvo)a : null, Referencia(t.Item?.Id), t.LugarDoCorpo, Referencia(t.Dono?.Id), t.Automatica,
                 t.Estado.ToString(), t.Motivo.ToString(), Referencia(t.Executor?.Id), Referencia(t.Posto?.Id), t.Descricao,
                 t.Categoria.ToString(), t.Urgente, t.Especie, double.IsNegativeInfinity(t.UltimoTeste) ? null : t.UltimoTeste, t.ProximoTeste,
                 // Depois de pronta, a peça já está no mapa.
-                t.Peca is { } peca && t.Estado != EstadoTarefa.Concluida ? RetratoDaPeca(peca) : null, t.Entregues)).ToArray(),
-            _ocos.Select(o => new OcoSalvo(Identidade(o.Id), o.Saida, o.Celula, o.Posicao, o.Vida, o.ComCoracao, o.DaOnda, o.Tempo, o.Perdido, o.ProximaBusca, o.VidaCheia, o.Dano)).ToArray(),
+                t.Peca is { } peca && t.Estado != EstadoTarefa.Concluida ? RetratoDaPeca(peca) : null, t.Entregues, t.Propria?.ToString(), t.Setor?.Id, t.Servico)).ToArray(),
+            _ocos.Select(o => new OcoSalvo(Identidade(o.Id), o.Saida, o.Celula, o.Posicao, o.Vida, o.ComCoracao, o.DaOnda, o.Tempo, o.Perdido, o.ProximaBusca, o.VidaCheia, o.Dano, o.GrudadoAte, o.Tipo.Id, o.ProximaPedrada)).ToArray(),
             _quedas.Select(q => new QuedaSalva(Identidade(q.Id), _catalogos.Blocos[q.Bloco].Id, q.X, q.Z, q.Altura, q.Velocidade, q.Tombo, q.Material)).ToArray(),
             _danos.Select(d => new DanoSalvo(d.Key, d.Value)).ToArray(),
             _usoDaEscada.Select(e => new EscadaSalva(e.Key, e.Value)).ToArray(),
@@ -58,7 +62,11 @@ public sealed partial class Colonia
             OndaAtual is { } o ? new(o.Noite, o.Quantidade, o.Entradas.Select(e => new EntradaSalva(e.Borda.ToString(), e.Celula)).ToArray(),
                 o.Entraram, o.ProximaEntradaTick, o.Cancelada, o.Motivo) : null, camera,
             Mundo.Pecas.Select(RetratoDaPeca).ToArray(), Calendario is null ? null : OndasVencidas,
-            _flechas.Count == 0 ? null : _flechas.Where(f => _ocos.Contains(f.Alvo)).Select(f => new FlechaSalva(f.Tipo, f.De, Identidade(f.Alvo.Id), f.Dano, f.Voo, f.Falta, f.Atravessa)).ToArray());
+            _flechas.Count == 0 ? null : _flechas.Where(f => _ocos.Contains(f.Alvo)).Select(f => new FlechaSalva(f.Tipo, f.De, Identidade(f.Alvo.Id), f.Dano, f.Voo, f.Falta, f.Atravessa)).ToArray(),
+            _pedras.Count == 0 ? null : _pedras.Select(p => new PedraSalva(p.De, p.Para, p.Dano, p.Voo, p.Tempo, Identidade(p.DeQuem))).ToArray(),
+            _trilhos.Count == 0 ? null : _trilhos.Select(t => new TrilhoSalvo(t.Value, t.Key)).ToArray(),
+            _setores.Select(s => new SetorSalvo(s.Id, s.Tipo.ToString(), s.Nome, s.Prioridade.ToString(), s.Ajudam, Ativo(s.Tipo) == s, new(s._feitos), new(s._gastos))).ToArray(),
+            NomeDoMundo, new(new(_contadores), _cumpridos.ToArray()));
         return new RetratoPartida(dados, Mundo.CopiarBlocos());
     }
 
@@ -130,22 +138,30 @@ public sealed partial class Colonia
         {
             var planta = p.Planta;
             var c = CelulaDa(planta); CelulaValida(c);
-            // Flores decorativas já são geradas pelo mapa, mas não têm receita de coleta no catálogo.
-            var decorativa = planta.Tipo is "base:flor_amarela" or "base:flor_rosa";
-            Exigir(catalogos.Plantas.ContainsKey(planta.Tipo) || decorativa, $"planta desconhecida '{planta.Tipo}'");
+            Exigir(catalogos.Plantas.TryGetValue(planta.Tipo, out var doTipo), $"planta desconhecida '{planta.Tipo}'");
             Numero(planta.X, "planta X", 0, m.Largura - float.Epsilon); Numero(planta.Z, "planta Z", 0, m.Profundidade - float.Epsilon);
             Numero(planta.Giro, "giro da planta", -1000, 1000); Numero(planta.Escala, "escala da planta", 0.001, 100);
             Exigir(colonia._plantas.TryAdd(c, planta), "plantas sobrepostas");
-            if (catalogos.Plantas.GetValueOrDefault(planta.Tipo)?.Semente is not null) colonia._cultivos.Add(c);
+            colonia.Acompanhar(c, planta);
+            if (p.Fase is { } fase)
+            {
+                Numero(fase, "fase da planta", 0, colonia.Agora);
+                Exigir(doTipo!.Vira is not null && p.Visitas >= 0, "fase de uma planta que não muda");
+                colonia._fases[c] = (fase, p.Visitas);
+            }
+            if (p.Dano != 0f)
+            {
+                Numero(p.Dano, "dano na árvore", 0, colonia.TipoDa(planta)?.Vida ?? 0f); Numero(p.Sara, "cura da árvore");
+                colonia._cortes.Add(c, (p.Dano, p.Sara));
+            }
             if (p.Plantada is { } plantada)
             {
                 Numero(plantada, "tempo de plantio", 0, colonia.Agora);
-                Exigir(!decorativa, "flor decorativa com tempo de crescimento");
                 Exigir(p.Etapa is >= 1 and < EtapasDoCrescimento, "etapa da muda inválida");
                 Numero(p.EscalaFinal, "escala final", 0.001, 100);
                 colonia._mudas.Add(c, (plantada, p.Etapa, p.EscalaFinal));
             }
-            else if (planta.Tipo is "base:pinheiro" or "base:carvalho" or "base:rocha") nav.PorObstaculo(c);
+            else if (doTipo!.Barra || colonia.TocoEm(c)) nav.PorObstaculo(c);
         }
         Ponte Ponte(PonteSalva p)
         {
@@ -159,6 +175,34 @@ public sealed partial class Colonia
             var ponte = Ponte(p); colonia._pontes.Add(ponte);
             foreach (var c in ponte.Celulas) nav.PorPonte(c);
         }
+        foreach (var t in d.Trilhos ?? [])
+        {
+            CelulaValida(t.Celula);
+            Exigir(catalogos.Postos.TryGetValue(t.Tipo, out var feito) && feito.Trilho && colonia._trilhos.TryAdd(t.Celula, t.Tipo), "trilho inválido ou repetido");
+        }
+        static Enxame Enxame(EnxameSalvo e)
+        {
+            Numero(e.Voo, "voo das abelhas", 0, 1000); Numero(e.Mel, "mel", 0, 1000);
+            Exigir(e.Abelhas is >= 0 and <= Colonia.LimiteDeAbelhas && e.Favos is >= 0 and <= FavosPorColmeia && e.Visitas >= 0 && e.Cria is >= 0 and <= 1000, "colmeia inválida");
+            return new Enxame { Abelhas = e.Abelhas, Favos = e.Favos, Voo = e.Voo, Visitas = e.Visitas, Mel = e.Mel, Cria = e.Cria };
+        }
+        var setores = new Dictionary<int, Setor>();
+        foreach (var s in d.Setores ?? [])
+        {
+            Exigir(s.Id > 0 && !string.IsNullOrWhiteSpace(s.Nome) && s.Nome.Length <= 160 && s.Feitos.Concat(s.Gastos).All(f => f.Value > 0), "setor inválido");
+            var setor = new Setor { Id = s.Id, Tipo = Nome<TipoSetor>(s.Tipo), Nome = s.Nome, Prioridade = Nome<Prioridade>(s.Prioridade), Ajudam = s.Ajudam };
+            Exigir(setores.TryAdd(s.Id, setor), "setor repetido");
+            foreach (var (servico, quantos) in s.Feitos) setor._feitos.Add(servico, quantos);
+            foreach (var (item, quantos) in s.Gastos) setor._gastos.Add(item, quantos);
+            colonia._setores.Add(setor);
+            if (s.Ativo) colonia._ativos[(int)setor.Tipo] = setor;
+        }
+        Setor? SetorSalvo(int? id) => id is not { } qual ? null : setores.TryGetValue(qual, out var setor) ? setor : throw new FormatException($"Setor inexistente: {qual}.");
+        // Até 30/12/2026 só havia urgente ou não.
+        static Prioridade? Propria(string? nome, bool urgente) => nome is not null ? Nome<Prioridade>(nome) : urgente ? Prioridade.MuitoAlta : null;
+        if (d.NomeDoMundo is { } mundoSalvo) colonia.BatizarMundo(mundoSalvo);
+        foreach (var (chave, quantos) in d.Marcos?.Contadores ?? []) { Numero(quantos, "contador", 0, int.MaxValue); colonia._contadores.Add(chave, quantos); }
+        colonia._cumpridos.UnionWith(d.Marcos?.Cumpridos ?? []);
         var postos = new Dictionary<string, Posto>();
         foreach (var p in d.Postos)
         {
@@ -167,6 +211,14 @@ public sealed partial class Colonia
             Exigir(ponte is null || p.Tipo == "base:ponte", "tipo do plano de ponte inválido");
             var tipo = ponte is null ? antiga ? NaVersao3(catalogos.Postos[p.Tipo]) : catalogos.Postos[p.Tipo] : new TipoPosto("base:ponte", "ponte", [[Corda]], new Receita([], null, 0f, ""),
                 new Dictionary<string, int> { [Corda] = ponte.Cordas }, Comprimento(ponte.A, ponte.B) * MontagemPorBloco);
+            var trecho = p.Trecho?.Select(c => (Celula)c).ToArray();
+            Exigir(tipo.Trilho == trecho is not null, "trecho de trilho inválido");
+            if (trecho is not null)
+            {
+                foreach (var c in trecho) { CelulaValida(c); Exigir(!colonia.NoTrilho(c) && colonia._trilhosMarcados.Add(c), "trilhos sobrepostos"); }
+                Exigir(trecho.Length is > 0 and <= TrilhosPorObra && trecho[0] == (Celula)p.Canto && !p.Pronto, "trecho de trilho inválido");
+                tipo = DoTrecho(tipo, trecho.Length);
+            }
             int Receita(string? nome)
             {
                 if (tipo.Opcoes.Count == 0 && nome is null) return 0;
@@ -176,12 +228,38 @@ public sealed partial class Colonia
             }
             Numero(p.Dano, "dano do posto", 0, 1e6); Numero(p.Gerado, "geração do posto");
             var posto = new Posto(Id(p.Id), tipo, p.Canto) { Girado = p.Girado, Pronto = p.Pronto, Trancada = p.Trancada,
-                Dano = p.Dano, SemCristal = p.SemCristal, Escolhida = Receita(p.Receita), Gerado = p.Gerado, Urgente = p.Urgente, Ponte = ponte };
+                Dano = p.Dano, SemCristal = p.SemCristal, Escolhida = Receita(p.Receita), Gerado = p.Gerado, Propria = Propria(p.Propria, p.Urgente), Setor = p.Pronto ? null : SetorSalvo(p.Setor), Ponte = ponte, Trecho = trecho };
+            Exigir(posto.Setor is null || posto.Setor.Tipo == TipoSetor.Obras, "posto em setor inválido");
             if (p.Crescido is { } crescido)
             {
                 Numero(crescido, "crescimento do casulo");
                 Exigir(posto.Pronto && posto.Receita.Cresce > 0f, "posto que não é casulo com um Gelmo crescendo");
                 posto.Crescido = Math.Min(crescido, posto.Receita.Cresce);
+            }
+            if (p.Enxame is { } abelhas)
+            {
+                Exigir(tipo.Colmeia is not null, "abelhas fora de uma colmeia");
+                posto.Enxame = Enxame(abelhas);
+            }
+            if (p.Carrinho is { } carro)
+            {
+                Exigir(posto.Pronto && tipo.Carrinho > 0 && carro.Linha.Length is 0 or >= 4, "carrinho inválido");
+                Numero(carro.Andado, "lugar do carrinho", 0, Math.Max(0, carro.Linha.Length - 3));
+                Exigir(carro.Carga.All(c => c.Value > 0 && catalogos.Itens[c.Key] is not null) && carro.Carga.Values.Sum() <= tipo.Carrinho, "carga do carrinho inválida");
+                posto.Carrinho = new Carrinho { Etapa = Nome<EtapaDoCarrinho>(carro.Etapa), Andado = carro.Andado, AndadoAntes = carro.Andado, Total = carro.Carga.Values.Sum() };
+                foreach (var c in carro.Linha) { CelulaValida(c); posto.Carrinho._linha.Add(c); }
+                foreach (var (item, quantos) in carro.Carga) posto.Carrinho._carga.Add(item, quantos);
+            }
+            if (p.Lascas is { } lascas)
+            {
+                Exigir(p.Pronto && tipo.Sentinela is { } s && lascas.Length <= s.Carga && lascas.All(s.Municao.Contains) && p.Tiros >= 0 && p.Tiros < s.TirosPorLasca, "carga de sentinela inválida");
+                posto.Lascas.AddRange(lascas);
+                posto.Tiros = p.Tiros;
+            }
+            if (p.Planta is { } noVaso)
+            {
+                Exigir(tipo.Enfeite?.Vaso is not null && catalogos.Plantas.ContainsKey(noVaso), "planta de vaso inválida");
+                posto.Planta = noVaso;
             }
             foreach (var pedido in p.Encomendas)
             {
@@ -215,6 +293,7 @@ public sealed partial class Colonia
             Numero(g.Trabalho, "trabalho"); Numero(g.Golpe, "golpe"); Numero(g.DesmaiadoAte, "desmaio");
             Numero(g.SemLutarAte, "intervalo de luta"); Numero(g.ProximoDescanso, "descanso"); Numero(g.VelocidadeDeQueda, "velocidade de queda");
             Numero(g.InicioDaQueda, "início da queda", 0, m.Altura); Numero(g.TontoAte, "tontura"); Numero(g.ProximaRefeicao, "refeição");
+            Numero(g.Levantada, "postura", 0, 1);
             if (g.Guarda is { } vigia) CelulaValida(vigia);
             Exigir(g.Flechas is >= 0 and <= 1000 && (g.Flechas > 0) == (g.TipoDeFlecha is not null) && (g.TipoDeFlecha is null || catalogos.Itens[g.TipoDeFlecha].Flecha > 0f), "aljava inválida");
             var gelmo = new Gelmo { Id = Id(g.Id), Nome = g.Nome, Celula = g.Celula, Posicao = g.Posicao, PosicaoAnterior = g.Posicao,
@@ -223,7 +302,7 @@ public sealed partial class Colonia
                 ProximoDescanso = g.ProximoDescanso, VelocidadeDeQueda = g.VelocidadeDeQueda, InicioDaQueda = g.InicioDaQueda,
                 Tonto = g.Tonto, TontoAte = g.TontoAte, Saciedade = g.Saciedade, MotivoDaFome = Nome<Motivo>(g.MotivoDaFome),
                 ProximaRefeicao = g.ProximaRefeicao, Trabalho = g.Trabalho, Flechas = g.Flechas, TipoDeFlecha = g.TipoDeFlecha,
-                Guarda = g.Guarda is { } guarda ? (Celula)guarda : null, UltimoProgresso = colonia.Agora };
+                Guarda = g.Guarda is { } guarda ? (Celula)guarda : null, Levantada = g.Levantada, Setor = SetorSalvo(g.Setor), UltimoProgresso = colonia.Agora };
             gelmos.Add(g.Id, gelmo); colonia._gelmos.Add(gelmo);
         }
         var itens = new Dictionary<string, Item>();
@@ -233,6 +312,11 @@ public sealed partial class Colonia
             Exigir(i.Quantidade >= 0 && i.Quantidade <= catalogos.MaiorMonte(i.Tipo), "quantidade de item inválida");
             var item = new Item { Id = Id(i.Id), Tipo = i.Tipo, Quantidade = i.Quantidade, Celula = i.Celula,
                 Carregador = Ref(gelmos, i.Carregador), VestidoPor = Ref(gelmos, i.VestidoPor) };
+            if (i.Enxame is { } levadas)
+            {
+                Exigir(catalogos.Postos.GetValueOrDefault(i.Tipo)?.Colmeia is not null, "abelhas num item que não é colmeia");
+                item.Enxame = Enxame(levadas);
+            }
             Exigir(item.Carregador is null || item.VestidoPor is null, "item nas mãos e vestido ao mesmo tempo");
             if (i.Solto) colonia._itens.Add(item);
             if (item.VestidoPor is { } vestido)
@@ -254,10 +338,10 @@ public sealed partial class Colonia
             Exigir(o.Saida.X == 0 || o.Saida.Z == 0 || o.Saida.X == m.Largura - 1 || o.Saida.Z == m.Profundidade - 1, "saída do Oco fora da borda");
             Numero(o.VidaCheia, "vida cheia do Oco", 0.001, 1_000_000); Numero(o.Vida, "vida do Oco", 0.001, o.VidaCheia); Numero(o.Dano, "golpe do Oco", 0, 1_000_000);
             Numero(o.Tempo, "tempo do Oco");
-            Numero(o.Perdido, "tempo perdido"); Numero(o.ProximaBusca, "próxima busca");
-            var oco = new Oco { Id = Id(o.Id), Saida = o.Saida, Celula = o.Celula, Posicao = o.Posicao, PosicaoAnterior = o.Posicao,
-                Vida = o.Vida, VidaCheia = o.VidaCheia, Dano = o.Dano, ComCoracao = o.ComCoracao, DaOnda = o.DaOnda, Tempo = o.Tempo, Perdido = o.Perdido,
-                ProximaBusca = o.ProximaBusca, Pesquisa = new BuscaDoOco(colonia.PassosDoOco) };
+            Numero(o.Perdido, "tempo perdido"); Numero(o.GrudadoAte, "lentidão do Oco"); Numero(o.ProximaBusca, "próxima busca"); Numero(o.ProximaPedrada, "próxima pedrada");
+            var oco = new Oco { Tipo = colonia.TipoDoInimigo(o.Tipo), Id = Id(o.Id), Saida = o.Saida, Celula = o.Celula, Posicao = o.Posicao, PosicaoAnterior = o.Posicao,
+                Vida = o.Vida, VidaCheia = o.VidaCheia, Dano = o.Dano, GrudadoAte = o.GrudadoAte, ComCoracao = o.ComCoracao, DaOnda = o.DaOnda, Tempo = o.Tempo, Perdido = o.Perdido,
+                ProximaBusca = o.ProximaBusca, ProximaPedrada = o.ProximaPedrada, Pesquisa = colonia.BuscaDe(colonia.TipoDoInimigo(o.Tipo)) };
             ocos.Add(o.Id, oco); colonia._ocos.Add(oco);
         }
         Exigir(colonia._ocos.Count(o => o.ComCoracao) <= 1, "mais de um Oco carrega o cristal");
@@ -265,18 +349,27 @@ public sealed partial class Colonia
         foreach (var f in d.Flechas ?? [])
         {
             PontoValido(f.De); Numero(f.Dano, "dano da flecha", 0, 1_000_000); Numero(f.Voo, "voo da flecha", 0.001, 60); Numero(f.Falta, "voo da flecha", 0, f.Voo); Numero(f.Atravessa, "flecha que atravessa", 0, 16);
-            Exigir(catalogos.Itens[f.Tipo].Flecha > 0f, "flecha inválida");
-            colonia._flechas.Add(new FlechaNoAr { Tipo = f.Tipo, De = f.De, Alvo = Ref(ocos, f.Alvo)!, Dano = f.Dano, Voo = f.Voo, Falta = f.Falta, Atravessa = f.Atravessa });
+            var faisca = catalogos.Postos.TryGetValue(f.Tipo, out var atirador) && atirador.Sentinela is not null;
+            Exigir(faisca || catalogos.Itens[f.Tipo].Flecha > 0f, "flecha inválida");
+            colonia._flechas.Add(new FlechaNoAr { Tipo = f.Tipo, De = f.De, Alvo = Ref(ocos, f.Alvo)!, Dano = f.Dano, Voo = f.Voo, Falta = f.Falta, Atravessa = f.Atravessa, Faisca = faisca });
+        }
+        foreach (var p in d.Pedras ?? [])
+        {
+            PontoValido(p.De); PontoValido(p.Para); Numero(p.Dano, "dano da pedra", 0, 1_000_000); Numero(p.Voo, "voo da pedra", 0.001, 60); Numero(p.Tempo, "voo da pedra", 0, p.Voo);
+            // Quem atirou pode já ter caído: o id só escolhe a aparência dela.
+            var quem = 0;
+            Exigir(p.DeQuem.Length > 1 && p.DeQuem[0] == 'e' && int.TryParse(p.DeQuem.AsSpan(1), NumberStyles.None, CultureInfo.InvariantCulture, out quem), "identidade inválida");
+            colonia._pedras.Add(new PedraNoAr { De = p.De, Para = p.Para, Dano = p.Dano, Voo = p.Voo, Tempo = p.Tempo, DeQuem = quem });
         }
         foreach (var t in d.Tarefas)
         {
             CelulaValida(t.Destino); if (t.Assento is { } assento) CelulaValida(assento);
-            if (t.Especie is { } especie) Exigir(catalogos.Plantas.ContainsKey(especie), $"espécie desconhecida '{especie}'");
+            if (t.Especie is { } especie) Exigir(catalogos.Plantas.ContainsKey(especie) || (t.Tipo == nameof(TipoTarefa.ColherMel) && especie == Pote), $"espécie desconhecida '{especie}'");
             if (t.UltimoTeste is { } ultimo) Numero(ultimo, "último teste"); Numero(t.ProximoTeste, "próximo teste");
             var tarefa = new Tarefa { Id = Id(t.Id), Tipo = Nome<TipoTarefa>(t.Tipo), Destino = t.Destino,
                 Assento = t.Assento is { } a ? (Celula)a : null, Item = Ref(itens, t.Item), LugarDoCorpo = t.LugarDoCorpo, Dono = Ref(gelmos, t.Dono),
                 Automatica = t.Automatica, Estado = Nome<EstadoTarefa>(t.Estado), Motivo = Nome<Motivo>(t.Motivo), Executor = Ref(gelmos, t.Executor),
-                Posto = Ref(postos, t.Posto), Descricao = t.Descricao, Categoria = Nome<Categoria>(t.Categoria), Urgente = t.Urgente,
+                Posto = Ref(postos, t.Posto), Descricao = t.Descricao, Categoria = Nome<Categoria>(t.Categoria), Propria = Propria(t.Propria, t.Urgente), Setor = SetorSalvo(t.Setor), Servico = t.Servico,
                 Especie = t.Especie, UltimoTeste = t.UltimoTeste ?? double.NegativeInfinity, ProximoTeste = t.ProximoTeste,
                 ValidadeDasReservas = colonia.Agora + ValidadeDaReserva,
                 Peca = t.Peca is { } peca ? Peca(peca) : null, Entregues = t.Entregues };
@@ -344,6 +437,18 @@ public sealed partial class Colonia
             Numero(camera.Inclinacao, "inclinação da câmera", 0.25, 1.5); Numero(camera.Distancia, "distância da câmera", 8, 220);
             Numero(camera.DistanciaDesejada, "distância desejada", 8, 220);
         }
+        // Partida de antes dos setores: o que estava marcado entra nos primeiros.
+        if (d.Setores is null)
+        {
+            foreach (var tarefa in colonia._tarefas)
+                if (tarefa.Estado != EstadoTarefa.Concluida) colonia.PorNoSetor(tarefa);
+            foreach (var posto in colonia._postos)
+            {
+                if (posto.Pronto || posto.Principal is not null) continue;
+                colonia.PorNoSetor(posto);
+                colonia.RepassarPrioridade(posto);
+            }
+        }
         colonia._retomarAposCarga = true;
         return colonia;
     }
@@ -372,7 +477,7 @@ public sealed partial class Colonia
             var novo = (from recuo in Enumerable.Range(0, (tipo.Largura - antigo.Largura + 1) * (tipo.Profundidade - antigo.Profundidade + 1))
                 let x = recuo % (tipo.Largura - antigo.Largura + 1)
                 let z = recuo / (tipo.Largura - antigo.Largura + 1)
-                select Colocar(new Posto(_proximoId++, tipo, antigo.Canto with { X = antigo.Canto.X - x, Z = antigo.Canto.Z - z }) { Pronto = antigo.Pronto, Urgente = antigo.Urgente }))
+                select Colocar(new Posto(_proximoId++, tipo, antigo.Canto with { X = antigo.Canto.X - x, Z = antigo.Canto.Z - z }) { Pronto = antigo.Pronto, Propria = antigo.Propria, Setor = antigo.Setor }))
                 .FirstOrDefault(p => p is not null);
             if (novo is not null || !antigo.Pronto) continue;
             foreach (var (item, quantos) in tipo.Custo ?? []) CriarItem(item, antigo.Canto, quantos);
@@ -401,6 +506,23 @@ public sealed partial class Colonia
     internal void AtualizarDaVersao6()
     {
         foreach (var posto in _postos.Where(p => p.Tipo.Id == Partidas.Bancada).ToArray()) DefinirLugares(posto);
+    }
+
+    /// <summary>Partida de antes do jardim: a horta selvagem, as frutíferas, os cristais e as colmeias aparecem onde houver lugar, longe do que já foi construído.</summary>
+    internal void AtualizarDaVersao8()
+    {
+        var livre = (int x, int z) =>
+        {
+            var c = new Celula(x, Mundo.AlturaDoChao(x, z), z);
+            return PodePlantar(c) && !_plantas.ContainsKey(c) && !_obras.ContainsKey(c) && ItemEm(c) is null && !_navegacao.TemPonte(c) && TipoEm(c with { Y = c.Y - 1 })?.Id == "base:grama" &&
+                !_postos.Exists(p => Math.Max(Math.Abs(p.Canto.X - x), Math.Abs(p.Canto.Z - z)) < 16);
+        };
+        foreach (var planta in GeradorPlantas.Povoar(Mundo.Largura, Mundo.AlturaDoChao, livre, _plantas.Values, Agua.Nivel, 1))
+        {
+            PorPlanta(CelulaDa(planta), planta);
+            if (TipoDa(planta)!.Barra) _navegacao.PorObstaculo(CelulaDa(planta));
+        }
+        EspalharColmeias();
     }
 
     /// <summary>A fornalha passou a guardar minério, lenha e barras dentro dela: o que estava em volta vai para o chão ao lado.</summary>

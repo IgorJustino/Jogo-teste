@@ -1,13 +1,14 @@
 namespace Simulacao.Colonia;
 
-public enum TipoTarefa { Ir, Pegar, Largar, Levar, Comer, Descansar, Vestir, Tirar, Encher, Cavar, Coletar, Produzir, Plantar, Construir }
+public enum TipoTarefa { Ir, Pegar, Largar, Levar, Comer, Descansar, Vestir, Tirar, Encher, Cavar, Coletar, Produzir, Plantar, Construir, ColherMel, Empurrar }
 
 public enum EstadoTarefa { Livre, Reservada, EmExecucao, Bloqueada, Concluida, Cancelada }
 
 /// <summary>Por que uma tarefa ou um Gelmo está parado.</summary>
 public enum Motivo { Nenhum, SemCaminho, SemEspaco, ItemIndisponivel, MaosCheias, MaosVazias, DestinoOcupado, DestinoInvalido, SemProgresso,
     AguardaCamada, FaltaBloco, EstradoCheio, PlantaEmCima, SemApoio, PonteObstruida, Pausada, FaltaComida, FaltaCama, PoucaComida, PortaTrancada, FaltaSemente, Desmaiado, NaoEVestivel, SemEquipamento, NaoCabe,
-    NadaEmCima, SemMuroAtras, Equipado, Crescendo, ArvoreSemSemente, ArvorePequena, SemFlechas, FlechasForaDeAlcance, SemVisao }
+    NadaEmCima, SemMuroAtras, Equipado, Crescendo, ArvoreSemSemente, ArvorePequena, SemFlechas, FlechasForaDeAlcance, SemVisao, SemFlores, EsperandoAbelhas, ColmeiaCheia,
+    SemTrilho, SemDescarga, SemEspacoAtras, TrilhoOcupado, ArmazemCheio, SemServicoNoSetor }
 
 public static class Motivos
 {
@@ -27,7 +28,7 @@ public static class Motivos
         Motivo.PlantaEmCima => "há uma árvore, rocha ou posto em cima",
         Motivo.FaltaComida => "falta comida",
         Motivo.PortaTrancada => "porta trancada no caminho",
-        Motivo.FaltaSemente => "falta batata para plantar (uma por Gelmo fica guardada)",
+        Motivo.FaltaSemente => "falta o que plantar (uma comida por Gelmo fica guardada)",
         Motivo.Desmaiado => "desmaiado",
         Motivo.NaoEVestivel => "esta peça não é equipamento",
         Motivo.SemEquipamento => "nenhuma peça neste lugar do corpo",
@@ -36,7 +37,16 @@ public static class Motivos
         Motivo.SemMuroAtras => "a mão-francesa precisa de um muro atrás",
         Motivo.Equipado => "equipado só luta: tire o equipamento (F3)",
         Motivo.SemFlechas => "sem flechas",
-        Motivo.FlechasForaDeAlcance => "flechas fora de alcance: há um Oco perto delas",
+        Motivo.FlechasForaDeAlcance => "flechas fora de alcance: há um inimigo perto delas",
+        Motivo.SemFlores => "sem flores por perto",
+        Motivo.EsperandoAbelhas => "vazia: espera abelhas de uma colmeia cheia por perto",
+        Motivo.ColmeiaCheia => "cheia de favos",
+        Motivo.SemTrilho => "sem trilho ao lado",
+        Motivo.SemDescarga => "o trilho não chega a uma estação de descarga",
+        Motivo.SemEspacoAtras => "falta 1 bloco livre atrás do carrinho, na ponta do trilho",
+        Motivo.TrilhoOcupado => "outro carrinho já usa este trilho",
+        Motivo.ArmazemCheio => "carrinho parado: armazém cheio",
+        Motivo.SemServicoNoSetor => "esperando serviço no setor dele",
         Motivo.SemVisao => "sem visão do alvo",
         Motivo.Crescendo => "crescendo",
         Motivo.ArvoreSemSemente => "parou de crescer: a árvore-mãe está sem o Coração",
@@ -63,6 +73,10 @@ public sealed class Item
     public Gelmo? Carregador { get; internal set; }
     /// <summary>Vestido: fica fora da lista de itens soltos e do índice do chão; mantém a identidade ao trocar ou tirar.</summary>
     public Gelmo? VestidoPor { get; internal set; }
+    /// <summary>Troncos de uma árvore que ainda está caindo: até este instante, a colônia não os recolhe.</summary>
+    internal double PousaEm { get; set; }
+    /// <summary>As abelhas e os favos de uma colmeia que está sendo levada.</summary>
+    public Enxame? Enxame { get; internal set; }
 }
 
 /// <summary>Uma ordem no quadro. Com Dono é ordem direta; sem Dono, qualquer Gelmo pode assumir.</summary>
@@ -98,9 +112,15 @@ public sealed class Tarefa
     public string? Descricao { get; init; }
 
     public Categoria Categoria { get; internal set; }
-    public bool Urgente { get; internal set; }
+    /// <summary>Prioridade só desta tarefa; null segue a do setor.</summary>
+    public Prioridade? Propria { get; internal set; }
+    public bool Urgente => Propria == Prioridade.MuitoAlta;
 
-    /// <summary>O que será plantado.</summary>
+    public Setor? Setor { get; internal set; }
+    /// <summary>Como ela é contada no setor. Null nas tarefas automáticas.</summary>
+    public string? Servico { get; internal set; }
+
+    /// <summary>O que será plantado; na coleta, a árvore a cortar com fruta e tudo; ao colher mel, o pote a levar.</summary>
     public string? Especie { get; init; }
 
     /// <summary>A peça a construir. Null no bloco comum e nas outras tarefas.</summary>

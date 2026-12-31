@@ -84,6 +84,7 @@ public partial class Sons : Node3D
         colonia.PlantaCriada += AoCriarPlanta;
         colonia.Mundo.BlocoMudou += AoMudarBloco;
         visual.GelmoBateu += AoBater;
+        visual.ToraBateu += AoBaterTora;
     }
 
     public override void _ExitTree()
@@ -97,6 +98,7 @@ public partial class Sons : Node3D
         _colonia.PlantaCriada -= AoCriarPlanta;
         _colonia.Mundo.BlocoMudou -= AoMudarBloco;
         _visual.GelmoBateu -= AoBater;
+        _visual.ToraBateu -= AoBaterTora;
     }
 
     /// <summary>Passa para o próximo volume e o guarda para as próximas partidas.</summary>
@@ -127,8 +129,8 @@ public partial class Sons : Node3D
         // Uma planta que cresce sai e volta no mesmo tick, maior: só o que não voltou foi colhido.
         foreach (var planta in _tiradas.Values)
         {
-            var arvore = planta.Tipo is "base:pinheiro" or "base:carvalho";
-            Tocar(arvore ? "arvore_cai" : planta.Tipo == "base:rocha" ? "desmoronar" : "colher", new Vector3(planta.X, planta.Y, planta.Z), arvore ? 0f : -5f);
+            var arvore = ModelosArvores.EmPe(planta.Tipo);
+            Tocar(arvore ? "arvore_cai" : planta.Tipo is "base:rocha" or "base:toco" ? "desmoronar" : "colher", new Vector3(planta.X, planta.Y, planta.Z), arvore ? 0f : -5f);
         }
         _tiradas.Clear();
 
@@ -215,6 +217,12 @@ public partial class Sons : Node3D
     private static Vector3 Centro(Posto posto) => new(posto.Canto.X + posto.Largura / 2f, posto.Canto.Y + 0.5f, posto.Canto.Z + posto.Profundidade / 2f);
 
     private void AoGolpear(System.Numerics.Vector3 onde) => Tocar("golpe", VisualColonia.ParaGodot(onde), 0f);
+    /// <summary>Quanto mais depressa a tora vinha, mais alto ela soa; encostar devagar não faz barulho.</summary>
+    private void AoBaterTora(Vector3 onde, float rapidez)
+    {
+        if (rapidez > 0.8f) Tocar("bater_madeira", onde, Mathf.LinearToDb(Mathf.Clamp(rapidez / 7f, 0.08f, 1.1f)));
+    }
+
     private void AoCairOco(Oco oco) => Tocar("oco_cai", VisualColonia.ParaGodot(oco.Posicao), 3f);
     private void AoNascer(Gelmo gelmo) => Tocar("nascer", VisualColonia.ParaGodot(gelmo.Posicao), 3f);
     private void AoCairBloco(System.Numerics.Vector3 onde) => Tocar("desmoronar", VisualColonia.ParaGodot(onde), 2f);
@@ -236,6 +244,7 @@ public partial class Sons : Node3D
         {
             TipoTarefa.Cavar => Macio(tarefa.Destino) ? "cavar_terra" : "bater_pedra",
             TipoTarefa.Plantar => "cavar_terra",
+            TipoTarefa.ColherMel => "colher",
             TipoTarefa.Coletar => tarefa.Categoria switch { Categoria.Cortar => "bater_madeira", Categoria.Cavar => "bater_pedra", _ => "colher" },
             TipoTarefa.Produzir when tarefa.Posto is { Pronto: true } posto => posto.Tipo.Id switch
             {

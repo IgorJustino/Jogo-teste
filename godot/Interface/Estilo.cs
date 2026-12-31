@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using Godot;
 using Simulacao.Colonia;
 
@@ -191,18 +192,26 @@ public partial class Quadro : Button
     }
 }
 
-/// <summary>Símbolo de traço fino: pausa, velocidades, som, lista, menu.</summary>
+/// <summary>Símbolo de traço fino: pausa, velocidades, som, prioridades, menu.</summary>
 public partial class Simbolo : Control
 {
     private static Vector2[] Seta(float x) => [new(x, 3.5f), new(x + 5f, 8f), new(x, 12.5f)];
+    private static Vector2[] Roda(float x, float y, float raio) => [.. System.Linq.Enumerable.Range(0, 17).Select(i => new Vector2(x, y) + Vector2.FromAngle(i * Mathf.Tau / 16f) * raio)];
     private static readonly Dictionary<string, Vector2[][]> Desenhos = new()
     {
         ["pausa"] = [[new(5.5f, 3.5f), new(5.5f, 12.5f)], [new(10.5f, 3.5f), new(10.5f, 12.5f)]],
         ["v1"] = [Seta(5.5f)], ["v2"] = [Seta(3f), Seta(8f)], ["v3"] = [Seta(0.8f), Seta(5.3f), Seta(9.8f)],
         ["som"] = [[new(2, 6), new(2, 10), new(4.5f, 10), new(8, 13), new(8, 3), new(4.5f, 6), new(2, 6)], [new(10.5f, 6), new(11.3f, 8), new(10.5f, 10)], [new(12.7f, 4), new(14.2f, 8), new(12.7f, 12)]],
-        ["lista"] = [[new(3, 3.5f), new(4.5f, 5), new(7, 2.5f)], [new(9, 4), new(14, 4)], [new(3, 8.5f), new(4.5f, 10), new(7, 7.5f)], [new(9, 9), new(14, 9)], [new(3, 13), new(14, 13)]],
         ["menu"] = [[new(3, 4.5f), new(13, 4.5f)], [new(3, 8), new(13, 8)], [new(3, 11.5f), new(13, 11.5f)]],
         ["abre"] = [[new(4, 6.5f), new(8, 10), new(12, 6.5f)]],
+        // Prioridades, da interrompida à muito alta.
+        ["p0"] = [[new(5.5f, 3.5f), new(5.5f, 12.5f)], [new(10.5f, 3.5f), new(10.5f, 12.5f)]], ["p1"] = [[new(3.5f, 6), new(8, 10.5f), new(12.5f, 6)]], ["p2"] = [[new(3.5f, 8), new(12.5f, 8)]],
+        ["p3"] = [[new(3.5f, 10), new(8, 5.5f), new(12.5f, 10)]], ["p4"] = [[new(3.5f, 7.5f), new(8, 3), new(12.5f, 7.5f)], [new(3.5f, 13), new(8, 8.5f), new(12.5f, 13)]],
+        ["mira"] = [Roda(8, 8, 4.5f), [new(8, 1.5f), new(8, 5)], [new(8, 11), new(8, 14.5f)], [new(1.5f, 8), new(5, 8)], [new(11, 8), new(14.5f, 8)]],
+        ["lixo"] = [[new(3, 4.5f), new(13, 4.5f)], [new(6, 4.5f), new(6, 2.5f), new(10, 2.5f), new(10, 4.5f)], [new(4.5f, 4.5f), new(5.2f, 13.5f), new(10.8f, 13.5f), new(11.5f, 4.5f)]],
+        ["laco"] = [[new(2.5f, 5), new(2.5f, 2.5f), new(5, 2.5f)], [new(7, 2.5f), new(9, 2.5f)], [new(11, 2.5f), new(13.5f, 2.5f), new(13.5f, 5)], [new(13.5f, 7), new(13.5f, 9)], [new(2.5f, 7), new(2.5f, 9)], [new(2.5f, 11), new(2.5f, 13.5f), new(5, 13.5f)], [new(8, 9), new(14, 11.5f), new(11.3f, 12.3f), new(10.2f, 15), new(8, 9)]],
+        ["ok"] = [[new(3.5f, 8.5f), new(6.5f, 11.5f), new(12.5f, 4.5f)]],
+        ["lapis"] = [[new(3, 13), new(3.6f, 10.3f), new(10.8f, 3.1f), new(12.9f, 5.2f), new(5.7f, 12.4f), new(3, 13)]],
         ["x"] = [[new(4.5f, 4.5f), new(11.5f, 11.5f)], [new(11.5f, 4.5f), new(4.5f, 11.5f)]],
     };
 
@@ -245,6 +254,9 @@ public sealed class Estoque(Colonia colonia)
         _total.Clear();
         foreach (var item in colonia.Itens)
             if (item.VestidoPor is null) _total[item.Tipo] = _total.GetValueOrDefault(item.Tipo) + item.Quantidade;
+        foreach (var posto in colonia.Postos)
+            if (posto.Carrinho is { } carrinho)
+                foreach (var (tipo, quantos) in carrinho.Carga) _total[tipo] = _total.GetValueOrDefault(tipo) + quantos;
     }
 
     public int De(string tipo) => _total.GetValueOrDefault(tipo);
@@ -259,6 +271,8 @@ public sealed class Estoque(Colonia colonia)
             var lugar = item.Carregador is not null ? "nas mãos" : PostoEm(item.Celula)?.Tipo.Nome ?? "chão";
             lugares[lugar] = lugares.GetValueOrDefault(lugar) + item.Quantidade;
         }
+        foreach (var posto in colonia.Postos)
+            if (posto.Carrinho?.Carga.GetValueOrDefault(tipo) is > 0 and var levando) lugares["carrinho"] = lugares.GetValueOrDefault("carrinho") + levando;
         if (lugares.Count == 0) return "nada guardado";
         var ordem = new List<KeyValuePair<string, int>>(lugares);
         ordem.Sort((a, b) => b.Value.CompareTo(a.Value));

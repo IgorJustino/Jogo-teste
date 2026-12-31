@@ -11,25 +11,34 @@ const string CorTalhada = "#857F74";
 const float ForcaTalhada = 0.04f;
 var pasta = args[0];
 
-var grama = new Tela(Lado, 1, "#7A8B3C");
-grama.Manchas(["#728338", "#7A8B3C", "#839444"], 5);
-grama.Pinceladas(5200, ["#6C7D34", "#7A8B3C", "#87984A"], 3, 13, 0, 0.7f, 0.45f);
-grama.Salvar(pasta, "grama_topo");
-
-var terra = new Tela(Lado, 2, "#6B4A2F");
-Terra(terra);
-terra.Salvar(pasta, "terra");
-
-var lado = new Tela(Lado, 2, "#6B4A2F");
-Terra(lado);
-// Franja de grama no alto de cada um dos 4 blocos, com pontas irregulares.
-for (var linha = 0; linha < 4; linha++)
+// O chão é desenhado em quadradinhos de 1/12 de bloco e depois ampliado com a beirada macia. São várias versões de cada um: com três ou
+// mais, o terreno as recorta em pedaços de 2x2 blocos e os sorteia, gira e espelha. Por isso nenhum detalhe cruza a borda de um pedaço.
+const int Miudo = 48;
+string[] tonsDaGrama = ["#30531F", "#3B6124", "#456C28", "#4F772D", "#608A39"];
+for (var versao = 1; versao <= 6; versao++)
 {
-    lado.Franja(linha * Bloco, 34, "#66762F");
-    lado.Franja(linha * Bloco, 25, "#7A8B3C");
-    lado.Franja(linha * Bloco, 10, "#87984A");
+    var g = new Tela(Miudo, 40 + versao, tonsDaGrama[2]);
+    g.Salpicos(tonsDaGrama, 5);
+    g.Folhinhas(versao == 1 ? 24 : 30, "#6B983F", "#2C4F22");
+    // A primeira versão é só mato, para o olho descansar entre um detalhe e outro.
+    if (versao is 2 or 6) g.Trevos(12, "#74A446", "#558734");
+    if (versao is 3 or 6) g.Seixos(versao == 3 ? 15 : 7, "#A8A79B", "#82837E", "#2A471C");
+    if (versao is 4) g.Margaridas(9, "#F2F1E4", "#BCD2CC", "#EFB93A");
+    if (versao is 5 or 3) g.FolhasCaidas(versao == 5 ? 13 : 5, ["#B9853A", "#A5642E", "#C7A044", "#8A6A34"]);
+    if (versao is 5) g.Falhas(6, ["#7A5836", "#6B4A2F", "#8A6844"]);
+    g.Ampliar(Lado, 0.45f, 0.02f, true).Salvar(pasta, versao == 1 ? "grama_topo" : "grama_topo_" + versao);
 }
-lado.Salvar(pasta, "grama_lado");
+
+for (var versao = 1; versao <= 3; versao++)
+    TerraMiuda(60 + versao, versao).Ampliar(Lado, 0.45f, 0.02f, true).Salvar(pasta, versao == 1 ? "terra" : "terra_" + versao);
+
+// Franja de grama no alto de cada um dos 4 blocos, com pontas irregulares.
+for (var versao = 1; versao <= 2; versao++)
+{
+    var l = TerraMiuda(70 + versao, versao);
+    l.FranjaMiuda(Miudo / 4, tonsDaGrama);
+    l.Ampliar(Lado, 0.5f, 0.02f).Salvar(pasta, versao == 1 ? "grama_lado" : "grama_lado_" + versao);
+}
 
 var pedra = Pedra();
 pedra.Salvar(pasta, "pedra");
@@ -55,7 +64,7 @@ cobre.Salvar(pasta, "pedra_cobre_2");
 
 var neve = new Tela(Lado, 4, "#E8EEF2");
 neve.Manchas(["#DFE7ED", "#E8EEF2", "#F0F4F6"], 3);
-neve.Salvar(pasta, "neve");
+neve.Miudar(8, 0.03f).Ampliar(Lado, 0.6f, 0.01f).Salvar(pasta, "neve");
 
 // Pedra dos Gelmos: cor quase lisa, com nuvens fracas e marcas de desgaste, como camadas finas que se soltaram. As bordas não estão aqui: quem as desenha é o
 // terreno.gdshader, que sabe onde cada peça acaba e escolhe um pedaço diferente desta imagem para cada uma.
@@ -89,14 +98,18 @@ static Tela Pedra(int semente = 3)
     t.Facetas(["#7A7C80", "#85878A", "#8E9092"], 7);
     t.Pinceladas(1500, ["#7A7C80", "#85878A", "#939597"], 5, 20, 0.5f, 0.9f, 0.3f);
     t.Veios("#A9A59B", 9);
-    return t;
+    // A mesma semente em todas: a borda precisa sair igual nas duas versões e nos minérios.
+    return t.Miudar(8, 0.09f).Ampliar(Lado, 0.5f, 0.02f);
 }
 
-static void Terra(Tela t)
+static Tela TerraMiuda(int semente, int versao)
 {
-    t.Manchas(["#61422A", "#6B4A2F", "#755337"], 6);
-    t.Pinceladas(2200, ["#5E4028", "#6B4A2F", "#7A583B"], 5, 11, 1.57f, 1.2f, 0.4f);
-    t.Pedrinhas(110, "#8C7961", "#4F3622");
+    string[] tons = ["#583A24", "#63442B", "#6E4D31", "#7A5838", "#876544"];
+    var t = new Tela(Miudo, semente, tons[2]);
+    t.Salpicos(tons, 4);
+    t.Seixos(versao == 2 ? 15 : 7, "#A6957C", "#86775F", "#4A301D");
+    if (versao != 1) t.Folhinhas(8, "#94724C", "#4E3320");
+    return t;
 }
 
 sealed class Tela
@@ -110,6 +123,155 @@ sealed class Tela
     {
         (_lado, _sorteio, _rgb, _luz) = (lado, new Random(semente), new float[lado * lado * 3], new float[lado * lado]);
         for (var y = 0; y < lado; y++) for (var x = 0; x < lado; x++) Pintar(x, y, Cor(cor), 1);
+    }
+
+    /// <summary>Cada quadradinho com um tom, em grupinhos: a mancha manda na escolha e o sorteio a quebra.</summary>
+    public void Salpicos(string[] tons, int celulas)
+    {
+        var a = Ruido(celulas); var b = Ruido(celulas * 4);
+        for (var y = 0; y < _lado; y++)
+        for (var x = 0; x < _lado; x++)
+        {
+            var v = 0.5f + (a(x, y) - 0.5f) * 0.15f + (b(x, y) - 0.5f) * 0.75f + (_sorteio.NextSingle() - 0.5f) * 0.6f;
+            Pintar(x, y, Cor(tons[Math.Clamp((int)(v * tons.Length), 0, tons.Length - 1)]), 1);
+        }
+    }
+
+    // Um lugar em que cabe um desenho deste tamanho sem cruzar a borda do pedaço de 2x2 blocos nem encostar em outro.
+    private readonly HashSet<(int, int)> _usados = [];
+    private bool Lugar(int largura, int altura, out int x, out int y)
+    {
+        var pedaco = _lado / 2;
+        for (var tentativa = 0; tentativa < 40; tentativa++)
+        {
+            x = _sorteio.Next(2) * pedaco + 1 + _sorteio.Next(pedaco - largura - 1);
+            y = _sorteio.Next(2) * pedaco + 1 + _sorteio.Next(pedaco - altura - 1);
+            var livre = true;
+            for (var b = y - 1; b <= y + altura && livre; b++)
+            for (var a = x - 1; a <= x + largura && livre; a++) livre = !_usados.Contains((a, b));
+            if (!livre) continue;
+            for (var b = y; b < y + altura; b++) for (var a = x; a < x + largura; a++) _usados.Add((a, b));
+            return true;
+        }
+        (x, y) = (0, 0);
+        return false;
+    }
+
+    /// <summary>Desenho em letras: cada letra é uma cor, e o ponto não pinta.</summary>
+    private void Carimbo(string[] linhas, params string[] cores)
+    {
+        if (!Lugar(linhas[0].Length, linhas.Length, out var x, out var y)) return;
+        var espelha = _sorteio.Next(2) == 0;
+        for (var b = 0; b < linhas.Length; b++)
+        for (var a = 0; a < linhas[b].Length; a++)
+            if (linhas[b][espelha ? linhas[b].Length - 1 - a : a] is >= 'a' and var letra) Pintar(x + a, y + b, Cor(cores[letra - 'a']), 1);
+    }
+
+    private void Um(params string[][] desenhos) => _desenho = desenhos[_sorteio.Next(desenhos.Length)];
+    private string[] _desenho = [];
+
+    /// <summary>Tracinhos de folha, um claro com a sombra ao lado.</summary>
+    public void Folhinhas(int quantidade, string clara, string sombra)
+    {
+        for (var n = 0; n < quantidade; n++) { Um(["ab"], ["a", "b"], ["a.", "ab"], [".a", "ab"]); Carimbo(_desenho, clara, sombra); }
+    }
+
+    public void Trevos(int quantidade, string clara, string media)
+    {
+        for (var n = 0; n < quantidade; n++) { Um(["aa.", "aab", ".bb"], [".a.", "aba", ".a."], ["aa", "ab"], ["aa..", "abaa", "..ab"]); Carimbo(_desenho, clara, media); }
+    }
+
+    public void Seixos(int quantidade, string clara, string media, string sombra)
+    {
+        for (var n = 0; n < quantidade; n++) { Um(["ab", "cc"], ["aab", "abb", "ccc"], ["aab", "abb", "ccc"], ["a", "c"], [".aa.", "aabb", "abbb", ".ccc"], ["aa.b", "ab.c", "cc.."]); Carimbo(_desenho, clara, media, sombra); }
+    }
+
+    public void Margaridas(int quantidade, string petala, string sombra, string miolo)
+    {
+        for (var n = 0; n < quantidade; n++) { Um([".a.", "aca", ".a."], ["bab", "aca", "bab"], [".a.", "aca", ".a."]); Carimbo(_desenho, petala, sombra, miolo); }
+    }
+
+    public void FolhasCaidas(int quantidade, string[] tons)
+    {
+        for (var n = 0; n < quantidade; n++)
+        {
+            var i = _sorteio.Next(tons.Length);
+            Um([".a", "ab"], ["aa.", ".ab"], ["a.", "ab", ".b"], ["ab"]);
+            Carimbo(_desenho, tons[i], tons[(i + 1) % tons.Length]);
+        }
+    }
+
+    /// <summary>Lugares onde a grama rareou e a terra aparece, com a beirada roída.</summary>
+    public void Falhas(int quantidade, string[] tons)
+    {
+        for (var n = 0; n < quantidade; n++)
+        {
+            int l = 4 + _sorteio.Next(4), a = 3 + _sorteio.Next(3);
+            if (!Lugar(l, a, out var x0, out var y0)) continue;
+            for (var y = 0; y < a; y++)
+            for (var x = 0; x < l; x++)
+            {
+                float u = (x + 0.5f) / l * 2 - 1, v = (y + 0.5f) / a * 2 - 1;
+                if (u * u + v * v + _sorteio.NextSingle() * 0.5f < 1.05f) Pintar(x0 + x, y0 + y, Cor(tons[_sorteio.Next(tons.Length)]), 0.9f);
+            }
+        }
+    }
+
+    public void FranjaMiuda(int bloco, string[] tons)
+    {
+        for (var topo = 0; topo < _lado; topo += bloco)
+        for (var x = 0; x < _lado; x++)
+        {
+            var ponta = 2 + _sorteio.Next(2) + (_sorteio.Next(3) == 0 ? 2 : 0);
+            for (var y = 0; y < ponta; y++) Pintar(x, topo + y, Cor(tons[Math.Clamp(4 - y + _sorteio.Next(-1, 2), 0, tons.Length - 1)]), 1);
+            Pintar(x, topo + ponta, Cor("#3E2817"), 0.55f);
+        }
+    }
+
+    /// <summary>Uma tela menor, com a média de cada quadrado e uma pequena diferença de brilho entre vizinhos.</summary>
+    public Tela Miudar(int passo, float diferenca)
+    {
+        var menor = new Tela(_lado / passo, 77, "#000000");
+        for (var y = 0; y < menor._lado; y++)
+        for (var x = 0; x < menor._lado; x++)
+        {
+            var brilho = 1 + (menor._sorteio.NextSingle() * 2 - 1) * diferenca;
+            for (var k = 0; k < 3; k++)
+            {
+                var soma = 0f;
+                for (var b = 0; b < passo; b++) for (var a = 0; a < passo; a++) soma += _rgb[Indice(x * passo + a, y * passo + b) * 3 + k];
+                menor._rgb[menor.Indice(x, y) * 3 + k] = soma / (passo * passo) * brilho;
+            }
+        }
+        return menor;
+    }
+
+    /// <summary>Amplia os quadradinhos. maciez: quanto da largura de cada um se mistura com o vizinho, de 0 (degrau seco) a 1 (borrado).
+    /// Em pedaços, os da beirada de cada quadrante não se misturam com os do quadrante ao lado, que no jogo será outro.</summary>
+    public Tela Ampliar(int lado, float maciez, float grao, bool emPedacos = false)
+    {
+        var maior = new Tela(lado, 78, "#000000");
+        var passo = (float)lado / _lado;
+        for (var y = 0; y < lado; y++)
+        for (var x = 0; x < lado; x++)
+        {
+            float u = (x + 0.5f) / passo - 0.5f, v = (y + 0.5f) / passo - 0.5f;
+            int x0 = (int)MathF.Floor(u), y0 = (int)MathF.Floor(v);
+            int x1 = x0 + 1, y1 = y0 + 1;
+            if (emPedacos)
+            {
+                // O pedaço é o do ponto que se pinta; quem cair fora dele volta para a beirada.
+                int cx = x * 2 / lado * (_lado / 2), cy = y * 2 / lado * (_lado / 2), fim = _lado / 2 - 1;
+                (x0, x1, y0, y1) = (Math.Max(x0, cx), Math.Min(x1, cx + fim), Math.Max(y0, cy), Math.Min(y1, cy + fim));
+            }
+            float fx = Suave((u - MathF.Floor(u) - 0.5f) / maciez + 0.5f), fy = Suave((v - MathF.Floor(v) - 0.5f) / maciez + 0.5f);
+            var brilho = 1 + (maior._sorteio.NextSingle() * 2 - 1) * grao;
+            for (var k = 0; k < 3; k++)
+                maior._rgb[(y * lado + x) * 3 + k] = brilho * float.Lerp(
+                    float.Lerp(_rgb[Indice(x0, y0) * 3 + k], _rgb[Indice(x1, y0) * 3 + k], fx),
+                    float.Lerp(_rgb[Indice(x0, y1) * 3 + k], _rgb[Indice(x1, y1) * 3 + k], fx), fy);
+        }
+        return maior;
     }
 
     /// <summary>Áreas grandes de tom, com borda suave.</summary>
@@ -148,18 +310,6 @@ sealed class Tela
             var ang = angulo + (_sorteio.NextSingle() - 0.5f) * 2 * variacao;
             var escala = 0.6f + _sorteio.NextSingle() * 0.8f;
             Elipse(_sorteio.Next(_lado), _sorteio.Next(_lado), largura * escala, comprimento * escala, ang, cor, forca);
-        }
-    }
-
-    public void Pedrinhas(int quantidade, string clara, string sombra)
-    {
-        for (var n = 0; n < quantidade; n++)
-        {
-            int x = _sorteio.Next(_lado), y = _sorteio.Next(_lado);
-            var r = 3f + _sorteio.NextSingle() * 5f;
-            var ang = _sorteio.NextSingle() * 3f;
-            Elipse(x + 1, y + 2, r * 1.15f, r * 1.4f, ang, Cor(sombra), 0.8f);
-            Elipse(x, y, r, r * 1.25f, ang, Cor(clara), 0.9f);
         }
     }
 
@@ -319,20 +469,6 @@ sealed class Tela
             var luz = d < 0.45f ? 0.55f : Math.Clamp((-lado.S * 0.8f - lado.C * 0.6f) * 0.55f + 0.3f, 0, 1);
             float[] tom = [float.Lerp(cor[0], brilho[0], luz), float.Lerp(cor[1], brilho[1], luz), float.Lerp(cor[2], brilho[2], luz)];
             Pintar(cx + dx, cy + dy, tom, Suave((1 - d) * raio * 0.6f));
-        }
-    }
-
-    public void Franja(int topo, float altura, string cor)
-    {
-        for (var x = _sorteio.Next(6); x < _lado; x += 5 + _sorteio.Next(5))
-        {
-            var ponta = altura * (0.65f + _sorteio.NextSingle() * 0.7f);
-            var meia = 5f + _sorteio.NextSingle() * 4f;
-            for (var y = 0; y < ponta; y++)
-            {
-                var largura = meia * MathF.Sqrt(1 - y / ponta);
-                for (var dx = (int)-largura; dx <= largura; dx++) Pintar(x + dx, topo + y, Cor(cor), 0.95f);
-            }
         }
     }
 

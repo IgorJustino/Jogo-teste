@@ -827,15 +827,11 @@ def estudio(prefixo):
     armadura = g.criar_esqueleto()
     armadura.animation_data_create()
     armadura.animation_data.action = bpy.data.actions.new("pose")
-    partes = g.modelar()
-    materiais = [g.criar_material(n) for n in ("Corpo", "Solido", "Olhos", "Faixa")] + [g.criar_material("Cristal", 1, g.CRISTAL)]
-    corpo = [g.criar_objeto(p, armadura, m) for p, m in zip(partes[:5], materiais)]
+    corpo = g.montar(armadura)
     metal = g.criar_material("Metal")
     pele = next(n for n in metal.node_tree.nodes if n.type == "BSDF_PRINCIPLED")
     pele.inputs["Roughness"].default_value, pele.inputs["Metallic"].default_value = .55, .15
     gastar(metal, pele)
-    for o, tamanho in ((corpo[0], 1024), (corpo[1], 512), (corpo[3], 256)):
-        g.pintar_textura(o, tamanho, armadura)
 
     motores = [m.identifier for m in cena.render.bl_rna.properties["engine"].enum_items]
     cena.render.engine = next(m for m in ("BLENDER_EEVEE", "BLENDER_EEVEE_NEXT", "CYCLES") if m in motores or m == "CYCLES")

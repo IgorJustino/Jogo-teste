@@ -41,6 +41,7 @@ public sealed class Navegacao
         _alturaDoObstaculo = new byte[mundo.Largura * mundo.Profundidade];
         _alturaDaPilha = new byte[mundo.Largura * mundo.Profundidade];
 
+        // Sem catálogo, só estas são conhecidas. A colônia marca as outras, pelo que o catálogo diz de cada uma.
         foreach (var p in plantas ?? [])
             if (p.Tipo is "base:pinheiro" or "base:carvalho" or "base:rocha")
                 _alturaDoObstaculo[(int)p.X + mundo.Largura * (int)p.Z] = (byte)p.Y;

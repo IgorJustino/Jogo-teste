@@ -37,6 +37,8 @@ Sem mudar a versão, o Gelmo ganhou três campos opcionais (`flechas`, `tipoDeFl
 
 A bancada avançada é salva como dois postos no mesmo canto, cada um com a sua fila. Ao abrir, o jogo os junta de novo.
 
+Sem mudar a versão, a partida ganhou campos opcionais: nome do mundo, setores (tipo, nome, prioridade, se ajudam, qual é o ativo), o setor de cada Gelmo, tarefa e obra, a prioridade própria da obra e os marcos cumpridos. Salvamento sem eles abre com um setor criado para cada tipo de serviço marcado.
+
 Versão 8: o forno de pedra passou a guardar tudo dentro do corpo, no mesmo 2x2, e existem a fundição e o estrado de barras. Ao abrir uma partida da versão 7 ou anterior, o minério, as toras e as barras do forno vão para o chão ao lado, e quem fundia recomeça, sem perder minério nem tora. A bancada do armeiro virou a forja, no mesmo 3x2 e com o mesmo id (`base:armeiro`): a fila de encomendas continua, e quem forjava recomeça a peça.
 
 API: `Partidas.Capturar(colonia, data, mods, nome, camera?)` → `RetratoPartida`; `Gravar(Stream)` ou `Gravar()` → bytes; `Partidas.Carregar(Stream/byte[], catalogos, modsDisponiveis)` → `PartidaCarregada`; `LerCabecalho(Stream)` para a lista. Fluxos continuam abertos. `Colonia.Mundo` e `Colonia.Plantas` permitem reconstruir o visual. Capturar exige catálogos e deve ocorrer entre ticks; gravação não consulta mais o estado vivo. `Carregar` lança `FormatException` em português.

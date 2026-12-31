@@ -3,8 +3,8 @@ using System.Text.Json;
 namespace Simulacao.Conteudo;
 
 /// <summary>Tipo de item definido por um mod. Cor no formato #rrggbb; Forma escolhe o modelo provisório.</summary>
-/// <remarks>Pilha é quantos cabem num lugar do chão; Carga é quantos um Gelmo leva por viagem. Alimento é quanto uma unidade mata da fome, de 0 a 100. Flecha é o dano de quem é atirado por um arco.</remarks>
-public sealed record TipoItem(string Id, string Nome, string Cor, string Forma, int Pilha = 1, int Carga = 1, float Alimento = 0f, Equipamento? Equipamento = null, Vira? Vira = null, Recheio? Recheio = null, float Flecha = 0f);
+/// <remarks>Pilha é quantos cabem num lugar do chão; Carga é quantos um Gelmo leva por viagem. Alimento é quanto uma unidade mata da fome, de 0 a 100. Flecha é o dano de quem é atirado por um arco; Gruda é por quantos segundos ela deixa o alvo lento.</remarks>
+public sealed record TipoItem(string Id, string Nome, string Cor, string Forma, int Pilha = 1, int Carga = 1, float Alimento = 0f, Equipamento? Equipamento = null, Vira? Vira = null, Recheio? Recheio = null, float Flecha = 0f, float Gruda = 0f);
 
 /// <summary>Como o item aparece solto dentro de uma vasilha: a peça do molde e as cores que se misturam nela, no formato #rrggbb.</summary>
 /// <remarks>As peças do jogo base são Pedra, Folha, Cristal e Redondo. Caixa: nos postos, o item fica num caixote. Brilho: a peça acende.</remarks>
@@ -49,7 +49,7 @@ public sealed class CatalogoItens
                 throw new FormatException($"Item '{item.Id}': equipamento precisa de lugar, golpe não negativo, defesa e lentidão de 0 a 1, pilha e carga 1.");
             if (item.Equipamento?.Tiro is { } tiro && !(tiro.Alcance is > 0f and <= 64f && tiro.Intervalo is >= 0.1f and <= 60f && tiro.Forca is > 0f and <= 100f && tiro.Aljava is > 0 and <= 1000 && tiro.Atravessa is >= 0f and <= 16f))
                 throw new FormatException($"Item '{item.Id}': tiro precisa de alcance até 64, intervalo de 0,1 a 60, força positiva, aljava de 1 a 1000 e atravessa até 16.");
-            if (!float.IsFinite(item.Flecha) || item.Flecha < 0f) throw new FormatException($"Item '{item.Id}': o dano da flecha não pode ser negativo.");
+            if (!float.IsFinite(item.Flecha) || item.Flecha < 0f || item.Gruda is not (>= 0f and <= 60f)) throw new FormatException($"Item '{item.Id}': o dano da flecha não pode ser negativo.");
             if (item.Recheio is { } recheio && (string.IsNullOrWhiteSpace(recheio.Peca) || recheio.Cores is not { Length: >= 1 and <= 5 } || !recheio.Cores.All(EhCor)))
                 throw new FormatException($"Item '{item.Id}': recheio precisa de uma peça e de 1 a 5 cores no formato #rrggbb.");
             if (!_tipos.TryAdd(item.Id, item))

@@ -33,8 +33,6 @@ public class ProducaoTestes(ITestOutputHelper saida)
     private static int Total(Colonia.Colonia colonia, string tipo) => colonia.Itens.Where(i => i.Tipo == tipo).Sum(i => i.Quantidade);
 
     [Theory]
-    [InlineData("base:pinheiro", "cortar", Lenha, 4)]
-    [InlineData("base:carvalho", "cortar", Lenha, 6)]
     [InlineData("base:arbusto", "colher", Fibra, 15)]
     [InlineData("base:tufo", "colher", Fibra, 5)]
     public void Planta_coletada_rende_e_some(string tipo, string coleta, string item, int quantos)
@@ -54,6 +52,10 @@ public class ProducaoTestes(ITestOutputHelper saida)
         var colonia = Criar(2, new Planta("base:carvalho", 10.5f, Chao, 10.5f, 0, 1f));
         var cavar = colonia.PedirCavar(Em(10, 10, Chao - 1))!;
         Passar(colonia, 3);
+        Assert.Equal(Motivo.PlantaEmCima, cavar.Motivo);
+        colonia.PedirColeta(Em(10, 10));
+        Passar(colonia, 30);
+        // O toco ainda segura o lugar.
         Assert.Equal(Motivo.PlantaEmCima, cavar.Motivo);
         colonia.PedirColeta(Em(10, 10));
         Passar(colonia, 30);

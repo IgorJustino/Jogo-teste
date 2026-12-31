@@ -18,6 +18,7 @@ public partial class Principal
     private PainelInvasao _invasao = null!;
     private string _pastaDeSalvamentos = "";
     private string? _ultimoSalvamento;
+    public EntradaSalvamento? UltimoSalvamento { get; private set; }
     private Task<ResultadoDisco>? _disco;
     private int _diaDoUltimoRetrato;
     private readonly System.Collections.Generic.Queue<RetratoPartida> _automaticosPendentes = new();
@@ -37,6 +38,13 @@ public partial class Principal
     public override void _Input(InputEvent evento)
     {
         if (evento is not InputEventKey { Pressed: true, Echo: false } tecla) return;
+        // Com o menu aberto, nenhuma tecla chega ao mapa.
+        if (_menu.Aberto && !_salvamentos.Aberto)
+        {
+            if (tecla.PhysicalKeycode == Key.Escape || tecla.Keycode == Key.Escape) _menu.Voltar();
+            GetViewport().SetInputAsHandled();
+            return;
+        }
         var codigo = tecla.PhysicalKeycode == Key.None ? tecla.Keycode : tecla.PhysicalKeycode;
         if (codigo == Key.F5) SolicitarSalvar(false);
         else if (codigo == Key.F6)
@@ -150,6 +158,7 @@ public partial class Principal
     private void CarregarSalvamento(string caminho)
     {
         if (Ocupado()) return;
+        _salvamentos.Avisar("Abrindo a partida…");
         _disco = Task.Run(() =>
         {
             using var fluxo = File.OpenRead(caminho);
@@ -175,7 +184,9 @@ public partial class Principal
             if (resultado.Lista is { } lista)
             {
                 _salvamentos.MostrarLista(lista);
-                _ultimoSalvamento = lista.FirstOrDefault(a => a.Cabecalho.Versao is > 0 and <= Partidas.Versao)?.Caminho;
+                UltimoSalvamento = lista.FirstOrDefault(a => a.Cabecalho.Versao is > 0 and <= Partidas.Versao);
+                _ultimoSalvamento = UltimoSalvamento?.Caminho;
+                _menu.Atualizar();
                 _invasao.OferecerCarregamento(_ultimoSalvamento is not null);
             }
             if (resultado.Partida is { } partida && !_fecharDepois && !_recomecarDepois)
@@ -188,6 +199,8 @@ public partial class Principal
         catch (Exception erro) when (erro is IOException or FormatException or UnauthorizedAccessException)
         {
             _salvamentos.Avisar("Não foi possível concluir: " + erro.Message);
+            // Pediu para salvar antes de sair e não deu: fica, para não perder a partida.
+            if (_salvarAntes) _salvarAntes = _fecharDepois = _recomecarDepois = _comecarNoMenu = false;
         }
         if (_automaticosPendentes.TryDequeue(out var retrato)) { GravarRetrato(retrato, true); return; }
         if (_fecharDepois) { GetTree().Quit(); return; }
@@ -210,6 +223,7 @@ public partial class Principal
     public override void _ExitTree()
     {
         if (_colonia is null) return;
+        _colonia.ArvoreGolpeada -= GetNode<VisualPlantas>("Plantas").Balancar;
         _colonia.PlantaCriada -= GetNode<VisualPlantas>("Plantas").Criar;
         _colonia.PlantaRemovida -= GetNode<VisualPlantas>("Plantas").Remover;
     }

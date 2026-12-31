@@ -2,14 +2,15 @@ using System.Numerics;
 
 namespace Simulacao.Colonia;
 
-/// <summary>Armadura vazia que vem roubar o Coração.</summary>
+/// <summary>Um contaminado que vem roubar o Coração. O nome da classe é o do primeiro inimigo do jogo; o de agora está em Tipo.</summary>
 public sealed class Oco
 {
-    /// <summary>Do Oco chamado fora das ondas. Nas ondas, a vida e o golpe vêm de invasoes.json.</summary>
-    public const float VidaComum = 250f;
-    public const float GolpeComum = 10f;
+    /// <summary>Do Vulto, quando não há catálogo.</summary>
+    public const float VidaComum = 160f;
+    public const float GolpeComum = 8f;
 
     public required int Id { get; init; }
+    public Conteudo.TipoInimigo Tipo { get; init; } = Conteudo.TipoInimigo.Vulto;
 
     /// <summary>Ponto da borda do mapa por onde entrou e por onde foge.</summary>
     public required Celula Saida { get; init; }
@@ -29,6 +30,24 @@ public sealed class Oco
     /// <summary>Para onde está batendo, ou null se não está.</summary>
     public Vector3? Golpe { get; internal set; }
 
+    /// <summary>O próximo golpe joga o Gelmo longe.</summary>
+    public bool Arremessando { get; internal set; }
+
+    /// <summary>Segundos desde que começou a atirar a pedra, ou null se não está atirando.</summary>
+    public float? Tiro { get; internal set; }
+    /// <summary>Para onde aponta, atirando ou à espera da próxima pedra.</summary>
+    public Vector3? Mira { get; internal set; }
+    internal Gelmo? AlvoDaPedra { get; set; }
+    internal double ProximaPedrada { get; set; }
+
+    /// <summary>De 0 a 1, quanto falta para o golpe: em 1 ele acerta.</summary>
+    public float Preparo => Math.Min(1f, Tempo / Tipo.Intervalo);
+    /// <summary>Golpes já dados em Gelmos, para saber a vez do arremesso.</summary>
+    internal int Golpes { get; set; }
+    /// <summary>Depois do arremesso, termina o movimento antes de seguir.</summary>
+    internal float Pausa { get; set; }
+    internal Vector3 UltimoGolpe { get; set; }
+
     /// <summary>Soltando o cristal da caldeira, ou pegando-o do chão.</summary>
     public bool Arrancando { get; internal set; }
 
@@ -41,6 +60,8 @@ public sealed class Oco
     internal int Passo { get; set; }
     internal Celula AlvoDaRota { get; set; }
     internal float Tempo { get; set; }
+    /// <summary>Uma flecha de mel o acertou: até este instante ele anda na metade da velocidade.</summary>
+    internal double GrudadoAte { get; set; }
     internal float Perdido { get; set; }
     internal double ProximaBusca { get; set; }
     internal float EsperaPorPassagem { get; set; }
