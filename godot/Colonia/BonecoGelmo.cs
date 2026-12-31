@@ -6,7 +6,7 @@ using Simulacao.Conteudo;
 namespace Jogo;
 
 /// <summary>
-/// O corpo animado de um Gelmo. O arquivo gelmo.glb é gerado por ferramentas/gelmo.py; aqui se escolhem
+/// O corpo animado de um Gelmo. O arquivo gelmo.glb é gerado por ferramentas/gelmo_aparencias.py; aqui se escolhem
 /// os materiais e a animação de cada momento, e se fazem os olhos piscarem.
 /// </summary>
 public partial class BonecoGelmo : Node3D
@@ -192,6 +192,7 @@ public partial class BonecoGelmo : Node3D
         _miudo.AddChild(corpo);
         _miudo.AddChild(_cargaMiuda);
         AddChild(_miudo);
+        MontarAparencia(tamanho);
     }
 
     /// <summary>Leva a imagem de cor e a de relevo, que vêm dentro do modelo, para o material do jogo.</summary>
@@ -295,6 +296,7 @@ public partial class BonecoGelmo : Node3D
         }
         // A armadura fecha o peito: quem mostra o estado do Gelmo passa a ser a pedra do medalhão.
         _cristalDoPeito.Visible = !_pecas.ContainsKey("peito");
+        foreach (var cabelo in _cabelos) cabelo.Visible = !_pecas.ContainsKey("cabeca");
         foreach (var peca in _pecas.Values)
         {
             // Quem decide sobre a lança é Animar: ela só vai para as costas quando as mãos não a seguram.

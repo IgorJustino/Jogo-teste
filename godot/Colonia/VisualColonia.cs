@@ -206,7 +206,7 @@ public partial class VisualColonia : Node3D
     private void CriarBoneco(Gelmo gelmo)
     {
         var raiz = new Node3D { Name = gelmo.Nome };
-        var corpo = new BonecoGelmo();
+        var corpo = new BonecoGelmo { IdDoGelmo = gelmo.Id };
         corpo.Iniciar(_catalogo);
         corpo.Bateu += () => GelmoBateu?.Invoke(gelmo);
         var anel = CriarAnel(0.55f, new Color("fff3c4"));
