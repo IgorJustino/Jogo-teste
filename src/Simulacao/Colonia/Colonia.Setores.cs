@@ -108,7 +108,7 @@ public sealed partial class Colonia
 
     private string ServicoDe(Tarefa tarefa) => tarefa.Tipo switch
     {
-        TipoTarefa.Construir => tarefa.Peca is { } peca ? "forma:" + peca.Forma.Id : Cubo,
+        TipoTarefa.Construir => tarefa.Peca is { } peca ? "forma:" + (peca.Forma.Viga is { } viga ? viga + "_2" : peca.Forma.Id) : Cubo,
         TipoTarefa.Coletar => _plantas.TryGetValue(tarefa.Destino, out var planta) ? "planta:" + planta.Tipo : "cavar",
         TipoTarefa.Plantar => "plantar:" + tarefa.Especie,
         TipoTarefa.Reparar => "reparar",
@@ -146,7 +146,7 @@ public sealed partial class Colonia
         if (tarefa.Tipo == TipoTarefa.Construir) Contar("construir");
         if (tarefa.Setor is not { } setor || tarefa.Servico is not { } servico) return;
         Somar(setor._feitos, servico, 1);
-        if (tarefa.Tipo == TipoTarefa.Construir) Somar(setor._gastos, BlocoDePedra, tarefa.Peca?.Forma.Custo ?? 1);
+        if (tarefa.Tipo == TipoTarefa.Construir) Somar(setor._gastos, MaterialDaObra(tarefa.Peca), tarefa.Peca?.Forma.Custo ?? 1);
     }
 
     private void ContarFeito(Posto posto)
@@ -179,7 +179,7 @@ public sealed partial class Colonia
             // As tarefas automáticas levam material a um posto: quem conta é o posto.
             if (t.Servico is null) continue;
             Faltar(r, t.Servico, 1, t.Destino);
-            if (t.Tipo == TipoTarefa.Construir) Precisar(r, BlocoDePedra, t.Entregues, t.Peca?.Forma.Custo ?? 1);
+            if (t.Tipo == TipoTarefa.Construir) Precisar(r, MaterialDaObra(t.Peca), t.Entregues, t.Peca?.Forma.Custo ?? 1);
         }
         foreach (var posto in _postos)
         {

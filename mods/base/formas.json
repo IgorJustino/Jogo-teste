@@ -24,5 +24,7 @@
     "cheias": ["cima", "sul"], "soNoApoio": ["cima", "sul"], "rotaciona": true,
     "maoFrancesa": { "espessura": 0.333, "vaoNaPonta": 0.83, "curvaAte": 0.77 } },
   { "id": "base:coluna", "nome": "Coluna", "celulas": [[0, 0, 0]], "custo": 1,
-    "cheias": ["cima", "baixo"], "andavelEmCima": true, "coluna": { "fuste": 0.73, "placa": 0.2 } }
+    "cheias": ["cima", "baixo"], "andavelEmCima": true, "coluna": { "fuste": 0.73, "placa": 0.2 } },
+  { "id": "base:viga", "nome": "Viga de pedra", "viga": 10 },
+  { "id": "base:viga_madeira", "nome": "Viga de madeira", "viga": 10, "material": "base:madeira_talhada", "escora": true }
 ]

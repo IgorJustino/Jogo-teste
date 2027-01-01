@@ -27,6 +27,7 @@ public partial class MenuRadial : Control
         new("cavar", "cavar", "Minerar"),
         new("limpar", "limpar", "Limpar"),
         new("reparar", "reparar", "Reparar"),
+        new("aplainar", "aplainar", "Aplainar"),
         new("urgente", "urgente", "Urgente"),
     ];
 
@@ -36,6 +37,10 @@ public partial class MenuRadial : Control
         new("gelmo:ir", "vetor:ir", "Ir até aqui"),
         new("gelmo:entrar", "vetor:entrar", "Entrar na tarefa"),
         new("gelmo:atacar", "espada", "Atacar"),
+        new("gelmo:avancar", "vetor:avancar", "Mover atacando"),
+        new("gelmo:agressivo", "vetor:agressivo", "Agressivo"),
+        new("gelmo:defensivo", "escudo", "Defensivo"),
+        new("gelmo:naoatirar", "vetor:naoatirar", "Não atirar"),
         new("gelmo:pegar", "vetor:pegar", "Pegar"),
         new("gelmo:soltar", "vetor:soltar", "Largar aqui"),
         new("gelmo:trabalhar", "martelo", "Trabalhar"),
@@ -128,6 +133,33 @@ public partial class MenuRadial : Control
             return;
         }
         var seta = new Color("6fb7ff");
+        var brava = new Color("ff8a3d");
+        if (qual == "avancar")
+        {
+            // A seta de ir, com um corte na frente.
+            DrawColoredPolygon([meio + new Vector2(-r, -r * 0.2f), meio + new Vector2(-r * 0.15f, -r * 0.2f), meio + new Vector2(-r * 0.15f, -r * 0.56f),
+                meio + new Vector2(r * 0.6f, 0), meio + new Vector2(-r * 0.15f, r * 0.56f), meio + new Vector2(-r * 0.15f, r * 0.2f), meio + new Vector2(-r, r * 0.2f)], seta);
+            DrawLine(meio + new Vector2(r * 0.25f, r), meio + new Vector2(r, -r), brava, r * 0.2f, true);
+            return;
+        }
+        if (qual == "agressivo")
+        {
+            // Duas setas saindo: vai atrás.
+            for (var i = 0; i < 2; i++)
+            {
+                var x = -r * 0.75f + i * r * 0.75f;
+                DrawPolyline([meio + new Vector2(x, -r * 0.7f), meio + new Vector2(x + r * 0.65f, 0), meio + new Vector2(x, r * 0.7f)], brava, r * 0.26f, true);
+            }
+            return;
+        }
+        if (qual == "naoatirar")
+        {
+            // Uma flecha riscada.
+            DrawLine(meio + new Vector2(-r, 0), meio + new Vector2(r * 0.55f, 0), Estilo.Tinta, r * 0.18f, true);
+            DrawColoredPolygon([meio + new Vector2(r, 0), meio + new Vector2(r * 0.4f, -r * 0.36f), meio + new Vector2(r * 0.4f, r * 0.36f)], Estilo.Tinta);
+            DrawLine(meio + new Vector2(-r * 0.68f, -r * 0.68f), meio + new Vector2(r * 0.68f, r * 0.68f), new Color("e5575c"), r * 0.24f, true);
+            return;
+        }
         var caixa = Estilo.Moldura(new Color("b98a52"), new Color("6a4a2a"), 2);
         if (qual == "ir")
         {

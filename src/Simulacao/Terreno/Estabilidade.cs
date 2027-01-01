@@ -9,6 +9,7 @@ namespace Simulacao.Terreno;
 /// O apoio só passa entre duas células se as duas faces que se tocam forem cheias: a de uma peça vem
 /// da forma dela, e cubos e terreno fecham todas. Células da mesma peça sempre se ligam. A mão-francesa passa o
 /// apoio do muro em que se prende sem somar balanço: o que fica em cima dela conta como apoiado no muro.
+/// A viga é a exceção: firme por inteiro se as duas pontas têm apoio firme, e sem apoio nenhum se falta uma.
 /// </summary>
 public sealed class Estabilidade
 {
@@ -25,6 +26,7 @@ public sealed class Estabilidade
     private HashSet<(int X, int Z)> _mudaram = [];
     private HashSet<(int X, int Z)> _mudaramAcima = [];
     private readonly Dictionary<(int X, int Z), byte> _regiao = [];
+    private readonly HashSet<Peca> _vigas = [];
 
     /// <summary>Blocos sem apoio que ainda estão no lugar.</summary>
     public IReadOnlyCollection<(int X, int Y, int Z)> Soltos => _soltos;
@@ -43,13 +45,31 @@ public sealed class Estabilidade
     /// Distância que um bloco teria se fosse posto aqui agora. Com <paramref name="nova"/>, a célula é parte
     /// dessa peça, ainda fora do mapa, e o apoio segue as faces dela.
     /// </summary>
-    public byte DistanciaSe(int x, int y, int z, Peca? nova = null) => (byte)Math.Min(DeBaixo(x, y, z, nova), DosLados(x, y, z, nova));
+    public byte DistanciaSe(int x, int y, int z, Peca? nova = null) => (byte)Math.Min(SemOsLados(x, y, z, nova), DosLados(x, y, z, nova));
+
+    /// <summary>O que a célula tem antes de olhar para os vizinhos de lado. Na viga, é a resposta final.</summary>
+    private byte SemOsLados(int x, int y, int z, Peca? nova = null)
+    {
+        var peca = nova ?? _mundo.PecaEm(new Celula(x, y, z));
+        if (peca?.Eixo is not { } eixo) return DeBaixo(x, y, z, nova);
+        return PontaFirme(peca, peca.Celulas[0], -eixo.X, -eixo.Z) && PontaFirme(peca, peca.Celulas[^1], eixo.X, eixo.Z) ? (byte)0 : SemApoio;
+    }
+
+    /// <summary>A ponta da viga assenta num bloco firme embaixo, ou encosta num à frente. Viga não se apoia em viga.</summary>
+    private bool PontaFirme(Peca viga, Celula c, int dx, int dz) =>
+        c.Y == 0 || (Firme(c.X, c.Y - 1, c.Z) && Passagem(c.X, c.Y, c.Z, 0, -1, 0, viga, null) == 0) ||
+        (Firme(c.X + dx, c.Y, c.Z + dz) && Passagem(c.X, c.Y, c.Z, dx, 0, dz, viga, null) >= 0);
+
+    // Só olha a camada de baixo, que já está calculada: a resposta não depende da ordem das células.
+    private bool Firme(int x, int y, int z) =>
+        _mundo.Contem(x, y, z) && Cheio(x, y, z) && _mundo.PecaEm(new Celula(x, y, z))?.Eixo is null && DeBaixo(x, y, z) == 0;
 
     private byte DeBaixo(int x, int y, int z, Peca? nova = null) =>
         y == 0 ? (byte)0 : Passagem(x, y, z, 0, -1, 0, nova, null) == 0 ? Distancia(x, y - 1, z) : SemApoio;
 
     private byte DosLados(int x, int y, int z, Peca? nova = null)
     {
+        if ((nova ?? _mundo.PecaEm(new Celula(x, y, z)))?.Eixo is not null) return SemApoio;
         var menor = Math.Min(Math.Min(Vizinho(x, y, z, 1, 0, nova), Vizinho(x, y, z, -1, 0, nova)),
             Math.Min(Vizinho(x, y, z, 0, 1, nova), Vizinho(x, y, z, 0, -1, nova)));
         return menor <= Alcance ? (byte)menor : SemApoio;
@@ -88,7 +108,7 @@ public sealed class Estabilidade
         for (var x = 0; x < _mundo.Largura; x++)
         {
             var cheio = _mundo.Obter(x, y, z) != CatalogoBlocos.Ar;
-            var distancia = cheio ? DeBaixo(x, y, z) : SemApoio;
+            var distancia = cheio ? SemOsLados(x, y, z) : SemApoio;
             _distancias[Indice(x, y, z)] = distancia;
             haBalanco |= cheio && distancia > 0;
         }
@@ -124,9 +144,10 @@ public sealed class Estabilidade
                 for (var dx = -(raio - Math.Abs(dz)); dx <= raio - Math.Abs(dz); dx++)
                     if (_mundo.Contem(mx + dx, y, mz + dz))
                         _regiao.TryAdd((mx + dx, mz + dz), Distancia(mx + dx, y, mz + dz));
+            if (_mundo.TemViga) EsticarPelasVigas(y, raio);
 
             foreach (var (rx, rz) in _regiao.Keys)
-                _distancias[Indice(rx, y, rz)] = Cheio(rx, y, rz) ? DeBaixo(rx, y, rz) : SemApoio;
+                _distancias[Indice(rx, y, rz)] = Cheio(rx, y, rz) ? SemOsLados(rx, y, rz) : SemApoio;
 
             for (var passo = 0; passo < raio; passo++)
                 foreach (var (rx, rz) in _regiao.Keys)
@@ -146,6 +167,20 @@ public sealed class Estabilidade
             }
             (_mudaram, _mudaramAcima) = (_mudaramAcima, _mudaram);
         }
+    }
+
+    /// <summary>Uma viga alcançada pela mudança muda inteira, e com ela o que se apoia ao longo dela.</summary>
+    private void EsticarPelasVigas(int y, int raio)
+    {
+        _vigas.Clear();
+        foreach (var (x, z) in _regiao.Keys)
+            if (_mundo.PecaEm(new Celula(x, y, z)) is { Eixo: not null } viga) _vigas.Add(viga);
+        foreach (var viga in _vigas)
+        foreach (var c in viga.Celulas)
+            for (var dz = -raio; dz <= raio; dz++)
+            for (var dx = -(raio - Math.Abs(dz)); dx <= raio - Math.Abs(dz); dx++)
+                if (_mundo.Contem(c.X + dx, y, c.Z + dz))
+                    _regiao.TryAdd((c.X + dx, c.Z + dz), Distancia(c.X + dx, y, c.Z + dz));
     }
 
     private bool Cheio(int x, int y, int z) => _mundo.Obter(x, y, z) != CatalogoBlocos.Ar;

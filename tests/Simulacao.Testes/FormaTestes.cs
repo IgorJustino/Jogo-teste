@@ -19,7 +19,9 @@ public class FormaTestes
     {
         var formas = Base.Tudo.Formas;
         Assert.Equal(["base:ameia", "base:ameia_canto", "base:ameia_dupla", "base:coluna", "base:duplo", "base:escada", "base:inteiro",
-            "base:mao_francesa", "base:meio_arco", "base:parapeito"], formas.Todas.Keys.Order(StringComparer.Ordinal));
+            "base:mao_francesa", "base:meio_arco", "base:parapeito"], formas.Todas.Values.Where(f => f.Viga is null).Select(f => f.Id).Order(StringComparer.Ordinal));
+        // Cada viga é uma forma por comprimento.
+        Assert.Equal([("base:viga", 10), ("base:viga_madeira", 10)], formas.Todas.Values.Where(f => f.Viga is not null).GroupBy(f => f.Viga!).Select(g => (g.Key, g.Count())).Order());
 
         var inteiro = formas["base:inteiro"];
         Assert.Equal([new Celula(0, 0, 0)], inteiro.Celulas);

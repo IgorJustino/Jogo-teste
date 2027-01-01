@@ -17,7 +17,7 @@ public static class VisualPecas
     {
         if (Modelos.TryGetValue((forma.Id, espelho), out var pronto)) return pronto;
         var malha = new MalhaPedaco();
-        malha.MontarSozinha(catalogo, forma, catalogo.IndiceDe("base:pedra_talhada"), espelho);
+        malha.MontarSozinha(catalogo, forma, catalogo.IndiceDe(forma.Material ?? "base:pedra_talhada"), espelho);
         var mesh = new ArrayMesh();
         VisualTerreno.Preencher(mesh, malha);
         Modelos.Add((forma.Id, espelho), mesh);

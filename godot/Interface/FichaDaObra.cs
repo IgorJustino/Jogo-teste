@@ -57,7 +57,7 @@ public partial class FichaDaObra : JanelaViva
     }
 
     private (string Item, int Ha, int Total)[] Materiais() =>
-        Tarefa is { } t ? t.Tipo == TipoTarefa.Construir ? [(Colonia.BlocoDePedra, t.Entregues, t.Peca?.Forma.Custo ?? 1)] : []
+        Tarefa is { } t ? t.Tipo == TipoTarefa.Construir ? [(_colonia.MaterialDaObra(t.Peca), t.Entregues, t.Peca?.Forma.Custo ?? 1)] : []
             : [.. (Posto!.Tipo.Custo ?? []).Select(c => (c.Key, _colonia.Entregue(Posto, c.Key), c.Value))];
 
     protected override string Resumir()

@@ -134,7 +134,7 @@ public sealed partial class Colonia
             PararDeLutar(gelmo);
             return null;
         }
-        if (gelmo.Inimigo is null && (gelmo.Ferido || gelmo.Tarefa is { Dono: not null, Automatica: false })) return null;
+        if (gelmo.Inimigo is null && (gelmo.Ferido || gelmo.Tarefa is { Dono: not null, Automatica: false } && !Avancando(gelmo))) return null;
 
         // Encostado, ele larga o tiro e se defende.
         if (gelmo.Inimigo is not { } atual || !AoAlcance(gelmo.Celula, atual))
@@ -160,6 +160,7 @@ public sealed partial class Colonia
         if (gelmo.Guarda is { } lugar && gelmo.Celula != lugar && !gelmo.LutaOrdenada && (gelmo.Tarefa?.Tipo == TipoTarefa.Ir || Agora >= gelmo.ProximaVolta)) return Esperar(gelmo);
 
         var ordenado = gelmo.LutaOrdenada && gelmo.Inimigo is { } pedido && _ocos.Contains(pedido) ? pedido : null;
+        if (ordenado is null && PosturaAgora(gelmo) == Postura.SemAtirar) return Esperar(gelmo);
         var alvo = ordenado ?? gelmo.Inimigo;
         var perdeu = alvo is null || !_ocos.Contains(alvo) || !PodeAcertar(gelmo, tiro, alvo) || (ordenado is null && JaVaiCair(alvo));
         if (perdeu && ordenado is null)
@@ -186,6 +187,8 @@ public sealed partial class Colonia
             if ((_tick + gelmo.Id) % 4 == 0) gelmo.AvisoDoTiro = _ocos.Exists(o => NoPlano(gelmo.Posicao, o.Posicao) <= Alcance(gelmo, tiro, o)) ? Motivo.SemVisao : Motivo.Nenhum;
             return Esperar(gelmo);
         }
+        // Quem defende atira de onde está, sem ir atrás.
+        if (ordenado is null && PosturaAgora(gelmo) == Postura.Defensiva) return Esperar(gelmo);
         if (gelmo.Inimigo is not null && _ocos.Contains(gelmo.Inimigo))
         {
             // Vai chegando mais perto até ter o tiro.

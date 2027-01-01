@@ -27,10 +27,11 @@ public partial class BarraDeOrdens : Control
 
     private static readonly Dictionary<string, string> Textos = new()
     {
-        ["colher"] = "Fibra de capim e arbustos.", ["limpar"] = "Arraste uma área: o que está solto vai na frente para o armazém.", ["reparar"] = "Arraste sobre muros, peças, portas e postos danificados. Não gasta material.", ["batata"] = "Batatas, hortaliças, cogumelos e frutas. O que é plantado é colhido sozinho.", ["cristal"] = "Só os maduros. Perto da colônia, são colhidos sozinhos.",
+        ["colher"] = "Fibra de capim e arbustos.", ["limpar"] = "Arraste uma área: o que está solto vai na frente para o armazém.", ["aplainar"] = "Comece o arrasto na altura certa: o que sobra é cavado e o que falta leva pedra.", ["reparar"] = "Arraste sobre muros, peças, portas e postos danificados. Não gasta material.", ["batata"] = "Batatas, hortaliças, cogumelos e frutas. O que é plantado é colhido sozinho.", ["cristal"] = "Só os maduros. Perto da colônia, são colhidos sozinhos.",
         ["plantar"] = "Carvalho no vale, pinheiro no alto.",
         ["ponte"] = "Ligue dois pontos firmes. O custo depende do comprimento.",
         ["forma:base:duplo"] = "A pedra padrão: 2 de largura e 1 de altura.", ["forma:base:inteiro"] = "Muro de cubos. R e F mudam a altura.",
+        ["forma:base:viga_2"] = "Atravessa o vão de uma parede à outra, até 10. Segura o teto.", ["forma:base:viga_madeira_2"] = "Atravessa o vão de uma parede à outra, até 10. Gasta tábua.",
         ["forma:base:escada"] = "Arraste no sentido da subida para fazer um lance.", ["forma:base:meio_arco"] = "Dois, de frente um para o outro, fecham um arco.",
         ["forma:base:coluna"] = "Sustenta o que fica em cima e deixa passagem dos lados.", ["forma:base:ameia"] = "Protege quem fica no alto do muro.",
         ["forma:base:ameia_dupla"] = "Duas ameias numa pedra só.", ["forma:base:ameia_canto"] = "Fecha a quina do muro.",
@@ -69,8 +70,8 @@ public partial class BarraDeOrdens : Control
         SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         MouseFilter = MouseFilterEnum.Ignore;
 
-        string[] pedras = [.. catalogos.Formas.Todas.Values.OrderBy(f => f.Id == "base:duplo" ? 0 : f.Cubo ? 1 : 2).Select(f => "forma:" + f.Id)];
-        string[] madeira = ["posto:base:porta_madeira", "posto:base:porta_ferragens", "posto:base:portao_reforcado", "ponte"], moradia = ["posto:base:cama", "posto:base:casulo", "posto:base:fogueira"];
+        string[] pedras = [.. catalogos.Formas.Todas.Values.Where(f => f.Viga is null || f.Id == "base:viga_2").OrderBy(f => f.Id == "base:duplo" ? 0 : f.Cubo ? 1 : 2).Select(f => "forma:" + f.Id)];
+        string[] madeira = ["forma:base:viga_madeira_2", "posto:base:porta_madeira", "posto:base:porta_ferragens", "posto:base:portao_reforcado", "ponte"], moradia = ["posto:base:cama", "posto:base:casulo", "posto:base:fogueira"];
         string[] guardar = [.. catalogos.Postos.Values.Where(p => p is { Guarda: true, Carrinho: 0, Descarga: false, Antigo: false }).Select(p => "posto:" + p.Id)];
         string[] jardim = [.. catalogos.Postos.Values.Where(p => p.Enfeite is not null || p.Colmeia is { Natural: false }).Select(p => "posto:" + p.Id)];
         string[] sentinelas = [.. catalogos.Postos.Values.Where(p => p.Sentinela is not null).Select(p => "posto:" + p.Id)];
@@ -95,6 +96,7 @@ public partial class BarraDeOrdens : Control
             new("Guardar", "posto_armazem", "P", guardar, "Guardar materiais"),
             new("Limpar", "limpar", "Z", limpar, "Recolher o que está solto no chão"),
             new("Reparar", "reparar", "", ["reparar"], "Consertar o que está rachado"),
+            new("Aplainar", "aplainar", "", ["aplainar"], "Deixar o terreno na mesma altura"),
             new("Trilhos", "posto_trilho_ferro", "", trilhos, "Trilhos, carrinho e estações"),
             new("Oficinas", "grupo_oficina", "", oficinas, "Oficinas e bancadas"),
             new("Moradia", "grupo_moradia", "", moradia, "Moradia"),
@@ -201,6 +203,7 @@ public partial class BarraDeOrdens : Control
         _ when ordem.StartsWith("forma:") => Estilo.Icone(ordem[6..], "forma_"),
         _ when ordem.StartsWith("limpar:") => Estilo.Icone(ordem[7..]),
         "reparar" => Estilo.Icone("reparar"),
+        "aplainar" => Estilo.Icone("aplainar"),
         _ when ordem.StartsWith("posto:") => Estilo.Icone(ordem[6..], "posto_"),
         _ => Estilo.Icone(ordem),
     };
@@ -212,6 +215,7 @@ public partial class BarraDeOrdens : Control
         "ponte" => "Ponte de corda",
         "limpar" => "Recolher tudo",
         "reparar" => "Reparar",
+        "aplainar" => "Aplainar",
         _ when ordem.StartsWith("limpar:") => "Recolher só " + _catalogos.Itens[ordem[7..]].Nome,
         _ when ordem.StartsWith("forma:") => _catalogos.Formas[ordem[6..]].Nome,
         _ when ordem.StartsWith("posto:") && _catalogos.Postos[ordem[6..]].Nome is var nome => char.ToUpper(nome[0]) + nome[1..],
@@ -259,7 +263,9 @@ public partial class BarraDeOrdens : Control
         if (ordem.StartsWith("forma:"))
         {
             var forma = _catalogos.Formas[ordem[6..]];
-            (gira, custo) = (forma.Rotaciona, [new(Colonia.BlocoDePedra, forma.Custo)]);
+            // O lado da viga sai da face apontada; o custo mostrado é o da menor.
+            var material = _catalogos.Blocos[_catalogos.Blocos.IndiceDe(forma.Material ?? "base:pedra_talhada")].Solta!;
+            (gira, custo) = (forma.Rotaciona && forma.Viga is null, [new(material, forma.Custo)]);
         }
         else if (ordem.StartsWith("posto:"))
         {

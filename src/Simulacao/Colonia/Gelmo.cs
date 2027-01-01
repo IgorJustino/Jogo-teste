@@ -7,6 +7,13 @@ internal enum EstadoBusca { Nenhuma, Pendente, Achou, Falhou }
 /// <summary>Um trabalhador da colônia.</summary>
 public sealed class Gelmo
 {
+    /// <summary>Como ele reage aos inimigos quando o jogador não manda atacar.</summary>
+    public Postura Postura { get; internal set; }
+    /// <summary>A ordem de ir lutando com quem aparecer no caminho.</summary>
+    internal Tarefa? Avanco { get; set; }
+    /// <summary>Na postura defensiva, de onde ele saiu para lutar: volta para lá.</summary>
+    internal Celula? Voltar { get; set; }
+
     public required int Id { get; init; }
     public required string Nome { get; init; }
 

@@ -5,7 +5,7 @@ using Simulacao.Terreno;
 namespace Simulacao.Colonia;
 
 /// <summary>Peças a construir e os blocos comuns que faltam embaixo delas. Motivo diz por que não dá, se não der.</summary>
-public sealed record PlanoDePecas(IReadOnlyList<Peca> Pecas, IReadOnlyList<Celula> Base, Motivo Motivo);
+public sealed record PlanoDePecas(IReadOnlyList<Peca> Pecas, IReadOnlyList<Celula> Base, Motivo Motivo, IReadOnlyList<Peca>? Recusadas = null);
 
 // Peças de construção: o que vale para uma célula delas vale para a peça inteira.
 public sealed partial class Colonia
@@ -32,6 +32,7 @@ public sealed partial class Colonia
     public PlanoDePecas Planejar(string forma, Celula inicio, Celula fim, int rot = 0, bool espelho = false)
     {
         var tipo = _catalogos!.Formas[forma];
+        if (tipo.Viga is { } familia) return PlanejarVigas(familia, inicio, fim, Rumos[rot]);
         var material = _catalogos.Blocos.IndiceDe(PedraTalhada);
         var modelo = new Peca(0, tipo, material, inicio, rot, espelho);
         int dx = fim.X - inicio.X, dz = fim.Z - inicio.Z;
@@ -118,6 +119,7 @@ public sealed partial class Colonia
     /// <summary>Marca o plano inteiro para construção, ou nada, se uma parte dele não couber.</summary>
     public Motivo Pedir(PlanoDePecas plano)
     {
+        if (plano.Pecas.Count == 0 && plano.Motivo != Motivo.Nenhum) return plano.Motivo;
         // O mapa pode ter mudado desde a prévia.
         foreach (var peca in plano.Pecas)
             if (Conferir(peca) is not Motivo.Nenhum and var motivo) return motivo;
@@ -211,6 +213,7 @@ public sealed partial class Colonia
     private void TerminarPeca(Gelmo gelmo, Tarefa tarefa, Peca peca)
     {
         var ultimo = tarefa.Entregues + 1 >= peca.Forma.Custo;
+        // Quem veio com uma pilha de tábuas gasta uma e segue com o resto.
         if (ultimo && !Mundo.Cabe(peca))
         {
             Bloquear(tarefa, Motivo.DestinoOcupado);
@@ -222,9 +225,12 @@ public sealed partial class Colonia
             return;
         }
         var usado = gelmo.Item!;
-        gelmo.Item = null;
-        usado.Quantidade = 0;
-        _itens.Remove(usado);
+        if (--usado.Quantidade == 0)
+        {
+            gelmo.Item = null;
+            _itens.Remove(usado);
+        }
+        else tarefa.Item = null;
         if (!ultimo)
         {
             tarefa.Entregues++;

@@ -74,7 +74,7 @@ public sealed partial class Colonia
     private Celula OndeVaiPassar(Gelmo gelmo, Oco oco, int alcance)
     {
         if (oco.Posicao == oco.PosicaoAnterior || oco.Passo >= oco.Rota.Count) return oco.Celula;
-        var velocidade = Velocidade * Math.Max(0.1f, (1f - LentidaoDe(gelmo)) * (1f - (gelmo.Esporos?.Lentidao ?? 0f))) * Ritmo(gelmo);
+        var velocidade = (gelmo.Item is null ? VelocidadeCorrendo : VelocidadeComCarga) * Math.Max(0.1f, (1f - LentidaoDe(gelmo)) * (1f - (gelmo.Esporos?.Lentidao ?? 0f))) * Ritmo(gelmo);
         var ultimo = Math.Min(oco.Rota.Count, oco.Passo + PassosAFrente) - 1;
         for (var i = oco.Passo; i < ultimo; i++)
         {

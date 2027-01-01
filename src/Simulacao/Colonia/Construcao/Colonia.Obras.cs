@@ -26,6 +26,9 @@ public sealed partial class Colonia
 
     public IReadOnlyCollection<Celula> Escadas => _navegacao.Escadas;
 
+    /// <summary>Vale para o que for marcado daqui em diante: guardar o que se cava, ou deixar no chão.</summary>
+    public bool GuardarCavado { get; set; } = true;
+
     /// <summary>Marca um bloco para escavação. Devolve null se não houver bloco ou ele já tiver obra.</summary>
     public Tarefa? PedirCavar(Celula bloco)
     {
@@ -132,6 +135,8 @@ public sealed partial class Colonia
             Cancelar(atual);
         }
         var tarefa = Registrar(tipo, celula, null, null, automatica, descricao: descricao, especie: especie);
+        // Só o que vem da pá e da picareta: cortar e colher continuam indo para o armazém.
+        tarefa.Deixar = !automatica && !GuardarCavado && (tipo == TipoTarefa.Cavar || (tipo == TipoTarefa.Coletar && _plantas.TryGetValue(celula, out var rocha) && TipoDa(rocha)?.Coleta == Minerar));
         _obras.Add(celula, tarefa);
         _mudouOQueCavar |= tipo == TipoTarefa.Cavar;
         return tarefa;
@@ -162,8 +167,8 @@ public sealed partial class Colonia
         {
             if (tarefa.Peca is { } peca ? EsperaEmbaixo(tarefa, peca) : ConstruirEm(c with { Y = c.Y - 1 }) is not null) espera = Motivo.AguardaCamada;
             else if (tarefa.Peca is { } nova ? !Sustenta(nova) : !Sustenta(c))
-                espera = tarefa.Peca?.Celulas.All(TeraApoio) ?? TeraApoio(c) ? Motivo.AguardaCamada : Motivo.SemApoio;
-            else if (!_haBloco) espera = Motivo.FaltaBloco;
+                espera = (tarefa.Peca is { Eixo: not null } viga ? ApoioPrevisto(viga) : tarefa.Peca?.Celulas.All(TeraApoio) ?? TeraApoio(c)) ? Motivo.AguardaCamada : Motivo.SemApoio;
+            else if (MaterialDaObra(tarefa.Peca) is var material && !HaMaterial(material)) espera = FaltaDe(material);
         }
         else if (LevaPara(tarefa) is { } semente)
         {
@@ -177,7 +182,7 @@ public sealed partial class Colonia
         }
 
         if (espera != Motivo.Nenhum) tarefa.Motivo = espera;
-        else if (tarefa.Motivo is Motivo.AguardaCamada or Motivo.FaltaBloco or Motivo.SemApoio or Motivo.FaltaSemente) tarefa.Motivo = Motivo.Nenhum;
+        else if (tarefa.Motivo is Motivo.AguardaCamada or Motivo.FaltaBloco or Motivo.FaltaTabua or Motivo.SemApoio or Motivo.FaltaSemente) tarefa.Motivo = Motivo.Nenhum;
         return espera == Motivo.Nenhum;
     }
 
@@ -228,9 +233,10 @@ public sealed partial class Colonia
                 }
                 if (_navegacao.Cheio(c.X, c.Y, c.Z)) return Motivo.DestinoOcupado;
                 if (_navegacao.TemObstaculo(c)) return Motivo.PlantaEmCima;
-                if (comItem || AcharItem(gelmo, BlocoDePedra) is not null) return Motivo.Nenhum;
-                _haBloco = false;
-                return Motivo.FaltaBloco;
+                var material = MaterialDaObra(tarefa.Peca);
+                if (comItem || AcharItem(gelmo, material) is not null) return Motivo.Nenhum;
+                _haMaterial[material] = false;
+                return FaltaDe(material);
         }
     }
 
@@ -342,10 +348,11 @@ public sealed partial class Colonia
 
     private void TerminarObra(Gelmo gelmo, Tarefa tarefa)
     {
-        if (tarefa.Tipo is TipoTarefa.Cavar or TipoTarefa.Coletar && Rende(tarefa) is not null)
+        if (!tarefa.Deixar && tarefa.Tipo is TipoTarefa.Cavar or TipoTarefa.Coletar && Rende(tarefa) is not null)
             (_coletor, _coletando) = (gelmo, tarefa.Destino);
+        _deixando = tarefa.Deixar;
         Fazer(gelmo, tarefa);
-        _coletor = null;
+        (_coletor, _deixando) = (null, false);
         // Encheu no meio de uma rocha grande: leva o que tem, e o resto dela fica para depois.
         if (gelmo.Tarefa == tarefa && gelmo is { Recolhendo: true, Item: { } levado } && levado.Quantidade >= CargaDe(levado.Tipo))
             Soltar(tarefa, EstadoTarefa.Livre);

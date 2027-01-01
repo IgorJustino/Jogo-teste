@@ -17,6 +17,11 @@ public partial class BonecoGelmo : Node3D
     // Repete VELOCIDADE, de ferramentas/trilho.py.
     private const float PassoDeEmpurrar = 1.4f;
     private const float PassoDePasseio = 1.3f;
+    private const float PassoCorrendo = 3.5f;
+    private const float LarguraNasMaos = 0.8f;
+    // Girando mais depressa que isto, em radianos por segundo, ele troca os pés; e continua por um instante.
+    private const float GiroQueViraOsPes = 2f;
+    private const float TempoVirando = 0.35f;
     private const float Transicao = 0.15f;
     // Distância da câmera, em blocos, em que o corpo troca pela versão leve; a folga evita que ele fique trocando na divisa.
     private const float TrocaPeloLeve = 30f;
@@ -118,6 +123,14 @@ public partial class BonecoGelmo : Node3D
     private float _pisco = 1f;
     private float _semAndar = 1f;
     private double _momento;
+    // O que ele leva nas mãos, no lugar da carga nas costas.
+    private readonly MeshInstance3D _naMaos = new() { Visible = false }, _segundaNaMao = new();
+    private (int Direita, int Esquerda) _maos;
+    private static readonly Dictionary<string, ArrayMesh> ModelosNasMaos = [];
+    // Colher: 0 fora, 1 abaixando, 2 colhendo, 3 levantando; e quanto falta do começo ou do fim.
+    private int _colhendo;
+    private float _faltaColher;
+    private float _giroAntes, _virando;
 
     /// <summary>O martelo, ou a mão, chegou embaixo; ou a serra começou a ir.</summary>
     public event System.Action? Bateu;
@@ -181,6 +194,9 @@ public partial class BonecoGelmo : Node3D
         _carga.AddChild(_naMochila);
         _naMochila.AddChild(_cargaDePerto);
         _naMochila.AddChild(_cargaDeLonge);
+        _maos = (esqueleto.FindBone("mao_d"), esqueleto.FindBone("mao_e"));
+        AddChild(_naMaos);
+        _naMaos.AddChild(_segundaNaMao);
         Alternar(_cargaDePerto, false);
         Alternar(_cargaDeLonge, true);
 
@@ -237,6 +253,7 @@ public partial class BonecoGelmo : Node3D
         _levantada = gelmo.Levantada == 0f || _deitado > 0f ? 1f : Mathf.MoveToward(_levantada, gelmo.Levantada, delta / Colonia.DuracaoDeLevantar * 1.15f);
         Animar(gelmo, delta);
         Detalhar(distancia, delta);
+        PorNasMaos();
         if (_modelo.Visible) _arco?.Atualizar(_animacao.CurrentAnimation == _arco.Animacao ? (float)(_animacao.CurrentAnimationPosition / _animacao.CurrentAnimationLength) : null, gelmo.Flechas, gelmo.TipoDeFlecha);
         Piscar(delta);
 
@@ -365,8 +382,41 @@ public partial class BonecoGelmo : Node3D
         _levando = agora;
         _naMochila.Visible = agora.Tipo is not null;
         if (agora.Tipo is not null) (_cargaDePerto.Mesh, _cargaDeLonge.Mesh) = ModelosCarga.Montar(_catalogo[agora.Tipo], agora.Quantidade);
+        // Só o que pode ir nas mãos, e um modelo por tipo para todos os Gelmos.
+        if (agora.Tipo is not null && CabeNasMaos(agora.Tipo, agora.Quantidade))
+        {
+            if (!ModelosNasMaos.TryGetValue(agora.Tipo!, out var peca)) ModelosNasMaos.Add(agora.Tipo!, peca = ModelosColonia.Item(_catalogo[agora.Tipo!]));
+            _naMaos.Mesh = peca;
+            // A peça do chão pode ser maior do que o abraço: nas mãos ela encolhe até caber.
+            _naMaos.Scale = Vector3.One * Mathf.Min(1f, LarguraNasMaos / peca.GetAabb().GetLongestAxisSize());
+            // A segunda vai deitada em cima da primeira.
+            (_segundaNaMao.Mesh, _segundaNaMao.Position) = (peca, new Vector3(0f, peca.GetAabb().Size.Y, 0f));
+            _segundaNaMao.Visible = agora.Quantidade == 2;
+        }
         _cargaMiuda.Visible = _naMochila.Visible;
         _cargaMiuda.Mesh = _cargaDeLonge.Mesh;
+    }
+
+    /// <summary>Até duas barras vão nas mãos. Pedra, tábua e tronco vão sempre na mochila.</summary>
+    private bool CabeNasMaos(string tipo, int quantidade) => quantidade is 1 or 2 && _catalogo[tipo].Forma == "barra";
+
+    /// <summary>Vai nas mãos o que cabe nelas, se não estão ocupadas com arma ou ferramenta de guerra.</summary>
+    private bool LevaNasMaos(Gelmo gelmo)
+    {
+        if (gelmo.Item is not { } item || !CabeNasMaos(item.Tipo, item.Quantidade)) return false;
+        if (gelmo.Tarefa?.Tipo is TipoTarefa.Cavar or TipoTarefa.Coletar || _arco is not null || _pecas.ContainsKey("antebraco_e")) return false;
+        foreach (var peca in _pecas.Values)
+            if (peca.Guardado is not null) return false;
+        return true;
+    }
+
+    /// <summary>A peça fica entre as duas mãos, onde quer que a animação as ponha.</summary>
+    private void PorNasMaos()
+    {
+        if (!_naMaos.Visible) return;
+        var meio = (_esqueleto.GetBoneGlobalPose(_maos.Direita).Origin + _esqueleto.GetBoneGlobalPose(_maos.Esquerda).Origin) / 2f;
+        var aqui = ToLocal(_esqueleto.ToGlobal(meio));
+        _naMaos.Position = aqui + new Vector3(0f, 0.04f, -0.16f) - _naMaos.Mesh.GetAabb().GetCenter() * _naMaos.Scale;
     }
 
     /// <summary>
@@ -384,7 +434,7 @@ public partial class BonecoGelmo : Node3D
         _atrasado = 0f;
         if (!miudo) return;
         var fase = (float)(_animacao.CurrentAnimationPosition / _animacao.CurrentAnimationLength) * Mathf.Tau;
-        var mexe = _animacao.CurrentAnimation != "parado" && _animacao.CurrentAnimation != "parado_mochila";
+        var mexe = !((string)_animacao.CurrentAnimation).StartsWith("parado");
         _miudo.Position = new Vector3(0f, mexe ? 0.05f * Mathf.Abs(Mathf.Sin(fase)) : 0f, 0f);
         _miudo.Rotation = new Vector3(0f, 0f, mexe ? 0.07f * Mathf.Sin(fase) : 0f);
     }
@@ -468,10 +518,12 @@ public partial class BonecoGelmo : Node3D
         var arma = _pecas.TryGetValue("mao_d", out var peca) ? _catalogo[peca.Item.Tipo].Forma : "";
         var (lanca, espada, escudo) = (ModelosSoldado.Lanca(arma), ModelosSoldado.Espada(arma), _pecas.ContainsKey("antebraco_e"));
         if (golpeia && nome == "talhar") return lanca ? "estocar" : espada ? "golpear" : nome;
-        if (nome is not ("parado" or "andar" or "passear" or "pular_cima" or "pular_baixo")) return nome;
-        if (espada && emLuta && nome == "andar") return "andar_espada";
+        if (nome is not ("parado" or "andar" or "correr" or "passear" or "pular_cima" or "pular_baixo")) return nome;
+        if (espada && emLuta && nome is "andar" or "correr") return nome + "_espada";
         return (lanca, escudo) switch { (true, true) => nome + "_lanca_escudo", (true, false) => nome + "_lanca", (false, true) => nome + "_escudo", _ => nome };
     }
+
+    private float Duracao(string nome) => (float)_animacao.GetAnimation(nome).Length;
 
     private void Animar(Gelmo gelmo, float delta)
     {
@@ -489,18 +541,21 @@ public partial class BonecoGelmo : Node3D
         var pega = gelmo.Trabalhando && !luta && gelmo.Tarefa?.Item is { } alvo && alvo != gelmo.Item;
         if (pega) anda = false;
 
+        var nasMaos = LevaNasMaos(gelmo);
         var (nome, ritmo) = (anda, gelmo.Item is not null, trabalha) switch
         {
+            (true, true, _) when nasMaos => ("andar_maos", velocidade / PassoComCarga),
             // O pé recua na mesma velocidade em que o corpo avança, para não escorregar.
             (true, true, _) => ("andar_mochila", velocidade / PassoComCarga),
             (true, false, true) when gelmo.Tarefa?.Tipo == TipoTarefa.Empurrar => ("empurrar", velocidade / PassoDeEmpurrar),
             (true, false, _) when gelmo.Passeando => ("passear", velocidade / PassoDePasseio),
+            (true, false, _) when gelmo.Inimigo is not null => ("correr", velocidade / PassoCorrendo),
             (true, false, _) => ("andar", velocidade / PassoNormal),
             // A manivela tem sempre a mesma velocidade: a máquina inteira anda com ela.
             (false, false, true) when !luta && NoPosto(gelmo) && gelmo.Tarefa!.Posto!.Tipo.Maquina => ("manivela", 1f),
             // Juntando na bolsa, ele minera e colhe com a carga nas costas.
             (false, var cheio, true) when !cheio || gelmo.Tarefa?.Tipo is TipoTarefa.Cavar or TipoTarefa.Coletar or TipoTarefa.Construir or TipoTarefa.Reparar => (!luta && NoPosto(gelmo) && !gelmo.Tarefa!.Posto!.Tipo.SobEncomenda ? "serrar" : luta ? "talhar" : Golpe(gelmo, gelmo.Tarefa!), gelmo.ComFome ? 0.7f : 1f),
-            (false, true, _) => ("parado_mochila", 1f),
+            (false, true, _) => (nasMaos ? "parado_maos" : "parado_mochila", 1f),
             _ => ("parado", 1f),
         };
         // O tiro segue o relógio da simulação: a mão solta a corda quando a flecha parte.
@@ -520,11 +575,34 @@ public partial class BonecoGelmo : Node3D
         // Quem marca o tempo do pulo é o avanço do Gelmo, e não o relógio da animação.
         else if (Pulo is { } pulo) (nome, ritmo) = ((pulo.ParaCima ? "pular_cima" : "pular_baixo") + (gelmo.Item is null ? "" : "_mochila"), 0f);
 
+        var giro = Rotation.Y;
+        if (delta > 0f && Mathf.Abs(Mathf.AngleDifference(_giroAntes, giro)) / delta > GiroQueViraOsPes) _virando = TempoVirando;
+        else _virando -= delta;
+        _giroAntes = giro;
+        if (_virando > 0f && !anda && nome == "parado" && !gelmo.Tonto) ritmo = 1f;
+        if (_virando > 0f && !anda && nome == "parado" && !gelmo.Tonto) nome = "virar";
+
+        // Colher começa abaixando e, parando ali mesmo, termina levantando.
+        _faltaColher -= delta;
+        if (nome == "colher")
+        {
+            if (_colhendo is 0 or 3) (_colhendo, _faltaColher) = (1, Duracao("colher_comeco"));
+            if (_colhendo == 1 && _faltaColher > 0f) nome = "colher_comeco";
+            else _colhendo = 2;
+        }
+        else if (_colhendo != 0 && !anda && nome is "parado" or "parado_mochila" or "virar")
+        {
+            if (_colhendo != 3) (_colhendo, _faltaColher) = (3, Duracao("colher_fim"));
+            if (_faltaColher > 0f) (nome, ritmo) = ("colher_fim", 1f);
+            else _colhendo = 0;
+        }
+        else _colhendo = 0;
+
         nome = ComArmas(nome, luta && !anda && !gelmo.Tonto, gelmo.Inimigo is not null);
 
         if (_levantada < 1f) (nome, ritmo) = gelmo.Sentado && _levantada <= 0.5f ? ("sentado", 1f) : ("levantar", 0f);
 
-        _pes.Andando = nome == "empurrar" || nome.StartsWith("andar") || nome.StartsWith("passear");
+        _pes.Andando = nome == "empurrar" || nome.StartsWith("andar") || nome.StartsWith("correr") || nome.StartsWith("passear");
         if (_animacao.CurrentAnimation != nome)
         {
             // Vindo do corpo tombado inteiro, a pose já é a mesma: misturar as duas o poria em pé por um instante.
@@ -534,7 +612,7 @@ public partial class BonecoGelmo : Node3D
             if (nome == "manivela") _animacao.Seek(VoltaInicial * _animacao.CurrentAnimationLength);
             else if (nome is "atirar" or "besta") _animacao.Seek(preparo * _animacao.CurrentAnimationLength);
             // Cada um começa num ponto do ciclo, para a colônia não marchar em coro. O golpe começa do início.
-            else if (Pulo is null && nome is not ("talhar" or "martelar" or "martelar_baixo" or "martelar_alto" or "pegar" or "serrar" or "cortar" or "minerar" or "plantar" or "colher" or "levantar" or "sentado" or "golpear" or "estocar")) _animacao.Seek(GD.Randf() * _animacao.CurrentAnimationLength);
+            else if (Pulo is null && nome is not ("talhar" or "martelar" or "martelar_baixo" or "martelar_alto" or "pegar" or "serrar" or "cortar" or "minerar" or "plantar" or "colher" or "colher_comeco" or "colher_fim" or "virar" or "levantar" or "sentado" or "golpear" or "estocar")) _animacao.Seek(GD.Randf() * _animacao.CurrentAnimationLength);
         }
         // O machado acerta no instante em que a simulação conta o golpe.
         if (nome == "cortar")
@@ -564,6 +642,7 @@ public partial class BonecoGelmo : Node3D
         // Pegar não se repete: acompanha o relógio da simulação. O ritmo fica em 1, porque com zero a passagem para ele pararia.
         if (nome == "pegar") _animacao.Seek(Mathf.Min(gelmo.Trabalho / Colonia.DuracaoDoManuseio, 0.999f) * _animacao.CurrentAnimationLength);
         _animacao.SpeedScale = nome == "pegar" ? 1f : ritmo;
+        if (nome is "colher_comeco" or "colher_fim") _animacao.Seek(Mathf.Clamp(1f - _faltaColher / Duracao(nome), 0f, 0.999f) * _animacao.CurrentAnimationLength);
         if (nome == "levantar") _animacao.Seek(Mathf.Min(_levantada, 0.999f) * _animacao.CurrentAnimationLength);
         if (Pulo is { } agora_ && nome.StartsWith("pular")) _animacao.Seek(agora_.Parte * _animacao.CurrentAnimationLength);
         var momento = nome is "talhar" or "martelar" or "martelar_baixo" or "martelar_alto" or "serrar" or "manivela" or "cortar" or "minerar" or "plantar" or "colher" or "golpear" or "estocar" ? _animacao.CurrentAnimationPosition / _animacao.CurrentAnimationLength : 0.0;
@@ -579,7 +658,10 @@ public partial class BonecoGelmo : Node3D
         if (_serra is not null) _serra.Visible = nome == "serrar";
         // O martelo equipado sai da mão enquanto ela segura a serra ou a manivela.
         var comMartelo = false;
-        var maosLivres = nome is not ("escalar" or "pegar" or "empurrar" or "serrar" or "manivela" or "cortar" or "minerar" or "plantar" or "colher");
+        var naFrente = nasMaos && (nome is "andar_maos" or "parado_maos" || nome.StartsWith("pular") && nome.EndsWith("_mochila"));
+        _naMaos.Visible = naFrente && !_miudo.Visible;
+        _naMochila.Visible = gelmo.Item is not null && !naFrente;
+        var maosLivres = !naFrente && nome is not ("escalar" or "pegar" or "empurrar" or "serrar" or "manivela" or "cortar" or "minerar" or "plantar" or "colher" or "colher_comeco" or "colher_fim");
         (_machado.Visible, _picareta.Visible) = (nome == "cortar", nome == "minerar");
         if (_pecas.TryGetValue("mao_d", out var naMaoDireita) && naMaoDireita.Guardado is null)
         {
@@ -593,7 +675,7 @@ public partial class BonecoGelmo : Node3D
             naMaoDireita.Modelo.Transform = _naPalma * new Transform3D(Basis.Identity, new Vector3(0f, Recuo * _recuada, 0f));
         }
         // Nos movimentos que não cuidam do escudo, ele volta ao lado do braço.
-        if (_pecas.ContainsKey("antebraco_e") && !(nome.EndsWith("_escudo") || nome is "golpear" or "estocar" or "andar_espada")) _esqueleto.ResetBonePose(_ossoDoEscudo);
+        if (_pecas.ContainsKey("antebraco_e") && !(nome.EndsWith("_escudo") || nome is "golpear" or "estocar" or "andar_espada" or "correr_espada")) _esqueleto.ResetBonePose(_ossoDoEscudo);
         var armado = false;
         foreach (var peca in _pecas.Values) armado |= peca.Guardado is not null;
         _martelo.Visible = comMartelo || (gelmo.Inimigo is not null && !armado && (_arco is null || (gelmo.Trabalhando && !gelmo.Atirando))) || (nome == "talhar" || nome.StartsWith("martelar")) && gelmo.Inimigo is null && gelmo.Tarefa is { Tipo: TipoTarefa.Cavar or TipoTarefa.Produzir or TipoTarefa.Construir or TipoTarefa.Coletar or TipoTarefa.Reparar } tarefa &&

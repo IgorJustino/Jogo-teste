@@ -53,9 +53,17 @@ public sealed class Peca
             var presa = Girar(new Celula(0, 0, 1), rot, false);
             Presa = (presa.X, presa.Z);
         }
+        if (forma.Viga is not null)
+        {
+            var eixo = Girar(new Celula(0, 0, 1), rot, false);
+            Eixo = (eixo.X, eixo.Z);
+        }
         foreach (var (face, x, y, z) in Lados)
             if (forma.SoNoApoio.HasFlag(face)) _soNoApoio.Add(Girar(new Celula(x, y, z), rot, espelho));
     }
+
+    /// <summary>Na viga, o passo de X ou Z da primeira célula para a última. Null nas outras formas.</summary>
+    public (int X, int Z)? Eixo { get; }
 
     /// <summary>Na mão-francesa, o lado do muro em que ela se prende. Null nas outras formas.</summary>
     public (int X, int Z)? Presa { get; }

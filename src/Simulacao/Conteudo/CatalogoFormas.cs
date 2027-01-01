@@ -53,7 +53,8 @@ public sealed record PerfilDeMaoFrancesa(float Espessura, float VaoNaPonta, floa
 public sealed record TipoForma(string Id, string Nome, IReadOnlyList<Celula> Celulas, int Custo, Faces Cheias,
     bool AndavelEmCima, bool Rotaciona, bool Espelha, PerfilDeEscada? Escada,
     IReadOnlyList<Faces>? CheiasPorCelula = null, PerfilDeArco? Arco = null, PerfilDeColuna? Coluna = null,
-    Faces SoNoApoio = Faces.Nenhuma, PerfilDeAmeia? Ameia = null, PerfilDeParapeito? Parapeito = null, PerfilDeMaoFrancesa? MaoFrancesa = null)
+    Faces SoNoApoio = Faces.Nenhuma, PerfilDeAmeia? Ameia = null, PerfilDeParapeito? Parapeito = null, PerfilDeMaoFrancesa? MaoFrancesa = null,
+    string? Viga = null, string? Material = null, bool Escora = false)
 {
     /// <summary>As faces cheias da célula de número <paramref name="celula"/>, na ordem de Celulas.</summary>
     public Faces CheiasDe(int celula) => CheiasPorCelula?[celula] ?? Cheias;
@@ -84,7 +85,7 @@ public sealed class CatalogoFormas
     private sealed record FormaJson(string? Id, string? Nome, int[]?[]? Celulas, int Custo, JsonElement? Cheias,
         bool AndavelEmCima = false, bool Rotaciona = false, bool Espelha = false, string? Navegacao = null, PerfilDeEscada? Perfil = null,
         ArcoJson? Arco = null, PerfilDeColuna? Coluna = null, JsonElement? SoNoApoio = null, PerfilDeAmeia? Ameia = null,
-        PerfilDeParapeito? Parapeito = null, PerfilDeMaoFrancesa? MaoFrancesa = null);
+        PerfilDeParapeito? Parapeito = null, PerfilDeMaoFrancesa? MaoFrancesa = null, int? Viga = null, string? Material = null, bool Escora = false);
 
     private sealed record ArcoJson(float[]?[]? Curva);
 
@@ -103,14 +104,14 @@ public sealed class CatalogoFormas
         var novas = new Dictionary<string, TipoForma>();
         foreach (var elemento in documento.RootElement.EnumerateArray())
         {
-            var forma = Ler(mod, elemento);
-            if (_formas.ContainsKey(forma.Id) || !novas.TryAdd(forma.Id, forma))
-                throw new FormatException($"Forma repetida: '{forma.Id}'.");
+            foreach (var forma in Ler(mod, elemento))
+                if (_formas.ContainsKey(forma.Id) || !novas.TryAdd(forma.Id, forma))
+                    throw new FormatException($"Forma repetida: '{forma.Id}'.");
         }
         foreach (var (id, forma) in novas) _formas.Add(id, forma);
     }
 
-    private static TipoForma Ler(string mod, JsonElement elemento)
+    private static IEnumerable<TipoForma> Ler(string mod, JsonElement elemento)
     {
         // O id vem antes do resto, para aparecer até no erro de um campo com tipo errado.
         var id = elemento.ValueKind == JsonValueKind.Object && elemento.TryGetProperty("id", out var lido) && lido.ValueKind == JsonValueKind.String
@@ -134,6 +135,14 @@ public sealed class CatalogoFormas
         }
 
         Exigir(!string.IsNullOrWhiteSpace(forma.Nome), "falta o nome.");
+        if (forma.Viga is { } maximo)
+        {
+            Exigir(maximo is >= 2 and <= 14, "o vão máximo da viga vai de 2 a 14.");
+            Exigir(forma is { Celulas: null, Custo: 0, Cheias: null, Navegacao: null, Perfil: null, Arco: null, Coluna: null, SoNoApoio: null, Ameia: null, Parapeito: null, MaoFrancesa: null },
+                "a viga só leva id, nome, viga, material e escora: o resto sai do comprimento.");
+            return Vigas(id, forma.Nome!, forma.Material, maximo, forma.Escora);
+        }
+        Exigir(forma.Material is null, "material só existe na viga.");
         Exigir(forma.Custo >= 1, "o custo deve ser pelo menos 1.");
         Exigir(forma.Celulas is { Length: > 0 } && forma.Celulas.All(c => c is { Length: 3 }), "cada célula precisa de três números: x, y e z.");
         var celulas = forma.Celulas!.Select(c => new Celula(c![0], c[1], c[2])).ToArray();
@@ -235,9 +244,16 @@ public sealed class CatalogoFormas
             Exigir(coluna.Fuste is > 0f and <= 1f && coluna.Placa is > 0f and < 0.5f, "o fuste vai de 0 a 1 e a placa fica abaixo de 0,5.");
         }
 
-        return new TipoForma(id, forma.Nome!, celulas, forma.Custo, cheias, forma.AndavelEmCima, forma.Rotaciona, forma.Espelha, forma.Perfil,
-            porCelula, arco, forma.Coluna, soNoApoio, forma.Ameia, forma.Parapeito, forma.MaoFrancesa);
+        return [new TipoForma(id, forma.Nome!, celulas, forma.Custo, cheias, forma.AndavelEmCima, forma.Rotaciona, forma.Espelha, forma.Perfil,
+            porCelula, arco, forma.Coluna, soNoApoio, forma.Ameia, forma.Parapeito, forma.MaoFrancesa)];
     }
+
+    /// <summary>Uma viga é uma forma por comprimento, "id_1" até "id_maximo", para o salvamento guardar só o id. Custa 1 a cada 2 de vão.</summary>
+    private static IEnumerable<TipoForma> Vigas(string id, string nome, string? material, int maximo, bool escora) =>
+        Enumerable.Range(1, maximo).Select(n => new TipoForma($"{id}_{n}", nome, [.. Enumerable.Range(0, n).Select(z => new Celula(0, 0, z))], (n + 1) / 2,
+            Faces.Cima | Faces.Baixo | Faces.Norte | Faces.Sul | Faces.Leste | Faces.Oeste, true, true, false, null, Viga: id, Material: material, Escora: escora,
+            // A viga é fina: só a laje de cima esconde o vizinho.
+            SoNoApoio: Faces.Baixo | Faces.Norte | Faces.Sul | Faces.Leste | Faces.Oeste));
 
     private static bool Ligadas(Celula[] celulas)
     {

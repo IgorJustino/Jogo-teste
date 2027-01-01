@@ -11,7 +11,7 @@ namespace Jogo;
 /// <summary>Transforma cliques e teclas em ordens, com resposta imediata: som e marcador no chão.</summary>
 public partial class Controles : Node
 {
-    private enum Ferramenta { Nenhuma, Cavar, Buraco, Tunel, Construir, Peca, Posto, Cortar, Colher, Batata, Plantar, Semear, Ponte, Urgente, Cristal, Criar, Trilho, Setor, Limpar, Reparar }
+    private enum Ferramenta { Nenhuma, Cavar, Buraco, Tunel, Construir, Peca, Posto, Cortar, Colher, Batata, Plantar, Semear, Ponte, Urgente, Cristal, Criar, Trilho, Setor, Limpar, Reparar, Aplainar }
 
     private const int AlturaMaxima = 12;
     private const int LadoMaximo = 40;
@@ -65,11 +65,25 @@ public partial class Controles : Node
     private int _rot;
     // A lateral em que a mira encostou, em (x, z); zero quando é por cima.
     private Vector2I _face;
+    // A face em que o arrasto começou: é dela que a viga sai.
+    private Vector2I _rumo;
     private bool _espelho;
     private Vector2 _cursor;
     private readonly MultiMeshInstance3D _previaDasPecas = CriarPrevia();
     private readonly MultiMeshInstance3D _previaDaBase = CriarPrevia();
-    private readonly ShaderMaterial _pecaBoa = new(), _pecaRuim = new();
+    private readonly MultiMeshInstance3D _previaDoCorte = CriarPrevia();
+    private readonly ShaderMaterial _pecaBoa = new(), _pecaRuim = new(), _vigaBoa = new();
+    private Panel _guardar = null!;
+
+    private void MontarGuardar()
+    {
+        Estilo.Esvaziar(_guardar);
+        var sim = _colonia.GuardarCavado;
+        Pecas.Botao(_guardar, sim ? "Guardar o que cavar: sim" : "Guardar o que cavar: não", null, 8, 7, () => { _colonia.GuardarCavado = !_colonia.GuardarCavado; MontarGuardar(); },
+            "Com \"não\", a terra e o minério ficam no chão. A limpeza (Z) recolhe depois.", !sim, largura: 286);
+    }
+
+    private readonly Node3D _previaDasVigas = new() { Visible = false };
     private readonly Label _motivo = new() { Visible = false, MouseFilter = Control.MouseFilterEnum.Ignore };
     private VisualColonia _visual = null!;
     private CameraEstrategia _camera = null!;
@@ -157,11 +171,16 @@ public partial class Controles : Node
         AddChild(_previaDaPonte);
         AddChild(_previaDoTrilho);
         foreach (var forma in catalogos.Formas.Todas.Values)
-            if (!forma.Cubo) _formas.Add(forma);
+            // A viga entra uma vez: o comprimento quem escolhe é o vão.
+            if (!forma.Cubo && (forma.Viga is null || forma.Id == forma.Viga + "_2")) _formas.Add(forma);
         VisualPecas.Pintar(_pecaBoa, new Color(1f, 1f, 1f, 0.88f), 0.05f);
+        VisualPecas.Pintar(_vigaBoa, Silhueta.Azul with { A = 0.82f }, 0.94f);
         VisualPecas.Pintar(_pecaRuim, new Color(1f, 0.25f, 0.2f, 0.75f), 0.55f);
         AddChild(_previaDasPecas);
         AddChild(_previaDaBase);
+        AddChild(_previaDoCorte);
+        _previaDoCorte.Multimesh.Mesh = VisualPecas.Modelo(catalogos.Blocos, catalogos.Formas["base:inteiro"]);
+        AddChild(_previaDasVigas);
         _previaDaBase.Multimesh.Mesh = VisualPecas.Modelo(catalogos.Blocos, catalogos.Formas["base:inteiro"]);
         var destaque = VisualColonia.MaterialFantasma(new Color(0.5f, 0.89f, 1f, 0.85f));
         destaque.NoDepthTest = true;
@@ -241,6 +260,12 @@ public partial class Controles : Node
         (_camada.Position, _camada.Size) = (new Vector2(8, 1004), new Vector2(300, 42));
         _nomeDaCamada = Estilo.Texto(_camada, "", 12, 0, 180, 42, 16);
         Pecas.Botao(_camada, "Ver tudo", "x", 192, 7, Corte.MostrarTudo, "Volta a mostrar o mapa inteiro (Home)", largura: 100);
+        // Aparece com a pá, o buraco ou o túnel na mão, em cima dos serviços.
+        _guardar = new Panel { Visible = false };
+        _guardar.AddThemeStyleboxOverride("panel", Estilo.Moldura(Estilo.Fundo, Estilo.Traco));
+        interfaceDoJogo.AddChild(_guardar);
+        (_guardar.Position, _guardar.Size) = (new Vector2(1610, 962), new Vector2(302, 42));
+        MontarGuardar();
         interfaceDoJogo.AddChild(_equipamento);
         _equipamento.IdPressed += id =>
         {
@@ -340,6 +365,7 @@ public partial class Controles : Node
     public override void _UnhandledInput(InputEvent evento)
     {
         if (_colonia is null) return;
+        if (_projeto is not null && MexerNoProjeto(_colonia, evento)) return;
         if (evento is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Right } direito)
         {
             // Com Ctrl, o botão direito apaga projetos: age ao soltar, para dar tempo de puxar a área.
@@ -507,6 +533,12 @@ public partial class Controles : Node
             case Key.T:
                 _visual.ItemSelecionado = null;
                 _visual.Selecionados.UnionWith(colonia.Gelmos);
+                break;
+            case Key.C when tecla.CtrlPressed && ObrasParaMudar.Count > 0:
+                CopiarEscolha(colonia);
+                break;
+            case Key.V when tecla.CtrlPressed && _copiado.Count > 0:
+                PegarProjeto(colonia, Jeito.Copiar, _copiado);
                 break;
             case Key.C:
                 // A pá do buraco; de novo, o túnel; depois a picareta dos blocos avulsos; mais uma vez guarda.
@@ -955,10 +987,17 @@ public partial class Controles : Node
         if (setor is null) semUso["gelmo:entrar"] = "Nenhuma tarefa aqui";
         else nomes["gelmo:entrar"] = (grupo.All(g => g.Setor == setor) ? "Sair de " : "Entrar em ") + setor.Nome;
         if (_naRoda.Oco is not null) nomes["gelmo:atacar"] = "Atacar este";
+        if (chao is null) semUso["gelmo:avancar"] = "Não dá para ir aí";
+        // A postura de agora vem marcada.
+        foreach (var qual in (string[])["agressivo", "defensivo", "naoatirar"])
+            if (grupo.All(g => g.Postura == PosturaDa(qual))) nomes["gelmo:" + qual] = "✓ " + NomeDaPostura(PosturaDa(qual));
         _roda.Abrir(_roda.GetLocalMousePosition(), true, semUso, nomes);
     }
 
     private (Item? Item, Celula? Chao, Oco? Oco, Setor? Setor) _naRoda;
+
+    private static Postura PosturaDa(string fatia) => fatia switch { "defensivo" => Postura.Defensiva, "naoatirar" => Postura.SemAtirar, _ => Postura.Agressiva };
+    private static string NomeDaPostura(Postura postura) => postura switch { Postura.Defensiva => "Defensivo", Postura.SemAtirar => "Não atirar", _ => "Agressivo" };
 
     private const string PrefixoDoGelmo = "gelmo:";
 
@@ -976,6 +1015,15 @@ public partial class Controles : Node
                 var (quantos, entraram) = colonia.AlternarNoSetor(grupo, setor);
                 _aviso.Text = quantos == 0 ? "Quem está equipado para lutar não entra em tarefa" : $"{quantos} {(entraram ? "em" : "fora de")} {setor.Nome}";
                 _setores.Atualizar();
+                break;
+            case "avancar" when _naRoda.Chao is { } frente:
+                colonia.OrdenarAvancar(grupo, frente);
+                _aviso.Text = "Avançando: luta com quem aparecer";
+                break;
+            case "agressivo" or "defensivo" or "naoatirar":
+                var postura = PosturaDa(ordem[PrefixoDoGelmo.Length..]);
+                colonia.OrdenarPostura(grupo, postura);
+                _aviso.Text = "Postura: " + NomeDaPostura(postura).ToLowerInvariant();
                 break;
             case "atacar":
                 if (_naRoda.Oco is { } alvo && colonia.Ocos.Contains(alvo))
@@ -1089,6 +1137,7 @@ public partial class Controles : Node
         if (_ferramenta == Ferramenta.Cavar) altura = 0;
         (_altura, _inicio, _previa.Visible) = (altura, null, false);
         LargarEscolha();
+        LargarProjeto();
         _buraco.Fechar();
         if (_ferramenta == Ferramenta.Tunel) _tunel.Empunhar(_moldeDoTunel);
         else _tunel.Fechar();
@@ -1106,6 +1155,11 @@ public partial class Controles : Node
 
     private PlanoDePecas Plano(Colonia colonia)
     {
+        if (_forma.Viga is { } viga)
+        {
+            var rumo = _inicio is null ? _face : _rumo;
+            return colonia.PlanejarVigas(viga, ParaCelula(_inicio ?? _fim), ParaCelula(_fim), rumo == Vector2I.Zero ? null : (rumo.X, rumo.Y));
+        }
         var fora = ParaForaDaFace();
         return colonia.Planejar(_forma.Id, ParaCelula((_inicio ?? _fim) + fora), ParaCelula(_fim + fora), _rot, _espelho);
     }
@@ -1119,13 +1173,43 @@ public partial class Controles : Node
         return dentro < 0 ? new Vector3I(-dentro * _face.X, 0, -dentro * _face.Y) : Vector3I.Zero;
     }
 
-    private string DescreverPeca() =>
-        $"{_forma.Nome}: " + (_forma.Escada is null ? "arraste para fazer uma fileira" : "arraste no sentido da subida para um lance; de lado, para alargar") +
+    /// <summary>Cada viga tem o seu comprimento, e portanto a sua malha: as que cabem em azul, as outras em vermelho.</summary>
+    private void MostrarPreviaDasVigas(PlanoDePecas plano)
+    {
+        _previaDasPecas.Visible = _previaDaBase.Visible = false;
+        var recusadas = plano.Recusadas ?? [];
+        var total = plano.Pecas.Count + recusadas.Count;
+        while (_previaDasVigas.GetChildCount() < total) _previaDasVigas.AddChild(new MeshInstance3D { CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
+        for (var i = 0; i < _previaDasVigas.GetChildCount(); i++)
+        {
+            var desenho = _previaDasVigas.GetChild<MeshInstance3D>(i);
+            desenho.Visible = i < total;
+            if (i >= total) continue;
+            var cabe = i < plano.Pecas.Count;
+            var peca = cabe ? plano.Pecas[i] : recusadas[i - plano.Pecas.Count];
+            (desenho.Mesh, desenho.Transform, desenho.MaterialOverride) = (VisualPecas.Modelo(_catalogos.Blocos, peca.Forma, peca.Espelho), VisualPecas.Lugar(peca, 1.01f), cabe ? _vigaBoa : _pecaRuim);
+        }
+        _previaDasVigas.Visible = true;
+        _motivo.Visible = plano.Motivo != Motivo.Nenhum;
+        if (!_motivo.Visible) return;
+        _motivo.Text = plano.Motivo.Texto();
+        _motivo.Position = _cursor + new Vector2(24, 8);
+    }
+
+    private string DescreverPeca() => _forma.Viga is not null
+        ? $"{_forma.Nome}: aponte a lateral de uma parede e arraste"
+        : $"{_forma.Nome}: " + (_forma.Escada is null ? "arraste para fazer uma fileira" : "arraste no sentido da subida para um lance; de lado, para alargar") +
         (_forma.Rotaciona ? ", R gira" : "") + (_forma.Espelha ? ", T espelha" : "") + $" ({_forma.Custo} {(_forma.Custo == 1 ? "bloco" : "blocos")} cada)";
 
     private void MostrarPreviaDasPecas(Colonia colonia)
     {
         var plano = Plano(colonia);
+        if (_forma.Viga is not null)
+        {
+            MostrarPreviaDasVigas(plano);
+            return;
+        }
+        _previaDasVigas.Visible = false;
         _previaDasPecas.Multimesh.Mesh = VisualPecas.Modelo(_catalogos.Blocos, _forma, _espelho);
         Preencher(_previaDasPecas, plano.Pecas.Count, i => VisualPecas.Lugar(plano.Pecas[i], 1.01f));
         Preencher(_previaDaBase, plano.Base.Count, i => new Transform3D(Basis.Identity, VisualColonia.ParaGodot(plano.Base[i].Centro) + Vector3.Up * 0.5f));
@@ -1152,6 +1236,7 @@ public partial class Controles : Node
             Ferramenta.Trilho => $"{NomeDoPosto}: arraste de um ponto ao outro",
             Ferramenta.Cortar => "Cortar árvores",
             Ferramenta.Reparar => "Consertar: arraste sobre o que está rachado",
+            Ferramenta.Aplainar => "Aplainar: comece onde a altura está certa e arraste",
             Ferramenta.Limpar => _limpar is null ? "Limpar: arraste sobre o que está no chão" : $"Limpar, só {_itens[_limpar].Nome}: arraste sobre a área",
             Ferramenta.Plantar => "Plantar árvores: carvalho no vale, pinheiro no alto",
             Ferramenta.Semear => DescreverPlantio(),
@@ -1164,6 +1249,7 @@ public partial class Controles : Node
             Ferramenta.Setor => $"Pôr em {_setorQueRecebe?.Nome}: arraste sobre o que já está marcado",
             _ => "",
         };
+        _guardar.Visible = _ferramenta is Ferramenta.Cavar or Ferramenta.Buraco or Ferramenta.Tunel;
         Ordem = _ferramenta switch
         {
             Ferramenta.Nenhuma => "", Ferramenta.Construir => "forma:base:inteiro", Ferramenta.Peca => "forma:" + _forma.Id, Ferramenta.Posto or Ferramenta.Trilho => "posto:" + _posto.Id,
@@ -1272,7 +1358,7 @@ public partial class Controles : Node
                 {
                     _fim = c;
                     // Na ponte, o segundo clique marca a outra ponta em vez de recomeçar.
-                    if (clique.Pressed && (_ferramenta != Ferramenta.Ponte || _inicio is null)) (_inicio, _naLateral) = (_fim, lateral);
+                    if (clique.Pressed && (_ferramenta != Ferramenta.Ponte || _inicio is null)) (_inicio, _naLateral, _rumo) = (_fim, lateral, _face);
                 }
                 MostrarPrevia();
                 if (!clique.Pressed && _ferramenta == Ferramenta.Ponte)
@@ -1284,7 +1370,7 @@ public partial class Controles : Node
                 {
                     Aplicar(colonia);
                     _inicio = null;
-                    _previa.Visible = _previaDasPecas.Visible = _previaDaBase.Visible = _previaDoTrilho.Visible = _motivo.Visible = false;
+                    _previaDoCorte.Visible = _previa.Visible = _previaDasPecas.Visible = _previaDaBase.Visible = _previaDasVigas.Visible = _previaDoTrilho.Visible = _motivo.Visible = false;
                 }
                 return true;
             case InputEventMouseMotion movimento when (movimento.ButtonMask & MouseButtonMask.Middle) == 0:
@@ -1451,7 +1537,7 @@ public partial class Controles : Node
     private void MostrarPrevia()
     {
         _previa.Visible = _ferramenta is not (Ferramenta.Nenhuma or Ferramenta.Buraco or Ferramenta.Tunel) && _fim != Vector3I.Zero;
-        _previaDasPecas.Visible = _previaDaBase.Visible = _motivo.Visible = _previaDoTrilho.Visible = false;
+        _previaDoCorte.Visible = _previaDasPecas.Visible = _previaDaBase.Visible = _previaDasVigas.Visible = _motivo.Visible = _previaDoTrilho.Visible = false;
         _previaDosBlocos.Visible = _previaDasRochas.Visible = false;
         if (_previaDoPosto is not null) _previaDoPosto.Visible = false;
         if (_previaDaPorta is { } antes && !(_previa.Visible && _ferramenta == Ferramenta.Posto && antes.Tipo == _posto))
@@ -1482,6 +1568,21 @@ public partial class Controles : Node
         (_previaDaPonte.Visible, _pontasDaPrevia) = (false, null);
         if (!_previa.Visible) return;
         var (menor, maior) = Area();
+        if (_ferramenta == Ferramenta.Aplainar && _colonia is { } daArea)
+        {
+            // Azul o que vai ser posto, vermelho o que vai sair.
+            var plano = daArea.PlanejarAplainar(ParaCelula(_inicio ?? _fim), ParaCelula(_fim));
+            Blocos(_previaDaBase, plano.Encher, _vigaBoa, 1f);
+            Blocos(_previaDoCorte, plano.Cortar, _pecaRuim, 1.02f);
+            _previa.Visible = plano.Vazio;
+            return;
+
+            static void Blocos(MultiMeshInstance3D desenho, IReadOnlyList<Celula> celulas, Material material, float escala)
+            {
+                desenho.MaterialOverride = material;
+                Preencher(desenho, celulas.Count, i => new Transform3D(Basis.FromScale(Vector3.One * escala), VisualColonia.ParaGodot(celulas[i].Centro) + Vector3.Up * 0.5f));
+            }
+        }
         if (_ferramenta == Ferramenta.Construir && _colonia is { } daObra)
         {
             // O muro já aparece com as pedras que ele vai ter, menos as que estão de pé ou marcadas.
@@ -1608,7 +1709,7 @@ public partial class Controles : Node
                 return;
             }
             var blocos = plano.Pecas.Sum(p => p.Forma.Custo) + plano.Base.Count;
-            _aviso.Text = $"{_forma.Nome}: {plano.Pecas.Count} marcada(s), {blocos} bloco(s) no total";
+            _aviso.Text = $"{_forma.Nome}: {plano.Pecas.Count} marcada(s), {blocos} {(_forma.Material is null ? "bloco(s)" : "tábua(s)")} no total";
         }
         else if (_ferramenta == Ferramenta.Trilho)
         {
@@ -1644,6 +1745,12 @@ public partial class Controles : Node
                 if (colonia.PedirColeta(new Celula(x, _mundo.AlturaDoChao(x, z), z), coleta) is not null) total++;
             _aviso.Text = total == 0 ? $"Nada para {verbo} aqui" : $"Marcadas para {verbo}: {total}";
             if (total == 0) return;
+        }
+        else if (_ferramenta == Ferramenta.Aplainar)
+        {
+            var (cavados, postos) = colonia.PedirAplainar(colonia.PlanejarAplainar(ParaCelula(_inicio ?? _fim), ParaCelula(_fim)));
+            _aviso.Text = cavados + postos == 0 ? "Aí o chão já está na altura" : $"Aplainar: {cavados} bloco(s) a cavar, {postos} de pedra a pôr";
+            if (cavados + postos == 0) return;
         }
         else if (_ferramenta == Ferramenta.Reparar)
         {

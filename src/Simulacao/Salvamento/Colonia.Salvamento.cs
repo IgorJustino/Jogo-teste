@@ -34,12 +34,13 @@ public sealed partial class Colonia
                 ? new PlantaSalva(p.Value, m.Plantada, m.Etapa, m.EscalaFinal) : new PlantaSalva(p.Value, null, 0, 0, _cortes.GetValueOrDefault(p.Key).Dano, _cortes.GetValueOrDefault(p.Key).Sara,
                     _fases.TryGetValue(p.Key, out var fase) ? fase.Desde : null, fase.Visitas)).ToArray(),
             itens.Select(i => new ItemSalvo(Identidade(i.Id), i.Tipo, i.Quantidade, i.Celula,
-                Referencia(i.Carregador?.Id), Referencia(i.VestidoPor?.Id), soltos.Contains(i), Retrato(i.Enxame), i.Recolher)).ToArray(),
+                Referencia(i.Carregador?.Id), Referencia(i.VestidoPor?.Id), soltos.Contains(i), Retrato(i.Enxame), i.Recolher, i.Fica)).ToArray(),
             _gelmos.Select(g => new GelmoSalvo(Identidade(g.Id), g.Nome, g.Celula, g.Posicao, g.Motivo.ToString(),
                 g.Nadando, g.Caindo || g.Voando, g.Vida, Referencia(g.Inimigo is { } inimigo && _ocos.Contains(inimigo) ? inimigo.Id : null), g.Desmaiado, g.Ferido, g.LutaOrdenada, g.Golpe,
                 g.DesmaiadoAte, g.SemLutarAte, g.ProximoDescanso, g.VelocidadeDeQueda, g.Voando ? Math.Clamp(g.Posicao.Y, 0f, Mundo.Altura) : g.InicioDaQueda, g.Tonto,
                 g.TontoAte, g.Saciedade, g.MotivoDaFome.ToString(), g.ProximaRefeicao, g.Trabalho,
-                g.Flechas, g.TipoDeFlecha, g.Guarda is { } guarda ? (LugarSalvo)guarda : null, g.Levantada, g.Setor?.Id, g.Parado, g.Segurando, g.Recolhendo, Math.Max(0, g.EsperaAte - Agora))).ToArray(),
+                g.Flechas, g.TipoDeFlecha, g.Guarda is { } guarda ? (LugarSalvo)guarda : null, g.Levantada, g.Setor?.Id, g.Parado, g.Segurando, g.Recolhendo, Math.Max(0, g.EsperaAte - Agora),
+                g.Postura.ToString(), Avancando(g), g.Voltar is { } volta ? (LugarSalvo)volta : null)).ToArray(),
             _postos.Concat(_semChao).Select(p => new PostoSalvo(Identidade(p.Id), p.Tipo.Id, p.Canto, p.Pronto,
                 p.Girado, p.Trancada, p.Dano, p.SemCristal, p.Tipo.Opcoes.Count > 0 ? NomeDaReceita(p.Tipo.Opcoes[p.Escolhida]) : null,
                 p.Gerado, p.Urgente, p.Encomendas.Select(e => new PedidoSalvo(Identidade(e.Id), NomeDaReceita(p.Tipo.Opcoes[e.Receita]), e.Restante)).ToArray(),
@@ -52,7 +53,7 @@ public sealed partial class Colonia
                 t.Estado.ToString(), t.Motivo.ToString(), Referencia(t.Executor?.Id), Referencia(t.Posto?.Id), t.Descricao,
                 t.Categoria.ToString(), t.Urgente, t.Especie, double.IsNegativeInfinity(t.UltimoTeste) ? null : t.UltimoTeste, t.ProximoTeste,
                 // Depois de pronta, a peça já está no mapa.
-                t.Peca is { } peca && t.Estado != EstadoTarefa.Concluida ? RetratoDaPeca(peca) : null, t.Entregues, t.Propria?.ToString(), t.Setor?.Id, t.Servico, t.Degrau, t.Demolir)).ToArray(),
+                t.Peca is { } peca && t.Estado != EstadoTarefa.Concluida ? RetratoDaPeca(peca) : null, t.Entregues, t.Propria?.ToString(), t.Setor?.Id, t.Servico, t.Degrau, t.Demolir, t.Deixar)).ToArray(),
             _ocos.Select(o => new OcoSalvo(Identidade(o.Id), o.Saida, o.Celula, o.Posicao, o.Vida, o.ComCoracao, o.DaOnda, o.Tempo, o.Perdido, o.ProximaBusca, o.VidaCheia, o.Dano, o.GrudadoAte, o.Tipo.Id, o.ProximaPedrada, o.Mae, o.AbreEm, o.InicioDaQueda, o.VelocidadeDeQueda)).ToArray(),
             _quedas.Select(q => new QuedaSalva(Identidade(q.Id), _catalogos.Blocos[q.Bloco].Id, q.X, q.Z, q.Altura, q.Velocidade, q.Tombo, q.Material)).ToArray(),
             _danos.Select(d => new DanoSalvo(d.Key, d.Value)).ToArray(),
@@ -321,7 +322,8 @@ public sealed partial class Colonia
                 ProximoDescanso = g.ProximoDescanso, VelocidadeDeQueda = g.VelocidadeDeQueda, InicioDaQueda = g.InicioDaQueda,
                 Tonto = g.Tonto, TontoAte = g.TontoAte, Saciedade = g.Saciedade, MotivoDaFome = Nome<Motivo>(g.MotivoDaFome),
                 ProximaRefeicao = g.ProximaRefeicao, Trabalho = g.Trabalho, Flechas = g.Flechas, TipoDeFlecha = g.TipoDeFlecha,
-                Guarda = g.Guarda is { } guarda ? (Celula)guarda : null, Levantada = g.Levantada, Setor = SetorSalvo(g.Setor), Parado = g.Parado, Segurando = g.Segurando, Recolhendo = g.Recolhendo, EsperaAte = colonia.Agora + g.Espera, UltimoProgresso = colonia.Agora };
+                Guarda = g.Guarda is { } guarda ? (Celula)guarda : null, Levantada = g.Levantada, Setor = SetorSalvo(g.Setor), Parado = g.Parado, Segurando = g.Segurando, Recolhendo = g.Recolhendo, EsperaAte = colonia.Agora + g.Espera, UltimoProgresso = colonia.Agora,
+                Postura = g.Postura is null ? Postura.Agressiva : Nome<Postura>(g.Postura), Voltar = g.Voltar is { } volta ? (Celula)volta : null };
             gelmos.Add(g.Id, gelmo); colonia._gelmos.Add(gelmo);
         }
         var itens = new Dictionary<string, Item>();
@@ -330,7 +332,7 @@ public sealed partial class Colonia
             CelulaValida(i.Celula); var tipo = catalogos.Itens[i.Tipo];
             Exigir(i.Quantidade >= 0 && i.Quantidade <= catalogos.MaiorMonte(i.Tipo), "quantidade de item inválida");
             var item = new Item { Id = Id(i.Id), Tipo = i.Tipo, Quantidade = i.Quantidade, Celula = i.Celula,
-                Carregador = Ref(gelmos, i.Carregador), VestidoPor = Ref(gelmos, i.VestidoPor), Recolher = i.Recolher };
+                Carregador = Ref(gelmos, i.Carregador), VestidoPor = Ref(gelmos, i.VestidoPor), Recolher = i.Recolher, Fica = i.Fica };
             if (i.Enxame is { } levadas)
             {
                 Exigir(catalogos.Postos.GetValueOrDefault(i.Tipo)?.Colmeia is not null, "abelhas num item que não é colmeia");
@@ -395,7 +397,7 @@ public sealed partial class Colonia
                 Posto = Ref(postos, t.Posto), Descricao = t.Descricao, Categoria = Nome<Categoria>(t.Categoria), Propria = Propria(t.Propria, t.Urgente), Setor = SetorSalvo(t.Setor), Servico = t.Servico,
                 Especie = t.Especie, UltimoTeste = t.UltimoTeste ?? double.NegativeInfinity, ProximoTeste = t.ProximoTeste,
                 ValidadeDasReservas = colonia.Agora + ValidadeDaReserva,
-                Peca = t.Peca is { } peca ? Peca(peca) : null, Entregues = t.Entregues, Degrau = t.Degrau, Demolir = t.Demolir };
+                Peca = t.Peca is { } peca ? Peca(peca) : null, Entregues = t.Entregues, Degrau = t.Degrau, Demolir = t.Demolir, Deixar = t.Deixar };
             Exigir(tarefa.Degrau is null || (tarefa.Tipo == TipoTarefa.Cavar && tarefa.Degrau is >= 0 and <= 3), "degrau inválido");
             Exigir(tarefa.Peca is null || (tarefa.Tipo == TipoTarefa.Construir && tarefa.Peca.Ancora == tarefa.Destino), "peça fora de uma obra");
             Exigir(tarefa.Entregues >= 0 && tarefa.Entregues < (tarefa.Peca is { } comPeca ? Math.Max(comPeca.Forma.Custo, antiga ? 2 : 1) : int.MaxValue), "blocos entregues inválidos");
@@ -474,6 +476,9 @@ public sealed partial class Colonia
                 colonia.RepassarPrioridade(posto);
             }
         }
+        // A ordem de mover atacando volta a ser a ida que ele tinha.
+        foreach (var g in d.Gelmos.Where(g => g.Avancando))
+            gelmos[g.Id].Avanco = colonia._tarefas.LastOrDefault(t => t.Dono == gelmos[g.Id] && t.Tipo == TipoTarefa.Ir && t.Estado != EstadoTarefa.Concluida);
         colonia._retomarAposCarga = true;
         return colonia;
     }
@@ -491,7 +496,7 @@ public sealed partial class Colonia
     {
         foreach (var tarefa in _tarefas.Where(t => t.Peca is { } peca && t.Entregues >= peca.Forma.Custo).ToArray())
         {
-            CriarItem(BlocoDePedra, tarefa.Destino, tarefa.Entregues, true);
+            CriarItem(MaterialDaObra(tarefa.Peca), tarefa.Destino, tarefa.Entregues, true);
             tarefa.Entregues = 0;
         }
         var antigos = _postos.Where(p => _catalogos!.Postos.GetValueOrDefault(p.Tipo.Id)?.Lado > p.Tipo.Lado).ToArray();

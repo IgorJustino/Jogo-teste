@@ -47,11 +47,12 @@ public sealed partial class Colonia
     /// <summary>Quem já tem o bloco, ou a semente, na mão vai direto fazer aquela obra.</summary>
     public bool OrdenarFazer(Gelmo gelmo, Tarefa obra)
     {
-        if (gelmo.Item is not { Quantidade: 1 } carga || gelmo.Desmaiado || SoLuta(gelmo) || !_tarefas.Contains(obra) || obra.Dono is not null) return false;
-        if (obra.Tipo == TipoTarefa.Construir ? carga.Tipo != BlocoDePedra : LevaPara(obra) != carga.Tipo) return false;
+        // A pilha de tábuas só serve à viga, que gasta uma e devolve o resto à mão.
+        if (gelmo.Item is not { } carga || (carga.Quantidade != 1 && obra.Peca?.Eixo is null) || gelmo.Desmaiado || SoLuta(gelmo) || !_tarefas.Contains(obra) || obra.Dono is not null) return false;
+        if (obra.Tipo == TipoTarefa.Construir ? carga.Tipo != MaterialDaObra(obra.Peca) : LevaPara(obra) != carga.Tipo) return false;
         if (gelmo.Tarefa == obra) return true;
         // "Falta bloco" ou "falta semente" não valem para quem já está com um na mão.
-        if (!Pronta(obra) && obra.Motivo is not (Motivo.FaltaBloco or Motivo.FaltaSemente)) return false;
+        if (!Pronta(obra) && obra.Motivo is not (Motivo.FaltaBloco or Motivo.FaltaTabua or Motivo.FaltaSemente)) return false;
         CancelarOrdens(gelmo);
         PararDeLutar(gelmo);
         LargarOServico(gelmo);

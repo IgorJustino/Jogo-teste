@@ -1209,7 +1209,7 @@ public partial class VisualColonia : Node3D
             TipoTarefa.Cavar => "cavando",
             TipoTarefa.Plantar or TipoTarefa.ColherMel when tarefa.Item is not null && gelmo.Item is null => $"buscando {nome}",
             TipoTarefa.Coletar or TipoTarefa.Produzir or TipoTarefa.Plantar or TipoTarefa.ColherMel or TipoTarefa.Empurrar or TipoTarefa.Reparar => tarefa.Descricao ?? "",
-            TipoTarefa.Construir => gelmo.Item is null ? "buscando bloco" : "construindo",
+            TipoTarefa.Construir => gelmo.Item is not null ? "construindo" : tarefa.Peca?.Forma.Material is null ? "buscando bloco" : "buscando tábua",
             _ => gelmo.Item is null ? $"buscando {nome}" : $"levando {nome}",
         };
     }

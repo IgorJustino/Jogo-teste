@@ -14,7 +14,8 @@ public sealed partial class MalhaPedaco
     public void MontarSozinha(CatalogoBlocos catalogo, TipoForma forma, byte material, bool espelho = false)
     {
         var mundo = new Mundo(Mundo.LadoPedaco, Mundo.LadoPedaco, Mundo.LadoPedaco);
-        var meio = new Celula(7, 7, 7);
+        // A viga comprida começa mais atrás, para caber inteira no mundinho.
+        var meio = new Celula(7, 7, Math.Min(7, Mundo.LadoPedaco - 2 - forma.Celulas.Max(c => c.Z)));
         mundo.Colocar(new Peca(0, forma, material, meio, 0, espelho));
         Montar(mundo, catalogo, default);
         var origem = new Vector3(meio.X + 0.5f, meio.Y + 0.5f, meio.Z + 0.5f);

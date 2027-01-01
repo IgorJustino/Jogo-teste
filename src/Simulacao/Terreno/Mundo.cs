@@ -85,6 +85,10 @@ public sealed class Mundo
     /// <summary>Há alguma mão-francesa no mapa? O apoio dela pede um passo a mais no cálculo.</summary>
     public bool TemMaoFrancesa => _maosFrancesas > 0;
 
+    /// <summary>Há alguma viga no mapa? O apoio dela vem de longe, das duas pontas.</summary>
+    public bool TemViga => _vigas > 0;
+    private int _vigas;
+
     // A escada tem navegação própria: por ela se sobe, e o que vale em cima dela é decidido lá.
     private static bool NaoPisavel(TipoForma forma) => !forma.AndavelEmCima && forma.Escada is null;
 
@@ -114,6 +118,7 @@ public sealed class Mundo
         if (peca.Subida is not null) _escadas--;
         if (NaoPisavel(peca.Forma)) _naoPisaveis--;
         if (peca.Presa is not null) _maosFrancesas--;
+        if (peca.Eixo is not null) _vigas--;
         Saindo = peca;
         foreach (var c in peca.Celulas) Gravar(c.X, c.Y, c.Z, CatalogoBlocos.Ar);
         Saindo = null;
@@ -133,6 +138,7 @@ public sealed class Mundo
         if (peca.Subida is not null) _escadas++;
         if (NaoPisavel(peca.Forma)) _naoPisaveis++;
         if (peca.Presa is not null) _maosFrancesas++;
+        if (peca.Eixo is not null) _vigas++;
     }
 
     /// <summary>Preenche um trecho de coluna sem avisar mudanças. Só para gerar o mapa; termine com <see cref="MarcarTudo"/>.</summary>

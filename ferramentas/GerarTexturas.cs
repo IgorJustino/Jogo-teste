@@ -87,6 +87,45 @@ laje.Desgaste(7, 0.05f);
 laje.Desgaste(11, 0.035f);
 laje.Salvar(pasta, "pedra_talhada_topo");
 
+// Madeira da viga: um tronco esquadrejado, sem emendas, com os veios correndo deitados.
+var madeira = new Tela(Lado, 9, "#9A6A3F");
+madeira.Nuvens(0.05f, 6);
+madeira.Veios(520, ["#7C5230", "#87592F", "#B0804E", "#6B4528"]);
+madeira.Salvar(pasta, "madeira_talhada");
+
+// Os talhes da viga. Aqui a imagem tem 2 blocos deitados e 1 de altura, em três faixas: a viga (de 0 a 0,46),
+// a beirada da laje (até 0,66) e a almofada das escoras e dos degraus (o resto). As alturas se repetem em MalhaPedaco.Viga.cs.
+foreach (var (nome, origem, deMadeira) in new[] { ("viga_talhe_madeira", madeira, true), ("viga_talhe_pedra", talhada, false) })
+{
+    var t = new Tela(Lado, 1, "#000000");
+    t.Estirar(origem);
+    t.Talhar((x, y) =>
+    {
+        float a = x / (Lado / 2f), v = y / (float)Lado, u = a % 1, du = MathF.Abs(u - 0.5f);
+        static bool Entre(float n, float de, float ate) => n >= de && n < ate;
+        if (v < 0.46f)
+        {
+            var dv = MathF.Abs(v - 0.235f);
+            // Frisos em cima e embaixo; no meio, um desenho por bloco.
+            if (Entre(v, 0.045f, 0.075f) || Entre(v, 0.375f, 0.405f)) return true;
+            if (deMadeira)
+            {
+                var losango = du / 1.5f + dv;
+                return Entre(losango, 0.078f, 0.108f) || losango < 0.032f || MathF.Sqrt(MathF.Pow(MathF.Abs(du - 0.41f), 2) + dv * dv) < 0.036f;
+            }
+            var almofada = MathF.Max(du * 0.55f, dv);
+            return Entre(almofada, 0.088f, 0.118f) || MathF.Max(du, dv) < 0.045f || u < 0.022f;
+        }
+        var faixa = v - 0.48f;
+        // A fileira de dentes na beirada da laje.
+        if (v < 0.66f) return Entre(faixa, 0.035f, 0.055f) || (Entre(faixa, 0.085f, 0.16f) && u * 5 % 1 >= 0.5f);
+        // A moldura, em frações do lado de quem a usa.
+        float p = a / 2, q = (v - 0.68f) / 0.3f;
+        return Entre(p, 0.05f, 0.95f) && Entre(q, 0.14f, 0.86f) && !(Entre(p, 0.09f, 0.91f) && Entre(q, 0.28f, 0.72f));
+    });
+    t.Salvar(pasta, nome);
+}
+
 // Um desenho por bloco. O tom é a hora em que cada ponto racha: preto no primeiro golpe, branco nunca.
 var rachaduras = new Tela(Lado, 9, "#FFFFFF");
 rachaduras.Rachaduras(Bloco);
@@ -354,6 +393,20 @@ sealed class Tela
     }
 
     /// <summary>Clareia e escurece em áreas grandes, sem borda. forca: quanto o brilho muda, para mais e para menos.</summary>
+    /// <summary>Riscos deitados, compridos e finos, que somem nas pontas. Emendam nas bordas.</summary>
+    public void Veios(int quantidade, string[] tons)
+    {
+        for (var n = 0; n < quantidade; n++)
+        {
+            var (x, y, comprido, alto) = (_sorteio.Next(_lado), _sorteio.Next(_lado), _sorteio.Next(30, 150), _sorteio.Next(1, 4));
+            var cor = Cor(tons[_sorteio.Next(tons.Length)]);
+            var forca = 0.35f + _sorteio.NextSingle() * 0.45f;
+            for (var a = 0; a < comprido; a++)
+            for (var b = 0; b < alto; b++)
+                Pintar((x + a) % _lado, (y + b) % _lado, cor, forca * MathF.Sin(MathF.PI * (a + 0.5f) / comprido));
+        }
+    }
+
     public void Nuvens(float forca, int celulas)
     {
         var a = Ruido(celulas); var b = Ruido(celulas * 2);
@@ -380,6 +433,27 @@ sealed class Tela
         var media = v.Average();
         for (var i = 0; i < v.Length; i++)
         for (var k = 0; k < 3; k++) _rgb[i * 3 + k] *= 1 + forca * 2 * (v[i] - media);
+    }
+
+    /// <summary>A outra imagem inteira na largura, e um quarto dela na altura: o veio fica do tamanho certo numa faixa baixa.</summary>
+    public void Estirar(Tela outra)
+    {
+        for (var y = 0; y < _lado; y++)
+        for (var x = 0; x < _lado; x++) Pintar(x, y, outra._rgb[(Indice(x, y / 4) * 3)..(Indice(x, y / 4) * 3 + 3)], 1);
+    }
+
+    /// <summary>Corte de cinzel: escuro dentro, com a beirada de baixo clara, como quem recebe a luz de cima.</summary>
+    public void Talhar(Func<int, int, bool> corte)
+    {
+        var dentro = new bool[_lado * _lado];
+        for (var i = 0; i < dentro.Length; i++) dentro[i] = corte(i % _lado, i / _lado);
+        for (var y = 0; y < _lado; y++)
+        for (var x = 0; x < _lado; x++)
+        {
+            var i = y * _lado + x;
+            var forca = dentro[i] ? 0.58f : dentro[(y - 6 + _lado) % _lado * _lado + x] ? 1.32f : dentro[(y + 5) % _lado * _lado + x] ? 0.82f : 1f;
+            for (var k = 0; k < 3; k++) _rgb[i * 3 + k] = Math.Clamp(_rgb[i * 3 + k] * forca, 0f, 1f);
+        }
     }
 
     public void Rachaduras(int bloco)

@@ -85,7 +85,8 @@ e o que vier depois da etapa atual em `docs/mecanicas.md`.
   `BalaoDoItem` mostra nome e carga dos selecionados. As ordens diretas (parar, soltar, atacar perto) estão em `Colonia.Ordens.cs`.
   `MenuRadial` é a roda de ordens do botão direito segurado, uma para ferramentas e outra para os Gelmos escolhidos; `LinhaDoCaminho`, a linha do Gelmo selecionado até o objetivo.
   O armazém único é o posto `base:deposito`, com o lugar `*tudo`; posto com `antigo` só existe para partidas salvas (ver `docs/salvamento.md`, versão 11). O Gelmo que sobrou com o item na mão está em `Colonia.MaosCheias.cs`.
-  Quedas: o apoio de lado fica em `Estabilidade.cs`; a pedra que perde a de baixo, o tombo dos inimigos e as pedras na cabeça, em `Colonia.Quedas.cs`.
+  Quedas: o apoio de lado e o das vigas ficam em `Estabilidade.cs`, e o desenho das vigas em planos, em `Colonia.Vigas.cs`; a pedra que perde a de baixo, o tombo dos inimigos e as pedras na cabeça, em `Colonia.Quedas.cs`.
+  Posturas e mover atacando ficam em `Colonia.Posturas.cs`; aplainar, em `Colonia.Aplainar.cs`; mover, copiar e repetir obra marcada, em `Colonia.Projetos.cs` e `Controles.Projeto.cs`.
   Mover um script exige levar o `.uid` junto e corrigir o caminho na cena ou no `GD.Load`.
 - Compilar: `dotnet build Jogo.sln`. Testar: `dotnet test tests/Simulacao.Testes`.
 - Texturas do mod base: `dotnet run ferramentas/GerarTexturas.cs -- mods/base/texturas`.

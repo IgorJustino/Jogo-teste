@@ -53,3 +53,7 @@ A Godot escreve temporário exclusivo, força o conteúdo ao disco e usa `File.R
 Particularidades existentes: `base:flor_amarela` e `base:flor_rosa` são decorações do gerador, fora do catálogo coletável; esses dois nomes são reconhecidos explicitamente. Receitas não têm id próprio: usa-se o resultado ou a ação dentro do posto; receitas com a mesma chave são recusadas como ambíguas. Mudanças nas regras dos mods com os mesmos ids não têm migração automática nesta versão.
 
 Campos opcionais, sem mudar a versão: `SoAceita` no posto (o que o armazém aceita) e `Recolher` no item (monte mandado recolher). Partidas sem eles abrem com o armazém aceitando tudo e nada marcado.
+
+## Campos opcionais: posturas e material cavado
+
+Sem mudar a versão: no item, `Fica` (deixado no chão de propósito); na tarefa, `Deixar`; no Gelmo, `Postura`, `Avancando` e `Voltar`. Partidas sem eles abrem com o padrão.

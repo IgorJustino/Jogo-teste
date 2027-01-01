@@ -381,6 +381,21 @@ def p_viga():
     return [tabua_em(8, 0, 0, 6, 6, 17, 1, 2, MAD), tabua_em(0, 0, 17, 22, 6, 5, 2, 0, CLARA), P().forma((14, 1, 10), (21, 5, 17), lambda x, y, z: 0 <= (z - 10) - (x - 14) + 2 < 4, veio(e, 1)), P().forma((1, 1, 10), (8, 5, 17), lambda x, y, z: 0 <= (z - 10) - (8 - x) + 2 < 4, veio(e, 1))]
 
 
+def _vigamento(cores, viga):
+    pes = [P().bloco((x, 0, 0), (x + 7, 8, 14), PED, x) for x in (0, 25)]
+    return pes + [viga]
+
+
+@icone()
+def p_viga_2():
+    return _vigamento(PED, P().bloco((0, 0, 14), (32, 8, 22), PED, 3))
+
+
+@icone()
+def p_viga_madeira_2():
+    return _vigamento(MAD, tabua_em(0, 0, 14, 32, 8, 8, 4, 0, MAD))
+
+
 @icone()
 def p_cerca():
     ps = [tabua_em(x, 0, 0, 4, 4, 18, x, 2, MAD) for x in (0, 18)]
@@ -1036,6 +1051,9 @@ NOMES = {"bloco": "bloco_pedra", "batata": "batata_geodo", "semente": "lasca_cor
          "p_parede": "grupo_madeira", "g_casa": "grupo_moradia", "g_oficina": "grupo_oficina", "g_defesa": "grupo_defesa"}
 # Peças de construir que são de pedra: a forma leva o nome do id.
 NOMES |= {"p_" + n: "forma_" + n for n in "duplo inteiro escada coluna meio_arco ameia ameia_dupla ameia_canto parapeito mao_francesa".split()}
+
+
+NOMES |= {"p_viga_2": "forma_viga_2", "p_viga_madeira_2": "forma_viga_madeira_2"}
 
 
 # ---- Fotografia ----

@@ -98,7 +98,8 @@ public sealed partial class Colonia
     {
         // Cada pedra que sai põe na fila a que estava em cima dela.
         while (_semBase.TryDequeue(out var c))
-            if (Construido(c) && Mundo.PecaEm(c)?.Presa is null && !TemBase(c)) SoltarBloco((c.X, c.Y, c.Z));
+            // A viga não depende do que tem embaixo do meio dela: quem decide é a Estabilidade.
+            if (Construido(c) && Mundo.PecaEm(c) is not { Presa: not null } and not { Eixo: not null } && !TemBase(c)) SoltarBloco((c.X, c.Y, c.Z));
     }
 
     private bool TemBase(Celula c)
@@ -215,6 +216,7 @@ public sealed partial class Colonia
         while (pilha.TryPop(out var c))
         {
             var gasto = melhores[c];
+            if (Planejada(c) is { Eixo: not null } viga && ApoioPrevisto(viga)) return true;
             if (_estabilidade.Distancia(c.X, c.Y, c.Z) + gasto <= Estabilidade.Alcance || c.Y == 0) return true;
             Visitar(c, 0, -1, 0, gasto);
             if (gasto == Estabilidade.Alcance) continue;

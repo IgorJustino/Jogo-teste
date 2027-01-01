@@ -222,6 +222,13 @@ public partial class Controles
         _escolha.Visible = emObra + construcoes > 0;
         Estilo.Esvaziar(_escolha);
         var x = 8f;
+        var mudaveis = ObrasParaMudar;
+        if (mudaveis.Count > 0)
+        {
+            x = Pecas.Botao(_escolha, "Mover", null, x, 8, () => PegarProjeto(colonia, Jeito.Mover, colonia.CopiarProjeto(ObrasParaMudar)), "Leva o que está marcado para outro lugar") + 6;
+            x = Pecas.Botao(_escolha, "Copiar", null, x, 8, () => { CopiarEscolha(colonia); PegarProjeto(colonia, Jeito.Copiar, _copiado); }, "Põe cópias onde você clicar (Ctrl+C e Ctrl+V)") + 6;
+            x = Pecas.Botao(_escolha, "Repetir", null, x, 8, () => PegarProjeto(colonia, Jeito.Repetir, colonia.CopiarProjeto(ObrasParaMudar)), "Amplia o projeto, repetindo o trecho até o cursor ou para cima") + 8;
+        }
         if (emObra > 0) x = Pecas.Botao(_escolha, emObra == 1 ? "Desmarcar 1 obra" : $"Desmarcar {emObra} obras", "x", x, 8, () => Desmarcar(colonia), "Os Gelmos deixam de fazer isso (Delete)") + 8;
         if (construcoes > 0) x = Pecas.Botao(_escolha, "Desmontar " + nome, "lixo", x, 8, () => Desmontar(colonia), emObra > 0 ? "O material volta para o chão" : "O material volta para o chão (Delete)") + 8;
         (_escolha.Size, _escolha.Position) = (new Vector2(x, 44), new Vector2((1920 - x) / 2f, 890).Round());

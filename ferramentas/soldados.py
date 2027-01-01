@@ -127,9 +127,9 @@ def pontos(t, *chaves):
     return V(chaves[-1][1])
 
 
-def andar_espada(p, t):
-    """Corre em guarda: escudo à frente e lâmina pronta."""
-    g.andar(p, t)
+def andar_espada(p, t, passada=g.andar):
+    """Anda ou corre em guarda: escudo à frente e lâmina pronta."""
+    passada(p, t)
     balanco = math.cos(t * math.tau)
     segurar(p, "andar_espada", 1, V((.62, .20 + .03 * balanco, .72)) + do_corpo(p), (.22, .45 + .06 * balanco, 1), (1, -.7, -.3))
     escudo_no_braco(p, .5, -.25)
@@ -179,7 +179,7 @@ def estocar(p, t):
 
 
 def lista():
-    passos = {nome: g.ANIMACOES[nome][1] for nome in ("parado", "andar", "passear", "pular_cima", "pular_baixo")}
+    passos = {nome: g.ANIMACOES[nome][1] for nome in ("parado", "andar", "correr", "passear", "pular_cima", "pular_baixo")}
     feitas = {}
     for base, dura in passos.items():
         # No chão, o pé da haste encosta; andando, ela sai do chão e inclina.
@@ -187,7 +187,7 @@ def lista():
         for lanca, escudo in ((False, True), (True, False), (True, True)):
             nome = base + "_lanca" * lanca + "_escudo" * escudo
             feitas[nome] = (com(g.ANIMACOES[base][0], nome, lanca, escudo, alto, inclina), dura)
-    return feitas | {"andar_espada": (andar_espada, passos["andar"]), "golpear": (golpear, .9), "estocar": (estocar, .9)}
+    return feitas | {"andar_espada": (andar_espada, passos["andar"]), "correr_espada": (lambda p, t: andar_espada(p, t, g.correr), passos["correr"]), "golpear": (golpear, .9), "estocar": (estocar, .9)}
 
 
 def acertar_pulsos(armadura, animacoes):
@@ -428,7 +428,7 @@ def pecas(caminho, previa):
 # ---- Conferência ----
 
 def quem_faz(nome):
-    return "ferro" if nome in ("golpear", "andar_espada") or "lanca" not in nome and nome != "estocar" else "lanceiro-bronze" if "escudo" in nome or nome == "estocar" else "lanceiro"
+    return "ferro" if nome in ("golpear", "andar_espada", "correr_espada") or "lanca" not in nome and nome != "estocar" else "lanceiro-bronze" if "escudo" in nome or nome == "estocar" else "lanceiro"
 
 
 VISTAS = (("quina", 48),)

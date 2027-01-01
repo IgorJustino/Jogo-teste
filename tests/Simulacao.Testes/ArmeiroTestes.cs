@@ -374,7 +374,7 @@ public class ArmeiroTestes(ITestOutputHelper saida)
         saida.WriteLine($"Espada{(comEscudo ? " e escudo" : "")}: Gelmo {gelmo.Vida:0.00}, Oco {oco.Vida:0.00}, desmaiou {gelmo.Desmaiado}, tempo {colonia.Agora:0.00} s.");
         Assert.False(gelmo.Desmaiado);
         Assert.Empty(colonia.Ocos);
-        Assert.InRange(gelmo.Vida, comEscudo ? 55f : 40f, comEscudo ? 70f : 50f);
+        Assert.InRange(gelmo.Vida, comEscudo ? 55f : 45f, comEscudo ? 70f : 55f);
         Assert.Equal(comEscudo ? 2 : 1, gelmo.Equipamentos.Count);
     }
 
@@ -531,7 +531,7 @@ public class ArmeiroTestes(ITestOutputHelper saida)
         Assert.Empty(colonia.Ocos);
         Assert.False(gelmo.Desmaiado);
         Assert.Equal(4, gelmo.Equipamentos.Count);
-        // Seis golpes de 2,8.
-        Assert.Equal(83.2f, gelmo.Vida, 3);
+        // Sete golpes de 2,8: correndo, ele alcança o Oco antes e a luta começa mais cedo.
+        Assert.Equal(80.4f, gelmo.Vida, 3);
     }
 }

@@ -40,14 +40,27 @@ public sealed partial class Colonia
         {
             Curar(gelmo);
             if (_ocos.Count == 0 || gelmo.Ferido || Agora < gelmo.SemLutarAte || gelmo.Item is { Tipo: CristalDoCoracao } ||
-                gelmo.Tarefa is { Dono: not null, Automatica: false } || OcoPerto(gelmo) is not { } perto) return false;
+                (gelmo.Tarefa is { Dono: not null, Automatica: false } && !Avancando(gelmo)) || OcoQueProvoca(gelmo) is not { } perto)
+            {
+                if (gelmo.Voltar is not null && !gelmo.Ferido) VoltarAoLugar(gelmo);
+                return false;
+            }
+            var daqui = gelmo.Celula;
             Enfrentar(gelmo, perto);
+            if (gelmo.Postura == Postura.Defensiva) gelmo.Voltar ??= daqui;
         }
 
         var oco = gelmo.Inimigo!;
         if (!_ocos.Contains(oco) || (!gelmo.LutaOrdenada && Navegacao.Distancia(gelmo.Celula, oco.Celula) > AlcanceDaPerseguicao))
         {
             PararDeLutar(gelmo);
+            return false;
+        }
+
+        if (LargaALuta(gelmo, oco))
+        {
+            PararDeLutar(gelmo);
+            gelmo.SemLutarAte = Agora + 2;
             return false;
         }
 

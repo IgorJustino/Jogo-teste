@@ -14,6 +14,8 @@ public sealed partial class Colonia
 
     private const float Velocidade = 2.5f;
     private const float VelocidadeComCarga = 1.8f;
+    // Atrás de um inimigo, e de mãos livres, ele corre.
+    private const float VelocidadeCorrendo = 3.5f;
     /// <summary>Quanto leva para pegar um item; a animação "pegar" dura o mesmo.</summary>
     public const float DuracaoDoManuseio = 0.4f;
     private const int CelulasDeBuscaPorTick = 8000;
@@ -118,7 +120,7 @@ public sealed partial class Colonia
         Soltar(tarefa, EstadoTarefa.Cancelada);
         EsquecerObra(tarefa);
         // Os blocos que já tinham chegado voltam para o chão.
-        if (tarefa.Entregues > 0) CriarItem(BlocoDePedra, tarefa.Destino, tarefa.Entregues, true);
+        if (tarefa.Entregues > 0) CriarItem(MaterialDaObra(tarefa.Peca), tarefa.Destino, tarefa.Entregues, true);
         tarefa.Entregues = 0;
     }
 
@@ -192,7 +194,7 @@ public sealed partial class Colonia
         SararArvores();
         if (_tick % TicksEntreOrganizacoes == 0) Organizar();
         _sementes.Clear();
-        _haBloco = _itens.Exists(i => i.Tipo == BlocoDePedra && Disponivel(i) && !EmEntrada(i.Celula));
+        _haMaterial.Clear();
         _buscador.Processar(CelulasDeBuscaPorTick);
         if (_tick % TicksPorSegundo == 0) ChamarParaMuitoAlta();
         SoltarEsporos();
@@ -340,7 +342,7 @@ public sealed partial class Colonia
             return false;
         }
 
-        if (tarefa.Tipo == TipoTarefa.Construir) tarefa.Item = AcharItem(gelmo, BlocoDePedra);
+        if (tarefa.Tipo == TipoTarefa.Construir) tarefa.Item = AcharItem(gelmo, MaterialDaObra(tarefa.Peca));
         if (LevaPara(tarefa) is { } semente)
         {
             tarefa.Item = AcharItem(gelmo, semente);
@@ -489,7 +491,7 @@ public sealed partial class Colonia
 
     private void Andar(Gelmo gelmo)
     {
-        var resta = (gelmo.Passeando ? VelocidadeDoPasseio : gelmo.Item is null ? Velocidade : VelocidadeComCarga) * Ritmo(gelmo) * (1f - LentidaoDe(gelmo)) * (1f - (gelmo.Esporos?.Lentidao ?? 0f)) * DuracaoDoTick;
+        var resta = (gelmo.Passeando ? VelocidadeDoPasseio : gelmo.Item is not null ? VelocidadeComCarga : gelmo.Inimigo is not null ? VelocidadeCorrendo : Velocidade) * Ritmo(gelmo) * (1f - LentidaoDe(gelmo)) * (1f - (gelmo.Esporos?.Lentidao ?? 0f)) * DuracaoDoTick;
         while (resta > 0f && gelmo.Passo < gelmo.Caminho.Count)
         {
             var proxima = gelmo.Caminho[gelmo.Passo];
@@ -747,7 +749,7 @@ public sealed partial class Colonia
     }
 
     private void ReverTarefasDeItens() =>
-        TestarDeNovo(m => m is Motivo.ItemIndisponivel or Motivo.MaosCheias or Motivo.MaosVazias or Motivo.DestinoOcupado or Motivo.EstradoCheio or Motivo.FaltaBloco or Motivo.FaltaSemente);
+        TestarDeNovo(m => m is Motivo.ItemIndisponivel or Motivo.MaosCheias or Motivo.MaosVazias or Motivo.DestinoOcupado or Motivo.EstradoCheio or Motivo.FaltaBloco or Motivo.FaltaTabua or Motivo.FaltaSemente);
 
     private void TestarDeNovo(Func<Motivo, bool> afeta)
     {

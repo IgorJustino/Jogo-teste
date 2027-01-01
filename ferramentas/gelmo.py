@@ -1012,7 +1012,7 @@ def ciclo(t, *pontos):
 
 
 # Passo: velocidade no jogo (blocos/s), duração do ciclo, parte do ciclo com o pé no chão, onde o pé toca e quanto sobe.
-PASSOS = {"andar": (2.5, 0.5, 0.35, 0.18, 0.12), "andar_mochila": (1.8, 0.56, 0.5, 0.17, 0.055), "passear": (1.3, 0.84, 0.6, 0.2, 0.05), "empurrar": (1.4, 0.68, 0.55, 0.1, 0.055)}
+PASSOS = {"andar": (2.5, 0.5, 0.35, 0.18, 0.12), "andar_mochila": (1.8, 0.56, 0.5, 0.17, 0.055), "correr": (3.5, 0.44, 0.24, 0.2, 0.17), "passear": (1.3, 0.84, 0.6, 0.2, 0.05), "empurrar": (1.4, 0.68, 0.55, 0.1, 0.055)}
 # A velocidade é a do jogo, em blocos; num Gelmo maior, o mesmo avanço é um passo menor no modelo.
 PASSOS = {nome: (passo[0] / ESCALA, *passo[1:]) for nome, passo in PASSOS.items()}
 
@@ -1091,6 +1091,76 @@ def andar(p, t):
         p.girar("antebraco" + s, x=48 + 26 * atrasado, z=lado * 10)
         p.girar("mao" + s, x=-10 * atrasado)
         fechar_mao(p, lado, 0.75)
+    passada(p, t, passo, 0.145)
+
+
+def correr(p, t):
+    """Atrás do inimigo: corpo jogado para a frente, cotovelos dobrados, braços largos e um salto a cada passo."""
+    passo = PASSOS["correr"]
+    corpo, cabeca, barba = (baque(t, passo, a) for a in (0, ATRASO_CABECA, ATRASO_BARBA))
+    lateral = math.cos((t - 0.17) * math.tau)
+    giro = math.cos(t * math.tau)
+    p.mover("quadril", x=0.014 * lateral, y=0.04, z=-0.012 - 0.048 * corpo)
+    p.girar("quadril", x=-13 - 3 * corpo, y=-4 * lateral, z=12 * giro)
+    p.esticar("barriga", 0.975 - 0.09 * corpo)
+    p.girar("peito", x=-12 - 4 * corpo, y=4 * lateral, z=-26 * giro)
+    p.girar("cabeca", x=21 - 5 * cabeca, y=-2 * lateral, z=14 * giro)
+    balancar_barba(p, 8 + 14 * barba, 6 * giro)
+    for lado, s, fase in ((1, "_d", 0.5), (-1, "_e", 0.0)):
+        vai = ciclo(t + fase, (0.03, 1), (0.28, 0.1), (0.53, -1), (0.78, -0.1))
+        p.girar("ombro" + s, y=-lado * 6 * cabeca)
+        p.girar("braco" + s, x=8 + 60 * vai, y=-lado * 16)
+        p.girar("antebraco" + s, x=86 + 14 * vai, z=lado * 12)
+        fechar_mao(p, lado, 1)
+        p.girar("sobrancelha" + s, y=lado * 8)
+    passada(p, t, passo, 0.14)
+
+
+def virar(p, t):
+    """Muda de lado sem sair do lugar: um pé de cada vez sai do chão."""
+    sobe = onda(t)
+    p.mover("quadril", x=-0.012 * sobe, z=-0.02 - 0.008 * abs(sobe))
+    p.girar("quadril", y=2 * sobe)
+    p.girar("peito", y=-2 * sobe)
+    balancar_barba(p, 3 * abs(sobe), 4 * sobe)
+    for lado, s in ((1, "_d"), (-1, "_e")):
+        p.girar("braco" + s, x=8 + 8 * lado * sobe, y=-lado * 8)
+        p.girar("antebraco" + s, x=24)
+        fechar_mao(p, lado, 0.35)
+    p.apoiar([(lado, 0.16, 0, 0.09 * max(0, lado * sobe), -18 * max(0, lado * sobe), lado * sobe <= 0) for lado in (1, -1)])
+
+
+def segurar_na_frente(p, balanco=0.0):
+    """As duas mãos por baixo e pelos lados de uma peça, à frente da barriga."""
+    for lado, s in ((1, "_d"), (-1, "_e")):
+        FALTOU.append(p.alcancar(lado, Vector((lado * .34, .39, .61 + balanco)), Matrix.Rotation(math.radians(62), 3, "X"), Vector((lado * .9, -.4, -.3))))
+        fechar_mao(p, lado, 0.35)
+
+
+def parado_maos(p, t):
+    respira = onda(t, 0, 2)
+    p.mover("quadril", y=-0.015, z=-0.018 + 0.003 * respira)
+    p.girar("quadril", x=3)
+    p.esticar("barriga", 1 + 0.018 * respira)
+    p.girar("peito", x=3 + respira)
+    p.girar("cabeca", x=-4, z=14 * onda(t, 0.1))
+    balancar_barba(p, 2 * respira, 0)
+    segurar_na_frente(p, 0.006 * respira)
+    em_pe(p, 0.165)
+
+
+def andar_maos(p, t):
+    """Passo de quem leva uma peça nas mãos: curto, com o corpo para trás para contrabalançar."""
+    passo = PASSOS["andar_mochila"]
+    corpo, cabeca, barba = (baque(t, passo, a) for a in (0, ATRASO_CABECA, ATRASO_BARBA))
+    lateral, giro = math.cos((t - 0.22) * math.tau), math.cos(t * math.tau)
+    p.mover("quadril", x=0.024 * lateral, y=-0.01, z=-0.035 - 0.022 * corpo)
+    p.girar("quadril", x=2 - corpo, y=-4.5 * lateral, z=5 * giro)
+    p.esticar("barriga", 0.975 - 0.05 * corpo)
+    p.girar("peito", x=4 - 2 * corpo, y=3.5 * lateral, z=-6 * giro)
+    p.girar("cabeca", x=-3 - 3 * cabeca, y=-2 * lateral)
+    balancar_barba(p, 3 + 6 * barba, 3 * giro)
+    segurar_na_frente(p, -0.025 * corpo)
     passada(p, t, passo, 0.145)
 
 
@@ -1258,24 +1328,36 @@ def plantar(p, t):
     p.apoiar([(1, .19, -.09, 0, -14, True), (-1, .19, .05, 0, 0, True)])
 
 
-def colher(p, t):
-    """Uma mão puxa enquanto a outra volta ao pé da planta."""
+def colher(p, t, quanto=1.0):
+    """Uma mão puxa enquanto a outra volta ao pé da planta. quanto vai de 0, em pé, a 1, abaixado colhendo."""
     lado_, sobe = math.sin(t * math.tau), abs(math.sin(t * math.tau))
-    p.mover("quadril", x=.02 * lado_, y=-.05, z=-.11 + .025 * sobe)
-    p.girar("avental", x=34)
-    p.girar("quadril", x=-25 + 5 * sobe, y=2 * lado_, z=5 * lado_)
-    p.girar("peito", x=-26 + 9 * sobe, z=9 * lado_)
-    p.girar("cabeca", x=25 - 6 * sobe, z=-9 * lado_)
-    balancar_barba(p, 8 * math.cos(t * 2 * math.tau) + 4, 4 * lado_)
+    p.mover("quadril", x=.02 * lado_ * quanto, y=-.05 * quanto, z=(-.11 + .025 * sobe) * quanto)
+    p.girar("avental", x=34 * quanto)
+    p.girar("quadril", x=(-25 + 5 * sobe) * quanto, y=2 * lado_ * quanto, z=5 * lado_ * quanto)
+    p.girar("peito", x=(-26 + 9 * sobe) * quanto, z=9 * lado_ * quanto)
+    p.girar("cabeca", x=(25 - 6 * sobe) * quanto, z=-9 * lado_ * quanto)
+    balancar_barba(p, (8 * math.cos(t * 2 * math.tau) + 4) * quanto, 4 * lado_ * quanto)
     for lado, s, fase in ((1, "_d", 0.0), (-1, "_e", .5)):
         u = t + fase
         x = ciclo(u, (0, .20), (.14, .20), (.4, .33), (.62, .38), (.82, .27))
         y = ciclo(u, (0, .575), (.14, .585), (.4, .40), (.62, .33), (.82, .47))
         z = ciclo(u, (0, .30), (.14, .27), (.4, .56), (.62, .50), (.82, .39))
-        FALTOU.append(p.alcancar(lado, Vector((lado * x, y, z)), Matrix.Rotation(math.radians(ciclo(u, (0, 34), (.14, 28), (.4, 84), (.62, 62), (.82, 48))), 3, "X"), Vector((lado * .7, -.7, -.3))))
-        fechar_mao(p, lado, ciclo(u, (0, .1), (.14, .75), (.4, 1), (.62, .4), (.82, .05)))
-        p.girar("sobrancelha" + s, y=lado * 4)
-    p.apoiar([(1, .18, -.06, 0, 0, True), (-1, .18, .07, 0, 0, True)])
+        solta = Vector((lado * PALMA.x, PALMA.y, PALMA.z))
+        alvo = solta.lerp(Vector((lado * x, y, z)), quanto)
+        giro = ciclo(u, (0, 34), (.14, 28), (.4, 84), (.62, 62), (.82, 48)) * quanto
+        FALTOU.append(p.alcancar(lado, alvo, Matrix.Rotation(math.radians(giro), 3, "X"), Vector((lado * .7, -.7, -.3))))
+        fechar_mao(p, lado, ciclo(u, (0, .1), (.14, .75), (.4, 1), (.62, .4), (.82, .05)) * quanto + .25 * (1 - quanto))
+        p.girar("sobrancelha" + s, y=lado * 4 * quanto)
+    p.apoiar([(1, .157 + .023 * quanto, -.06 * quanto, 0, 0, True), (-1, .157 + .023 * quanto, .07 * quanto, 0, 0, True)])
+
+
+def colher_comeco(p, t):
+    """Abaixa até a planta e acaba na pose em que "colher" começa."""
+    colher(p, 0, trilho(t, (0, 0), (1, 1)))
+
+
+def colher_fim(p, t):
+    colher(p, 0, trilho(t, (0, 1), (1, 0)))
 
 
 def passear(p, t):
@@ -1699,7 +1781,8 @@ ANIMACOES = {"parado": (parado, 5.0), "andar": (andar, PASSOS["andar"][1]), "par
              "andar_mochila": (andar_mochila, PASSOS["andar_mochila"][1]), "talhar": (talhar, 0.9), "serrar": (serrar, 3.0), "manivela": (girar_manivela, 2.0), "atirar": (atirar, 2.0), "besta": (besta, 4.0),
              "passear": (passear, PASSOS["passear"][1]), "empurrar": (empurrar, PASSOS["empurrar"][1]), "levantar": (corpo_no_chao, 1.5), "sentado": (sentado, 7.0),
              "cortar": (cortar, 1.0), "minerar": (minerar, .95), "pegar": (pegar, .4), "escalar": (escalar, .7),
-             "martelar": (martelar("meio"), .9), "martelar_baixo": (martelar("baixo"), .9), "martelar_alto": (martelar("alto"), .9), "plantar": (plantar, 2.6), "colher": (colher, 1.5),
+             "martelar": (martelar("meio"), .9), "martelar_baixo": (martelar("baixo"), .9), "martelar_alto": (martelar("alto"), .9), "plantar": (plantar, 2.6), "colher": (colher, 1.5), "colher_comeco": (colher_comeco, .4), "colher_fim": (colher_fim, .45),
+             "correr": (correr, PASSOS["correr"][1]), "virar": (virar, .5), "parado_maos": (parado_maos, 3.6), "andar_maos": (andar_maos, PASSOS["andar_mochila"][1]),
              "pular_cima": (pular(True, False), .56), "pular_baixo": (pular(False, False), .56), "pular_cima_mochila": (pular(True, True), .8), "pular_baixo_mochila": (pular(False, True), .8)}
 
 
@@ -1712,11 +1795,13 @@ def conferir(armadura, acoes):
     for nome, (acao, encaixe, total) in acoes.items():
         armadura.animation_data.action, armadura.animation_data.action_slot = acao, encaixe
         # Levantar não se repete: começa deitado e acaba em pé.
-        if nome in ("levantar", "pegar"):
+        if nome in ("levantar", "pegar", "colher_comeco", "colher_fim"):
             continue
         diferenca = max(abs(a[i][k] - b[i][k]) for a, b in zip(pose(0), pose(total)) for i in range(4) for k in range(4))
         print(f"CICLO {nome}: {total} quadros, diferença entre o primeiro e o último {diferenca:.6f}")
     for nome, (velocidade, duracao, apoio, _, _) in PASSOS.items():
+        if nome not in acoes:
+            continue
         acao, encaixe, total = acoes[nome]
         armadura.animation_data.action, armadura.animation_data.action_slot = acao, encaixe
         contato = {}

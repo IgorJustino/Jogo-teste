@@ -438,7 +438,7 @@ public sealed partial class Colonia
         // Abastecer cria tarefas, mas não muda a lista de itens.
         foreach (var item in _itens)
         {
-            if (!Disponivel(item) || _comTarefa.Contains(item)) continue;
+            if (!Disponivel(item) || _comTarefa.Contains(item) || (item.Fica && !item.Recolher)) continue;
             var guardado = _lugares.TryGetValue(item.Celula, out var atual) && atual.Tipo == item.Tipo && !Recusado(item);
             if (guardado && atual.Entrada && !EmCasuloParado(item.Celula)) continue;
             if ((LugarQuePrecisa(item, guardado) ?? (guardado && atual.NaMaquina ? MonteAoLado(atual.Posto!, item) : null)) is not { } destino) continue;

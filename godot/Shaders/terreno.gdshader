@@ -76,6 +76,11 @@ void vertex() {
 	quinas2 = recortada ? CUSTOM2 : vec4(0.0);
 	quinas3 = recortada ? CUSTOM3 : vec4(0.0);
 	camada = int(UV.x + 0.5);
+	// De 100 em diante é uma face talhada: a imagem não segue o mundo, segue a peça.
+	if (camada >= 100) {
+		camada -= 100;
+		plano = na_face;
+	}
 	primeira_versao = variacao[camada];
 	quantas_versoes = versoes[camada];
 	parede = round(dot(p, NORMAL)) + NORMAL.x * 31.0 + NORMAL.z * 57.0;

@@ -477,3 +477,33 @@ defende o castelo.
 ## Reparo
 
 - Reparar (botão do martelo com o sinal de mais, ou a roda do botão direito): arraste sobre muros, peças, portas e postos danificados. Cada um ganha uma caixa verde, e um Gelmo martela até o estrago sumir, de 1 a 7 s conforme o dano. Não gasta material. Se o alvo cair, a marca some. Ctrl + direito desmarca.
+
+## Viga
+
+Atravessa um vão em linha reta, de um apoio ao outro. Existe de pedra (gasta bloco de pedra) e de madeira (gasta tábua): 1 a cada 2 de vão, arredondando para cima. Vão de até 10; o número fica em `mods/base/formas.json` (`"viga": 10`).
+
+- Aponta-se a lateral de uma parede: a viga se estica até o primeiro bloco do outro lado. Arrastando ao longo da parede, sai uma viga para cada fileira, cada uma com o seu comprimento. Azul as que cabem, vermelho as outras.
+- Cada ponta precisa de um bloco firme à frente ou embaixo (parede, coluna, terreno), feito ou marcado. Uma viga não se apoia em outra. Para vãos maiores, ponha uma coluna ou parede no meio e use duas.
+- Com as duas pontas apoiadas, a viga inteira conta como apoiada no chão: o que fica em cima está firme, e o piso ainda avança 3 blocos a partir dela.
+- Se uma ponta perde o apoio, a viga cai inteira, com o que ela segurava.
+- Visual: laje fina em cima, que fecha o piso, viga estreita por baixo e um apoio em cada ponta (escora na madeira, dois degraus na pedra), com talhes pintados. O apoio é só desenho e some quando há algo embaixo da ponta.
+
+## Guardar ou não o que foi cavado
+
+Na ferramenta de cavar, buraco ou túnel há o botão "Guardar o que cavar". Com "não", o material fica no chão e só é recolhido pela limpeza (Z).
+
+## Posturas e mover atacando
+
+Na roda do Gelmo: **agressivo** vai atrás de quem vê; **defensivo** revida de perto (4 blocos), não se afasta mais de 7 e volta para o lugar; **não atirar** segura o arco. **Mover atacando** vai até o ponto lutando com quem aparecer. Atrás de um inimigo, e sem carga, o Gelmo corre (3,5 blocos/s).
+
+## Aplainar
+
+Arraste uma área: a altura do primeiro clique é a que vale. O que está acima é cavado (até 12) e os buracos são preenchidos com bloco de pedra (até 8). Construções ficam como estão.
+
+## Mover, copiar e repetir obra marcada
+
+Selecione obras ainda não construídas: **Mover**, **Copiar** (Ctrl+C e Ctrl+V) ou **Repetir** (estende o trecho até o cursor; R repete para cima). Mover é tudo ou nada; copiar e repetir pulam o que não cabe. Postos em obra não entram.
+
+## O que vai nas mãos
+
+Uma ou duas barras vão nas mãos, se não houver arma ou escudo. Pedra, tábua e tronco vão sempre na mochila.

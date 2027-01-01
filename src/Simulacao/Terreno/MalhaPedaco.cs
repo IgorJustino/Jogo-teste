@@ -81,6 +81,11 @@ public sealed partial class MalhaPedaco
     {
         var (x, y, z) = noMapa;
         var (lx, ly, lz) = noPedaco;
+        if (peca?.Forma.Viga is not null)
+        {
+            Viga(mundo, tipo, peca, new Celula(x, y, z), new Vector3(lx, ly, lz));
+            return;
+        }
         if (peca?.Subida is not null)
         {
             Escada(mundo, tipo, peca, new Vector3(lx, ly, lz));

@@ -1,5 +1,7 @@
 using Simulacao.Conteudo;
 
+using Simulacao.Terreno;
+
 namespace Simulacao.Colonia;
 
 // Montes de itens: pegar, largar e juntar.
@@ -10,7 +12,16 @@ public sealed partial class Colonia
 
     private readonly Catalogos? _catalogos;
     private readonly CatalogoItens? _tiposDeItem;
-    private bool _haBloco;
+    private readonly Dictionary<string, bool> _haMaterial = [];
+
+    /// <summary>O que se leva à obra: o que o material dela solta ao ser desfeito. Bloco de pedra, ou tábua na viga de madeira.</summary>
+    public string MaterialDaObra(Peca? peca) => peca is null ? BlocoDePedra : _blocos?[peca.Material].Solta ?? BlocoDePedra;
+
+    private static Motivo FaltaDe(string material) => material == BlocoDePedra ? Motivo.FaltaBloco : Motivo.FaltaTabua;
+
+    // Vale por um tick: várias obras perguntam o mesmo.
+    private bool HaMaterial(string tipo) =>
+        _haMaterial.TryGetValue(tipo, out var ha) ? ha : _haMaterial[tipo] = _itens.Exists(i => i.Tipo == tipo && Disponivel(i) && !EmEntrada(i.Celula));
 
     private int Pilha(string tipo) => _tiposDeItem?[tipo].Pilha ?? 1;
 
@@ -27,7 +38,7 @@ public sealed partial class Colonia
     private void Pegar(Gelmo gelmo, Tarefa tarefa)
     {
         var monte = tarefa.Item!;
-        var carga = tarefa.Tipo is TipoTarefa.Comer or TipoTarefa.Plantar or TipoTarefa.ColherMel ? 1 : _tiposDeItem?[monte.Tipo].Carga ?? 1;
+        var carga = tarefa.Tipo is TipoTarefa.Comer or TipoTarefa.Plantar or TipoTarefa.ColherMel or TipoTarefa.Construir ? 1 : _tiposDeItem?[monte.Tipo].Carga ?? 1;
         if (tarefa.Tipo == TipoTarefa.Levar && _lugares.TryGetValue(tarefa.Destino, out var lugar) && lugar is { Entrada: true } or { Posto.Tipo.Guarda: true } or { Abrigo: true })
             carga = Math.Min(carga, (lugar.Posto is { Tipo.SobEncomenda: true } ? lugar.Meta : Capacidade(tarefa.Destino, monte.Tipo)) - (ItemEm(tarefa.Destino)?.Quantidade ?? 0));
         if (carga <= 0)
@@ -53,7 +64,7 @@ public sealed partial class Colonia
         }
 
         levado.Carregador = gelmo;
-        levado.Recolher = false;
+        (levado.Recolher, levado.Fica) = (false, false);
         gelmo.Item = levado;
     }
 

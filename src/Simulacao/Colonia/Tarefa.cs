@@ -8,7 +8,8 @@ public enum EstadoTarefa { Livre, Reservada, EmExecucao, Bloqueada, Concluida, C
 public enum Motivo { Nenhum, SemCaminho, SemEspaco, ItemIndisponivel, MaosCheias, MaosVazias, DestinoOcupado, DestinoInvalido, SemProgresso,
     AguardaCamada, FaltaBloco, EstradoCheio, PlantaEmCima, SemApoio, PonteObstruida, Pausada, FaltaComida, FaltaCama, PoucaComida, PortaTrancada, FaltaSemente, Desmaiado, NaoEVestivel, SemEquipamento, NaoCabe,
     NadaEmCima, SemMuroAtras, Equipado, Crescendo, ArvoreSemSemente, ArvorePequena, SemFlechas, FlechasForaDeAlcance, SemVisao, SemFlores, EsperandoAbelhas, ColmeiaCheia,
-    SemTrilho, SemDescarga, SemEspacoAtras, TrilhoOcupado, ArmazemCheio, SemServicoNoSetor, Pensando, ParadoPorOrdem }
+    SemTrilho, SemDescarga, SemEspacoAtras, TrilhoOcupado, ArmazemCheio, SemServicoNoSetor, Pensando, ParadoPorOrdem,
+    FaltaTabua, VigaSemApoio, VaoGrande }
 
 public static class Motivos
 {
@@ -24,6 +25,9 @@ public static class Motivos
         Motivo.SemProgresso => "não consegue avançar",
         Motivo.AguardaCamada => "aguardando outra camada",
         Motivo.FaltaBloco => "falta bloco de pedra",
+        Motivo.FaltaTabua => "falta tábua",
+        Motivo.VigaSemApoio => "a viga precisa de parede ou coluna nas duas pontas",
+        Motivo.VaoGrande => "vão grande demais: ponha uma coluna no meio",
         Motivo.EstradoCheio => "saída cheia",
         Motivo.PlantaEmCima => "há uma árvore, rocha ou posto em cima",
         Motivo.FaltaComida => "falta comida",
@@ -79,6 +83,8 @@ public sealed class Item
     internal double PousaEm { get; set; }
     /// <summary>O jogador mandou recolher este monte: ele vai na frente para o armazém.</summary>
     public bool Recolher { get; internal set; }
+    /// <summary>Saiu de uma escavação marcada para não guardar: fica onde caiu, até uma obra usar ou a limpeza recolher.</summary>
+    public bool Fica { get; internal set; }
     /// <summary>As abelhas e os favos de uma colmeia que está sendo levada.</summary>
     public Enxame? Enxame { get; internal set; }
 }
@@ -116,6 +122,8 @@ public sealed class Tarefa
     public string? Descricao { get; init; }
     /// <summary>O jogador apontou isto para destruir (Ctrl + botão direito): ganha caixa vermelha e ícone próprio.</summary>
     public bool Demolir { get; internal set; }
+    /// <summary>Ao cavar ou minerar: o que sair fica no chão.</summary>
+    public bool Deixar { get; internal set; }
 
     public Categoria Categoria { get; internal set; }
     /// <summary>Prioridade só desta tarefa; null segue a do setor.</summary>

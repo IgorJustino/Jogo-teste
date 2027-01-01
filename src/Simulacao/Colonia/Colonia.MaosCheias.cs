@@ -40,17 +40,17 @@ public sealed partial class Colonia
         Tarefa? melhor = null;
         var menor = float.MaxValue;
         // O bloco que falta à obra é este: não importa se há outro no chão.
-        var haBloco = _haBloco;
-        _haBloco = true;
+        var haBloco = HaMaterial(item.Tipo);
+        _haMaterial[item.Tipo] = true;
         foreach (var tarefa in _tarefas)
         {
             if (tarefa.Dono is not null || tarefa.Estado != EstadoTarefa.Livre) continue;
-            if (tarefa.Tipo == TipoTarefa.Construir ? item.Tipo != BlocoDePedra || !Pronta(tarefa) : LevaPara(tarefa) != item.Tipo) continue;
+            if (tarefa.Tipo == TipoTarefa.Construir ? item.Tipo != MaterialDaObra(tarefa.Peca) || !Pronta(tarefa) : LevaPara(tarefa) != item.Tipo) continue;
             if (ConferirPausa(tarefa) || ImpedimentoDeObra(gelmo, tarefa, true) != Motivo.Nenhum) continue;
             var distancia = Navegacao.Distancia(gelmo.Celula, tarefa.Local);
             if (distancia < menor) (melhor, menor) = (tarefa, distancia);
         }
-        _haBloco = haBloco;
+        _haMaterial[item.Tipo] = haBloco;
         return melhor;
     }
 
@@ -83,8 +83,11 @@ public sealed partial class Colonia
         return tipo.Vida > 0f && Corta(tarefa) is not null ? null : tipo.Solta;
     }
 
+    // A escavação em curso é de deixar no chão.
+    private bool _deixando;
+
     private bool CabeNaBolsa(Gelmo gelmo, Tarefa tarefa) =>
-        gelmo is { Recolhendo: true, Item: { } levado } && Rende(tarefa) == levado.Tipo && levado.Quantidade < CargaDe(levado.Tipo);
+        !tarefa.Deixar && gelmo is { Recolhendo: true, Item: { } levado } && Rende(tarefa) == levado.Tipo && levado.Quantidade < CargaDe(levado.Tipo);
 
     private int CargaDe(string tipo) => _tiposDeItem?[tipo].Carga ?? 1;
 
@@ -106,7 +109,14 @@ public sealed partial class Colonia
                 total -= passa;
             }
         }
-        if (total > 0) CriarItem(tipo, onde, total, true);
+        if (total <= 0) return;
+        var caiu = CriarItem(tipo, onde, total, true);
+        if (!_deixando) return;
+        // Juntou-se a um monte que já estava ali: é o monte que passa a ficar.
+        if (caiu.Quantidade == 0 && ItemEm(caiu.Celula) is { } monte) caiu = monte;
+        caiu.Fica = true;
+        // A organização pode já ter mandado alguém buscar.
+        CancelarAutomaticas(t => t.Tipo == TipoTarefa.Levar && t.Item == caiu);
     }
 
     /// <summary>Com a bolsa pela metade, procura por perto mais do mesmo.</summary>
