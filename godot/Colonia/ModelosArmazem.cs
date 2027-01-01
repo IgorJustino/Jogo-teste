@@ -109,6 +109,7 @@ public static class ModelosArmazem
     public static ArrayMesh? Pilha(TipoItem tipo, int quantidade, int lado = 1)
     {
         if (Prontas.TryGetValue((tipo.Id, quantidade, lado), out var pronta)) return pronta;
+        if (lado == 2 && ModelosJardim.Caixotes(tipo, quantidade) is { } feira) return Prontas[(tipo.Id, quantidade, lado)] = feira;
         // Num armazém, o que não tem arrumação própria vai em quatro montes, um por bloco.
         if (lado == 2 && tipo.Forma is not ("bloco" or "barra" or "tora" or "flecha"))
         {

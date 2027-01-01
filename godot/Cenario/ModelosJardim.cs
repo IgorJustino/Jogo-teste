@@ -98,6 +98,62 @@ public static class ModelosJardim
     public static string? Chao(string tipo) =>
         tipo.EndsWith("_plantada") ? ModelosPlantas.Canteiro : TemPlanta(tipo) && tipo != Relva && !tipo.Contains("cogumelo") && !Capim(tipo) && !Arbusto(tipo) ? Relva : null;
 
+    private const float BocaDoCaixote = 0.8f; // o vão do caixote, de ferramentas/caixote_feira.py
+    private static readonly Dictionary<(string Item, int Quantidade), ArrayMesh> Feiras = [];
+    private static Mesh? _caixoteDeFeira;
+
+    /// <summary>
+    /// A comida guardada num armazém de 2x2: quatro caixotes, que enchem um depois do outro, cada um com uma pilha do item.
+    /// Nulo se o item não se colhe ou não tem modelo.
+    /// </summary>
+    public static ArrayMesh? Caixotes(TipoItem tipo, int quantidade)
+    {
+        if (tipo.Forma != "colhido" || !Malhas.TryGetValue(Nome(tipo.Id), out var fruta)) return null;
+        if (Feiras.TryGetValue((tipo.Id, quantidade), out var pronto)) return pronto;
+        _caixoteDeFeira ??= ModelosArmazem.Abrir("caixote_feira").Malhas["CaixoteFeira"];
+
+        var nome = Nome(tipo.Id);
+        var raiz = nome is "cenoura" or "beterraba";
+        var passo = nome switch { "tomate" => 0.25f, "repolho" => 0.24f, "cenoura" => 0.2f, "beterraba" => 0.19f, _ => 0.17f };
+        var escala = raiz ? 0.8f : nome == "repolho" ? 0.72f : 1f;
+        // O que fica por baixo não se vê: é um miolo liso da cor do item, que sobe junto com as peças.
+        var miolo = new BoxMesh { Size = Vector3.One, Material = new StandardMaterial3D { AlbedoColor = new Color(tipo.Cor).Darkened(0.45f), Roughness = 1f } };
+        var partes = new List<(Mesh, Transform3D)>();
+        for (var caixa = 0; caixa < 4; caixa++)
+        {
+            var meio = new Vector3(caixa % 2 - 0.5f, 0f, caixa / 2 - 0.5f) * 0.94f;
+            partes.Add((_caixoteDeFeira, new Transform3D(Basis.Identity, meio)));
+            var cheio = Math.Clamp((float)(quantidade - caixa * tipo.Pilha) / tipo.Pilha, 0f, 1f);
+            if (cheio <= 0f) continue;
+
+            // Até a metade, a camada de cima se completa; depois ela sobe e ganha o cocuruto.
+            // Mesmo com pouca coisa, o fundo fica alto o bastante para se ver por cima das ripas.
+            var altura = 0.18f + 0.1f * Math.Max(0f, cheio - 0.5f) * 2f;
+            partes.Add((miolo, new Transform3D(Basis.FromScale(new Vector3(BocaDoCaixote, altura - 0.05f, BocaDoCaixote)), meio + Vector3.Up * (0.05f + (altura - 0.05f) / 2f))));
+            var lado = Math.Max(2, (int)(BocaDoCaixote / passo));
+            var quantas = cheio <= 0.5f
+                ? Mathf.CeilToInt(lado * lado * cheio * 2f)
+                : lado * lado + Mathf.CeilToInt((lado - 1) * (lado - 1) * (cheio - 0.5f) * 2f);
+            var sorte = new Random(caixa * 31 + 5);
+            for (var i = 0; i < quantas; i++)
+            {
+                var emCima = i >= lado * lado;
+                var (n, k) = emCima ? (lado - 1, i - lado * lado) : (lado, i);
+                // Salta de um canto para outro: poucas peças já se espalham pelo fundo.
+                k = k * (n % 2 == 0 ? 2 * n - 3 : n + 2) % (n * n);
+                var vao = BocaDoCaixote - passo * (emCima ? 1.2f : 0.35f);
+                var lugar = meio + new Vector3(((k % n + 0.5f) / n - 0.5f) * vao, altura + (emCima ? passo * 0.42f : 0f), ((k / n + 0.5f) / n - 0.5f) * vao);
+                lugar += new Vector3(sorte.NextSingle() - 0.5f, 0f, sorte.NextSingle() - 0.5f) * 0.04f;
+                var giro = raiz
+                    ? new Basis(Vector3.Up, -Mathf.Pi / 2f + sorte.NextSingle() - 0.5f) * new Basis(Vector3.Right, 1.15f + sorte.NextSingle() * 0.2f)
+                    : new Basis(Vector3.Up, sorte.NextSingle() * Mathf.Tau) * new Basis(Vector3.Right, (sorte.NextSingle() - 0.5f) * 0.7f);
+                if (raiz) lugar.Y += 0.07f;
+                partes.Add((fruta, new Transform3D(giro.Scaled(Vector3.One * escala), lugar)));
+            }
+        }
+        return Feiras[(tipo.Id, quantidade)] = ModelosArmazem.Juntar(partes);
+    }
+
     /// <summary>Até cinco peças do que foi colhido, do mel ou dos cristais, juntas no chão. Nulo se o item não é daqui.</summary>
     public static ArrayMesh? Monte(TipoItem tipo, int quantidade)
     {

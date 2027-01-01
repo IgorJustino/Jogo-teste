@@ -13,9 +13,11 @@ namespace Jogo;
 /// </summary>
 public partial class BarraDeOrdens : Control
 {
-    private const float Lado = 50, Passo = 54;
+    public const float Lado = 60, Passo = 65;
+    private const float Altura = Lado + 14, Topo = 1078 - Altura;
     // Os tipos de planta são muitos: quebram em fileiras.
-    private const int PorFileira = 19;
+    private const int PorFileira = 16;
+    private static readonly Color Marrom = new("7a5232");
 
     private sealed record Botao(string Nome, string Icone, string Tecla, string[] Ordens, string Dica);
 
@@ -109,17 +111,20 @@ public partial class BarraDeOrdens : Control
         foreach (var dados in daDireita) _botoes.Add((dados, null));
 
         var largura = (ordens.Length + grupos.Length) * Passo + 24;
-        var barra = Estilo.Painel(this, (1920 - largura) / 2, 1014, largura, 60);
+        // Chega para a esquerda o quanto for preciso para não encostar nos botões de serviço, à direita.
+        var barra = Estilo.Painel(this, Mathf.Min((1920 - largura) / 2, 1920 - PainelSetores.LarguraDaBarra - 20 - largura), Topo, largura, Altura);
+        barra.AddThemeStyleboxOverride("panel", Estilo.Moldura(Marrom, Estilo.Traco));
         for (var i = 0; i < ordens.Length + grupos.Length; i++)
         {
             var grupo = i >= ordens.Length;
             var dados = grupo ? grupos[i - ordens.Length] : ordens[i];
-            var quadro = Quadro.Criar(barra, Estilo.Icone(dados.Icone), 5 + i * Passo + (grupo ? 14 : 0), 5, Lado, () => Clicar(dados), dados.Dica, dados.Tecla, dados.Nome);
+            var quadro = Quadro.Criar(barra, Estilo.Icone(dados.Icone), 5 + i * Passo + (grupo ? 14 : 0), 7, Lado, () => Clicar(dados), dados.Dica, dados.Tecla, dados.Nome, claro: true);
             _botoes.Add((dados, quadro));
         }
-        barra.Em(new ColorRect { Color = Estilo.Traco with { A = 0.4f }, MouseFilter = MouseFilterEnum.Ignore }, 5 + ordens.Length * Passo + 4, 12, 1, 36);
-        _fileira = Estilo.Painel(this, 0, 948, 60, 60);
-        _ficha = Estilo.Painel(this, 0, 822, 320, 118);
+        barra.Em(new ColorRect { Color = Estilo.Traco with { A = 0.4f }, MouseFilter = MouseFilterEnum.Ignore }, 5 + ordens.Length * Passo + 4, 14, 1, Lado - 14);
+        _fileira = Estilo.Painel(this, 0, Topo - 92, 60, 60);
+        _fileira.AddThemeStyleboxOverride("panel", Estilo.Moldura(Marrom, Estilo.Traco));
+        _ficha = Estilo.Painel(this, 0, Topo - 220, 320, 118);
         _fileira.Visible = _ficha.Visible = false;
     }
 
@@ -155,11 +160,11 @@ public partial class BarraDeOrdens : Control
             var colunas = Mathf.Min(grupo.Ordens.Length, PorFileira);
             var fileiras = (grupo.Ordens.Length + PorFileira - 1) / PorFileira;
             var largura = colunas * Passo + 6;
-            (_fileira.Position, _fileira.Size) = (new Vector2((1920 - largura) / 2, 948 - (fileiras - 1) * Passo), new Vector2(largura, 6 + fileiras * Passo));
+            (_fileira.Position, _fileira.Size) = (new Vector2((1920 - largura) / 2, Topo - 8 - (6 + fileiras * Passo)), new Vector2(largura, 6 + fileiras * Passo));
             for (var i = 0; i < grupo.Ordens.Length; i++)
             {
                 var ordem = grupo.Ordens[i];
-                var quadro = Quadro.Criar(_fileira, Icone(ordem), 5 + i % PorFileira * Passo, 5 + i / PorFileira * Passo, Lado, () => _controles.Ordenar(ordem), "", Teclas.GetValueOrDefault(ordem, ""), Nome(ordem));
+                var quadro = Quadro.Criar(_fileira, Icone(ordem), 5 + i % PorFileira * Passo, 5 + i / PorFileira * Passo, Lado, () => _controles.Ordenar(ordem), "", Teclas.GetValueOrDefault(ordem, ""), Nome(ordem), claro: true);
                 quadro.MouseEntered += () => _sobOMouse = ordem;
                 quadro.MouseExited += () => { if (_sobOMouse == ordem) _sobOMouse = null; };
                 _opcoes.Add((ordem, quadro));

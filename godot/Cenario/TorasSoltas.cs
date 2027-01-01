@@ -155,6 +155,13 @@ public partial class TorasSoltas : Node3D
         return true;
     }
 
+    /// <summary>As toras de um monte, onde estão desenhadas.</summary>
+    public IEnumerable<MeshInstance3D> Desenhos(Item item)
+    {
+        if (!_montes.TryGetValue(item, out var monte)) yield break;
+        foreach (var tora in monte.Toras) yield return tora.Desenho;
+    }
+
     /// <summary>Depois de passar por todos os itens do quadro.</summary>
     public void Terminar()
     {

@@ -48,11 +48,30 @@ public partial class VisualColonia
     private static MeshInstance3D NoMeio(Mesh malha) => new() { Mesh = malha, Position = new Vector3(0.5f, 0f, 0.5f) };
 
     /// <summary>O posto que ainda vai ser posto no mapa, para acompanhar o cursor.</summary>
-    public Node3D PreviaDoPosto(TipoPosto tipo, Celula canto, bool girado)
+    public Node3D PreviaDoPosto(TipoPosto tipo, Celula canto, bool girado, int giro)
     {
-        var previa = SilhuetaDoPosto(Posto.Amostra(tipo, canto, girado), Silhueta.Azul);
-        previa.Position = new Vector3(canto.X, canto.Y, canto.Z);
+        var amostra = Posto.Amostra(tipo, canto, girado, giro);
+        var previa = SilhuetaDoPosto(amostra, Silhueta.Azul);
+        previa.Transform = NoMapa(amostra);
         return previa;
+    }
+
+    /// <summary>
+    /// Leva o desenho do posto, montado sempre sem giro, para o lugar dele no mapa: tudo o que é filho da raiz gira junto.
+    /// </summary>
+    private static Transform3D NoMapa(Posto posto)
+    {
+        var (x, z) = posto.NoMapa(0f, 0f);
+        return new Transform3D(new Basis(Vector3.Up, Angulo(posto)), new Vector3(x, posto.Canto.Y, z));
+    }
+
+    private static float Angulo(Posto posto) => posto.Giro * Mathf.Pi / 2f;
+
+    /// <summary>Um ponto do desenho do posto, medido do canto dele, em coordenadas do mapa.</summary>
+    private static Vector3 NoMapa(Posto posto, Vector3 ponto)
+    {
+        var (x, z) = posto.NoMapa(ponto.X, ponto.Z);
+        return new Vector3(x, posto.Canto.Y + ponto.Y, z);
     }
 
     /// <summary>O posto como vai ficar, em silhueta.</summary>
@@ -67,13 +86,13 @@ public partial class VisualColonia
         if (posto.Tipo.Carrinho > 0 || posto.Tipo.Descarga)
         {
             var estacao = VisualCarrinhos.EmObra(posto.Tipo.Descarga);
-            estacao.Position = new Vector3(posto.Largura / 2f, 0f, posto.Profundidade / 2f);
+            estacao.Position = new Vector3(posto.Tipo.Largura / 2f, 0f, posto.Tipo.Profundidade / 2f);
             raiz.AddChild(estacao);
         }
         // Rede de segurança: nenhuma construção fica invisível, mesmo com o modelo incompleto.
         if (!TemDesenho(raiz))
         {
-            Vestir(raiz, ModelosArmazem.Estrado(posto.Largura, posto.Profundidade));
+            Vestir(raiz, ModelosArmazem.Estrado(posto.Tipo.Largura, posto.Tipo.Profundidade));
             GD.PushWarning($"{posto.Tipo.Id}: sem desenho para a silhueta; ver MontarPeca.");
         }
         Silhueta.Vestir(raiz, Silhueta.Com(cor));

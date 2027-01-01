@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Linq;
 using Godot;
 using Simulacao.Colonia;
@@ -16,6 +16,8 @@ public partial class FichaDaObra : JanelaViva
     private Estoque _estoque = null!;
     private PainelSetores _setores = null!;
     private Panel _corpo = null!;
+
+    private bool _escolhendo;
 
     public Tarefa? Tarefa { get; private set; }
     public Posto? Posto { get; private set; }
@@ -35,7 +37,7 @@ public partial class FichaDaObra : JanelaViva
 
     private void Abrir(Tarefa? tarefa, Posto? posto)
     {
-        (Tarefa, Posto, Visible) = (tarefa, posto, true);
+        (Tarefa, Posto, Visible, _escolhendo) = (tarefa, posto, true, false);
         Renovar();
     }
 
@@ -62,7 +64,7 @@ public partial class FichaDaObra : JanelaViva
 
     protected override string Resumir()
     {
-        if (Armazem is { } armazem && _colonia.Postos.Contains(armazem)) return $"{armazem.Id} {armazem.SoAceita ?? "*"} {_colonia.EsperandoSair(armazem)}";
+        if (Armazem is { } armazem && _colonia.Postos.Contains(armazem)) return $"{armazem.Id} {armazem.SoAceita ?? "*"} {_colonia.EsperandoSair(armazem)} {_colonia.Guardado(armazem)} {_escolhendo}";
         if (Tarefa is { } t ? t.Estado == EstadoTarefa.Concluida || !_colonia.Tarefas.Contains(t) : Posto is not { Pronto: false } p || !_colonia.Postos.Contains(p))
         {
             Fechar();
@@ -161,42 +163,90 @@ public partial class FichaDaObra : JanelaViva
 
     private Posto? Armazem => Posto is { Pronto: true, Tipo.Universal: true } p ? p : null;
 
-    /// <summary>O armazém pronto: o que ele aceita.</summary>
+    /// <summary>O armazém pronto: o que está nele. A lista de itens só abre em "Escolher item".</summary>
     private void MontarArmazem(Posto armazem)
     {
-        var y = Pecas.Titulo(_corpo, Largura, Estilo.Icone("armazem", "posto_"), "Armazém", Fechar, "") + 8;
-        var so = armazem.SoAceita;
-        var aceita = so switch { null => "Aceita tudo, um tipo por vez", Colonia.Nada => "Não recebe nada e vai sendo esvaziado", _ => "Aceita só " + _catalogos.Itens[so].Nome };
-        Estilo.Texto(_corpo, aceita, 12, y, Largura - 24, 24, 15, Estilo.Fraca).TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
-        y += 30;
-        var fim = Pecas.Botao(_corpo, "Tudo", null, 12, y, () => Aceitar(null), "Qualquer item", so is null) + 6;
-        Pecas.Botao(_corpo, "Nada", null, fim, y, () => Aceitar(Colonia.Nada), "Manter vazio: o que está nele vai para outro", so == Colonia.Nada);
-        y += 38;
-
-        const int porLinha = 8;
-        const float lado = 40, passo = 44;
-        var itens = _catalogos.Itens.Todos.Where(i => !i.ForaDoArmazem).ToList();
-        for (var i = 0; i < itens.Count; i++)
+        if (_escolhendo)
         {
-            var item = itens[i];
-            var (x, alto) = (12 + i % porLinha * passo, y + i / porLinha * passo);
-            if (so == item.Id) _corpo.AddChild(new ColorRect { Color = Estilo.Laranja, Position = new Vector2(x - 3, alto - 3), Size = new Vector2(lado + 6, lado + 6), MouseFilter = MouseFilterEnum.Ignore });
-            Quadro.Criar(_corpo, Estilo.Icone(item.Id), x, alto, lado, () => Aceitar(item.Id), "Só " + item.Nome, reserva: item.Nome);
+            MontarEscolha(armazem);
+            return;
         }
-        y += (itens.Count + porLinha - 1) / porLinha * passo + 4;
-
+        const float largura = 420;
+        var y = Pecas.Titulo(_corpo, largura, Estilo.Icone("armazem", "posto_"), "Armazém", Fechar, "") + 14;
+        var guardado = _colonia.Guardado(armazem);
+        var item = guardado is { } g ? _catalogos.Itens[g.Tipo] : null;
+        Quadro.Criar(_corpo, item is null ? null : Estilo.Icone(item.Id), 20, y, 120, null).Ligado = item is not null;
+        var nome = Estilo.Texto(_corpo, item is null ? "Vazio" : Pecas.Maiuscula(item.Nome), 158, y + 6, largura - 174, 34, 26);
+        nome.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
+        if (guardado is { } ha)
+        {
+            Estilo.Texto(_corpo, ha.Quantidade.ToString(), 158, y + 44, 110, 46, 36);
+            Estilo.Texto(_corpo, $"de {ha.Cabem}", 158 + Pecas.Medir(ha.Quantidade.ToString(), 36) + 12, y + 56, 120, 30, 20, Estilo.Fraca);
+            Pecas.Barra(_corpo, 160, y + 100, largura - 190, 12, ha.Quantidade / (float)Mathf.Max(1, ha.Cabem));
+        }
+        y += 132;
+        var so = armazem.SoAceita;
+        var aceita = so switch { null => "Aceita qualquer item, um tipo por vez", Colonia.Nada => "Não recebe nada e vai sendo esvaziado", _ => "Aceita só " + _catalogos.Itens[so].Nome };
+        Estilo.Texto(_corpo, aceita, 20, y, largura - 40, 28, 17, Estilo.Fraca).TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
+        y += 34;
         if (_colonia.EsperandoSair(armazem) is > 0 and var esperando)
         {
-            Estilo.Texto(_corpo, $"Montes esperando outro armazém: {esperando}", 12, y, Largura - 24, 24, 15, Estilo.Alerta);
-            y += 28;
+            Estilo.Texto(_corpo, $"Montes esperando outro armazém: {esperando}", 20, y, largura - 40, 26, 16, Estilo.Alerta);
+            y += 30;
         }
-        _corpo.Size = new Vector2(Largura, y);
+        Estilo.Botao(_corpo, "Escolher item", 20, y, largura - 40, 54, () => Escolher(true), "Dizer o que este armazém aceita", new Color("8a5118"), Estilo.Laranja, 2)
+            .AddThemeFontSizeOverride("font_size", 21);
+        _corpo.Size = new Vector2(largura, y + 70);
+    }
+
+    private void MontarEscolha(Posto armazem)
+    {
+        const float largura = 660, lado = 62, passo = 69;
+        const int porLinha = 9;
+        var y = Pecas.Titulo(_corpo, largura, Estilo.Icone("armazem", "posto_"), "Escolher item", Fechar, "") + 10;
+        var so = armazem.SoAceita;
+        Estilo.Botao(_corpo, "‹ Voltar", 20, y, 110, 44, () => Escolher(false)).AddThemeFontSizeOverride("font_size", 18);
+        Marcavel("Qualquer um", 142, 150, null);
+        Marcavel("Nada", 300, 110, Colonia.Nada);
+        y += 54;
+
+        var grupos = _catalogos.Itens.Todos.Where(i => !i.ForaDoArmazem)
+            .GroupBy(i => i.Equipamento is not null || i.Flecha > 0f ? 2 : i.Alimento > 0f ? 1 : 0).OrderBy(g => g.Key);
+        foreach (var grupo in grupos)
+        {
+            Estilo.Texto(_corpo, (string[])["Materiais", "Comida", "Armas e armaduras"] is var nomes ? nomes[grupo.Key] : "", 20, y, 300, 26, 18, Estilo.Fraca);
+            y += 28;
+            var i = 0;
+            foreach (var item in grupo)
+            {
+                var (x, alto) = (20 + i % porLinha * passo, y + i / porLinha * passo);
+                var quadro = Quadro.Criar(_corpo, Estilo.Icone(item.Id), x, alto, lado, () => Aceitar(item.Id), "Só " + item.Nome, reserva: item.Nome);
+                quadro.Ligado = so == item.Id;
+                i++;
+            }
+            y += (i + porLinha - 1) / porLinha * passo + 4;
+        }
+        _corpo.Size = new Vector2(largura, y + 8);
+
+        void Marcavel(string texto, float x, float larga, string? valor)
+        {
+            var ligado = so == valor;
+            Estilo.Botao(_corpo, texto, x, y, larga, 44, () => Aceitar(valor), "", ligado ? new Color("8a5118") : null, ligado ? Estilo.Laranja : null, ligado ? 2 : 1)
+                .AddThemeFontSizeOverride("font_size", 18);
+        }
+    }
+
+    private void Escolher(bool abrir)
+    {
+        _escolhendo = abrir;
+        Renovar();
     }
 
     private void Aceitar(string? item)
     {
         if (Armazem is { } armazem) _colonia.DefinirAceite(armazem, item);
-        Renovar();
+        // Escolhido, volta para o cartão.
+        Escolher(false);
     }
 
     private void Contar()

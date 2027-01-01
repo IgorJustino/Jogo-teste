@@ -43,9 +43,9 @@ public sealed partial class Colonia
                 g.Postura.ToString(), Avancando(g), g.Voltar is { } volta ? (LugarSalvo)volta : null)).ToArray(),
             _postos.Concat(_semChao).Select(p => new PostoSalvo(Identidade(p.Id), p.Tipo.Id, p.Canto, p.Pronto,
                 p.Girado, p.Trancada, p.Dano, p.SemCristal, p.Tipo.Opcoes.Count > 0 ? NomeDaReceita(p.Tipo.Opcoes[p.Escolhida]) : null,
-                p.Gerado, p.Urgente, p.Encomendas.Select(e => new PedidoSalvo(Identidade(e.Id), NomeDaReceita(p.Tipo.Opcoes[e.Receita]), e.Restante)).ToArray(),
+                p.Gerado, p.Urgente, p.Encomendas.Select(e => new PedidoSalvo(Identidade(e.Id), NomeDaReceita(p.Tipo.Opcoes[e.Receita]), e.Restante, e.Conjunto, e.Lote)).ToArray(),
                 p.Ponte is { } ponte ? RetratoDaPonte(ponte) : null, _semChao.Contains(p), p.Crescido, Retrato(p.Enxame), p.Planta, p.Lascas.Count == 0 ? null : p.Lascas.ToArray(), p.Tiros, p.Trecho?.Select(c => (LugarSalvo)c).ToArray(),
-                p.Carrinho is { } carro ? new CarrinhoSalvo(carro.Etapa.ToString(), carro.Andado, carro._linha.Select(c => (LugarSalvo)c).ToArray(), new(carro._carga)) : null, p.Propria?.ToString(), p.Setor?.Id, p.SoAceita)).ToArray(),
+                p.Carrinho is { } carro ? new CarrinhoSalvo(carro.Etapa.ToString(), carro.Andado, carro._linha.Select(c => (LugarSalvo)c).ToArray(), new(carro._carga)) : null, p.Propria?.ToString(), p.Setor?.Id, p.SoAceita, p.Giro, p.SoFila, p.Repetir)).ToArray(),
             _pontes.Select(RetratoDaPonte).ToArray(),
             // Empurrar se refaz sozinho, no lugar em que o carrinho estiver.
             _tarefas.Where(t => t.Tipo != TipoTarefa.Empurrar).Select(t => new TarefaSalva(Identidade(t.Id), t.Tipo.ToString(), t.Destino,
@@ -247,7 +247,8 @@ public sealed partial class Colonia
                 return correspondencias[0].i;
             }
             Numero(p.Dano, "dano do posto", 0, 1e6); Numero(p.Gerado, "geração do posto");
-            var posto = new Posto(Id(p.Id), tipo, p.Canto) { Girado = p.Girado, Pronto = p.Pronto, Trancada = p.Trancada,
+            Exigir(p.Giro is >= 0 and <= 3, "giro de posto inválido");
+            var posto = new Posto(Id(p.Id), tipo, p.Canto) { Girado = p.Girado, Giro = p.Giro, SoFila = p.SoFila, Repetir = p.Repetir, Pronto = p.Pronto, Trancada = p.Trancada,
                 Dano = p.Dano, SemCristal = p.SemCristal, SoAceita = p.SoAceita, Escolhida = Receita(p.Receita), Gerado = p.Gerado, Propria = Propria(p.Propria, p.Urgente), Setor = p.Pronto ? null : SetorSalvo(p.Setor), Ponte = ponte, Trecho = trecho };
             Exigir(posto.Setor is null || posto.Setor.Tipo == TipoSetor.Obras, "posto em setor inválido");
             if (p.Crescido is { } crescido)
@@ -283,8 +284,8 @@ public sealed partial class Colonia
             }
             foreach (var pedido in p.Encomendas)
             {
-                Exigir(tipo.SobEncomenda && pedido.Restante > 0, "encomenda inválida");
-                posto._encomendas.Add(new Encomenda { Id = Id(pedido.Id), Receita = Receita(pedido.Receita), Restante = pedido.Restante });
+                Exigir((tipo.SobEncomenda || (p.SoFila && AceitaFila(tipo))) && pedido.Restante > 0, "encomenda inválida");
+                posto._encomendas.Add(new Encomenda { Id = Id(pedido.Id), Receita = Receita(pedido.Receita), Restante = pedido.Restante, Conjunto = pedido.Conjunto, Lote = pedido.Lote });
             }
             Exigir(posto.Encomendas.Count == 0 || posto.Escolhida == posto.Encomendas[0].Receita, "fila e receita não correspondem");
             foreach (var (c, _) in posto.Celulas()) CelulaValida(c);

@@ -199,7 +199,7 @@ public static class Partidas
             var obra = !p.Pronto && p.Tipo is "base:porta_madeira_v10" or "base:porta_ferragens_v10" or "base:portao_reforcado_v10" or "base:cama";
             var escudo = p is { Pronto: true, Tipo: "base:armeiro", Receita: "base:escudo", Encomendas.Length: > 0 };
             if (!obra && !escudo) continue;
-            var posto = new Posto(0, catalogos.Postos[p.Tipo], p.Canto) { Girado = p.Girado, Pronto = p.Pronto };
+            var posto = new Posto(0, catalogos.Postos[p.Tipo], p.Canto) { Girado = p.Girado, Giro = p.Giro, Pronto = p.Pronto };
             foreach (var (c, _) in posto.Celulas()) lugares.Add(c);
         }
         var toras = d.Itens.Where(i => i.Tipo == tora).ToDictionary(i => i.Id);

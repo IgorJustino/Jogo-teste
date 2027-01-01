@@ -57,7 +57,13 @@ public partial class Controles : Node
     private static readonly string[] Portas = ["base:porta_madeira", "base:porta_ferragens", "base:portao_reforcado"];
 
     private TipoPosto _posto = null!;
-    private bool _girado;
+    // Quartos de volta do posto na mão: R avança um, e arrastar com o botão esquerdo escolhe para onde vira.
+    private int _giro;
+    private Vector2 _apertou;
+    /// <summary>A porta só tem as duas direções do muro, e a lanterna vira "pendurada".</summary>
+    private bool _girado => _giro % 2 == 1 && Colonia.SoVira(_posto);
+    private int Giro => Colonia.SoVira(_posto) ? 0 : _giro;
+    private const float ArrastoQueGira = 24f;
 
     // Formatos de bloco além do cubo, na ordem do catálogo.
     private readonly List<TipoForma> _formas = [];
@@ -100,7 +106,7 @@ public partial class Controles : Node
     private VisualPorta? _previaDaPorta;
     // O desenho azul da construção na mão; refeito quando muda o tipo, o giro ou o lugar.
     private Node3D? _previaDoPosto;
-    private (TipoPosto Tipo, bool Girado, Vector3I Canto) _postoDaPrevia;
+    private (TipoPosto Tipo, int Giro, Vector3I Canto) _postoDaPrevia;
     private readonly AreaFina _previa = new() { Name = "Area", Visible = false };
     // O que a mineração vai pegar: a casca nos blocos e cantoneiras nas pedras soltas.
     private readonly AreaDeCavar _previaDosBlocos = new() { Name = "PreviaDosBlocos", Visible = false };
@@ -212,7 +218,7 @@ public partial class Controles : Node
         interfaceDoJogo.AddChild(_barra);
         _barra.Iniciar(catalogos, this, estoque);
         interfaceDoJogo.AddChild(_janela);
-        _janela.Iniciar(colonia, _itens, camera.Focar);
+        _janela.Iniciar(colonia, _itens, estoque, camera.Focar);
         interfaceDoJogo.AddChild(_setores);
         _setores.Iniciar(colonia, catalogos, this, estoque, camera.Focar);
         interfaceDoJogo.AddChild(_ficha);
@@ -641,7 +647,7 @@ public partial class Controles : Node
                 ApagarEscolha(colonia);
                 break;
             case Key.R when _ferramenta == Ferramenta.Posto:
-                _girado = !_girado;
+                _giro = (_giro + 1) % 4;
                 MudarAltura(0);
                 break;
             case Key.R when _ferramenta == Ferramenta.Peca:
@@ -1127,7 +1133,7 @@ public partial class Controles : Node
     private string DescreverPosto()
     {
         var custo = string.Join(" e ", (_posto.Custo ?? []).Select(c => $"{c.Value} {_itens[c.Key].Nome}"));
-        return $"{char.ToUpper(_posto.Nome[0])}{_posto.Nome[1..]}: clique num lugar plano" + (_posto.Porta is null ? _posto.Enfeite?.Luz is null ? "" : _girado ? ", R põe em pé" : ", R pendura no teto" : ", R gira") + (_posto.Perto is { } perto ? $" a até {perto.Distancia} blocos de: {_catalogos.Postos[perto.Posto].Nome}" : "") + (custo == "" ? "" : $" (custa {custo})");
+        return $"{char.ToUpper(_posto.Nome[0])}{_posto.Nome[1..]}: clique num lugar plano" + (_posto.Porta is null ? _posto.Enfeite?.Luz is null ? "" : _girado ? ", R põe em pé" : ", R pendura no teto" : ", R ou arrastar com o botão esquerdo gira") + (_posto.Perto is { } perto ? $" a até {perto.Distancia} blocos de: {_catalogos.Postos[perto.Posto].Nome}" : "") + (custo == "" ? "" : $" (custa {custo})");
     }
 
     private void Empunhar(Ferramenta ferramenta, int altura)
@@ -1353,6 +1359,23 @@ public partial class Controles : Node
         if (evento is InputEventMouse mouse) _cursor = mouse.Position;
         switch (evento)
         {
+            // Com um posto na mão, apertar fixa o lugar, arrastar o vira e soltar o põe.
+            case InputEventMouseButton { ButtonIndex: MouseButton.Left } clique when _ferramenta == Ferramenta.Posto && !_posto.Trilho:
+                if (clique.Pressed)
+                {
+                    if (Mirar(colonia, clique.Position) is var (onde, _)) (_fim, _inicio, _apertou) = (onde, onde, clique.Position);
+                }
+                else if (_inicio is not null)
+                {
+                    Aplicar(colonia);
+                    _inicio = null;
+                }
+                MostrarPrevia();
+                return true;
+            case InputEventMouseMotion arrasto when _ferramenta == Ferramenta.Posto && !_posto.Trilho && _inicio is not null && (arrasto.ButtonMask & MouseButtonMask.Left) != 0:
+                VirarPeloArrasto(arrasto.Position);
+                MostrarPrevia();
+                return true;
             case InputEventMouseButton { ButtonIndex: MouseButton.Left } clique:
                 if (Mirar(colonia, clique.Position) is var (c, lateral))
                 {
@@ -1386,6 +1409,18 @@ public partial class Controles : Node
     }
 
     private static Celula ParaCelula(Vector3I v) => new(v.X, v.Y, v.Z);
+
+    /// <summary>A frente do posto acompanha o rumo em que o mouse foi arrastado, no chão.</summary>
+    private void VirarPeloArrasto(Vector2 tela)
+    {
+        // Na lanterna o giro é "pendurada": não muda num arrasto.
+        if (_posto.Enfeite?.Luz is not null || tela.DistanceTo(_apertou) < ArrastoQueGira) return;
+        var chao = new Plane(Vector3.Up, _fim.Y);
+        if (chao.IntersectsRay(_camera.ProjectRayOrigin(_apertou), _camera.ProjectRayNormal(_apertou)) is not { } de ||
+            chao.IntersectsRay(_camera.ProjectRayOrigin(tela), _camera.ProjectRayNormal(tela)) is not { } ate) return;
+        var rumo = ate - de;
+        _giro = Mathf.Abs(rumo.X) > Mathf.Abs(rumo.Z) ? rumo.X > 0 ? 1 : 3 : rumo.Z > 0 ? 0 : 2;
+    }
 
     private void LigarPonte(Colonia colonia, Celula a, Celula b)
     {
@@ -1513,7 +1548,8 @@ public partial class Controles : Node
             case Ferramenta.Posto:
                 if (_posto.Porta is null)
                 {
-                    (menor, maior) = (_fim, _fim + new Vector3I(_posto.Largura - 1, 0, _posto.Profundidade - 1));
+                    var (largura, fundo) = Giro % 2 == 1 ? (_posto.Profundidade, _posto.Largura) : (_posto.Largura, _posto.Profundidade);
+                    (menor, maior) = (_fim, _fim + new Vector3I(largura - 1, 0, fundo - 1));
                     break;
                 }
                 // Na porta, o vão fica sob o cursor.
@@ -1616,11 +1652,11 @@ public partial class Controles : Node
 
     private void MostrarPreviaDoPosto(Vector3I canto, bool ruim)
     {
-        if (_previaDoPosto is null || _postoDaPrevia != (_posto, _girado, canto))
+        if (_previaDoPosto is null || _postoDaPrevia != (_posto, _giro, canto))
         {
             _previaDoPosto?.QueueFree();
-            AddChild(_previaDoPosto = _visual.PreviaDoPosto(_posto, ParaCelula(canto), _girado));
-            _postoDaPrevia = (_posto, _girado, canto);
+            AddChild(_previaDoPosto = _visual.PreviaDoPosto(_posto, ParaCelula(canto), _girado, Giro));
+            _postoDaPrevia = (_posto, _giro, canto);
         }
         _previaDoPosto.Visible = true;
         // Vermelho onde não pode: o mesmo aviso da área no chão.
@@ -1720,7 +1756,7 @@ public partial class Controles : Node
         }
         else if (_ferramenta == Ferramenta.Posto)
         {
-            if (colonia.CriarPosto(_posto.Id, new Celula(menor.X, menor.Y, menor.Z), _girado) is null)
+            if (colonia.CriarPosto(_posto.Id, new Celula(menor.X, menor.Y, menor.Z), _girado, Giro) is null)
             {
                 _aviso.Text = colonia.LongeDe(_posto.Id, ParaCelula(menor)) is { } perto
                     ? $"Longe demais: precisa ficar a até {perto.Distancia} blocos de: {_catalogos.Postos[perto.Posto].Nome}"
@@ -1732,7 +1768,7 @@ public partial class Controles : Node
                     ? "Para pendurar, precisa de um teto de 2 a 4 blocos acima do chão. R põe em pé"
                     : _posto.Porta is { } porta
                     ? $"Aqui não cabe: a porta precisa de {_posto.Largura}x{porta.Altura} livre e de chão plano na frente e atrás"
-                    : $"Aqui não cabe: precisa de {_posto.Largura}x{_posto.Profundidade} plano e livre";
+                    : $"Aqui não cabe: precisa de {(Giro % 2 == 1 ? _posto.Profundidade : _posto.Largura)}x{(Giro % 2 == 1 ? _posto.Largura : _posto.Profundidade)} plano e livre";
                 return;
             }
         }
@@ -1882,7 +1918,7 @@ public partial class Controles : Node
             if (gelmo.MotivoDaFome != Motivo.Nenhum) Juntar($"Comer: {gelmo.MotivoDaFome.Texto()}", gelmo.Celula);
         if (colonia.TrabalhoSemNinguem) Juntar("Há trabalho parado: todos estão equipados e só lutam (F3 tira)", colonia.Gelmos[0].Celula);
         foreach (var posto in colonia.Postos)
-            if (posto is { Pronto: true, Tipo.SobEncomenda: true } && posto.Encomendas.Count > 0)
+            if (posto is { Pronto: true, PorFila: true } && posto.Encomendas.Count > 0)
             {
                 if (posto.Impedimento != Motivo.Nenhum) Juntar($"{posto.Tipo.Nome}: {posto.Impedimento.Texto()}", posto.Canto);
                 else if (posto.Falta is { } falta) Juntar($"{posto.Tipo.Nome}: falta {_itens[falta.Tipo].Nome} ({falta.Quantidade})", posto.Canto);

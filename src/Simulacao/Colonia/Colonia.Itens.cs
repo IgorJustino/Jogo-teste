@@ -40,7 +40,7 @@ public sealed partial class Colonia
         var monte = tarefa.Item!;
         var carga = tarefa.Tipo is TipoTarefa.Comer or TipoTarefa.Plantar or TipoTarefa.ColherMel or TipoTarefa.Construir ? 1 : _tiposDeItem?[monte.Tipo].Carga ?? 1;
         if (tarefa.Tipo == TipoTarefa.Levar && _lugares.TryGetValue(tarefa.Destino, out var lugar) && lugar is { Entrada: true } or { Posto.Tipo.Guarda: true } or { Abrigo: true })
-            carga = Math.Min(carga, (lugar.Posto is { Tipo.SobEncomenda: true } ? lugar.Meta : Capacidade(tarefa.Destino, monte.Tipo)) - (ItemEm(tarefa.Destino)?.Quantidade ?? 0));
+            carga = Math.Min(carga, (lugar.Posto is { PorFila: true } ? lugar.Meta : Capacidade(tarefa.Destino, monte.Tipo)) - (ItemEm(tarefa.Destino)?.Quantidade ?? 0));
         if (carga <= 0)
         {
             Bloquear(tarefa, Motivo.EstradoCheio);

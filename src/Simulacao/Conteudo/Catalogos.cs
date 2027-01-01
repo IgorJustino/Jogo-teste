@@ -78,7 +78,11 @@ public sealed record Porta(int Altura, float Resistencia = 100f);
 /// Antigo existe só para as partidas salvas: não aparece para construir.
 /// "#." é corpo do posto pronto e, durante a obra, recebe o material dela.
 /// </summary>
-public sealed record TipoPosto(string Id, string Nome, string[][] Lugares, Receita? Receita, Dictionary<string, int>? Custo = null, float Montagem = 0f, int Vagas = 1, float Refeicao = 0f, Geracao? Gera = null, bool Fixo = false, Receita[]? Receitas = null, Porta? Porta = null, bool SobEncomenda = false, bool Guarda = false, int Lado = 1, Proximidade? Perto = null, Dictionary<string, int>? Cabe = null, string? Ala = null, TipoColmeia? Colmeia = null, TipoEnfeite? Enfeite = null, TipoSentinela? Sentinela = null, bool Trilho = false, int Carrinho = 0, bool Descarga = false, bool Antigo = false)
+/// <summary>Peças que a bancada faz de uma vez, com um clique: o equipamento inteiro de um soldado.</summary>
+/// <remarks>Aba: a aba das receitas em que o conjunto aparece.</remarks>
+public sealed record Conjunto(string Nome, string[] Pecas, string? Aba = null);
+
+public sealed record TipoPosto(string Id, string Nome, string[][] Lugares, Receita? Receita, Dictionary<string, int>? Custo = null, float Montagem = 0f, int Vagas = 1, float Refeicao = 0f, Geracao? Gera = null, bool Fixo = false, Receita[]? Receitas = null, Porta? Porta = null, bool SobEncomenda = false, bool Guarda = false, int Lado = 1, Proximidade? Perto = null, Dictionary<string, int>? Cabe = null, string? Ala = null, TipoColmeia? Colmeia = null, TipoEnfeite? Enfeite = null, TipoSentinela? Sentinela = null, bool Trilho = false, int Carrinho = 0, bool Descarga = false, bool Antigo = false, Conjunto[]? Conjuntos = null)
 {
     public const string Tudo = "*tudo";
 
@@ -305,6 +309,7 @@ public sealed class Catalogos
         Exigir(posto.Carrinho >= 0 && ((posto.Carrinho == 0 && !posto.Descarga) || (posto.Guarda && (posto.Carrinho == 0 || !posto.Descarga))), "carrinho e descarga valem em quem guarda, e nunca os dois juntos.");
         Exigir(posto.Porta is null or { Altura: >= 2 and <= 4 }, "a altura da porta vai de 2 a 4.");
         Exigir(posto.Opcoes.All(r => r is { Entra.Count: > 0, Acao: not null, Quantidade: > 0 } && r.Sai is null == r.Nasce), "a receita precisa de entra, acao e de sai ou nasce.");
+        Exigir((posto.Conjuntos ?? []).All(c => c is { Nome.Length: > 0, Pecas.Length: > 0 } && c.Pecas.All(peca => posto.Opcoes.Any(r => r.Sai == peca))), "cada peça de um conjunto precisa ser feita por uma receita do posto.");
         Exigir(posto.Opcoes.All(r => r.Cresce == 0f || (r.Nasce && float.IsFinite(r.Cresce) && r.Cresce > 0f)), "cresce só vale em receita com nasce, em segundos.");
         Exigir(posto.Lado is 1 or 2 && (posto.Lado == 1 || posto.Guarda), "lado vai de 1 a 2, e só quem guarda pode mudar.");
         Exigir(posto.Vagas > 0, "vagas deve ser pelo menos 1.");

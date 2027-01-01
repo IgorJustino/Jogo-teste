@@ -24,12 +24,15 @@ public sealed partial class Colonia
     public IReadOnlyList<Posto> Postos => _postos;
 
     /// <summary>Marca um posto com o canto na célula. Devolve null se o lugar não for plano e livre, se for longe demais (ver LongeDe) ou se a árvore-mãe não sustentar mais um (ver NoLimite).</summary>
-    public Posto? CriarPosto(string tipo, Celula canto, bool girado = false) =>
-        LongeDe(tipo, canto) is not null || NoLimite(tipo) ? null : PorNoSetor(Colocar(new Posto(_proximoId++, _catalogos!.Postos[tipo], canto) { Girado = girado && _catalogos.Postos[tipo] is { Porta: not null } or { Enfeite.Luz: not null } }));
+    public Posto? CriarPosto(string tipo, Celula canto, bool girado = false, int giro = 0) =>
+        LongeDe(tipo, canto) is not null || NoLimite(tipo) ? null : PorNoSetor(Colocar(new Posto(_proximoId++, _catalogos!.Postos[tipo], canto) { Girado = girado && SoVira(_catalogos.Postos[tipo]), Giro = SoVira(_catalogos.Postos[tipo]) ? 0 : giro & 3 }));
+
+    /// <summary>Porta só tem as duas direções do muro, e a lanterna, em pé ou pendurada. O resto gira para os quatro lados.</summary>
+    public static bool SoVira(TipoPosto tipo) => tipo is { Porta: not null } or { Enfeite.Luz: not null };
 
     private Posto? Colocar(Posto posto)
     {
-        if (posto.Tipo.Ala is { } outra) posto.Juntar(new Posto(_proximoId++, _catalogos!.Postos[outra], posto.Canto));
+        if (posto.Tipo.Ala is { } outra) posto.Juntar(new Posto(_proximoId++, _catalogos!.Postos[outra], posto.Canto) { Giro = posto.Giro });
         foreach (var (c, _) in posto.Celulas().Concat(posto.Ala?.Celulas() ?? []))
             if (!_navegacao.PodeFicar(c) || !_navegacao.Cheio(c.X, c.Y - 1, c.Z) || Mundo.SubidaSob(c) is not null || _lugares.ContainsKey(c) || _obras.ContainsKey(c) || NoTrilho(c)) return null;
         if (posto.Pendurada && TetoDe(posto.Canto) is null) return null;
@@ -135,6 +138,8 @@ public sealed partial class Colonia
         if (posto.Tipo.SobEncomenda) throw new ArgumentException("Este posto usa a fila de encomendas.", nameof(posto));
         if (posto.Escolhida == qual || !_postos.Contains(posto)) return;
         posto.Escolhida = qual;
+        // Escolher uma receita sem fila é o modo de sempre: sem parar.
+        if (posto.SoFila && posto._encomendas.Count == 0) posto.SoFila = false;
         if (!posto.Pronto) return;
         CancelarAutomaticas(t => t.Posto == posto);
         DefinirLugares(posto);
@@ -156,7 +161,7 @@ public sealed partial class Colonia
 
     /// <summary>A célula diante da boca de um forno pronto, onde quem funde fica parado. Nula nos outros postos.</summary>
     private Celula? FrenteDoCorpo(Posto posto) =>
-        posto.Pronto && posto.Saidas.Count > 0 && _lugares[posto.Saidas[0]].NoCorpo ? posto.Saidas[posto.Saidas.Count / 2] with { Z = posto.Canto.Z + posto.Profundidade } : null;
+        posto.Pronto && posto.Saidas.Count > 0 && _lugares[posto.Saidas[0]].NoCorpo ? posto.CelulaEm(posto.NoDesenho(posto.Saidas[posto.Saidas.Count / 2]).X, posto.Tipo.Profundidade) : null;
 
     private Celula OndeSeTrabalha(Posto posto, int vaga)
     {
@@ -166,7 +171,14 @@ public sealed partial class Colonia
         return _navegacao.PodeFicar(frente) ? frente : posto.Saidas[posto.Saidas.Count / 2];
     }
 
-    private bool NoCorpo(Celula c) => _lugares.TryGetValue(c, out var lugar) && lugar.NoCorpo;
+    private bool NoCorpo(Celula c) => _lugares.TryGetValue(c, out var lugar) && (lugar.NoCorpo || lugar.Posto is { Pronto: true, Tipo.Universal: true });
+
+    /// <summary>
+    /// O armazém é um caixote fechado: o que se guarda nele é alcançado por qualquer lado, não só pelo canto onde a
+    /// simulação anota o monte. Nulo se a célula não é de um.
+    /// </summary>
+    private IReadOnlyList<Celula>? CaixoteEm(Celula c) =>
+        _lugares.TryGetValue(c, out var lugar) && lugar.Posto is { Pronto: true, Tipo.Universal: true } posto ? [.. posto.Celulas().Select(p => p.Celula)] : null;
 
     /// <summary>Quantos deste item vão na célula: o que o posto diz, ou a pilha comum.</summary>
     private int Capacidade(Celula c, string tipo) => _lugares.TryGetValue(c, out var lugar) && lugar.Posto is { Tipo.Universal: true } deTudo ? deTudo.Tipo.Capacidade("", tipo, Pilha(tipo)) : lugar.Posto is { Tipo.Cabe: not null } or { Tipo.Sentinela: not null } ? lugar.Meta : Pilha(tipo);
@@ -193,7 +205,7 @@ public sealed partial class Colonia
         foreach (var (c, tipo) in posto.Celulas())
         {
             var lugar = new Lugar("", false, 0);
-            if (tipo is TipoPosto.Corpo or TipoPosto.NaMaquina && posto.Pronto || (posto.Pronto && TipoPosto.NoCorpo(tipo) && !posto.Pendurada)) _navegacao.PorObstaculo(c);
+            if (tipo is TipoPosto.Corpo or TipoPosto.NaMaquina && posto.Pronto || (posto.Pronto && TipoPosto.NoCorpo(tipo) && !posto.Pendurada) || (posto.Pronto && posto.Tipo.Universal)) _navegacao.PorObstaculo(c);
             if (posto is { Pronto: true, Tipo.Sentinela: { } sentinela })
             {
                 lugar = new Lugar(sentinela.Municao[0], true, sentinela.Carga - posto.Lascas.Count, posto, NoCorpo: true, Aceita: sentinela.Municao);
@@ -204,7 +216,7 @@ public sealed partial class Colonia
             }
             else if (tipo == TipoPosto.NaMaquina && posto.Pronto)
             {
-                lugar = new Lugar(posto.Receita.Sai!, false, 1, posto, true);
+                lugar = new Lugar((posto.PorFila ? posto.Tipo.Opcoes[posto.Escolhida] : posto.Receita).Sai!, false, 1, posto, true);
                 saidas.Add(c);
             }
             else if (tipo == TipoPosto.Extensao)
@@ -221,12 +233,12 @@ public sealed partial class Colonia
             }
             else if (posto.Pronto)
             {
-                var receitaDoLugar = posto.Tipo.SobEncomenda && tipo is TipoPosto.Saida or "#>" ? posto.Tipo.Opcoes[posto.Escolhida] : posto.Receita;
+                var receitaDoLugar = posto.PorFila && tipo is TipoPosto.Saida or "#>" ? posto.Tipo.Opcoes[posto.Escolhida] : posto.Receita;
                 if (TipoPosto.ItemDoLugar(tipo, receitaDoLugar) is { } aceito)
                 {
                     var entra = posto.Receita.Entra.TryGetValue(aceito, out var pede);
                     // Casulo e encomendas guardam só uma rodada: o restante continua disponível à colônia.
-                    lugar = new Lugar(aceito, entra, (posto.Receita.Nasce || posto.Tipo.SobEncomenda) && entra ? pede : posto.Tipo.QuantoCabe(tipo, aceito) is > 0 and var cabe ? cabe : Pilha(aceito), posto,
+                    lugar = new Lugar(aceito, entra, (posto.Receita.Nasce || posto.PorFila) && entra ? pede : posto.Tipo.QuantoCabe(tipo, aceito) is > 0 and var cabe ? cabe : Pilha(aceito), posto,
                         NoCorpo: TipoPosto.NoCorpo(tipo), Abrigo: tipo == TipoPosto.Abrigo, Aceita: TipoPosto.Alternativas(tipo));
                     if (lugar.Aceita is not null && ItemEm(c) is { } ja && lugar.Aceita.Contains(ja.Tipo)) lugar = lugar with { Tipo = ja.Tipo };
                     if (posto.Tipo.Universal) lugar = lugar with { Meta = posto.Tipo.Capacidade(tipo, lugar.Tipo, Pilha(lugar.Tipo)) };
@@ -286,7 +298,7 @@ public sealed partial class Colonia
 
     private Motivo ImpedimentoDeProducao(Posto posto)
     {
-        if (posto.Pronto && posto.Tipo.SobEncomenda && posto.Encomendas.Count == 0) return Motivo.ItemIndisponivel;
+        if (posto.Pronto && posto.PorFila && posto.Encomendas.Count == 0) return Motivo.ItemIndisponivel;
         if (posto.Ponte is { } ponte && Tracar(ponte.A, ponte.B, []) != ProblemaDePonte.Nenhum) return Motivo.PonteObstruida;
         var emAndamento = 0;
         foreach (var t in _tarefas)
@@ -343,16 +355,7 @@ public sealed partial class Colonia
             else CriarItem(receita.Sai!, saida.Value, receita.Quantidade);
             Contar("produzir:" + receita.Sai, receita.Quantidade);
             foreach (var (volta, quantos) in receita.Devolve ?? []) CriarItem(volta, gelmoAoLado, quantos, true);
-            if (posto.Tipo.SobEncomenda)
-            {
-                var pedido = posto._encomendas[0];
-                if (--pedido.Restante == 0)
-                {
-                    posto._encomendas.RemoveAt(0);
-                    AtualizarEncomenda(posto);
-                }
-                else Escalar(posto);
-            }
+            if (posto.PorFila) BaixarEncomenda(posto);
             return;
         }
         Inaugurar(posto);
@@ -486,11 +489,11 @@ public sealed partial class Colonia
         // Da máquina sai de uma em uma: esperar juntar mais seria parar a produção.
         var prontos = guardado && _lugares[item.Celula] is { Posto.Tipo.Guarda: false } origem && (origem.NaMaquina || item.Quantidade >= Math.Min(_tiposDeItem?[item.Tipo].Carga ?? 1, origem.Meta));
         // A saída de dentro do corpo só recebe o que a própria máquina faz, e o abrigo dela só o que sai dali.
-        var enchendo = guardado && _lugares[item.Celula] is { NoCorpo: true, Entrada: false, Abrigo: false, Posto.Tipo.SobEncomenda: false } saida && prontos && Enchendo(saida.Posto!) ? saida.Posto : null;
+        var enchendo = guardado && _lugares[item.Celula] is { NoCorpo: true, Entrada: false, Abrigo: false, Posto.PorFila: false } saida && prontos && Enchendo(saida.Posto!) ? saida.Posto : null;
         foreach (var (c, lugar) in _lugares)
         {
             // Saída sob encomenda guarda apenas o que a própria bancada produziu, sem recolher peças do chão.
-            if (lugar is { Entrada: false, Posto.Tipo.SobEncomenda: true } or { NaMaquina: true } or { NoCorpo: true, Entrada: false, Abrigo: false }) continue;
+            if (lugar is { Entrada: false, Posto.PorFila: true } or { NaMaquina: true } or { NoCorpo: true, Entrada: false, Abrigo: false }) continue;
             if (lugar.Abrigo && lugar.Posto != enchendo) continue;
             if (lugar.Posto?.Aceita(item.Tipo) == false) continue;
             if ((lugar.Tipo != item.Tipo && !PodeTrocar(c, lugar, item.Tipo)) || (guardado && !lugar.Entrada && !lugar.Abrigo && !(prontos && lugar.Posto is { Tipo.Guarda: true })) || lugar is { Entrada: true, Posto: { Impedimento: not Motivo.Nenhum, Tipo.Cabe: null } }) continue;
@@ -563,7 +566,7 @@ public sealed partial class Colonia
 
     private void Escalar(Posto posto)
     {
-        if (posto is { Pronto: true, Tipo.SobEncomenda: true } && posto.Encomendas.Count == 0)
+        if (posto is { Pronto: true, PorFila: true } && posto.Encomendas.Count == 0)
         {
             posto.Falta = null;
             posto.Impedimento = Motivo.Nenhum;
@@ -591,7 +594,7 @@ public sealed partial class Colonia
         if (posto is { Pronto: true, Tipo.Sentinela: { } sentinela, Lascas.Count: 0 }) posto.Falta = (sentinela.Municao[0], sentinela.Carga);
         if (posto is { Pronto: true, Tipo.Receita: null }) return;
         posto.Impedimento = posto.Receita.Nasce ? ImpedimentoDoNascimento(posto) : Motivo.Nenhum;
-        if (posto is { Pronto: true, Tipo.SobEncomenda: true } && SaidaLivre(posto) is null) posto.Impedimento = Motivo.EstradoCheio;
+        if (posto is { Pronto: true, PorFila: true } && SaidaLivre(posto) is null) posto.Impedimento = Motivo.EstradoCheio;
         if (posto.Pronto && posto.Saidas.Count > 0 && _lugares[posto.Saidas[0]].NoCorpo && SaidaLivre(posto) is null) posto.Impedimento = Motivo.EstradoCheio;
         // A peça anterior ainda está na máquina: só é problema quando não há mais onde pôr outra.
         if (posto.Pronto && posto.Saidas.Count > 0 && _lugares[posto.Saidas[0]].NaMaquina && ItemEm(posto.Saidas[0]) is { } peca)

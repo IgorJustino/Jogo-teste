@@ -77,7 +77,9 @@ public partial class VisualCasulo : Node3D
         var arvore = _colonia.Postos.FirstOrDefault(p => p.Tipo.Id == _posto.Tipo.Perto?.Posto);
         _raiz.Visible = arvore is not null;
         if (arvore is null) return;
-        var rumo = new Vector2(arvore.Canto.X + arvore.Largura / 2f, arvore.Canto.Z + arvore.Profundidade / 2f) - new Vector2(_posto.Canto.X + Base.X, _posto.Canto.Z + Base.Z);
-        _raiz.Rotation = new Vector3(0f, Mathf.Atan2(-rumo.X, -rumo.Y), 0f);
+        var (x, z) = _posto.NoMapa(Base.X, Base.Z);
+        var rumo = new Vector2(arvore.Canto.X + arvore.Largura / 2f, arvore.Canto.Z + arvore.Profundidade / 2f) - new Vector2(x, z);
+        // O casulo já chega girado pelo posto.
+        _raiz.Rotation = new Vector3(0f, Mathf.Atan2(-rumo.X, -rumo.Y) - _posto.Giro * Mathf.Pi / 2f, 0f);
     }
 }

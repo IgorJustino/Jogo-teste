@@ -18,8 +18,35 @@ public sealed class Posto
 
     /// <summary>Virado um quarto de volta: as portas, para caber em muros nas duas direções. Na lanterna, quer dizer pendurada.</summary>
     public bool Girado { get; init; }
-    public int Largura => Girado ? Tipo.Profundidade : Tipo.Largura;
-    public int Profundidade => Girado ? Tipo.Largura : Tipo.Profundidade;
+
+    /// <summary>Quartos de volta das bancadas e dos outros postos, de 0 a 3, no sentido anti-horário visto de cima.</summary>
+    public int Giro { get; init; }
+    private bool Deitado => Girado || Giro % 2 == 1;
+    public int Largura => Deitado ? Tipo.Profundidade : Tipo.Largura;
+    public int Profundidade => Deitado ? Tipo.Largura : Tipo.Profundidade;
+
+    /// <summary>Onde cai no mapa um ponto do desenho do posto, medido em blocos a partir do canto dele sem giro.</summary>
+    public (float X, float Z) NoMapa(float x, float z)
+    {
+        var (largura, fundo) = (Tipo.Largura, Tipo.Profundidade);
+        var (a, b) = Girado ? (z, x) : Giro switch { 1 => (z, largura - x), 2 => (largura - x, fundo - z), 3 => (fundo - z, x), _ => (x, z) };
+        return (Canto.X + a, Canto.Z + b);
+    }
+
+    /// <summary>A célula do mapa que faz as vezes de (x, z) no desenho.</summary>
+    public Celula CelulaEm(int x, int z)
+    {
+        var (a, b) = NoMapa(x + 0.5f, z + 0.5f);
+        return new Celula((int)MathF.Floor(a), Canto.Y, (int)MathF.Floor(b));
+    }
+
+    /// <summary>O inverso de <see cref="CelulaEm"/>: que lugar do desenho está nesta célula.</summary>
+    public (int X, int Z) NoDesenho(Celula c)
+    {
+        var (a, b) = (c.X - Canto.X, c.Z - Canto.Z);
+        var (largura, fundo) = (Tipo.Largura, Tipo.Profundidade);
+        return Girado ? (b, a) : Giro switch { 1 => (largura - 1 - b, a), 2 => (largura - 1 - a, fundo - 1 - b), 3 => (b, fundo - 1 - a), _ => (a, b) };
+    }
 
     /// <summary>Porta que nem os Gelmos atravessam.</summary>
     public bool Trancada { get; internal set; }
@@ -34,9 +61,15 @@ public sealed class Posto
 
     /// <summary>Caldeira sem o cristal: um Oco o arrancou.</summary>
     public bool SemCristal { get; internal set; }
-    public Receita Receita => !Pronto ? _montagem : Tipo.SobEncomenda && _encomendas.Count == 0 ? SemReceita : Tipo.Opcoes.Count > 0 ? Tipo.Opcoes[Escolhida] : SemReceita;
+    public Receita Receita => !Pronto ? _montagem : PorFila && _encomendas.Count == 0 ? SemReceita : Tipo.Opcoes.Count > 0 ? Tipo.Opcoes[Escolhida] : SemReceita;
 
     internal readonly List<Encomenda> _encomendas = [];
+    /// <summary>A bancada que produzia sem parar e recebeu um pedido: agora só faz o que está na fila.</summary>
+    public bool SoFila { get; internal set; }
+    /// <summary>Só faz o que está na fila, e espera parada quando ela acaba.</summary>
+    public bool PorFila => Tipo.SobEncomenda || SoFila;
+    /// <summary>A peça pronta volta para o fim da fila.</summary>
+    public bool Repetir { get; internal set; }
     /// <summary>Pedidos ainda pendentes, na ordem em que o jogador os acrescentou.</summary>
     public IReadOnlyList<Encomenda> Encomendas => _encomendas;
 
@@ -109,7 +142,7 @@ public sealed class Posto
     public Celula? LugarDoTrabalhador { get; internal set; }
 
     /// <summary>Um posto que não está na colônia: serve só para desenhar a prévia sob o cursor.</summary>
-    public static Posto Amostra(TipoPosto tipo, Celula canto, bool girado) => new(0, tipo, canto) { Girado = girado };
+    public static Posto Amostra(TipoPosto tipo, Celula canto, bool girado, int giro = 0) => new(0, tipo, canto) { Girado = girado, Giro = giro };
 
     internal Posto(int id, TipoPosto tipo, Celula canto)
     {
@@ -121,11 +154,13 @@ public sealed class Posto
 
     internal IEnumerable<(Celula Celula, string Lugar)> Celulas()
     {
-        for (var z = 0; z < Profundidade; z++)
-        for (var x = 0; x < Largura; x++)
+        // Na ordem do desenho, para o custo e as entradas caírem nos mesmos lugares em qualquer giro.
+        for (var z = 0; z < (Girado ? Profundidade : Tipo.Profundidade); z++)
+        for (var x = 0; x < (Girado ? Largura : Tipo.Largura); x++)
         {
             var lugar = Girado ? Tipo.Lugares[x][z] : Tipo.Lugares[z][x];
-            if (lugar != TipoPosto.DaOutraMetade && (!Pronto || lugar != TipoPosto.Canteiro)) yield return (new Celula(Canto.X + x, Canto.Y, Canto.Z + z), lugar);
+            var celula = Girado ? new Celula(Canto.X + x, Canto.Y, Canto.Z + z) : CelulaEm(x, z);
+            if (lugar != TipoPosto.DaOutraMetade && (!Pronto || lugar != TipoPosto.Canteiro)) yield return (celula, lugar);
         }
     }
 
@@ -136,7 +171,8 @@ public sealed class Posto
     public (float X, float Z) MeioDoLugar(Celula c)
     {
         var lado = Tipo.Lado;
-        return (Canto.X + ((c.X - Canto.X) / lado + 0.5f) * lado, Canto.Z + ((c.Z - Canto.Z) / lado + 0.5f) * lado);
+        var (x, z) = NoDesenho(c);
+        return NoMapa((x / lado + 0.5f) * lado, (z / lado + 0.5f) * lado);
     }
 
     internal void Juntar(Posto ala)

@@ -54,6 +54,14 @@ Particularidades existentes: `base:flor_amarela` e `base:flor_rosa` são decora�
 
 Campos opcionais, sem mudar a versão: `SoAceita` no posto (o que o armazém aceita) e `Recolher` no item (monte mandado recolher). Partidas sem eles abrem com o armazém aceitando tudo e nada marcado.
 
+## Campo opcional: giro do posto
+
+Sem mudar a versão: `Giro` no posto, de 0 a 3 quartos de volta. Partidas sem ele abrem com o posto sem giro. Porta e lanterna continuam em `Girado`.
+
+## Campos opcionais: fila de produção e conjuntos
+
+Sem mudar a versão: no posto, `SoFila` (bancada ou fornalha que passou a fazer só a fila) e `Repetir`; no pedido, `Conjunto` (nome) e `Lote` (separa dois pedidos do mesmo conjunto). Partidas sem eles abrem com a produção contínua de antes.
+
 ## Campos opcionais: posturas e material cavado
 
 Sem mudar a versão: no item, `Fica` (deixado no chão de propósito); na tarefa, `Deixar`; no Gelmo, `Postura`, `Avancando` e `Voltar`. Partidas sem eles abrem com o padrão.

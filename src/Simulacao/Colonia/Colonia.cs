@@ -416,7 +416,7 @@ public sealed partial class Colonia
         var submersa = obra && tarefa.Tipo == TipoTarefa.Construir && (tarefa.Peca?.Celulas.Any(_navegacao.FundoDemais) ?? _navegacao.FundoDemais(alvo));
         var alturas = submersa ? AlcanceNaAgua : obra ? AlcanceVertical : raio;
         // Numa peça comprida se trabalha ao lado de qualquer parte dela.
-        var peca = !obra ? null : tarefa.Tipo == TipoTarefa.Reparar ? CelulasDoReparo(tarefa) : (tarefa.Peca ?? Mundo.PecaEm(alvo))?.Celulas;
+        var peca = !obra ? CaixoteEm(alvo) : tarefa.Tipo == TipoTarefa.Reparar ? CelulasDoReparo(tarefa) : (tarefa.Peca ?? Mundo.PecaEm(alvo))?.Celulas;
         gelmo.Candidatas.Clear();
         for (var parte = 0; parte < (peca?.Count ?? 1); parte++)
         for (var dy = -alturas; dy <= alturas; dy++)

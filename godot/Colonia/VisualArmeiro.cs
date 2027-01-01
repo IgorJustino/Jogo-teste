@@ -33,7 +33,7 @@ public partial class VisualArmeiro : Node3D
         {
             var lote = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, Mesh = malha, InstanceCount = Colunas, VisibleInstanceCount = 0 };
             for (var i = 0; i < Colunas; i++) lote.SetInstanceTransform(i, new Transform3D(Basis.FromScale(Vector3.One * Tamanho), NoPosto * lugar(i)));
-            _guardados.Add((posto.Canto with { X = posto.Canto.X + celula }, item, lote));
+            _guardados.Add((posto.CelulaEm(celula, 0), item, lote));
             AddChild(new MultiMeshInstance3D { Multimesh = lote });
         }
     }

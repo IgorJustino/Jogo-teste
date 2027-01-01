@@ -110,6 +110,7 @@ e o que vier depois da etapa atual em `docs/mecanicas.md`.
 - Arco, besta, aljava e flechas: o mesmo comando, com `ferramentas/arqueiro.py` e `godot/modelos/arqueiro.glb`. A corda é do jogo (`ModelosArqueiro.cs`); os momentos de "atirar" e "besta" se repetem entre `gelmo.py`, `ArcoNaMao` e `BestaNaMao`.
 - Shoiko (com os lugares de pedra, toras, tábuas e barras) e cesto: o mesmo comando, com `ferramentas/mochilas.py` e `godot/modelos/shoiko.glb`; depois, com `godot/modelos/cesto.glb`.
 - Molde dos recheios (caixa, cesto e montes): o mesmo comando, com `ferramentas/recheios.py` e `godot/modelos/recheios.glb`.
+- Caixote de feira do armazém com comida: o mesmo comando, com `ferramentas/caixote_feira.py` e `godot/modelos/caixote_feira.glb`. Quem enche os quatro é `ModelosJardim.Caixotes`.
 - Estrado, caixas, pedras e toras: o mesmo comando, com `ferramentas/armazem.py` e `godot/modelos/armazem.glb`.
 - Serraria, serra, tábuas e estacas: o mesmo comando, com `ferramentas/madeira.py` e `godot/modelos/madeira.glb`.
 - Bancada de corda e tecido: o mesmo comando, com `ferramentas/corda.py` e `godot/modelos/bancada.glb`. Fotos e vídeo: `-- pasta [corda|tecido|lado|estados|giro|medidas|video-corda|video-tecido]`.

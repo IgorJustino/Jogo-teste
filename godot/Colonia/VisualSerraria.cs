@@ -32,7 +32,8 @@ public partial class VisualSerraria : Node3D
     {
         _comprida = posto.Tipo.Antigo ? 0.9f : 1.6f;
         var lugar = posto.LugarDoTrabalhador!.Value;
-        Position = new Vector3(lugar.X - posto.Canto.X + 0.5f, 0, lugar.Z - posto.Canto.Z + 0.5f);
+        var (x, z) = posto.NoDesenho(lugar);
+        Position = new Vector3(x + 0.5f, 0, z + 0.5f);
         AddChild(_inteira);
         AddChild(_aberta);
         AddChild(_po);

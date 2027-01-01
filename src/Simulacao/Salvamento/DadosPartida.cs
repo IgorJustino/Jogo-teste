@@ -29,12 +29,12 @@ internal sealed record AguaSalva(float Nivel, bool Ativa, byte[] Leito, byte[] T
 internal sealed record PlantaSalva(Planta Planta, double? Plantada, int Etapa, float EscalaFinal, float Dano = 0f, double Sara = 0, double? Fase = null, int Visitas = 0);
 internal sealed record EnxameSalvo(int Abelhas, int Favos, float Voo, int Visitas, float Mel, int Cria);
 internal sealed record ItemSalvo(string Id, string Tipo, int Quantidade, LugarSalvo Celula, string? Carregador, string? VestidoPor, bool Solto, EnxameSalvo? Enxame = null, bool Recolher = false, bool Fica = false);
-internal sealed record PedidoSalvo(string Id, string Receita, int Restante);
+internal sealed record PedidoSalvo(string Id, string Receita, int Restante, string? Conjunto = null, int Lote = 0);
 internal sealed record PonteSalva(string Id, LugarSalvo A, LugarSalvo B, LugarSalvo[] Celulas, int Cordas);
 internal sealed record PostoSalvo(string Id, string Tipo, LugarSalvo Canto, bool Pronto, bool Girado, bool Trancada,
     float Dano, bool SemCristal, string? Receita, float Gerado, bool Urgente, PedidoSalvo[] Encomendas, PonteSalva? Ponte, bool SemChao,
     float? Crescido = null, EnxameSalvo? Enxame = null, string? Planta = null, string[]? Lascas = null, int Tiros = 0, LugarSalvo[]? Trecho = null, CarrinhoSalvo? Carrinho = null,
-    string? Propria = null, int? Setor = null, string? SoAceita = null);
+    string? Propria = null, int? Setor = null, string? SoAceita = null, int Giro = 0, bool SoFila = false, bool Repetir = false);
 internal sealed record CarrinhoSalvo(string Etapa, float Andado, LugarSalvo[] Linha, Dictionary<string, int> Carga);
 internal sealed record TrilhoSalvo(string Tipo, LugarSalvo Celula);
 internal sealed record TarefaSalva(string Id, string Tipo, LugarSalvo Destino, LugarSalvo? Assento, string? Item, string? LugarDoCorpo,

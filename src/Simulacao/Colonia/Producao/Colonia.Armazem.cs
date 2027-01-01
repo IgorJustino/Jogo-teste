@@ -27,6 +27,16 @@ public sealed partial class Colonia
         return total;
     }
 
+    /// <summary>O item guardado no armazém, quantos há e quantos cabem, ou null se está vazio.</summary>
+    public (string Tipo, int Quantidade, int Cabem)? Guardado(Posto posto)
+    {
+        (string Tipo, int Quantidade, int Cabem)? tudo = null;
+        foreach (var (c, _) in posto.Celulas())
+            if (ItemEm(c) is { Quantidade: > 0 } monte && (tudo is null || tudo.Value.Tipo == monte.Tipo))
+                tudo = (monte.Tipo, (tudo?.Quantidade ?? 0) + monte.Quantidade, (tudo?.Cabem ?? 0) + Capacidade(c, monte.Tipo));
+        return tudo;
+    }
+
     /// <summary>
     /// Manda recolher na frente o que está solto na área, ou só um tipo de item. Devolve quantos montes foram marcados e
     /// quantos deles não têm hoje armazém que os receba: esses ficam marcados, esperando.

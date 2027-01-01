@@ -64,7 +64,7 @@ public partial class VisualBancadaAvancada : Node3D
         {
             var pilha = new MeshInstance3D { Transform = new Transform3D(Basis.FromScale(Vector3.One * 0.5f), NoPosto * new Vector3(onde, 0.5f, -1.9f)) };
             AddChild(pilha);
-            _prateleira.Add((posto.Canto with { X = posto.Canto.X + x }, pilha));
+            _prateleira.Add((posto.CelulaEm(x, 0), pilha));
         }
         _mostrado = new (string, int)[_prateleira.Count];
     }

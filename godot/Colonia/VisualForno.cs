@@ -67,7 +67,7 @@ public partial class VisualForno : Node3D
         if (_lugares.Count > 0 && _parceiro == parceiro && _escondido == aDireita) return;
         (_parceiro, _escondido, _desenhado) = (parceiro, aDireita, -1);
         _modelo = _fundicao ? ModelosForno.Fundicao : parceiro is null ? ModelosForno.Simples : ModelosForno.Duplo;
-        var lugar = aDireita ? _modelo.NoPosto.Translated(Vector3.Left * _posto.Largura) : _modelo.NoPosto;
+        var lugar = aDireita ? _modelo.NoPosto.Translated(Vector3.Left * _posto.Tipo.Largura) : _modelo.NoPosto;
         (_corpo.Mesh, _corpo.Transform) = (_modelo.Pecas["Corpo"], lugar);
         (_fogo.Mesh, _fogo.Transform) = (_modelo.Pecas["Fogo"], lugar);
         _corpo.Visible = !aDireita;
@@ -82,8 +82,8 @@ public partial class VisualForno : Node3D
         {
             for (var i = 0; i < _posto.Saidas.Count; i++) Pilha(_posto.Saidas[i], NaFrente, true, lugar * new Vector3((i - 1) * 1.99f, Frente, -1.02f));
             // A célula do fundo é a última pilha do abrigo.
-            for (var i = 0; i < _posto.Profundidade; i++)
-                Pilha(_posto.Canto with { Z = _posto.Canto.Z + _posto.Profundidade - 1 - i }, NoAbrigo, false, lugar * new Vector3(-3.97f, Abrigo, -(1.03f + i * 1.83f)));
+            for (var i = 0; i < _posto.Tipo.Profundidade; i++)
+                Pilha(_posto.CelulaEm(0, _posto.Tipo.Profundidade - 1 - i), NoAbrigo, false, lugar * new Vector3(-3.97f, Abrigo, -(1.03f + i * 1.83f)));
         }
         else
         {

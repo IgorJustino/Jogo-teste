@@ -37,8 +37,11 @@ public partial class VisualColonia : Node3D
     private readonly Dictionary<string, ArrayMesh> _modelosDeItens = [];
     // Onde fica o que se guarda em cada célula de posto: o meio do lugar, que pode ter 2x2, na altura do piso.
     private readonly Dictionary<Celula, (Vector3 Meio, int Lado)> _lugares = [];
+    private readonly Dictionary<Celula, float> _giroDoLugar = [];
     // Lugares com caixote.
     private readonly HashSet<Celula> _caixas = [];
+    // As células das obras por terminar.
+    private readonly HashSet<Celula> _emObra = [];
     // Lugares das bancadas: ali quem desenha as folhas e a peça pronta é a própria máquina.
     private readonly HashSet<Celula> _naBancada = [], _noForno = [], _naBigorna = [];
     // As flechas no ar.
@@ -268,7 +271,7 @@ public partial class VisualColonia : Node3D
         visual.Tamanho = visual.Tamanho == 0f ? alvo : Mathf.MoveToward(visual.Tamanho, alvo, 0.03f * delta);
         var fixo = new Vector3(1.5f, 0f, 2f);
         visual.Modelo.Scale = Vector3.One * visual.Tamanho;
-        visual.Modelo.Position = new Vector3(posto.Canto.X, posto.Canto.Y, posto.Canto.Z) + fixo * (1f - visual.Tamanho);
+        visual.Modelo.Position = NoMapa(posto).Origin + NoMapa(posto).Basis * (fixo * (1f - visual.Tamanho));
     }
 
     private void AtualizarFlechas(float mistura)
@@ -356,14 +359,15 @@ public partial class VisualColonia : Node3D
             // À mesa, come virado para ela.
             else if (gelmo.Tarefa is { Assento: not null, Posto: { } mesa } && Comendo(gelmo))
             {
-                var giro = gelmo.Posicao.X < mesa.Canto.X + mesa.Largura / 2f ? -Mathf.Pi / 2f : Mathf.Pi / 2f;
+                var noDesenho = NoMapa(mesa).AffineInverse() * ParaGodot(gelmo.Posicao);
+                var giro = (noDesenho.X < mesa.Tipo.Largura / 2f ? -Mathf.Pi / 2f : Mathf.Pi / 2f) + Angulo(mesa);
                 boneco.Corpo.Rotation = new Vector3(0, Mathf.LerpAngle(boneco.Corpo.Rotation.Y, giro, 1f - Mathf.Exp(-12f * delta)), 0);
             }
 
             // Quem tem lugar marcado no posto trabalha virado para o fundo dele.
             else if (BonecoGelmo.NoPosto(gelmo))
             {
-                boneco.Corpo.Rotation = new Vector3(0, Mathf.LerpAngle(boneco.Corpo.Rotation.Y, 0f, 1f - Mathf.Exp(-12f * delta)), 0);
+                boneco.Corpo.Rotation = new Vector3(0, Mathf.LerpAngle(boneco.Corpo.Rotation.Y, Angulo(gelmo.Tarefa!.Posto!), 1f - Mathf.Exp(-12f * delta)), 0);
                 if (_postos.TryGetValue(gelmo.Tarefa!.Posto!, out var oficina))
                 {
                     if (oficina.Serraria is { } cavalete) cavalete.Quem = gelmo;
@@ -386,7 +390,8 @@ public partial class VisualColonia : Node3D
             {
                 forno.Quem = gelmo;
                 // Trabalha virado para a boca do forno.
-                var ate = new Vector2(fundindo.Canto.X + fundindo.Largura / 2f - gelmo.Posicao.X, fundindo.Canto.Z + 0.5f - gelmo.Posicao.Z);
+                var boca = NoMapa(fundindo, new Vector3(fundindo.Tipo.Largura / 2f, 0f, 0.5f));
+                var ate = new Vector2(boca.X - gelmo.Posicao.X, boca.Z - gelmo.Posicao.Z);
                 boneco.Corpo.Rotation = new Vector3(0, Mathf.LerpAngle(boneco.Corpo.Rotation.Y, Mathf.Atan2(-ate.X, -ate.Y), 1f - Mathf.Exp(-12f * delta)), 0);
             }
 
@@ -475,15 +480,15 @@ public partial class VisualColonia : Node3D
             {
                 // Cada caixa vira para um lado, para as vizinhas não ficarem iguais.
                 var lugar = meio + Vector3.Up * (ModelosArmazem.AlturaDoRecheio(tipo, item.Quantidade) * lado / 2f);
-                visual.GlobalTransform = new Transform3D(new Basis(Vector3.Up, item.Id % 4 * Mathf.Pi / 2f), lugar);
+                visual.GlobalTransform = new Transform3D(new Basis(Vector3.Up, item.Id % 4 * Mathf.Pi / 2f + _giroDoLugar.GetValueOrDefault(item.Celula)), lugar);
             }
             else
             {
                 var giro = _naBigorna.Contains(item.Celula) || lado is ModelosArmazem.EmColuna or ModelosArmazem.EmFileira ? 0f : ModelosArmazem.EmCamadas(tipo.Forma) ? item.Id % 4 * Mathf.Pi / 2f : lado == 2 ? 0f : item.Id * 1.7f;
-                visual.GlobalTransform = new Transform3D(new Basis(Vector3.Up, giro), meio);
+                visual.GlobalTransform = new Transform3D(new Basis(Vector3.Up, giro + _giroDoLugar.GetValueOrDefault(item.Celula)), meio);
             }
             // Nas costas de um Gelmo, quem aparece é a mochila, que já vem com a carga.
-            visual.Visible = item.Carregador is null ? !soltas && !(_naBancada.Contains(item.Celula) && VisualBancada.Mostra(item.Tipo)) && !_noForno.Contains(item.Celula) : ModelosCarga.PorCima(tipo);
+            visual.Visible = item.Carregador is null ? !soltas && !_emObra.Contains(item.Celula) && !(_naBancada.Contains(item.Celula) && VisualBancada.Mostra(item.Tipo)) && !_noForno.Contains(item.Celula) : ModelosCarga.PorCima(tipo);
             if (Corte.Esconde(item.Carregador?.Celula.Y ?? item.Celula.Y)) visual.Visible = false;
             // O monte sem modelo por quantidade cresce inteiro.
             if (naCaixa) visual.Scale = Vector3.One * (lado / 2f);
@@ -735,21 +740,23 @@ public partial class VisualColonia : Node3D
     private readonly MultiMesh _caixasVermelhas = new() { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D };
     // Os montes que o jogador mandou recolher.
     private readonly MultiMesh _caixasDeLimpeza = new() { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D };
+    private readonly MultiMesh _caixasDeTora = new() { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D };
     private readonly MultiMesh _caixasDeReparo = new() { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D };
 
     /// <summary>Só as arestas de um cubo de um bloco, para a caixa vermelha do que vai ser destruído.</summary>
-    private void PrepararCaixas(MultiMesh caixas, Color cor)
+    private void PrepararCaixas(MultiMesh caixas, Color cor, Vector3? medida = null)
     {
         var arestas = new SurfaceTool();
         var barra = new BoxMesh();
-        const float lado = 1.06f, grossura = 0.07f;
+        const float grossura = 0.05f;
+        var lados = medida ?? Vector3.One * 1.06f;
         for (var eixo = 0; eixo < 3; eixo++)
             for (var canto = 0; canto < 4; canto++)
             {
                 Vector3 tamanho = Vector3.One * grossura, centro = Vector3.Zero;
-                tamanho[eixo] = lado + grossura;
-                centro[(eixo + 1) % 3] = (canto & 1) == 0 ? -lado / 2 : lado / 2;
-                centro[(eixo + 2) % 3] = (canto & 2) == 0 ? -lado / 2 : lado / 2;
+                tamanho[eixo] = lados[eixo] + grossura;
+                centro[(eixo + 1) % 3] = lados[(eixo + 1) % 3] * ((canto & 1) == 0 ? -0.5f : 0.5f);
+                centro[(eixo + 2) % 3] = lados[(eixo + 2) % 3] * ((canto & 2) == 0 ? -0.5f : 0.5f);
                 arestas.AppendFrom(barra, 0, new Transform3D(Basis.FromScale(tamanho), centro));
             }
         caixas.Mesh = arestas.Commit();
@@ -773,16 +780,27 @@ public partial class VisualColonia : Node3D
         {
             PrepararCaixas(_caixasVermelhas, Vermelho);
             PrepararCaixas(_caixasDeLimpeza, new Color("ffd34d"));
+            PrepararCaixas(_caixasDeTora, new Color("ffd34d"), ModelosArmazem.Tora.GetAabb().Size * 1.06f);
             PrepararCaixas(_caixasDeReparo, new Color("6fe05f"));
         }
         _caixasVermelhas.VisibleInstanceCount = 0;
         _caixasDeLimpeza.VisibleInstanceCount = 0;
+        _caixasDeTora.VisibleInstanceCount = 0;
         _caixasDeReparo.VisibleInstanceCount = 0;
         foreach (var item in _colonia.ParaRecolher())
         {
             if (item.Celula.Y >= Corte.Altura) continue;
-            var i = Reservar(_caixasDeLimpeza);
-            _caixasDeLimpeza.SetInstanceTransform(i, new Transform3D(Basis.Identity.Scaled(Vector3.One * 0.8f), ParaGodot(item.Celula.Centro) + Vector3.Up * 0.4f));
+            // As toras caem deitadas fora do meio da célula: a marca abraça cada uma onde ela está.
+            var marcadas = 0;
+            foreach (var tora in _toras.Desenhos(item))
+            {
+                var i = Reservar(_caixasDeTora);
+                _caixasDeTora.SetInstanceTransform(i, tora.Transform.TranslatedLocal(ModelosArmazem.Tora.GetAabb().GetCenter()));
+                marcadas++;
+            }
+            if (marcadas > 0) continue;
+            var k = Reservar(_caixasDeLimpeza);
+            _caixasDeLimpeza.SetInstanceTransform(k, new Transform3D(Basis.Identity.Scaled(Vector3.One * 0.8f), ParaGodot(item.Celula.Centro) + Vector3.Up * 0.4f));
         }
         foreach (var g in _colonia.Gelmos)
             if (g.Tarefa is { } atual) _emMaos.Add(atual);
@@ -931,10 +949,10 @@ public partial class VisualColonia : Node3D
                 var modelo = new MeshInstance3D
                 {
                     // Em obra, o estrado faz parte da silhueta: o de madeira por baixo dela piscava.
-                    Mesh = posto.Pronto && posto.Ponte is null && posto.Trecho is null && posto.Tipo.Porta is null && posto.Principal is null ? ModelosArmazem.Estrado(posto.Largura, posto.Profundidade) : null,
-                    Position = new Vector3(posto.Canto.X, posto.Canto.Y, posto.Canto.Z),
+                    Mesh = posto.Pronto && posto.Ponte is null && posto.Trecho is null && posto.Tipo.Porta is null && posto.Principal is null ? ModelosArmazem.Estrado(posto.Tipo.Largura, posto.Tipo.Profundidade) : null,
+                    Transform = NoMapa(posto),
                 };
-                var texto = CriarTexto(new Vector3(posto.Ala is not null ? 1.5f : posto.Principal is not null ? 3.5f : posto.Largura / 2f, posto.Tipo.Porta is { } vao ? vao.Altura + 0.5f : posto.Tipo.Sentinela is not null ? 3.4f : 2.3f, posto.Profundidade / 2f));
+                var texto = CriarTexto(new Vector3(posto.Ala is not null ? 1.5f : posto.Principal is not null ? 3.5f : posto.Tipo.Largura / 2f, posto.Tipo.Porta is { } vao ? vao.Altura + 0.5f : posto.Tipo.Sentinela is not null ? 3.4f : 2.3f, posto.Tipo.Profundidade / 2f));
                 modelo.AddChild(texto);
                 AddChild(modelo);
                 _postos.Add(posto, visual = new VisualDePosto { Modelo = modelo, Texto = texto });
@@ -1075,16 +1093,25 @@ public partial class VisualColonia : Node3D
             if (visual.Forno is not { } forno || posto.Tipo.Id != "base:fornalha") continue;
             // Conta quantos há em fila à esquerda: os pares são formados a partir da ponta.
             var antes = 0;
-            for (var x = posto.Canto.X - posto.Largura; FornoEm(posto, x) is not null; x -= posto.Largura) antes++;
+            while (FornoEm(posto, -antes - 1) is not null) antes++;
             var aDireita = antes % 2 == 1;
-            forno.Unir(FornoEm(posto, posto.Canto.X + (aDireita ? -posto.Largura : posto.Largura)), aDireita);
+            forno.Unir(FornoEm(posto, aDireita ? -1 : 1), aDireita);
         }
     }
 
-    private VisualForno? FornoEm(Posto vizinho, int x)
+    private VisualForno? FornoEm(Posto vizinho, int casas)
     {
+        var canto = vizinho.Canto;
+        var passo = casas * vizinho.Tipo.Largura;
+        canto = vizinho.Giro switch
+        {
+            1 => canto with { Z = canto.Z - passo },
+            2 => canto with { X = canto.X - passo },
+            3 => canto with { Z = canto.Z + passo },
+            _ => canto with { X = canto.X + passo },
+        };
         foreach (var (posto, visual) in _postos)
-            if (visual.Forno is not null && posto.Tipo == vizinho.Tipo && posto.Canto == (vizinho.Canto with { X = x })) return visual.Forno;
+            if (visual.Forno is not null && posto.Tipo == vizinho.Tipo && posto.Giro == vizinho.Giro && posto.Canto == canto) return visual.Forno;
         return null;
     }
 
@@ -1092,26 +1119,33 @@ public partial class VisualColonia : Node3D
     private void AtualizarLugares()
     {
         _caixas.Clear();
+        _emObra.Clear();
         _naBancada.Clear();
         _noForno.Clear();
         _naBigorna.Clear();
         _lugares.Clear();
+        _giroDoLugar.Clear();
         foreach (var (posto, visual) in _postos)
             for (var z = 0; z < posto.Profundidade; z++)
                 for (var x = 0; x < posto.Largura; x++)
                 {
                     var c = new Celula(posto.Canto.X + x, posto.Canto.Y, posto.Canto.Z + z);
                     // Na bancada de duas metades, cada uma cuida só das células dela.
-                    if (posto.Tipo.Lugares[posto.Girado ? x : z][posto.Girado ? z : x] is var lugar && lugar == TipoPosto.DaOutraMetade) continue;
+                    var (dx, dz) = posto.NoDesenho(c);
+                    if (posto.Tipo.Lugares[dz][dx] is var lugar && lugar == TipoPosto.DaOutraMetade) continue;
+                    if (posto.Giro != 0) _giroDoLugar[c] = Angulo(posto);
                     var (mx, mz) = posto.MeioDoLugar(c);
                     var piso = ModelosArmazem.TemEstrado(visual.Modelo.Mesh) ? ModelosArmazem.Piso : posto.Tipo.Porta is null ? PisoDosPostos : 0f;
+                    // O que já chegou a uma obra conta, mas não aparece: a silhueta fica limpa.
+                    if (!posto.Pronto) _emObra.Add(c);
                     // Na montagem, o material ocupa uma célula por lugar.
                     if (!posto.Pronto) (mx, mz) = (c.X + 0.5f, c.Z + 0.5f);
                     _lugares[c] = (new Vector3(mx, posto.Canto.Y + piso, mz), posto.Pronto ? posto.Tipo.Lado : 1);
                     // Um estrado de 1 bloco por 2 de fundo: a tora ocupa os dois, e cada célula empilha de um lado.
                     if (posto.Pronto && !posto.Tipo.Universal && _colonia.ItemGuardadoEm(c) == "base:lenha" && (visual.Modelo.Mesh == ModelosArmazem.Serraria || visual.Modelo.Mesh == ModelosArmazem.SerrariaEstreita || visual.Modelo.Mesh == ModelosArmazem.DepositoDeMadeira))
                     {
-                        _lugares[c] = (new Vector3(mx + (z == 0 ? -1f : 1f) * (ModelosArmazem.RaioDaTora + 0.01f), posto.Canto.Y + piso, posto.Canto.Z + 1f), ModelosArmazem.EmColuna);
+                        var meio = NoMapa(posto).AffineInverse() * new Vector3(mx, posto.Canto.Y, mz);
+                        _lugares[c] = (NoMapa(posto, new Vector3(meio.X + (dz == 0 ? -1f : 1f) * (ModelosArmazem.RaioDaTora + 0.01f), piso, 1f)), ModelosArmazem.EmColuna);
                         continue;
                     }
                     if (posto is { Pronto: true, Tipo.Universal: true })
@@ -1130,7 +1164,7 @@ public partial class VisualColonia : Node3D
                     // A peça pronta fica em cima da bigorna ou da mesa, virada como foi feita.
                     if ((visual.Forja is not null || visual.BancadaDeArco is not null) && posto.Saidas.Count > 0 && c == posto.Saidas[0])
                     {
-                        _lugares[c] = (ParaGodot(new System.Numerics.Vector3(posto.Canto.X, posto.Canto.Y, posto.Canto.Z)) + (visual.Forja is not null ? VisualForja.Bigorna : VisualBancadaDeArco.Mesa), 1);
+                        _lugares[c] = (NoMapa(posto, visual.Forja is not null ? VisualForja.Bigorna : VisualBancadaDeArco.Mesa), 1);
                         _naBigorna.Add(c);
                         continue;
                     }
@@ -1144,7 +1178,7 @@ public partial class VisualColonia : Node3D
                     {
                         if (lugar == "#>")
                         {
-                            _lugares[c] = (ParaGodot(new System.Numerics.Vector3(posto.Canto.X, posto.Canto.Y, posto.Canto.Z)) + VisualBancadaAvancada.Mesa(posto.Principal is not null), 1);
+                            _lugares[c] = (NoMapa(posto, VisualBancadaAvancada.Mesa(posto.Principal is not null)), 1);
                             _naBigorna.Add(c);
                         }
                         else _noForno.Add(c);
@@ -1169,7 +1203,7 @@ public partial class VisualColonia : Node3D
         if (_caixotes.InstanceCount < _caixas.Count) _caixotes.InstanceCount = _caixas.Count * 2;
         var i = 0;
         foreach (var c in _caixas)
-            if (!Corte.Esconde(c.Y)) _caixotes.SetInstanceTransform(i++, new Transform3D(Basis.FromScale(Vector3.One * (_lugares[c].Lado / 2f)), _lugares[c].Meio));
+            if (!Corte.Esconde(c.Y)) _caixotes.SetInstanceTransform(i++, new Transform3D(new Basis(Vector3.Up, _giroDoLugar.GetValueOrDefault(c)).Scaled(Vector3.One * (_lugares[c].Lado / 2f)), _lugares[c].Meio));
         _caixotes.VisibleInstanceCount = i;
     }
 

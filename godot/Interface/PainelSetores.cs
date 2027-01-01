@@ -14,7 +14,7 @@ namespace Jogo;
 /// </summary>
 public partial class PainelSetores : JanelaViva
 {
-    private const float Largura = 376, Topo = 108, Fundo = 998;
+    private const float Largura = 376, Topo = 108, Fundo = 978;
 
     private sealed record Servico(TipoSetor Tipo, string Nome, string Icone, string Tecla, string Novo, string Feito, (string Texto, string Ordem)[] Ordens);
 
@@ -31,6 +31,9 @@ public partial class PainelSetores : JanelaViva
         new(TipoSetor.Plantacao, "Plantação", "plantar", "H", "Nova plantação", "Canteiro, já plantado", [("Escolher o que plantar", "plantar")]),
     ];
 
+    /// <summary>Quanto os botões de serviço ocupam à direita, para a barra de ordens não passar por baixo.</summary>
+    public static float LarguraDaBarra => 8 + Servicos.Length * BarraDeOrdens.Passo;
+
     private Colonia _colonia = null!;
     private Catalogos _catalogos = null!;
     private Controles _controles = null!;
@@ -40,7 +43,6 @@ public partial class PainelSetores : JanelaViva
     private Panel _aba = null!;
     private ScrollContainer _rolagem = null!;
     private Control _lista = null!;
-    private Button _destino = null!;
     private Servico? _aberta;
     private bool _recolhido;
     private Setor? _renomeando, _desfazendo;
@@ -64,21 +66,19 @@ public partial class PainelSetores : JanelaViva
         SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         MouseFilter = MouseFilterEnum.Ignore;
 
-        var barra = Estilo.Painel(this, 1912 - 8 - Servicos.Length * 58, 1010, 8 + Servicos.Length * 58, 64);
+        var barra = Estilo.Painel(this, 1912 - LarguraDaBarra, 1078 - BarraDeOrdens.Lado - 14, LarguraDaBarra, BarraDeOrdens.Lado + 14);
         for (var i = 0; i < Servicos.Length; i++)
         {
             var servico = Servicos[i];
-            var quadro = Quadro.Criar(barra, Estilo.Icone(servico.Icone), 6 + i * 58, 5, 54, () => Apertar(servico),
+            var quadro = Quadro.Criar(barra, Estilo.Icone(servico.Icone), 6 + i * BarraDeOrdens.Passo, 7, BarraDeOrdens.Lado, () => Apertar(servico),
                 servico.Nome + (servico.Icone == "tunel" ? ": corredores de 3 ou 5 de largura. C de novo, com a pá na mão, pega o túnel" : servico.Icone == "cavar" ? ": arraste sobre minérios e pedras da superfície. Ctrl + clique direito marca um bloco só" : servico.Tecla == "" ? ": seus setores de construção" : $": setores e prioridades. {servico.Tecla} pega a ferramenta"), servico.Tecla, servico.Nome, true);
-            var conta = Estilo.Painel(quadro, 41, -6, 18, 18);
+            var conta = Estilo.Painel(quadro, BarraDeOrdens.Lado - 17, -7, 22, 22);
             conta.MouseFilter = MouseFilterEnum.Ignore;
             var bolinha = Estilo.Moldura(new Color("d9822b"), new Color("1a1410"), 1);
-            bolinha.SetCornerRadiusAll(9);
+            bolinha.SetCornerRadiusAll(11);
             conta.AddThemeStyleboxOverride("panel", bolinha);
-            _botoes.Add((quadro, conta, Estilo.Texto(conta, "", 0, 0, 18, 18, 13, lado: HorizontalAlignment.Center)));
+            _botoes.Add((quadro, conta, Estilo.Texto(conta, "", 0, 0, 22, 22, 15, lado: HorizontalAlignment.Center)));
         }
-
-        _destino = Estilo.Botao(this, "", 785, 980, 350, 28, Trocar, "O que você posicionar entra neste setor. Clique para trocar", Estilo.Leve, Estilo.Traco with { A = 0.35f }, 2);
 
         _aba = Estilo.Painel(this, 1912 - Largura, Topo, Largura, 200);
         _aba.Visible = false;
@@ -146,28 +146,12 @@ public partial class PainelSetores : JanelaViva
         Renovar();
     }
 
-    /// <summary>Passa as próximas obras para o setor seguinte.</summary>
-    private void Trocar()
-    {
-        var obras = _colonia.Setores.Where(s => s.Tipo == TipoSetor.Obras).ToList();
-        if (obras.Count < 2)
-        {
-            Abrir(Servicos[0]);
-            return;
-        }
-        _colonia.Ativar(obras[(obras.IndexOf(_colonia.Ativo(TipoSetor.Obras)!) + 1) % obras.Count]);
-        MostrarDestino();
-        Renovar();
-    }
-
     // ---- O que fica sempre na tela ----
 
     public override void _Process(double delta)
     {
         if (_colonia is null) return;
         Acender();
-        // A fileira de opções da barra abre no lugar do aviso, que vai para o lado.
-        _destino.Position = _controles.BarraAberta ? new Vector2(320, 1030) : new Vector2(785, 980);
         if ((_espera -= Relogio.Real) <= 0)
         {
             _espera = 0.5;
@@ -178,24 +162,8 @@ public partial class PainelSetores : JanelaViva
                 conta.Visible = quantos > 0;
                 numero.Text = quantos.ToString();
             }
-            MostrarDestino();
         }
         base._Process(delta);
-    }
-
-    private string _destinoMostrado = "";
-
-    private void MostrarDestino()
-    {
-        var setor = _colonia.Ativo(TipoSetor.Obras);
-        var chave = setor is null ? "novo" : $"{setor.Id} {setor.Nome}";
-        if (_destinoMostrado == chave) return;
-        _destinoMostrado = chave;
-        Estilo.Esvaziar(_destino);
-        Estilo.Texto(_destino, "Novas obras vão para", 10, 0, 160, 28, 15, Estilo.Fraca);
-        Pecas.Marca(_destino, setor, 176, 8);
-        Estilo.Texto(_destino, setor?.Nome ?? "Obra 1", 195, 0, 130, 28, 15).TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
-        _destino.Em(new Simbolo("abre"), 330, 8, 12, 12);
     }
 
     // ---- A lista de setores ----
@@ -265,7 +233,6 @@ public partial class PainelSetores : JanelaViva
         _recolhido = _colonia.Ativo(setor.Tipo) == setor && !_recolhido;
         _colonia.Ativar(setor);
         (_renomeando, _desfazendo) = (null, null);
-        MostrarDestino();
         Renovar();
     }
 
@@ -379,7 +346,6 @@ public partial class PainelSetores : JanelaViva
         {
             _colonia.DesfazerSetor(setor);
             _desfazendo = null;
-            MostrarDestino();
         }
         Atualizar();
     }

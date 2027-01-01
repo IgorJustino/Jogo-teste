@@ -73,6 +73,13 @@
     "id": "base:armeiro", "nome": "forja", "sobEncomenda": true,
     "lugares": [["#3", "#", "#>"], ["1", "2", "x"]],
     "custo": { "base:lenha": 4, "base:bloco_pedra": 1, "base:barra_cobre": 1 }, "montagem": 8,
+    "conjuntos": [
+      { "aba": "Cobre", "nome": "Guerreiro", "pecas": ["base:espada_cobre", "base:escudo_cobre", "base:capacete_cobre", "base:armadura_cobre"] },
+      { "aba": "Ferro", "nome": "Guerreiro", "pecas": ["base:espada", "base:escudo", "base:capacete", "base:armadura"] },
+      { "aba": "Ferro", "nome": "Lanceiro", "pecas": ["base:lanca", "base:capacete_chapeu", "base:armadura_gibao"] },
+      { "aba": "Bronze", "nome": "Guerreiro", "pecas": ["base:espada_liga", "base:escudo_liga", "base:capacete_liga", "base:armadura_liga"] },
+      { "aba": "Bronze", "nome": "Lanceiro", "pecas": ["base:lanca_liga", "base:escudo_grande", "base:capacete_lanca", "base:armadura_liga"] }
+    ],
     "receitas": [
       { "aba": "Ferro", "entra": { "base:barra_ferro": 4, "base:tabua": 2 }, "sai": "base:espada", "segundos": 25, "acao": "forjando espada" },
       { "aba": "Ferro", "entra": { "base:barra_ferro": 4, "base:tabua": 8 }, "sai": "base:escudo", "segundos": 25, "acao": "montando escudo" },
@@ -123,9 +130,14 @@
     "id": "base:bancada_arco", "nome": "bancada do arqueiro", "sobEncomenda": true,
     "lugares": [["#", "#>", "#"], ["1", "x", "2"]],
     "custo": { "base:lenha": 4, "base:tabua": 4, "base:corda": 2 }, "montagem": 8,
+    "conjuntos": [
+      { "nome": "Arqueiro", "pecas": ["base:arco", "base:flecha_pedra", "base:capacete_chapeu", "base:armadura_gibao"] }
+    ],
     "receitas": [
       { "entra": { "base:lenha": 1, "base:corda": 2 }, "sai": "base:arco", "segundos": 20, "acao": "entalhando arco" },
-      { "entra": { "base:tabua": 1, "base:cascalho": 5 }, "sai": "base:flecha_pedra", "quantidade": 20, "segundos": 15, "acao": "fazendo flechas" }
+      { "entra": { "base:tabua": 1, "base:cascalho": 5 }, "sai": "base:flecha_pedra", "quantidade": 20, "segundos": 15, "acao": "fazendo flechas" },
+      { "entra": { "base:barra_ferro": 1 }, "sai": "base:capacete_chapeu", "segundos": 10, "acao": "moldando chapéu" },
+      { "entra": { "base:barra_ferro": 1, "base:tecido": 5 }, "sai": "base:armadura_gibao", "segundos": 10, "acao": "costurando gibão" }
     ]
   },
   {

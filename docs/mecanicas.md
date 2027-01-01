@@ -24,7 +24,7 @@ Decisão: a função do Gelmo vem do equipamento que ele usa, não de uma profis
 
 **B. Pedra e estoque**
 - Cavar o chão ou minerar rocha externa gera cascalho.
-- Armazém (`base:deposito`, tecla P): o único, 2x2, por 2 toras. Guarda qualquer item, um tipo por vez, e toma a forma do que está dentro: toras entre estacas, caixa para material solto, pilhas para o resto. Vazio, é só o estrado e aceita outra coisa.
+- Armazém (`base:deposito`, tecla P): o único, 2x2, por 2 toras. Guarda qualquer item, um tipo por vez, e toma a forma do que está dentro: toras entre estacas, caixa para material solto, pilhas para o resto. Vazio, é só o estrado e aceita outra coisa. É um caixote fechado: os Gelmos dão a volta e alcançam o que está nele por qualquer lado.
   Cabem 9 toras, 4 pedras, 100 de cascalho, minério, fibra ou flechas, e quatro pilhas dos outros itens. Os Gelmos enchem o que já tem aquele item antes de ocupar um vazio. A caixa que chega a 100 cascalhos vira ali mesmo uma pilha de 4 pedras, sem ninguém talhar.
   Só não entram as lascas e o cristal do Coração e as colmeias (`foraDoArmazem`, em `itens.json`). Os guardadores antigos (estrado 4x4, armazém 4x4, depósito de madeira, estrado de barras, caixa de flechas e armeiro) continuam nas partidas salvas, mas saíram do menu (`antigo`, em `postos.json`).
   As pilhas mostram a quantidade, e cada camada de pedras, tábuas ou barras cruza a de baixo (só visual).
@@ -107,7 +107,7 @@ Decisão: a função do Gelmo vem do equipamento que ele usa, não de uma profis
 - A árvore-mãe sustenta 2, 4, 6 e 8, conforme o tamanho dela. As obras também contam.
 
 ### Arqueiro: arco, flecha de pedra, bancada e caixa
-- Bancada do arqueiro (`base:bancada_arco`, 3x2): 4 toras, 4 tábuas e 2 cordas. Por encomenda: arco (1 tora e 2 cordas, 20 s) e 20 flechas de pedra (1 tábua e 5 cascalhos, 15 s).
+- Bancada do arqueiro (`base:bancada_arco`, 3x2): 4 toras, 4 tábuas e 2 cordas. Por encomenda: arco (1 tora e 2 cordas, 20 s) e 20 flechas de pedra (1 tábua e 5 cascalhos, 15 s). Também faz o chapéu de ferro (1 barra de ferro, 10 s) e o gibão (1 barra de ferro e 5 tecidos, 10 s), para o conjunto "Arqueiro" sair todo da mesma bancada.
 - Flechas: 100 por armazém.
 - Arco: alcance 18, um tiro a cada 2 s, dano da flecha (pedra: 16, medido em simulação). Cada bloco de altura acima do alvo soma 1 de alcance, até 6. Ocupa as duas mãos: vestir o arco tira espada e escudo, e vice-versa.
 - A aljava vem com o arco e leva 20 flechas de um tipo. O arqueiro vai buscá-las sozinho quando não há Ocos ou quando acabam: é a única exceção ao "equipado só luta". Não vai a um monte com um Oco a 8 blocos.
@@ -130,12 +130,10 @@ Decisão: a função do Gelmo vem do equipamento que ele usa, não de uma profis
 - Armadura: 6 barras de ferro, 35 s. Evita 25% do dano recebido e reduz a velocidade de andar em 10%, no lugar `peito`.
 - Cada peça ocupa uma pilha e uma carga de 1. Custos, tempos, golpe, defesa, lentidão e lugar no corpo vêm dos JSONs do mod.
   O martelo habitual continua disponível para trabalhar e tem golpe 8; sua definição está em `itens.json`, sem receita ou entrega própria.
-- Clicar na bancada abre o painel com o custo, tempo e efeitos de cada peça (golpe, defesa e lentidão), mais e menos, quantidades pendentes e a fila em ordem de produção.
-  O fundo é quase opaco; as peças ficam em abas (Cobre, Ferro, Bronze e Trilhos; campo `aba` da receita) num painel do tamanho do conteúdo, posicionado dentro da tela mesmo ao clicar perto da borda. A fila tem rolagem própria.
-  Mais acrescenta uma peça ao fim; menos cancela uma peça do último pedido pendente daquele tipo. Também se pode encomendar antes de a montagem acabar.
+- Clicar na bancada abre a janela, embaixo e no meio da tela: abas de metal (campo `aba` da receita), o que a peça da vez precisa e já tem, os conjuntos completos, os botões "Fazer" e a fila peça por peça. Ver "Fila e conjuntos". Também se pode encomendar antes de a montagem acabar.
 - A bancada só recebe material e trabalha para o primeiro pedido da fila. Guarda apenas os ingredientes da próxima peça, inclusive
   quando a carga normal da viagem seria maior. As receitas usam as mesmas três entradas (`1`, `2` e `#3`), adaptadas aos ingredientes do pedido atual.
-  Sem pedido, não puxa barras, tora nem fibra. Os demais postos continuam com produção contínua.
+  Sem pedido, a forja e as bancadas de arco não puxam barras, tora nem fibra. Os demais postos produzem sem parar até receberem uma fila.
 - Cancelar devolve ao chão o material entregue e larga a carga em trânsito, liberando as reservas. O tempo de trabalho parcial se perde,
   mas os ingredientes só são gastos quando a peça fica pronta. O próximo pedido assume a bancada; cancelar não afeta peças já produzidas.
 - Uma peça cabe na saída. Cheia, a bancada espera com "saída cheia"; sem ingredientes, mostra o item e a quantidade que faltam.
@@ -435,6 +433,15 @@ Os demais números ficam em `blocos.json`, `itens.json` e `plantas.json`.
 `sobEncomenda: true` ativa a fila do jogador; ausente, conserva a produção contínua. Equipamentos usam
 `equipamento: { "lugar": "mao_d", "golpe": 16, "defesa": 0 }` em `itens.json`; defesa é uma fração de 0 a 1.
 
+## Fila e conjuntos
+
+Vale para todo posto de um trabalhador que tenha mais de uma receita de item, ou `sobEncomenda`: bancada, fornalha, forja e bancadas de arco.
+
+- Em "Fazer", o clique soma 1 e o botão direito tira 1. O número no canto é quanto está pedido.
+- A fila mostra uma peça por quadro, na ordem em que sai; clicar num quadro tira aquela peça. "Limpar" esvazia. "Repetir" manda o que saiu de volta para o fim da fila.
+- Conjuntos (campo `conjuntos` em `postos.json`): um clique põe todas as peças na fila, marcadas com o nome do conjunto. Forja: guerreiro de cobre, e guerreiro e lanceiro de ferro e de bronze. Bancada do arqueiro: arqueiro (arco, 20 flechas de pedra, chapéu de ferro e gibão). A bancada avançada não tem conjunto.
+- Bancada e fornalha sem pedido continuam produzindo sem parar (quadro "∞" na fila). Com o primeiro pedido, passam a fazer só a fila. "Limpar" e depois "Repetir" volta à produção sem parar.
+
 ## Problema nº 1: trabalhador que trava ou ignora ordem
 
 **Regra:** nenhuma ordem some em silêncio. Ela é executada, fica em espera com motivo visível,
@@ -471,8 +478,9 @@ defende o castelo.
 
 ## Armazém e limpeza
 
-- Clicando num armazém pronto se escolhe o que ele aceita: tudo, nada ou um item só. O que já não pode ficar nele é levado para outro lugar; sem outro, espera ali, e a ficha mostra quantos montes esperam.
-- Limpar (Z, ou a roda do botão direito): o que está solto na área, ou só um tipo, vai na frente para o armazém (prioridade alta) e ganha uma caixa amarela. Sem armazém que o receba, fica marcado até haver um. Ctrl + direito desmarca.
+- Clicando num armazém pronto abre um cartão com o item guardado, a quantidade, quanto cabe e o que ele aceita. O botão "Escolher item" abre a lista: qualquer um, nada ou um item só. O que já não pode ficar nele é levado para outro lugar; sem outro, espera ali, e a ficha mostra quantos montes esperam.
+- Bancadas e demais postos giram para os quatro lados: R avança um quarto de volta, ou aperte o botão esquerdo, arraste para onde a frente deve olhar e solte. A porta continua só com as duas direções do muro, e a lanterna, em pé ou pendurada. Na obra não aparece o material já entregue: só a silhueta.
+- Limpar (Z, ou a roda do botão direito): o que está solto na área, ou só um tipo, vai na frente para o armazém (prioridade alta) e ganha uma caixa amarela (nas toras soltas, uma em volta de cada tora). Sem armazém que o receba, fica marcado até haver um. Ctrl + direito desmarca.
 
 ## Reparo
 
