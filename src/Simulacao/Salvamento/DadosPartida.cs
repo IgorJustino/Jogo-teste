@@ -28,24 +28,24 @@ internal sealed record AguaSalva(float Nivel, bool Ativa, byte[] Leito, byte[] T
     float[] ParaX, float[] ParaZ, byte[] PisoMinimo, int[] Nascente, int[] Foz, int X0, int X1);
 internal sealed record PlantaSalva(Planta Planta, double? Plantada, int Etapa, float EscalaFinal, float Dano = 0f, double Sara = 0, double? Fase = null, int Visitas = 0);
 internal sealed record EnxameSalvo(int Abelhas, int Favos, float Voo, int Visitas, float Mel, int Cria);
-internal sealed record ItemSalvo(string Id, string Tipo, int Quantidade, LugarSalvo Celula, string? Carregador, string? VestidoPor, bool Solto, EnxameSalvo? Enxame = null);
+internal sealed record ItemSalvo(string Id, string Tipo, int Quantidade, LugarSalvo Celula, string? Carregador, string? VestidoPor, bool Solto, EnxameSalvo? Enxame = null, bool Recolher = false);
 internal sealed record PedidoSalvo(string Id, string Receita, int Restante);
 internal sealed record PonteSalva(string Id, LugarSalvo A, LugarSalvo B, LugarSalvo[] Celulas, int Cordas);
 internal sealed record PostoSalvo(string Id, string Tipo, LugarSalvo Canto, bool Pronto, bool Girado, bool Trancada,
     float Dano, bool SemCristal, string? Receita, float Gerado, bool Urgente, PedidoSalvo[] Encomendas, PonteSalva? Ponte, bool SemChao,
     float? Crescido = null, EnxameSalvo? Enxame = null, string? Planta = null, string[]? Lascas = null, int Tiros = 0, LugarSalvo[]? Trecho = null, CarrinhoSalvo? Carrinho = null,
-    string? Propria = null, int? Setor = null);
+    string? Propria = null, int? Setor = null, string? SoAceita = null);
 internal sealed record CarrinhoSalvo(string Etapa, float Andado, LugarSalvo[] Linha, Dictionary<string, int> Carga);
 internal sealed record TrilhoSalvo(string Tipo, LugarSalvo Celula);
 internal sealed record TarefaSalva(string Id, string Tipo, LugarSalvo Destino, LugarSalvo? Assento, string? Item, string? LugarDoCorpo,
     string? Dono, bool Automatica, string Estado, string Motivo, string? Executor, string? Posto, string? Descricao,
     string Categoria, bool Urgente, string? Especie, double? UltimoTeste, double ProximoTeste,
-    PecaSalva? Peca = null, int Entregues = 0, string? Propria = null, int? Setor = null, string? Servico = null, int? Degrau = null);
+    PecaSalva? Peca = null, int Entregues = 0, string? Propria = null, int? Setor = null, string? Servico = null, int? Degrau = null, bool Demolir = false);
 internal sealed record GelmoSalvo(string Id, string Nome, LugarSalvo Celula, PontoSalvo Posicao, string Motivo,
     bool Nadando, bool Caindo, float Vida, string? Inimigo, bool Desmaiado, bool Ferido, bool LutaOrdenada,
     float Golpe, double DesmaiadoAte, double SemLutarAte, double ProximoDescanso, float VelocidadeDeQueda,
     float InicioDaQueda, bool Tonto, double TontoAte, float Saciedade, string MotivoDaFome, double ProximaRefeicao, float Trabalho,
-    int Flechas = 0, string? TipoDeFlecha = null, LugarSalvo? Guarda = null, float Levantada = 1f, int? Setor = null, bool Parado = false, bool Segurando = false);
+    int Flechas = 0, string? TipoDeFlecha = null, LugarSalvo? Guarda = null, float Levantada = 1f, int? Setor = null, bool Parado = false, bool Segurando = false, bool Recolhendo = false, double Espera = 0);
 internal sealed record FlechaSalva(string Tipo, PontoSalvo De, string Alvo, float Dano, float Voo, float Falta, float Atravessa = 0f);
 internal sealed record OcoSalvo(string Id, LugarSalvo Saida, LugarSalvo Celula, PontoSalvo Posicao, float Vida,
     bool ComCoracao, bool DaOnda, float Tempo, float Perdido, double ProximaBusca,

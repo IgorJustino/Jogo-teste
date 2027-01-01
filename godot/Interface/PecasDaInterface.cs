@@ -73,7 +73,7 @@ public static class Pecas
     private static readonly Color[] CoresDosSetores = [new("5fb8ff"), new("c79bff"), new("6fe0c0"), new("ff9d4a"), new("e8cf5a"), new("a6e060"), new("ff9fc4"), new("f27d72"), new("8fd0e8"), new("e6e37a")];
     private static readonly Color Cheia = new("e09238"), Feita = new("8fb84a"), Escura = new("14100d");
 
-    public static Color CorDe(Setor? setor) => setor is null ? new Color("9fc8dc") : CoresDosSetores[(setor.Id - 1) % CoresDosSetores.Length];
+    public static Color CorDe(Setor? setor) => setor is null ? Silhueta.Azul : CoresDosSetores[(setor.Id - 1) % CoresDosSetores.Length];
 
     public static void Risco(Control pai, float y, float largura) => pai.Em(new ColorRect { Color = Estilo.Traco with { A = 0.18f }, MouseFilter = Control.MouseFilterEnum.Ignore }, 0, y, largura, 1);
 
@@ -155,12 +155,34 @@ public static class Pecas
     public static float Titulo(Control pai, float largura, Texture2D? icone, string titulo, Action fechar, string nota = "")
     {
         pai.Em(new ColorRect { Color = new Color("5a402da8"), MouseFilter = Control.MouseFilterEnum.Ignore }, 2, 2, largura - 4, 36);
+        Arrastavel(pai, largura);
         Estilo.Figura(pai, icone, 10, 5, 29);
         Estilo.Texto(pai, titulo, 48, 2, largura - 90, 36, 18).TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
         if (nota != "") Estilo.Texto(pai, nota, largura / 2, 2, largura / 2 - 42, 36, 15, Estilo.Fraca, HorizontalAlignment.Right);
         Estilo.Botao(pai, "", largura - 36, 7, 26, 26, fechar, "Fechar (Esc)", Colors.Transparent, Colors.Transparent).Em(new Simbolo("x"), 4, 4, 18, 18);
         return 38;
     }
+
+    private const string Lugar = "lugar";
+
+    /// <summary>Segurando a faixa do título, a janela vai junto com o mouse.</summary>
+    private static void Arrastavel(Control janela, float largura)
+    {
+        var alca = janela.Em(new Control { MouseDefaultCursorShape = Control.CursorShape.Move, TooltipText = "Arraste para mover a janela" }, 2, 2, largura - 4, 36);
+        alca.GuiInput += evento =>
+        {
+            if (evento is not InputEventMouseMotion movimento || (movimento.ButtonMask & MouseButtonMask.Left) == 0) return;
+            var tela = janela.GetViewportRect().Size;
+            // A faixa do título nunca sai da tela, para dar para puxar de volta.
+            var pai = janela.GetParent<Control>().GlobalPosition;
+            var nova = pai + janela.Position + movimento.Relative;
+            janela.Position = new Vector2(Mathf.Clamp(nova.X, 0, tela.X - janela.Size.X), Mathf.Clamp(nova.Y, 0, tela.Y - 40)) - pai;
+            janela.SetMeta(Lugar, janela.Position);
+        };
+    }
+
+    /// <summary>Onde o jogador deixou a janela, ou o lugar de costume.</summary>
+    public static Vector2 LugarDa(Control janela, Vector2 padrao) => janela.HasMeta(Lugar) ? janela.GetMeta(Lugar).AsVector2() : padrao;
 
     /// <summary>Caixa de texto para dar um nome. Enter ou clicar fora confirma.</summary>
     public static void Nomear(Control pai, string nome, float x, float y, float largura, float altura, Action<string> aoConfirmar)
@@ -192,6 +214,7 @@ public static class Pecas
             case "posto": return (Maiuscula(catalogos.Postos[id].Nome), Estilo.Icone(id, "posto_"));
             case "ponte": return ("Ponte de corda", Estilo.Icone("ponte"));
             case "cavar": return ("Blocos", Estilo.Icone("cavar"));
+            case "reparar": return ("Conserto", Estilo.Icone("martelo"));
         }
         var planta = catalogos.Plantas[id];
         var icone = planta.Grupo is "horta" or "cogumelo" ? null : Estilo.Icone(id, "planta_") ?? Estilo.Icone(id + "_plantado", "planta_");

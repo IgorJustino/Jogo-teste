@@ -6,8 +6,8 @@ using Simulacao.Terreno;
 
 namespace Jogo;
 
-// Sem ferramenta na mão: o clique escolhe um, e segurar e arrastar abre um retângulo na tela, como na área de trabalho do Windows.
-// O que estiver dentro fica escolhido: os Gelmos para receber ordens, as obras marcadas para desmarcar e as construções para desmontar.
+// Sem ferramenta na mão, os dois botões escolhem Gelmos, no clique ou no retângulo, e o direito seguinte manda. O esquerdo
+// no vazio solta a seleção; ele também abre o que está pronto e, num retângulo sem Gelmos, pega obras e construções.
 public partial class Controles
 {
     private const float ArrastoMinimo = 6f;
@@ -15,7 +15,7 @@ public partial class Controles
     private readonly Panel _retangulo = new() { Name = "Retangulo", Visible = false, MouseFilter = Control.MouseFilterEnum.Ignore };
     private Panel _escolha = null!;
     private InputEventMouseButton? _esquerdo;
-    private bool _arrastando;
+    private bool _arrastando, _arrastandoDireito;
 
     private readonly HashSet<Tarefa> _tarefasEscolhidas = [];
     private readonly HashSet<Posto> _postosEscolhidos = [];
@@ -49,15 +49,60 @@ public partial class Controles
             var arrastou = _arrastando;
             (_esquerdo, _arrastando, _retangulo.Visible) = (null, false, false);
             GetViewport().SetInputAsHandled();
-            if (arrastou) EscolherArea(colonia, Area(inicio.Position, fim.Position), inicio.ShiftPressed);
+            if (arrastou)
+            {
+                // Havendo Gelmos no retângulo, são eles; senão, as obras e construções.
+                var area = Area(inicio.Position, fim.Position);
+                if (GelmosNa(colonia, area).Any()) EscolherGelmos(colonia, area, inicio.ShiftPressed);
+                else EscolherArea(colonia, area, inicio.ShiftPressed);
+            }
+            else if (GelmoSobOCursor(colonia, inicio.Position, PostoSobOCursor(colonia, inicio.Position)) is { } gelmo) EscolherGelmo(gelmo, inicio.ShiftPressed);
             else
             {
+                // No vazio, ou noutra coisa, os Gelmos são soltos.
+                if (!inicio.ShiftPressed) _visual.Selecionados.Clear();
                 Selecionar(colonia, inicio);
                 EscolherParaDesmontar(colonia, inicio.Position);
             }
         }
 
-        static Rect2 Area(Vector2 a, Vector2 b) => new Rect2(a, b - a).Abs();
+    }
+
+    private static Rect2 Area(Vector2 a, Vector2 b) => new Rect2(a, b - a).Abs();
+
+    /// <summary>O Gelmo em que o clique pegou, se não era a porta ou a bancada o que se queria.</summary>
+    private Gelmo? GelmoSobOCursor(Colonia colonia, Vector2 tela, Posto? posto)
+    {
+        if (Apontar(colonia, tela).Gelmo is not { } gelmo) return null;
+        // Quem está atrás de uma porta não rouba o clique dela; quem trabalha fica colado na bancada.
+        var portaNaFrente = posto?.Tipo.Porta is not null &&
+            Ocupa(posto).GetCenter().DistanceTo(_camera.GlobalPosition) < VisualColonia.ParaGodot(gelmo.Posicao).DistanceTo(_camera.GlobalPosition);
+        var naBancada = posto is not null && JanelaBancada.Serve(posto) && !EmCima(gelmo, tela);
+        return portaNaFrente || naBancada ? null : gelmo;
+    }
+
+    private void EscolherGelmo(Gelmo gelmo, bool somar)
+    {
+        LargarEscolha();
+        _ficha.Fechar();
+        _placa.Fechar();
+        _janela.Fechar();
+        Escolher(gelmo, somar);
+    }
+
+    private IEnumerable<Gelmo> GelmosNa(Colonia colonia, Rect2 area) =>
+        colonia.Gelmos.Where(g => NaArea(area, VisualColonia.ParaGodot(g.Posicao) + Vector3.Up * 0.75f));
+
+    /// <summary>O retângulo dos Gelmos.</summary>
+    private void EscolherGelmos(Colonia colonia, Rect2 area, bool somar)
+    {
+        LargarEscolha();
+        (_visual.ItemSelecionado, _colmeia) = (null, null);
+        _ficha.Fechar();
+        _placa.Fechar();
+        _janela.Fechar();
+        if (!somar) _visual.Selecionados.Clear();
+        _visual.Selecionados.UnionWith(GelmosNa(colonia, area));
     }
 
     private void EscolherArea(Colonia colonia, Rect2 area, bool somar)
@@ -68,15 +113,63 @@ public partial class Controles
         _placa.Fechar();
         _janela.Fechar();
         if (!somar) _visual.Selecionados.Clear();
-        _visual.Selecionados.UnionWith(colonia.Gelmos.Where(g => Dentro(VisualColonia.ParaGodot(g.Posicao) + Vector3.Up * 0.75f)));
-        _tarefasEscolhidas.UnionWith(colonia.Tarefas.Where(t => Desmarcavel(t) && !Corte.Esconde(t.Destino.Y) && Dentro(VisualColonia.ParaGodot(t.Destino.Centro) + Vector3.Up * 0.5f)));
-        _postosEscolhidos.UnionWith(colonia.Postos.Where(p => Desmontavel(p) && !Corte.Esconde(p.Canto.Y) && ((p.Trecho ?? (IReadOnlyList<Celula>?)p.Ponte?.Celulas) is { } linha
-            ? linha.Any(c => Dentro(VisualColonia.ParaGodot(c.Centro))) : Dentro(Ocupa(p).GetCenter()))));
+        _tarefasEscolhidas.UnionWith(TarefasNa(colonia, area));
+        _postosEscolhidos.UnionWith(PostosNa(colonia, area));
         _trilhosEscolhidos.UnionWith(colonia.Trilhos.Keys.Where(c => !Corte.Esconde(c.Y) && Dentro(VisualColonia.ParaGodot(c.Centro))));
         _pontesEscolhidas.UnionWith(colonia.Pontes.Where(p => Dentro((VisualColonia.ParaGodot(p.A.Centro) + VisualColonia.ParaGodot(p.B.Centro)) / 2f)));
         MostrarEscolha(colonia);
 
-        bool Dentro(Vector3 ponto) => !_camera.IsPositionBehind(ponto) && area.HasPoint(_camera.UnprojectPosition(ponto));
+        bool Dentro(Vector3 ponto) => NaArea(area, ponto);
+    }
+
+    private bool NaArea(Rect2 area, Vector3 ponto) => !_camera.IsPositionBehind(ponto) && area.HasPoint(_camera.UnprojectPosition(ponto));
+
+    private IEnumerable<Tarefa> TarefasNa(Colonia colonia, Rect2 area) =>
+        colonia.Tarefas.Where(t => Desmarcavel(t) && !Corte.Esconde(t.Destino.Y) && NaArea(area, VisualColonia.ParaGodot(t.Destino.Centro) + Vector3.Up * 0.5f));
+
+    private IEnumerable<Posto> PostosNa(Colonia colonia, Rect2 area) =>
+        colonia.Postos.Where(p => Desmontavel(p) && !Corte.Esconde(p.Canto.Y) && ((p.Trecho ?? (IReadOnlyList<Celula>?)p.Ponte?.Celulas) is { } linha
+            ? linha.Any(c => NaArea(area, VisualColonia.ParaGodot(c.Centro))) : NaArea(area, Ocupa(p).GetCenter())));
+
+    // ---- Ctrl + botão direito: apagar o que ainda é projeto ----
+
+    /// <summary>A obra ou marca debaixo do cursor. Falso se ali não há projeto.</summary>
+    private bool ApagarProjeto(Colonia colonia, Vector2 tela)
+    {
+        var posto = PostoSobOCursor(colonia, tela) is { } achado ? achado.Principal ?? achado : null;
+        if (posto is { Pronto: false } && Desmontavel(posto)) Apagar(colonia, [], [posto]);
+        else if (ObraSobOCursor(colonia, tela) is { } obra && Desmarcavel(obra)) Apagar(colonia, [obra], []);
+        else if (Apontar(colonia, tela).Item2 is { Recolher: true } monte) Desmarcar(colonia, [monte]);
+        else return false;
+        return true;
+    }
+
+    /// <summary>Todos os projetos da área. O que já está construído fica.</summary>
+    private void ApagarProjetos(Colonia colonia, Rect2 area)
+    {
+        var montes = colonia.ParaRecolher().Where(i => !Corte.Esconde(i.Celula.Y) && NaArea(area, VisualColonia.ParaGodot(i.Celula.Centro))).ToList();
+        Apagar(colonia, [.. TarefasNa(colonia, area)], [.. PostosNa(colonia, area).Where(p => !p.Pronto)]);
+        if (montes.Count > 0) Desmarcar(colonia, montes);
+    }
+
+    private void Desmarcar(Colonia colonia, List<Item> montes)
+    {
+        foreach (var monte in montes) colonia.CancelarLimpeza(monte.Celula, monte.Celula);
+        _aviso.Text = montes.Count == 1 ? "1 monte desmarcado" : $"Montes desmarcados: {montes.Count}";
+        _sons.Confirmar();
+    }
+
+    private void Apagar(Colonia colonia, List<Tarefa> tarefas, List<Posto> postos)
+    {
+        LargarEscolha();
+        foreach (var t in tarefas) if (colonia.Tarefas.Contains(t)) colonia.Cancelar(t);
+        foreach (var p in postos) colonia.RemoverPosto(p);
+        var total = tarefas.Count + postos.Count;
+        _aviso.Text = total == 0 ? "Nenhum projeto na área" : total == 1 ? "1 projeto apagado" : $"{total} projetos apagados";
+        if (total == 0) return;
+        _ficha.Fechar();
+        _sons.Confirmar();
+        _setores.Atualizar();
     }
 
     private static bool Desmarcavel(Tarefa t) => t is { Dono: null, Automatica: false, Estado: not EstadoTarefa.Concluida, Setor: not null };

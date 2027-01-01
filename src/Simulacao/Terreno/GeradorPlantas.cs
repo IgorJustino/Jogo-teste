@@ -9,6 +9,7 @@ internal static class GeradorPlantas
     private const int Pinheiros = 650;
     private const int Carvalhos = 250;
     private const int Rochas = 150;
+    private const int MontesDePedra = 6, RochasPorMonte = 20;
     private const int Arbustos = 400;
     private const int GruposDeFlores = 45;
     private const int Batateiras = 70;
@@ -63,7 +64,23 @@ internal static class GeradorPlantas
         Plantar("base:pinheiro", pinheiral, Pinheiros, 3f, 0.875f, 1.125f);
 
         var todas = celulas.ToArray();
-        Plantar("base:rocha", todas, Rochas, 2.5f, 1f, 2f, (x, z) => Vizinho(x, z, 3, (a, b) => chao[a, b] - chao[x, z] >= 3));
+        // A pedra solta fica quase toda amontoada ao pé dos barrancos; uma ou outra sozinha.
+        var montes = new List<(int X, int Z)>();
+        var livre = (bool[,])gramado.Clone();
+        for (var z = 0; z < lado; z++)
+        for (var x = 0; x < lado; x++) livre[x, z] &= !ocupado[x, z];
+        var opcoesDeMonte = todas.ToArray();
+        sorteio.Shuffle(opcoesDeMonte);
+        foreach (var (x, z) in opcoesDeMonte)
+        {
+            if (montes.Count == MontesDePedra) break;
+            if (!livre[x, z] || montes.Any(m => (m.X - x) * (m.X - x) + (m.Z - z) * (m.Z - z) < 30 * 30)) continue;
+            var lugares = GeradorMinerios.Amontoado(chao, livre, x, z, RochasPorMonte, sorteio, true);
+            if (lugares.Count < RochasPorMonte) continue;
+            foreach (var (a, b) in lugares) Colocar("base:rocha", a, b, 1f, 1.6f);
+            montes.Add((x, z));
+        }
+        Plantar("base:rocha", todas, Rochas - montes.Count * RochasPorMonte, 2.5f, 1f, 2f, (x, z) => Vizinho(x, z, 3, (a, b) => chao[a, b] - chao[x, z] >= 3));
         Plantar("base:arbusto", todas, Arbustos, 1.5f, 0.85f, 1.15f, (x, z) => !bosque[x, z] && Vizinho(x, z, 2, (a, b) => bosque[a, b]));
 
         var grupos = 0;

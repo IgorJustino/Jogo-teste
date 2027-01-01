@@ -48,6 +48,8 @@ public partial class PainelSetores : JanelaViva
     private double _espera;
 
     public bool TemAba => _aberta is not null;
+    /// <summary>O setor ativo do serviço cuja aba está aberta.</summary>
+    public Setor? EmFoco => _aberta is { } servico ? _colonia.Ativo(servico.Tipo) : null;
     protected override bool Aberta => _aberta is not null;
 
     public ResumoDoSetor Resumo(Setor setor)
@@ -119,12 +121,13 @@ public partial class PainelSetores : JanelaViva
     /// <summary>Túneis e mineração são o mesmo tipo de setor: o que os separa é ter molde.</summary>
     private static bool Cabe(Servico servico, Setor setor) => servico.Tipo == setor.Tipo && (setor.Tipo != TipoSetor.Mineracao || DeMoldes(servico) == (setor.Molde is not null));
 
-    /// <summary>A pá e a picareta já vêm para a mão, além de abrir a aba.</summary>
+    /// <summary>Quem marca no mapa já vem com a ferramenta na mão, além de abrir a aba.</summary>
     private void Apertar(Servico servico)
     {
         var abrir = _aberta != servico;
         Abrir(abrir ? servico : null);
-        if (!DeMoldes(servico) && servico.Icone != "cavar") return;
+        // Obra se marca pela barra de baixo, e o plantio pede antes o que plantar.
+        if (servico.Tipo is TipoSetor.Obras or TipoSetor.Plantacao) return;
         var naMao = Array.Exists(servico.Ordens, o => o.Ordem == _controles.Ordem);
         if (abrir != naMao) _controles.Ordenar(abrir ? servico.Ordens[0].Ordem : "");
     }

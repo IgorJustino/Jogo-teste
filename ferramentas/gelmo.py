@@ -1610,10 +1610,96 @@ def besta(p, t):
     p.apoiar([(1, 0.2, -0.04, 0, 0, True), (-1, 0.2, 0.07, 0, 0, True)])
 
 
+def curvar(p, quanto):
+    """O corpo desce e se dobra para a frente, como em plantar: 0 em pé, 1 agachado."""
+    p.mover("quadril", y=-.07 * quanto, z=-.015 - .14 * quanto)
+    p.girar("quadril", x=-32 * quanto)
+    p.girar("avental", x=60 * quanto)
+    p.girar("barriga", x=-9 * quanto)
+    p.girar("peito", x=-27 * quanto)
+    p.girar("cabeca", x=27 * quanto)
+
+
+def pegar(p, t):
+    """Agacha, fecha as duas mãos no item e começa a levantar. Dura o tempo de pegar no jogo (DuracaoDoManuseio)."""
+    desce = trilho(t, (0, 0), (.55, 1), (.72, 1), (1, .3))
+    curvar(p, desce)
+    balancar_barba(p, 9 * desce, 0)
+    for lado, s in ((1, "_d"), (-1, "_e")):
+        solta = Vector((lado * PALMA.x, PALMA.y, PALMA.z))
+        alvo = solta.lerp(Vector((lado * .18, .51, .18)), desce)
+        FALTOU.append(p.alcancar(lado, alvo, Matrix.Rotation(math.radians(40 * desce), 3, "X"), Vector((lado * .8, -.6, -.1))))
+        fechar_mao(p, lado, trilho(t, (0, .2), (.45, 0), (.68, 1), (1, 1)))
+        p.girar("sobrancelha" + s, y=lado * 5 * desce)
+    p.apoiar([(1, .19, -.08, 0, 0, True), (-1, .19, .07, 0, 0, True)])
+
+
+# Por altura do que se constrói: onde o martelo bate, onde a mão sobe, o giro dele na batida e armado, quanto se curva e onde a outra mão apoia.
+MARTELADAS = {"baixo": ((.17, .52, .35), (.38, .34, .84), -38, 48, .75, (-.24, .47, .30)),
+              "meio": ((.17, .48, .70), (.42, .22, 1.08), -8, 82, .08, (-.26, .45, .66)),
+              "alto": ((.24, .38, 1.02), (.48, .12, 1.22), 24, 104, -.12, (-.28, .36, .94))}
+
+
+def martelar(altura):
+    bate_em, arma_em, giro_na_batida, giro_armado, curva, apoio = MARTELADAS[altura]
+
+    def anima(p, t):
+        """Martelo na peça à frente, com a outra mão escorando. Os tempos são os de todo golpe."""
+        arma, bate = golpe_e_volta(t * 27)
+        tranco = trilho(t * 27, (0, 0), (17, 0), (18.5, 1), (21, -.35), (27, 0))
+        curvar(p, curva + .05 * bate)
+        p.girar("quadril", z=-4 * arma)
+        p.girar("peito", x=9 * arma - 4 * bate, z=4 - 16 * arma + 5 * bate)
+        p.girar("cabeca", x=-6 * arma + 3 * tranco, z=-3 + 12 * arma)
+        balancar_barba(p, 5 * arma + 10 * tranco, 0)
+        p.girar("ombro_d", y=-12 * arma)
+        palma = Vector(bate_em).lerp(Vector(arma_em), arma) + Vector((0, 0, .035 * tranco * (1 - arma)))
+        volta = math.radians(giro_na_batida + (giro_armado - giro_na_batida) * arma)
+        FALTOU.append(p.alcancar(1, palma, Matrix.Rotation(volta, 3, "X"), Vector((.8, -.5, -.3))))
+        fechar_mao(p, 1, 1)
+        FALTOU.append(p.alcancar(-1, Vector(apoio) + Vector((0, .012 * tranco, 0)), Matrix.Rotation(math.radians(38), 3, "X"), Vector((-.8, -.5, -.2))))
+        fechar_mao(p, -1, .15)
+        for lado, s in ((1, "_d"), (-1, "_e")):
+            p.girar("sobrancelha" + s, y=lado * (9 + 7 * bate))
+        p.apoiar([(1, .18, -.07, 0, 0, True), (-1, .18, .09, 0, 0, True)])
+    return anima
+
+
+def escalar(p, t):
+    """Subida de escada: a mão de um lado sobe junto com o pé do outro. Para descer, o jogo toca de trás para a frente."""
+    lado_ = math.sin(t * math.tau)
+    p.mover("quadril", x=.028 * lado_, y=.03, z=.01 + .018 * math.cos(t * 2 * math.tau))
+    p.girar("quadril", x=-6, y=-4 * lado_, z=6 * lado_)
+    p.girar("peito", x=-5, y=5 * lado_, z=-9 * lado_)
+    p.girar("cabeca", x=13, z=3 * lado_)
+    balancar_barba(p, 4 * math.cos(t * 2 * math.tau), 4 * lado_)
+
+    def degrau(u):
+        """De 0, no ponto mais baixo, a 1: metade do ciclo agarrado, descendo em passo igual, e metade no ar, subindo."""
+        u %= 1
+        if u <= .5:
+            return 1 - u * 2, 0.0
+        f = (u - .5) * 2
+        return f * f * (3 - 2 * f), math.sin(math.pi * f)
+
+    for lado, s, fase in ((1, "_d", 0.0), (-1, "_e", .5)):
+        sobe, solto = degrau(t + fase)
+        alvo = Vector((lado * (.30 + .03 * solto), .42 - .09 * solto, .66 + .40 * sobe))
+        FALTOU.append(p.alcancar(lado, alvo, Matrix.Rotation(math.radians(58 + 30 * sobe), 3, "X"), Vector((lado * .9, -.4, -.35))))
+        fechar_mao(p, lado, 1 - .7 * solto)
+        p.girar("sobrancelha" + s, y=lado * 5)
+    pes = []
+    for lado, fase in ((1, .5), (-1, 0.0)):
+        sobe, solto = degrau(t + fase)
+        pes.append((lado, .18, .24 - .07 * solto, .02 + .25 * sobe, -8 * solto, False))
+    p.apoiar(pes)
+
+
 ANIMACOES = {"parado": (parado, 5.0), "andar": (andar, PASSOS["andar"][1]), "parado_mochila": (parado_mochila, 3.6),
              "andar_mochila": (andar_mochila, PASSOS["andar_mochila"][1]), "talhar": (talhar, 0.9), "serrar": (serrar, 3.0), "manivela": (girar_manivela, 2.0), "atirar": (atirar, 2.0), "besta": (besta, 4.0),
              "passear": (passear, PASSOS["passear"][1]), "empurrar": (empurrar, PASSOS["empurrar"][1]), "levantar": (corpo_no_chao, 1.5), "sentado": (sentado, 7.0),
-             "cortar": (cortar, 1.0), "minerar": (minerar, .95), "plantar": (plantar, 2.6), "colher": (colher, 1.5),
+             "cortar": (cortar, 1.0), "minerar": (minerar, .95), "pegar": (pegar, .4), "escalar": (escalar, .7),
+             "martelar": (martelar("meio"), .9), "martelar_baixo": (martelar("baixo"), .9), "martelar_alto": (martelar("alto"), .9), "plantar": (plantar, 2.6), "colher": (colher, 1.5),
              "pular_cima": (pular(True, False), .56), "pular_baixo": (pular(False, False), .56), "pular_cima_mochila": (pular(True, True), .8), "pular_baixo_mochila": (pular(False, True), .8)}
 
 
@@ -1626,7 +1712,7 @@ def conferir(armadura, acoes):
     for nome, (acao, encaixe, total) in acoes.items():
         armadura.animation_data.action, armadura.animation_data.action_slot = acao, encaixe
         # Levantar não se repete: começa deitado e acaba em pé.
-        if nome == "levantar":
+        if nome in ("levantar", "pegar"):
             continue
         diferenca = max(abs(a[i][k] - b[i][k]) for a, b in zip(pose(0), pose(total)) for i in range(4) for k in range(4))
         print(f"CICLO {nome}: {total} quadros, diferença entre o primeiro e o último {diferenca:.6f}")
@@ -1749,7 +1835,7 @@ def fotografar(caminho, armadura, acoes, ferramentas_):
         bpy.context.collection.objects.link(o)
     cena.camera = camera
     linhas, vistas = [], {"frente": (1.9, 3.3, 1.35), "lado": (3.9, .3, .75), "face": (.3, 2.6, 1.15)}
-    usa = {"cortar": "Machado", "minerar": "Picareta", "talhar": "Martelo"}
+    usa = {"cortar": "Machado", "minerar": "Picareta", "talhar": "Martelo", "martelar": "Martelo", "martelar_baixo": "Martelo", "martelar_alto": "Martelo"}
     for nome, vista in FOLHA:
         acao, encaixe, total = acoes[nome]
         camera.location = vistas[vista]

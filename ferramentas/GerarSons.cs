@@ -305,6 +305,47 @@ foreach (var (versao, semente, dur, tom, subida, boca) in ((int, int, float, flo
     cristal.Salvar(pasta, "colher_cristal", 0.4f, 1.2f);
 }
 
+// Golpe dos inimigos (pedra contra pedra) e machado na árvore.
+for (var v = 1; v <= 3; v++)
+{
+    var d = 1f + (v - 2) * 0.09f;
+    var r = new Random(700 + v);
+    float Entre(float x, float y) => x + (y - x) * r.NextSingle();
+
+    // Pedra contra pedra: o "crac" do choque, um segundo quique, o baque e as lascas caindo.
+    var p = new Som(0.75f, 700 + v);
+    void Choque(float t, float f)
+    {
+        p.Estalo(t, 0.0025f, 3000, 11000, 3.0f * f);
+        p.Estalo(t, 0.012f, 900 * d, 1500 * d, 3.2f * f);
+        p.Estalo(t, 0.009f, 1900 * d, 2800 * d, 2.8f * f);
+        p.Estalo(t, 0.006f, 3300 * d, 4600 * d, 1.8f * f);
+        p.Modos(t, [(1130 * d, 0.010f, 0.45f * f), (1870 * d, 0.008f, 0.35f * f), (2790 * d, 0.006f, 0.25f * f)]);
+    }
+    Choque(0, 1f);
+    Choque(0.038f * d, 0.55f);
+    p.Estalo(0.002f, 0.030f, 140, 520, 0.35f);
+    p.Modos(0.002f, [(110 * d, 0.030f, 0.22f), (205 * d, 0.020f, 0.12f)]);
+    for (var i = 0; i < 26; i++)
+    {
+        var u = r.NextSingle();
+        var t = 0.07f + 0.45f * u * u;
+        var f = 1.3f * (1f - 0.8f * u) * r.NextSingle();
+        var hz = Entre(900, 3800);
+        p.Estalo(t, Entre(0.0015f, 0.005f), hz, hz * 1.7f, f);
+    }
+    p.Salvar(pasta, Nome("golpe_pedra", v), 0.9f, 1.8f);
+
+    // Machado na árvore: a lâmina morde a madeira ("tchac"), o tronco responde grave e saltam lascas.
+    var m = new Som(0.45f, 710 + v);
+    m.Estalo(0, 0.004f, 1800, 8000, 2.6f);
+    m.Estalo(0.002f, 0.016f, 600 * d, 2600 * d, 3.0f);
+    m.Estalo(0.004f, 0.035f, 180, 520, 1.0f);
+    m.Modos(0.004f, [(96 * d, 0.038f, 0.4f), (262 * d, 0.030f, 0.55f), (431 * d, 0.018f, 0.4f), (1760 * d, 0.006f, 0.2f)]);
+    for (var i = 0; i < 9; i++) m.Estalo(Entre(0.03f, 0.16f), Entre(0.0015f, 0.004f), 1500, 5000, 0.16f * r.NextSingle());
+    m.Salvar(pasta, Nome("machado", v), 0.8f, 1.6f);
+}
+
 // Árvore marcada para cortar: folhas e galhos mexendo, um galho que parte e o resto assentando.
 {
     var marcar = new Som(2.2f, 7);

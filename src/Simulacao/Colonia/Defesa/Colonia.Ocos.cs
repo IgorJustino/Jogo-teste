@@ -276,6 +276,16 @@ public sealed partial class Colonia
         if (oco.Perdido >= DesisteEm) Derrubar(oco);
     }
 
+    /// <summary>Vale só enquanto <see cref="Golpeou"/> avisa: foi um inimigo que bateu ou jogou a pedra.</summary>
+    public bool GolpeDeInimigo { get; private set; }
+
+    private void AvisarGolpeDeInimigo(System.Numerics.Vector3 onde)
+    {
+        GolpeDeInimigo = true;
+        Golpeou?.Invoke(onde);
+        GolpeDeInimigo = false;
+    }
+
     /// <summary>Devolve true no instante em que o golpe acerta.</summary>
     private bool Golpear(Oco oco, System.Numerics.Vector3 onde)
     {
@@ -283,7 +293,7 @@ public sealed partial class Colonia
         oco.Tempo += DuracaoDoTick;
         if (oco.Tempo < oco.Tipo.Intervalo) return false;
         oco.Tempo = 0f;
-        Golpeou?.Invoke(onde);
+        AvisarGolpeDeInimigo(onde);
         return true;
     }
 

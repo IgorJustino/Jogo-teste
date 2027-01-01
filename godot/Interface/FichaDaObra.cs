@@ -62,6 +62,7 @@ public partial class FichaDaObra : JanelaViva
 
     protected override string Resumir()
     {
+        if (Armazem is { } armazem && _colonia.Postos.Contains(armazem)) return $"{armazem.Id} {armazem.SoAceita ?? "*"} {_colonia.EsperandoSair(armazem)}";
         if (Tarefa is { } t ? t.Estado == EstadoTarefa.Concluida || !_colonia.Tarefas.Contains(t) : Posto is not { Pronto: false } p || !_colonia.Postos.Contains(p))
         {
             Fechar();
@@ -75,13 +76,18 @@ public partial class FichaDaObra : JanelaViva
     protected override void Montar()
     {
         Estilo.Esvaziar(_corpo);
+        if (Armazem is { } armazem)
+        {
+            MontarArmazem(armazem);
+            return;
+        }
         var servico = Tarefa?.Servico ?? (Posto is { Ponte: not null } ? "ponte" : Posto is { } p ? "posto:" + p.Tipo.Id : "cavar");
         var (nome, icone) = Pecas.Servico(_catalogos, servico);
         var tipo = Tarefa?.Tipo;
         if (servico == "cavar") nome = "Cavar aqui";
         var y = Pecas.Titulo(_corpo, Largura, icone, nome, Fechar, tipo switch
         {
-            null or TipoTarefa.Construir => "em obra", TipoTarefa.Plantar => "a plantar",
+            null or TipoTarefa.Construir => "em obra", TipoTarefa.Reparar => "a consertar", TipoTarefa.Plantar => "a plantar",
             TipoTarefa.Coletar when Tarefa!.Categoria == Categoria.Cortar => "a cortar", TipoTarefa.Coletar => "a colher", _ => "",
         }) + 6;
 
@@ -151,6 +157,46 @@ public partial class FichaDaObra : JanelaViva
         Pecas.Botao(_corpo, "Desfazer", "lixo", Largura - 120, y + 8, Desfazer, "Desmarca só esta obra. O material volta para o chão", largura: 108);
         y += 45;
         _corpo.Size = new Vector2(Largura, y);
+    }
+
+    private Posto? Armazem => Posto is { Pronto: true, Tipo.Universal: true } p ? p : null;
+
+    /// <summary>O armazém pronto: o que ele aceita.</summary>
+    private void MontarArmazem(Posto armazem)
+    {
+        var y = Pecas.Titulo(_corpo, Largura, Estilo.Icone("armazem", "posto_"), "Armazém", Fechar, "") + 8;
+        var so = armazem.SoAceita;
+        var aceita = so switch { null => "Aceita tudo, um tipo por vez", Colonia.Nada => "Não recebe nada e vai sendo esvaziado", _ => "Aceita só " + _catalogos.Itens[so].Nome };
+        Estilo.Texto(_corpo, aceita, 12, y, Largura - 24, 24, 15, Estilo.Fraca).TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
+        y += 30;
+        var fim = Pecas.Botao(_corpo, "Tudo", null, 12, y, () => Aceitar(null), "Qualquer item", so is null) + 6;
+        Pecas.Botao(_corpo, "Nada", null, fim, y, () => Aceitar(Colonia.Nada), "Manter vazio: o que está nele vai para outro", so == Colonia.Nada);
+        y += 38;
+
+        const int porLinha = 8;
+        const float lado = 40, passo = 44;
+        var itens = _catalogos.Itens.Todos.Where(i => !i.ForaDoArmazem).ToList();
+        for (var i = 0; i < itens.Count; i++)
+        {
+            var item = itens[i];
+            var (x, alto) = (12 + i % porLinha * passo, y + i / porLinha * passo);
+            if (so == item.Id) _corpo.AddChild(new ColorRect { Color = Estilo.Laranja, Position = new Vector2(x - 3, alto - 3), Size = new Vector2(lado + 6, lado + 6), MouseFilter = MouseFilterEnum.Ignore });
+            Quadro.Criar(_corpo, Estilo.Icone(item.Id), x, alto, lado, () => Aceitar(item.Id), "Só " + item.Nome, reserva: item.Nome);
+        }
+        y += (itens.Count + porLinha - 1) / porLinha * passo + 4;
+
+        if (_colonia.EsperandoSair(armazem) is > 0 and var esperando)
+        {
+            Estilo.Texto(_corpo, $"Montes esperando outro armazém: {esperando}", 12, y, Largura - 24, 24, 15, Estilo.Alerta);
+            y += 28;
+        }
+        _corpo.Size = new Vector2(Largura, y);
+    }
+
+    private void Aceitar(string? item)
+    {
+        if (Armazem is { } armazem) _colonia.DefinirAceite(armazem, item);
+        Renovar();
     }
 
     private void Contar()

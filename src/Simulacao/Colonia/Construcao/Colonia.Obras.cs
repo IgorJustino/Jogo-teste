@@ -39,14 +39,18 @@ public sealed partial class Colonia
     public bool? AlternarCavar(Celula bloco)
     {
         var acima = bloco with { Y = bloco.Y + 1 };
-        var marcada = CavarEm(bloco) ?? (_obras.GetValueOrDefault(acima) is { Tipo: TipoTarefa.Coletar, Categoria: Categoria.Cavar } rocha ? rocha : null);
+        // Rocha, toco ou árvore ocupam o bloco: o que se destrói é isso, e a terra fica.
+        var ocupado = TocoEm(acima) || _navegacao.TemObstaculo(acima);
+        var marcada = CavarEm(bloco) ?? (_obras.GetValueOrDefault(acima) is { Tipo: TipoTarefa.Coletar, Automatica: false } em && (ocupado || em.Categoria == Categoria.Cavar) ? em : null);
         if (marcada is not null)
         {
             Cancelar(marcada);
             return false;
         }
-        if (PedirColeta(acima, Minerar) is not null) return true;
-        return !OcupadoPorPosto(c => c == bloco) && PedirCavar(bloco) is not null ? true : null;
+        var tarefa = PedirColeta(acima, ocupado ? null : Minerar) ?? (OcupadoPorPosto(c => c == bloco) ? null : PedirCavar(bloco));
+        if (tarefa is null) return null;
+        tarefa.Demolir = true;
+        return true;
     }
 
     // Até quanto o terreno pode subir ou descer em relação ao ponto em que a área começou.
@@ -65,17 +69,27 @@ public sealed partial class Colonia
             var chao = Mundo.AlturaDoChao(x, z);
             if (Math.Abs(chao - a.Y) > DesnivelDaMineracao) continue;
             if (PedirColeta(new(x, chao, z), Minerar) is not null) total++;
-            // Do minério empilhado sai a pilha; da pedra comum, só a camada de cima.
-            for (var c = new Celula(x, chao - 1, z); c.Y >= 1; c = c with { Y = c.Y - 1 })
-            {
-                var id = _catalogos!.Blocos[Mundo.Obter(c.X, c.Y, c.Z)].Id;
-                if (!id.StartsWith(PedraBruta) || id == BlocoTalhado || Mundo.PecaEm(c) is not null || OcupadoPorPosto(o => o == c)) break;
+            foreach (var c in BlocosAMinerar(x, chao, z))
                 if (PedirCavar(c) is not null) total++;
-                if (id == PedraBruta) break;
-            }
         }
         return total;
     }
+
+    /// <summary>Os blocos que minerar uma coluna pega, de cima para baixo. Serve também à prévia.</summary>
+    public IEnumerable<Celula> BlocosAMinerar(int x, int chao, int z)
+    {
+        // Do minério empilhado sai a pilha; da pedra comum, só a camada de cima.
+        for (var c = new Celula(x, chao - 1, z); c.Y >= 1; c = c with { Y = c.Y - 1 })
+        {
+            var id = _catalogos!.Blocos[Mundo.Obter(c.X, c.Y, c.Z)].Id;
+            if (!id.StartsWith(PedraBruta) || id == BlocoTalhado || Mundo.PecaEm(c) is not null || OcupadoPorPosto(o => o == c)) yield break;
+            yield return c;
+            if (id == PedraBruta) yield break;
+        }
+    }
+
+    /// <summary>Quanto o chão de uma coluna pode sair do ponto onde a área de mineração começou.</summary>
+    public static bool AoAlcanceDaMineracao(int chao, int inicio) => Math.Abs(chao - inicio) <= DesnivelDaMineracao;
 
     // Os minérios são "base:pedra_ferro" e semelhantes.
     private const string PedraBruta = "base:pedra", BlocoTalhado = "base:pedra_talhada";
@@ -186,7 +200,7 @@ public sealed partial class Colonia
 
     private Motivo ImpedimentoDeObra(Gelmo gelmo, Tarefa tarefa, bool comItem = false)
     {
-        if (gelmo.Item is not null && !comItem) return Motivo.MaosCheias;
+        if (gelmo.Item is not null && !comItem && !CabeNaBolsa(gelmo, tarefa)) return Motivo.MaosCheias;
         var c = tarefa.Destino;
         switch (tarefa.Tipo)
         {
@@ -204,6 +218,8 @@ public sealed partial class Colonia
                 return Motivo.Nenhum;
             case TipoTarefa.Produzir:
                 return ImpedimentoDeProducao(tarefa.Posto!);
+            case TipoTarefa.Reparar:
+                return Estrago(tarefa) > 0f ? Motivo.Nenhum : Motivo.DestinoInvalido;
             default:
                 if (tarefa.Peca is { } peca)
                 {
@@ -240,6 +256,7 @@ public sealed partial class Colonia
         TipoTarefa.Plantar => DuracaoDoPlantio,
         TipoTarefa.ColherMel => DuracaoDeColherMel,
         TipoTarefa.Construir => DuracaoDaMontagem,
+        TipoTarefa.Reparar => 1f + SegundosPorEstragoInteiro * Estrago(tarefa),
         _ => DuracaoDoManuseio,
     };
 
@@ -260,7 +277,7 @@ public sealed partial class Colonia
             var o = outro.Celula;
             if (!lugar.Any(c => o.X == c.X && o.Z == c.Z && o.Y <= c.Y && o.Y >= c.Y - 1)) continue;
             // Quem está à toa abre espaço. Se não abrir, a regra dos 10 s devolve a tarefa.
-            if (outro.Tarefa is null) Afastar(outro, l => !lugar.Any(c => l.X == c.X && l.Z == c.Z) && !_obras.ContainsKey(l));
+            if (outro.Tarefa is null) Afastar(outro, l => !lugar.Any(c => l.X == c.X && l.Z == c.Z) && !_obras.ContainsKey(l) && _reservas.DonoDaPosicao(l) is null);
             return false;
         }
 
@@ -325,6 +342,17 @@ public sealed partial class Colonia
 
     private void TerminarObra(Gelmo gelmo, Tarefa tarefa)
     {
+        if (tarefa.Tipo is TipoTarefa.Cavar or TipoTarefa.Coletar && Rende(tarefa) is not null)
+            (_coletor, _coletando) = (gelmo, tarefa.Destino);
+        Fazer(gelmo, tarefa);
+        _coletor = null;
+        // Encheu no meio de uma rocha grande: leva o que tem, e o resto dela fica para depois.
+        if (gelmo.Tarefa == tarefa && gelmo is { Recolhendo: true, Item: { } levado } && levado.Quantidade >= CargaDe(levado.Tipo))
+            Soltar(tarefa, EstadoTarefa.Livre);
+    }
+
+    private void Fazer(Gelmo gelmo, Tarefa tarefa)
+    {
         var c = tarefa.Destino;
         var mundo = _navegacao.Mundo;
         switch (tarefa.Tipo)
@@ -365,6 +393,10 @@ public sealed partial class Colonia
                 }
                 Encerrar(tarefa);
                 if (pode) TerminarPlantio(tarefa);
+                break;
+
+            case TipoTarefa.Reparar:
+                Consertar(tarefa);
                 break;
 
             case TipoTarefa.Produzir:
@@ -425,7 +457,7 @@ public sealed partial class Colonia
         }
         var total = (int)(nova ? MathF.Floor(rende) : MathF.Round(rende));
         if (total <= 0) return;
-        if (tipo.Vida <= 0f) CriarItem(tipo.Solta, c, total, true);
+        if (tipo.Vida <= 0f) Render(tipo.Solta, c, total);
         else Derrubar(c, planta, tipo, total, quem);
     }
 

@@ -62,7 +62,10 @@ public sealed partial class Colonia
             if (motivo == Motivo.Nenhum) motivo = Conferir(peca);
         }
         foreach (var peca in pecas)
-        foreach (var parte in peca.Celulas)
+        {
+            // Quem se segura pelos lados fica em balanço; blocos embaixo, só no lance de escada ou no que cairia.
+            if (sobe == 0 && TemApoio(peca, ocupadas)) continue;
+            foreach (var parte in peca.Celulas)
             // Só se enche o vão embaixo de uma face de baixo cheia: a curva do arco e a mão-francesa ficam no ar.
             if (peca.FechaPara(parte, 0, -1, 0))
             for (var c = parte with { Y = parte.Y - 1 }; c.Y >= 1 && Mundo.Contem(c.X, c.Y, c.Z) && !_navegacao.Cheio(c.X, c.Y, c.Z) && ocupadas.Add(c); c = c with { Y = c.Y - 1 })
@@ -72,7 +75,44 @@ public sealed partial class Colonia
                 fundacao.Add(c);
                 if (motivo == Motivo.Nenhum && Tomado(c)) motivo = Motivo.DestinoOcupado;
             }
+        }
         return new PlanoDePecas(pecas, fundacao, motivo);
+    }
+
+    /// <summary>
+    /// A peça se sustenta contando o que já está marcado e o resto do mesmo arrasto? Anda pelos lados, até o
+    /// alcance do balanço, atrás de um bloco firme ou de uma coluna que chegue ao chão.
+    /// </summary>
+    private bool TemApoio(Peca peca, HashSet<Celula> plano)
+    {
+        bool Previsto(Celula c) => plano.Contains(c) || ConstruirEm(c) is not null;
+
+        foreach (var parte in peca.Celulas)
+        {
+            var vistas = new HashSet<Celula> { parte };
+            var fila = new Queue<(Celula Celula, int Passos)>([(parte, 0)]);
+            var firme = false;
+            while (!firme && fila.TryDequeue(out var aqui))
+            {
+                var baixo = aqui.Celula with { Y = aqui.Celula.Y - 1 };
+                while (baixo.Y >= 0 && Previsto(baixo) && !_navegacao.Cheio(baixo.X, baixo.Y, baixo.Z)) baixo = baixo with { Y = baixo.Y - 1 };
+                if (baixo.Y < 0 || _navegacao.Cheio(baixo.X, baixo.Y, baixo.Z))
+                {
+                    firme = aqui.Passos + (baixo.Y < 0 ? 0 : _estabilidade.Distancia(baixo.X, baixo.Y, baixo.Z)) <= Estabilidade.Alcance;
+                    if (firme) break;
+                }
+                foreach (var (dx, dz) in (ReadOnlySpan<(int, int)>)[(1, 0), (-1, 0), (0, 1), (0, -1)])
+                {
+                    var lado = aqui.Celula with { X = aqui.Celula.X + dx, Z = aqui.Celula.Z + dz };
+                    if (!vistas.Add(lado)) continue;
+                    if (_navegacao.Cheio(lado.X, lado.Y, lado.Z))
+                        firme |= aqui.Passos + 1 + _estabilidade.Distancia(lado.X, lado.Y, lado.Z) <= Estabilidade.Alcance;
+                    else if (Previsto(lado) && aqui.Passos < Estabilidade.Alcance) fila.Enqueue((lado, aqui.Passos + 1));
+                }
+            }
+            if (!firme) return false;
+        }
+        return true;
     }
 
     /// <summary>Marca o plano inteiro para construção, ou nada, se uma parte dele não couber.</summary>

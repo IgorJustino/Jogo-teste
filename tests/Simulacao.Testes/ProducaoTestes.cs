@@ -422,11 +422,12 @@ public class ProducaoTestes(ITestOutputHelper saida)
         Marcar("base:carvalho", 4);
         Marcar("base:tufo", 12);
 
-        // O minério do começo vem das rochas soltas: 50 em cada uma destas.
-        float MaisPerto(string tipo) => mapa.Plantas.Where(p => p.Tipo == tipo).Min(p => Longe(new((int)p.X, p.Y, (int)p.Z)));
-        var (cobre, ferro) = (MaisPerto("base:rocha_cobre_50"), MaisPerto("base:rocha_ferro_50"));
-        Marcar("base:rocha_cobre_50", 1);
-        Marcar("base:rocha_ferro_50", 1);
+        // O minério do começo vem dos amontoados de rochas: as cinco mais perto de cada metal dão 50 ou mais.
+        float MaisPerto(string metal) => mapa.Plantas.Where(p => p.Tipo.StartsWith("base:rocha_" + metal)).Min(p => Longe(new((int)p.X, p.Y, (int)p.Z)));
+        var (cobre, ferro) = (MaisPerto("cobre"), MaisPerto("ferro"));
+        foreach (var metal in new[] { "cobre", "ferro" })
+            foreach (var p in mapa.Plantas.Where(p => p.Tipo.StartsWith("base:rocha_" + metal)).OrderBy(p => Longe(new((int)p.X, p.Y, (int)p.Z))).Take(5))
+                Assert.NotNull(colonia.PedirColeta(new((int)p.X, p.Y, (int)p.Z)));
 
         var quando = 0.0;
         for (var i = 0; i < 900 * 20 && quando == 0; i++)
@@ -436,7 +437,7 @@ public class ProducaoTestes(ITestOutputHelper saida)
             if (Total(colonia, "base:barra_cobre") >= 2) colonia.EscolherReceita(fornalha, 1);
             if (Total(colonia, Corda) >= 3 && Total(colonia, Barra) >= 2 && Total(colonia, "base:barra_cobre") >= 2) quando = colonia.Agora;
         }
-        saida.WriteLine($"FERRO semente {semente}: rochas grandes de ferro a {ferro:0} m e de cobre a {cobre:0} m; corda {Total(colonia, Corda)}, barras {Total(colonia, Barra)} e {Total(colonia, "base:barra_cobre")} em {quando:0} s; " +
+        saida.WriteLine($"FERRO semente {semente}: rochas de ferro a {ferro:0} m e de cobre a {cobre:0} m; corda {Total(colonia, Corda)}, barras {Total(colonia, Barra)} e {Total(colonia, "base:barra_cobre")} em {quando:0} s; " +
             string.Join(", ", colonia.Tarefas.CountBy(t => (t.Tipo, t.Estado, t.Motivo))));
         Assert.True(quando > 0);
     }

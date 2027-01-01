@@ -77,7 +77,7 @@ public sealed partial class Colonia
 
     private static TipoSetor? SetorDoServico(Tarefa tarefa) => tarefa.Automatica || tarefa.Dono is not null ? null : tarefa.Tipo switch
     {
-        TipoTarefa.Construir => TipoSetor.Obras,
+        TipoTarefa.Construir or TipoTarefa.Reparar => TipoSetor.Obras,
         TipoTarefa.Cavar => TipoSetor.Mineracao,
         TipoTarefa.Plantar => TipoSetor.Plantacao,
         TipoTarefa.Coletar => tarefa.Categoria switch { Categoria.Cortar => TipoSetor.Derrubada, Categoria.Cavar => TipoSetor.Mineracao, _ => TipoSetor.Colheita },
@@ -111,6 +111,7 @@ public sealed partial class Colonia
         TipoTarefa.Construir => tarefa.Peca is { } peca ? "forma:" + peca.Forma.Id : Cubo,
         TipoTarefa.Coletar => _plantas.TryGetValue(tarefa.Destino, out var planta) ? "planta:" + planta.Tipo : "cavar",
         TipoTarefa.Plantar => "plantar:" + tarefa.Especie,
+        TipoTarefa.Reparar => "reparar",
         _ => "cavar",
     };
 
@@ -238,12 +239,34 @@ public sealed partial class Colonia
         return true;
     }
 
+    /// <summary>Os escolhidos passam a ser do setor e vão logo para ele. O que carregam continua com eles.</summary>
+    public int Designar(IEnumerable<Gelmo> grupo, Setor setor)
+    {
+        if (!_setores.Contains(setor)) return 0;
+        var quantos = 0;
+        foreach (var gelmo in grupo.ToArray())
+        {
+            if (gelmo.Desmaiado || SoLuta(gelmo)) continue;
+            CancelarOrdens(gelmo);
+            PararDeLutar(gelmo);
+            LargarOServico(gelmo);
+            (gelmo.Parado, gelmo.Segurando, gelmo.EsperaAte) = (false, false, 0);
+            gelmo.Setor = setor;
+            Escolher(gelmo);
+            quantos++;
+        }
+        return quantos;
+    }
+
     public bool Dispensar(Setor setor)
     {
         if (_gelmos.FindLast(g => g.Setor == setor) is not { } gelmo) return false;
         gelmo.Setor = null;
         return true;
     }
+
+    /// <summary>Na derrubada e na colheita, o número posto no setor é quem faz: com alguém designado, os outros não entram.</summary>
+    public bool SoDosDesignados(Setor setor) => setor.Tipo is TipoSetor.Derrubada or TipoSetor.Colheita && _gelmos.Exists(g => g.Setor == setor && !SoLuta(g));
 
     private bool TemServico(Setor setor)
     {
@@ -264,7 +287,7 @@ public sealed partial class Colonia
         if (_chamados.Count == 0) return;
         var atoa = 0;
         foreach (var g in _gelmos)
-            if (g.Tarefa is null && !g.Desmaiado && !g.Ferido && g.Inimigo is null && g.Item is null && g.Setor is null && !SoLuta(g)) atoa++;
+            if (g.Tarefa is null && !g.Desmaiado && !g.Ferido && g.Inimigo is null && g.Item is null && g.Setor is null && !SoLuta(g) && Agora >= g.EsperaAte) atoa++;
         foreach (var t in _chamados)
         {
             // Quem está à toa já vem sozinho.
@@ -275,6 +298,7 @@ public sealed partial class Colonia
             {
                 if (g.Tarefa is not { Dono: null } atual || g.Trabalhando || g.Item is not null || g.Desmaiado || g.Ferido || g.Inimigo is not null) continue;
                 if (Nivel(atual) == NivelMuitoAlto || (g.Setor is { } dele && dele != t.Setor)) continue;
+                if (t.Setor is { } chamado && chamado != g.Setor && SoDosDesignados(chamado)) continue;
                 var distancia = Navegacao.Distancia(g.Celula, t.Local);
                 if (distancia < menor) (perto, menor) = (g, distancia);
             }

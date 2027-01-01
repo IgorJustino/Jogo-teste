@@ -94,11 +94,15 @@ public sealed class Gelmo
     /// <summary>Sem nada para fazer, anda em volta da árvore-mãe.</summary>
     public bool Passeando { get; internal set; }
     internal double ProximoPasseio { get; set; }
+    /// <summary>Depois de ir aonde foi mandado, até quando espera outra ordem antes de voltar ao serviço.</summary>
+    internal double EsperaAte { get; set; }
 
     /// <summary>O jogador mandou esperar: não pega serviço nem passeia.</summary>
     public bool Parado { get; internal set; }
     /// <summary>Pegou o item por ordem do jogador: fica com ele até a próxima ordem.</summary>
     public bool Segurando { get; internal set; }
+    /// <summary>O que está na mão veio da própria coleta: ele continua juntando até encher, e só então leva.</summary>
+    internal bool Recolhendo { get; set; }
 
     /// <summary>O item que ficou na mão sem serviço, e desde quando ele procura o que fazer com isso.</summary>
     internal Item? PensandoNo { get; set; }

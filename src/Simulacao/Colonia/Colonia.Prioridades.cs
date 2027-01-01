@@ -105,7 +105,7 @@ public sealed partial class Colonia
         tarefa.Setor = posto?.Setor;
         tarefa.Categoria = tarefa.Tipo switch
         {
-            TipoTarefa.Construir => Categoria.Construir,
+            TipoTarefa.Construir or TipoTarefa.Reparar => Categoria.Construir,
             TipoTarefa.Plantar => Categoria.Plantar,
             TipoTarefa.Cavar => Categoria.Cavar,
             TipoTarefa.ColherMel => Categoria.Alimento,

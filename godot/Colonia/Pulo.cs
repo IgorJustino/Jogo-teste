@@ -1,3 +1,4 @@
+using System.Linq;
 using Godot;
 using Simulacao.Colonia;
 
@@ -51,14 +52,15 @@ public sealed class Pulo
         if (gelmo.Caindo || gelmo.Voando || gelmo.Nadando || gelmo.Passo >= gelmo.Caminho.Count) return null;
         var (de, para) = (gelmo.Celula, gelmo.Caminho[gelmo.Passo]);
         if (Mathf.Abs(para.Y - de.Y) != 1 || (para.X == de.X && para.Z == de.Z)) return null;
-        // Escada, rampa e trilho se sobem andando.
+        // Escada, rampa e trilho se sobem sem pular.
+        if (colonia.Escadas.Contains(de) || colonia.Escadas.Contains(para)) return null;
         if (colonia.Trilhos.ContainsKey(de) && colonia.Trilhos.ContainsKey(para)) return null;
         if (colonia.Mundo.SubidaSob(de) is not null || colonia.Mundo.SubidaSob(para) is not null) return null;
         return Avanco((de, para), pes) is > 0f and < 0.995f ? (de, para) : null;
     }
 
     /// <summary>Quanto do trecho já foi andado, ou nulo se ele não está nesse trecho.</summary>
-    private static float? Avanco((Celula De, Celula Para) trecho, Vector3 pes)
+    internal static float? Avanco((Celula De, Celula Para) trecho, Vector3 pes)
     {
         var de = VisualColonia.ParaGodot(trecho.De.Centro);
         var linha = VisualColonia.ParaGodot(trecho.Para.Centro) - de;

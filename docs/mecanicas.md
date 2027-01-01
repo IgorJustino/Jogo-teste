@@ -44,6 +44,8 @@ Decisão: a função do Gelmo vem do equipamento que ele usa, não de uma profis
   Peça de várias células é uma coisa só: gira, entra e sai inteira, e cavar qualquer parte devolve todos os blocos.
   Se gasta mais de um bloco, eles chegam um por viagem e a peça aparece inteira no último; cancelar devolve os que já chegaram.
   Arrastar faz uma fileira. A escada arrastada no sentido da subida vira um lance, com blocos comuns preenchendo embaixo.
+  Clicar na lateral de um muro põe a peça naquela altura, em balanço; a peça comprida encosta pela ponta que couber.
+  Blocos embaixo só entram na obra quando a peça cairia sem eles.
   Se uma parte não couber, nada é marcado, e a prévia fica vermelha com o motivo.
   Escada de pedra: os Gelmos entram pela frente ou por trás, nunca de lado; iguais lado a lado formam uma escada larga.
   Quem está carregado sobe um bloco comum na metade da velocidade; na escada, na velocidade normal. O caminho leva isso em conta.
@@ -348,10 +350,12 @@ Decisão: a função do Gelmo vem do equipamento que ele usa, não de uma profis
   Num cruzamento em que o teto cairia, ficam colunas de rocha segurando (`Escorar`, em `Colonia.Tuneis.cs`).
 - Moldes: cada buraco e cada túnel é um setor próprio, com Gelmos, prioridade e andamento, e guarda o desenho (`Molde.cs`). Ele não some quando tudo foi cavado: "Expandir" na aba, ou um clique nele com a ferramenta na mão, traz as alças de volta.
   Ao crescer, o que o jogador construiu lá dentro fica, e a escada do buraco continua a mesma, só mais comprida. "Tirar" apaga só o molde, não a escavação.
-- Selecionar: segurar o botão esquerdo abre um retângulo fino na tela, que pega Gelmos e obras marcadas. Com obras escolhidas, o painel oferece desmarcar (Delete também). As áreas de cavar, cortar e colher são uma folha fina no chão.
+- Selecionar Gelmos é no botão direito: clique num deles (Shift soma) ou arraste um retângulo. O esquerdo solta a seleção. Sem Gelmo escolhido, segurar o esquerdo abre um retângulo que pega obras marcadas e construções. Com obras escolhidas, o painel oferece desmarcar (Delete também). As áreas de cavar, cortar e colher são uma folha fina no chão.
 - Pedra em cima de pedra marcada: a silhueta é a pedra de verdade, e o cursor para nas obras marcadas, então dá para empilhar sem esperar a de baixo.
-- Ordens diretas: ao selecionar um Gelmo aparece em cima dele o nome e, se carrega algo, o item e a quantidade (`BalaoDoItem.cs`). Com Gelmos escolhidos, o clique no chão manda ir; num armazém ou monte, pegar; num inimigo, atacar. Bancadas e obras continuam abrindo. Esc solta a seleção.
-  O que foi pego por ordem fica na mão até outra ordem. Segurando o botão direito, a roda é dos Gelmos: atacar o inimigo à vista, largar o item, ficar parado, voltar ao trabalho e tirar a arma (`Colonia.Ordens.cs`). Parado não pega serviço nem passeia, mas come, descansa e se defende.
+- Ordens diretas: ao selecionar um Gelmo aparece em cima dele o nome e, se carrega algo, o item e a quantidade (`BalaoDoItem.cs`). Com Gelmos escolhidos, o botão direito no chão manda ir; num armazém ou monte, pegar; num inimigo, atacar. Bancadas e obras continuam abrindo. O clique esquerdo ou Esc solta a seleção.
+  O que foi pego por ordem fica na mão até outra ordem. Com Gelmos escolhidos, clicar no ícone de um serviço no mapa (túnel, cavar, minerar, cortar, colher, plantar, obra) os designa para aquele setor. O botão esquerdo também escolhe Gelmos, no clique ou no retângulo, e no vazio os solta. O bloco, a rocha ou o toco apontado com Ctrl para tirar ganha caixa vermelha e ícone de lixeira; num bloco com rocha, toco ou árvore em cima, o que sai é isso, e a terra fica. Ctrl + botão direito apaga o projeto debaixo do mouse (obra, marca ou posto por construir); puxando, apaga todos da área; onde não há projeto, o clique marca o bloco para tirar. As janelas se movem puxando a faixa do título. A bolsa leva 100 de cascalho e 60 de minério ou fibra, e só vai guardar quando enche ou não há mais do mesmo por perto. Com o item na mão, o botão direito numa obra, bancada, forja, armazém ou bloco marcado entrega ali o que falta; o resto continua com ele. Mandar ir a um lugar ou parar não faz largar a carga, mesmo no meio de um serviço: ele a segura. Só o transporte pedido pelo jogador e a comida são deixados no chão. Quem foi mandado a um lugar espera ali 8 segundos por outra ordem e volta à atividade.
+  Derrubada e colheita têm crachá com − e + em cima do que foi marcado: com Gelmos designados, só eles fazem; sem nenhum, qualquer livre ajuda. Segurando o botão direito, a roda é dos Gelmos e vale para o lugar apertado: ir até ali, entrar no setor da obra apontada (ou sair dele), atacar, pegar ou vestir o item, largar ali, voltar ao trabalho, tirar a arma e ficar parado; o que não serve no lugar fica apagado (`Colonia.Ordens.cs`). Sem Gelmo escolhido, a roda é de ferramentas. Parado não pega serviço nem passeia, mas come, descansa e se defende.
+- Bolsa: o que o Gelmo colhe, minera ou cava entra direto no cesto ou no shoiko dele, e ele segue para o próximo do mesmo tipo, a até 16 blocos, até encher a carga. Aí leva ao armazém. Serviço mais urgente ou fome fazem ele levar antes. Árvore derrubada continua no chão, em toras; o que não couber também.
 - Mãos cheias: se a tarefa acabou antes de o Gelmo chegar, ele pensa 3 s, procura por perto outra que use o que está levando e, se não houver, guarda o item e segue (`Colonia.MaosCheias.cs`).
 - O mundo tem 32 camadas abaixo do vale.
 - Picareta (botão próprio, ou C pela terceira vez): a área arrastada marca as rochas, a pedra e os minérios à mostra, sem tocar na terra nem nas construções. R aumenta a profundidade e aí cava tudo.
@@ -381,6 +385,7 @@ Decisão: a função do Gelmo vem do equipamento que ele usa, não de uma profis
 - Cobre: 14 jazidas de 34 blocos, a 34 a 95 blocos do começo, quase todas à vista nos barrancos, em verde.
 - Ferro: 10 jazidas de 60 blocos, só nas montanhas, a 62 a 150 blocos. Três aparecem nos paredões; as outras pedem túnel.
 - Estanho: 4 jazidas de 35 blocos, fundas e só nas montanhas altas. Nunca à vista: três rochas pequenas de estanho no chão, em cima de cada uma, dão a pista. O bloco enterrado, de qualquer minério, rende 10.
+- Desde 01/01/2027: cobre e ferro afloram em manchas de 3 a 8 blocos nas paredes; o ferro só nasce em pedra e o cobre, mais raramente, também em terra. As rochas do chão vêm amontoadas ao pé dos barrancos (cobre: 3 montes; ferro: 2; pedra: 6 de 20), com poucas soltas; são 560 minérios de cobre e 360 de ferro.
 - Bancada de corda e tecido (2x2): custa 3 toras. 15 fibras viram 1 corda em 8 s; 20 fibras viram 1 tecido em 12 s. O jogador escolhe qual.
   Atrás fica a máquina, na frente à esquerda as folhas e à direita quem gira a manivela. A peça pronta fica na máquina, e a próxima só começa quando alguém a tira.
   Ela vai para quem precisa ou, sem ninguém pedindo, para um monte ao lado. Com 8 no monte a bancada para com "saída cheia".
@@ -420,6 +425,7 @@ Etapas 1 e 2 de `plano-trilho.md`. O túnel ainda não existe.
 - Liga dois pontos de chão firme, em qualquer direção, com até 32 blocos. Subida de no máximo 1 a cada 3 blocos.
 - Custa 1 corda a cada 4 blocos, entregue na ponta que a colônia alcança. Montagem: 0,6 s por bloco.
 - Precisa de caminho livre: sem terreno, árvore ou água na altura dela.
+- No visual, o tabuleiro balança de leve e afunda sob quem atravessa (`VisualPontes.cs` e `ponte.gdshader`); a simulação não muda.
 - Se uma ponta perde o chão, ou um bloco corta o caminho, a ponte cai e devolve as cordas.
 
 ## Postos
@@ -462,3 +468,12 @@ defende o castelo.
    plantação. Detalhes em `identidade-forja-de-cristal.md`.
 5. Água dinâmica.
 6. Equipamentos, armadilhas e invasões, com o roubo do Coração.
+
+## Armazém e limpeza
+
+- Clicando num armazém pronto se escolhe o que ele aceita: tudo, nada ou um item só. O que já não pode ficar nele é levado para outro lugar; sem outro, espera ali, e a ficha mostra quantos montes esperam.
+- Limpar (Z, ou a roda do botão direito): o que está solto na área, ou só um tipo, vai na frente para o armazém (prioridade alta) e ganha uma caixa amarela. Sem armazém que o receba, fica marcado até haver um. Ctrl + direito desmarca.
+
+## Reparo
+
+- Reparar (botão do martelo com o sinal de mais, ou a roda do botão direito): arraste sobre muros, peças, portas e postos danificados. Cada um ganha uma caixa verde, e um Gelmo martela até o estrago sumir, de 1 a 7 s conforme o dano. Não gasta material. Se o alvo cair, a marca some. Ctrl + direito desmarca.

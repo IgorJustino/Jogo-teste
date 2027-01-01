@@ -1,4 +1,4 @@
-// Fantasma de obra: face translúcida com listras diagonais e contorno forte nas arestas dos blocos.
+// Fantasma de obra: face translúcida lisa e contorno forte nas arestas dos blocos.
 // As arestas vêm da grade do mundo (cada bloco ocupa de um número inteiro ao próximo), então servem para
 // caixas um pouco maiores ou menores que a célula, de um bloco ou de vários.
 shader_type spatial;
@@ -23,7 +23,6 @@ void fragment() {
 	vec3 perto = 1.0 - smoothstep(vec3(largura) - suave, vec3(largura) + suave, d);
 	// Na face, um eixo já está na grade; perto de outro, é aresta.
 	float aresta = clamp(perto.x + perto.y + perto.z - 1.0, 0.0, 1.0);
-	float listra = smoothstep(0.45, 0.55, abs(fract((mundo.x + mundo.y + mundo.z) * 2.5) - 0.5) * 2.0);
-	ALBEDO = mix(tom * mix(0.85, 1.0, listra), mix(tom, vec3(1.0), 0.15), aresta);
-	ALPHA = mix(cor.a * mix(0.65, 1.0, listra), 0.95, aresta);
+	ALBEDO = mix(tom, mix(tom, vec3(1.0), 0.15), aresta);
+	ALPHA = mix(cor.a * 0.85, 0.95, aresta);
 }

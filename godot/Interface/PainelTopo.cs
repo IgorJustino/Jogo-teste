@@ -7,7 +7,7 @@ using Simulacao.Conteudo;
 
 namespace Jogo;
 
-/// <summary>O alto da tela: colônia e diário à esquerda, itens guardados no meio, dia, velocidade e invasão à direita.</summary>
+/// <summary>O alto da tela: colônia e diário à esquerda, itens guardados no meio, dia e invasão à direita. Os botões de velocidade ficam na placa do mundo.</summary>
 public partial class PainelTopo : Control
 {
     private const int LinhasDoDiario = 5;
@@ -59,14 +59,14 @@ public partial class PainelTopo : Control
     private Sons _sons = null!;
     private double _espera;
 
-    public void Iniciar(Principal jogo, Colonia colonia, CatalogoItens itens, Estoque estoque, Action<Vector3> focar, Sons sons)
+    public void Iniciar(Principal jogo, Colonia colonia, CatalogoItens itens, Estoque estoque, Action<Vector3> focar, Sons sons, Control meioDaPlaca)
     {
         (_jogo, _colonia, _itens, _estoque, _focar, _sons) = (jogo, colonia, itens, estoque, focar, sons);
         SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         MouseFilter = MouseFilterEnum.Ignore;
         MontarColonia();
         MontarItens();
-        MontarTempo();
+        MontarTempo(meioDaPlaca);
         foreach (var posto in colonia.Postos.Where(p => p.Pronto)) _postosProntos.Add(posto.Id);
         (_vencidas, _estagio) = (colonia.OndasVencidas, colonia.EstagioDaArvore);
         _estrelas = colonia.Estrelas;
@@ -233,20 +233,20 @@ public partial class PainelTopo : Control
 
     // ---- Dia, velocidade e invasão ----
 
-    private void MontarTempo()
+    /// <param name="meio">Onde vão os botões de pausar e acelerar, de 168 por 40.</param>
+    private void MontarTempo(Control meio)
     {
         var dia = Estilo.Painel(this, 1602, 8, 180, 28);
         _astro = Estilo.Figura(dia, Estilo.Icone("sol"), 8, 3, 22);
         _dia = Estilo.Texto(dia, "", 38, 0, 80, 28);
         _fase = Estilo.Texto(dia, "", 100, 0, 72, 28, 15, Estilo.Fraca, HorizontalAlignment.Right);
 
-        var velocidade = Estilo.Painel(this, 1788, 8, 124, 28);
         string[] dicas = ["Pausar (Espaço). Dá para olhar o mapa e dar ordens", "Velocidade normal", "Duas vezes mais rápido", "Três vezes mais rápido"];
         for (var i = 0; i < 4; i++)
         {
             var qual = i;
-            var botao = Estilo.Botao(velocidade, "", 3 + i * 30, 2, 28, 24, () => _jogo.Velocidade = qual, dicas[i], Colors.Transparent, Colors.Transparent);
-            _velocidades[i] = botao.Em(new Simbolo(i == 0 ? "pausa" : "v" + i), 5, 3, 18, 18);
+            var botao = Estilo.Botao(meio, "", 4 + i * 40, 2, 39, 36, () => _jogo.Velocidade = qual, dicas[i], Colors.Transparent, Colors.Transparent);
+            _velocidades[i] = botao.Em(new Simbolo(i == 0 ? "pausa" : "v" + i), 7, 6, 24, 24);
         }
 
         _barra = Estilo.Painel(this, 1602, 40, 180, 28).Em(new BarraDoDia { MouseFilter = MouseFilterEnum.Ignore }, 2, 2, 176, 24);

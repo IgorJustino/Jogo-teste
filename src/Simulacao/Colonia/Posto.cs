@@ -24,6 +24,11 @@ public sealed class Posto
     /// <summary>Porta que nem os Gelmos atravessam.</summary>
     public bool Trancada { get; internal set; }
 
+    /// <summary>O que este armazém aceita: null é tudo, "" é nada, ou um item só.</summary>
+    public string? SoAceita { get; internal set; }
+
+    public bool Aceita(string item) => SoAceita is null || SoAceita == item;
+
     /// <summary>Quanto já apanhou dos Ocos.</summary>
     public float Dano { get; internal set; }
 
@@ -102,6 +107,9 @@ public sealed class Posto
 
     /// <summary>Onde fica quem trabalha no posto pronto, ou null se basta estar ao lado.</summary>
     public Celula? LugarDoTrabalhador { get; internal set; }
+
+    /// <summary>Um posto que não está na colônia: serve só para desenhar a prévia sob o cursor.</summary>
+    public static Posto Amostra(TipoPosto tipo, Celula canto, bool girado) => new(0, tipo, canto) { Girado = girado };
 
     internal Posto(int id, TipoPosto tipo, Celula canto)
     {

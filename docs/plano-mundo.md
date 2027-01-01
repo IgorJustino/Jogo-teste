@@ -32,6 +32,8 @@ Para fazer as bancadas e os primeiros equipamentos sem túnel, rochas soltas que
 | Pequena | 10 | 13 | 5 |
 
 São 540 minérios de cobre (54 barras na fornalha, uns 5 conjuntos) e 300 de ferro (30 barras, menos de 2). As jazidas têm mais 476 blocos de cobre, 600 de ferro e 140 de estanho, a 10 minérios cada.
+
+Desde 01/01/2027: cobre e ferro afloram em manchas de 3 a 8 blocos nas paredes; o ferro só nasce em pedra e o cobre, mais raramente, também em terra. As rochas do chão vêm amontoadas ao pé dos barrancos (cobre: 3 montes; ferro: 2; pedra: 6 de 20), com poucas soltas; são 560 minérios de cobre e 360 de ferro.
 As contas ficam em `GeradorMinerios.cs`.
 
 ## Três mundos

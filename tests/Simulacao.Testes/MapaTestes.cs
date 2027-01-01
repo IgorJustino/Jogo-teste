@@ -109,18 +109,25 @@ public class MapaTestes
         }
 
         var (cobre, ferro, estanho) = (Blocos("base:pedra_cobre"), Blocos("base:pedra_ferro"), Blocos("base:pedra_estanho"));
-        // Nas jazidas, 476, 600 e 140; o resto são blocos soltos.
-        Assert.Equal((476 + 140, 600 + 130, 140 + 24), (cobre.Count, ferro.Count, estanho.Count));
-        Assert.InRange(cobre.Count(b => b.AVista && b.Longe < 90f), 1, 200);
+        // Nas jazidas, 476, 600 e 140; o resto são blocos soltos e, no cobre e no ferro, as manchas das paredes.
+        Assert.InRange(cobre.Count, 476 + 140 + 200, 476 + 140 + 720);
+        Assert.InRange(ferro.Count, 600 + 130 + 150, 600 + 130 + 560);
+        Assert.Equal(140 + 24, estanho.Count);
+        Assert.InRange(cobre.Count(b => b.AVista && b.Longe < 90f), 20, 450);
+        Assert.InRange(ferro.Count(b => b.AVista), 100, 900);
+        // O ferro não toma lugar de terra: nas colunas com gramado, só aparece abaixo da camada dela.
+        var grama = Catalogo.IndiceDe("base:grama");
+        Assert.DoesNotContain(ferro, b => mundo.Obter(b.X, mundo.AlturaDoChao(b.X, b.Z) - 1, b.Z) == grama && b.Y >= mundo.AlturaDoChao(b.X, b.Z) - 4);
         Assert.DoesNotContain(estanho, b => b.AVista || b.Longe < 80f);
 
-        // Rochas soltas: 540 minérios de cobre e 300 de ferro, com o grosso perto da colônia.
+        // Rochas: 560 minérios de cobre e 360 de ferro, quase tudo em amontoados e umas poucas soltas.
         static float Longe(Planta p) => MathF.Sqrt(MathF.Pow(p.X - 128f, 2) + MathF.Pow(p.Z - 128f, 2));
         var rochas = mapa.Plantas.Where(p => p.Tipo.StartsWith("base:rocha_")).ToLookup(p => p.Tipo["base:rocha_".Length..]);
-        Assert.Equal((5, 8, 13), (rochas["cobre_50"].Count(), rochas["cobre_20"].Count(), rochas["cobre_10"].Count()));
-        Assert.Equal((3, 5, 5), (rochas["ferro_50"].Count(), rochas["ferro_20"].Count(), rochas["ferro_10"].Count()));
-        Assert.All(rochas["cobre_50"], p => Assert.InRange(Longe(p), 22f, 61f));
-        Assert.All(rochas["ferro_50"], p => Assert.InRange(Longe(p), 29f, 76f));
+        Assert.Equal((11, 34), (rochas["cobre_20"].Count(), rochas["cobre_10"].Count()));
+        Assert.Equal((4, 28), (rochas["ferro_20"].Count(), rochas["ferro_10"].Count()));
+        // As grandes dos amontoados têm outras encostadas.
+        var encostadas = mapa.Plantas.Where(p => p.Tipo.StartsWith("base:rocha_cobre")).ToList();
+        Assert.True(encostadas.Count(p => encostadas.Count(o => o != p && Math.Abs(o.X - p.X) <= 2 && Math.Abs(o.Z - p.Z) <= 2) >= 3) >= 30);
 
         // Do estanho só se veem as três pedras em cima de cada jazida.
         Assert.Equal(12, rochas["estanho_10"].Count());

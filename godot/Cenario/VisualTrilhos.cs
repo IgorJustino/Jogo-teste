@@ -120,7 +120,7 @@ public partial class VisualTrilhos : Node3D
             }
         foreach (var grupo in trechos)
         {
-            if (!_marcados.TryGetValue(grupo.Key, out var lote)) AddChild(_marcados[grupo.Key] = lote = new LoteDeTrilhos { DeObra = VisualColonia.MaterialDeObra(Pecas.CorDe(grupo.Key) with { A = 0.4f }) });
+            if (!_marcados.TryGetValue(grupo.Key, out var lote)) AddChild(_marcados[grupo.Key] = lote = new LoteDeTrilhos { DeObra = VisualColonia.MaterialDeObra(Silhueta.Azul with { A = 0.6f }) });
             lote.Mostrar(grupo.SelectMany(p => p.Trecho!.Select(c => (c, p.Tipo.Id))), _colonia.NoTrilho);
         }
     }

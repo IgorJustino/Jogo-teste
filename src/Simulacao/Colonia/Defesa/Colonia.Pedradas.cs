@@ -118,7 +118,7 @@ public sealed partial class Colonia
             var acertado = bateu ? null : QuemAPedraAcerta(agora);
             if (!bateu && acertado is null && pedra.Tempo < pedra.Voo) continue;
             _pedras.RemoveAt(i);
-            Golpeou?.Invoke(bateu ? antes : agora);
+            AvisarGolpeDeInimigo(bateu ? antes : agora);
             if (acertado is not null) Ferir(acertado, pedra.Dano);
             else if (!bateu && SentinelaEm(agora) is { } posto) Danificar(new Barreira(posto.Canto, posto, ResistenciaDePosto - posto.Dano), pedra.Dano);
             else if (bateu && pedra.Obra > 0f && BarreiraEm(new Celula((int)MathF.Floor(agora.X), (int)MathF.Floor(agora.Y), (int)MathF.Floor(agora.Z))) is { } barreira) Danificar(barreira, pedra.Obra);

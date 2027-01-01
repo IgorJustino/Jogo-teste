@@ -202,7 +202,7 @@ public sealed partial class Colonia
 
     private void SoltarFruto(Celula c, Planta planta, TipoPlanta tipo)
     {
-        if ((int)MathF.Round(tipo.Quantidade * planta.Escala) is > 0 and var total) CriarItem(tipo.Solta, c, total, true);
+        if ((int)MathF.Round(tipo.Quantidade * planta.Escala) is > 0 and var total) Render(tipo.Solta, c, total);
     }
 
     /// <summary>Tira só o fruto. A árvore fica em pé; a planta baixa volta a crescer até florir.</summary>

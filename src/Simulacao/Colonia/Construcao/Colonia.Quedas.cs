@@ -166,7 +166,7 @@ public sealed partial class Colonia
         if (_blocos?[bloco] is not { Solta: { } solto } tipo) return;
         var total = _sobraDaQueda.GetValueOrDefault(tipo.Id) + tipo.Quantidade * blocos;
         _sobraDaQueda[tipo.Id] = total - MathF.Floor(total);
-        if (total >= 1f) CriarItem(solto, lugar, (int)total, true);
+        if (total >= 1f) Render(solto, lugar, (int)total);
     }
 
     /// <summary>Leva quem perdeu o chão até o novo lugar. Devolve true enquanto estiver no ar.</summary>

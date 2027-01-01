@@ -62,6 +62,12 @@ e o que vier depois da etapa atual em `docs/mecanicas.md`.
 - Avisar antes de editar arquivos `.tscn`, que podem estar abertos na Godot.
 - Pedir confirmação antes de adicionar dependências.
 
+## Padrão para construção nova
+- Toda construção mostra o desenho azul sob o cursor (vermelho onde não pode) e enquanto está em obra, com o mesmo modelo do posto pronto, sem riscos.
+- Malha única entra em `ModelosColonia.Posto`; peças à parte, só em `MontarPeca` (`godot/Colonia/VisualColonia.Modelos.cs`). Nunca monte o modelo em outro lugar.
+- Posto sem modelo próprio usa o estrado do tamanho dele. Item que não é posto (porta, ponte, trilho, peça) tem prévia e obra próprias e segue a mesma cor, de `Silhueta`.
+- Antes de dizer que terminou, ver na tela os três estados: cursor, obra e pronto.
+
 ## Pastas e comandos
 - `src/Simulacao`: regras do jogo, em `Terreno`, `Conteudo` (catálogos dos mods), `Salvamento` e `Colonia`.
   `Colonia` se divide em `Caminhos`, `Construcao`, `Producao` e `Defesa`; o namespace é sempre `Simulacao.Colonia`.
@@ -87,7 +93,7 @@ e o que vier depois da etapa atual em `docs/mecanicas.md`.
   Se o jogo ou o editor estiver aberto, gere numa pasta à parte e copie depois.
 - Sons do mod base: `dotnet run ferramentas/GerarSons.cs -- mods/base/sons`. Quem os toca é `godot/Som/Sons.cs`.
 - Modelo do Gelmo (Blender 5.3): `PEDRAVENTO_GELMO_ETAPA=base blender --background --factory-startup --python ferramentas/gelmo_aparencias.py -- godot/modelos` gera `gelmo.glb` sem barba, bigode nem flores, que o jogo prende à parte. Rodar `gelmo.py` direto para lá poria pelos em dobro.
-  A forma vem de `ferramentas/gelmo_bloco.py`; `gelmo.py` faz a versão leve, as animações e as ferramentas de pedra. Os momentos do pulo (`SAIU`, `POUSOU`) se repetem em `Pulo.cs`. "levantar" vai de deitado (0) a sentado (0,5) e em pé (1), e quem escolhe o ponto é `Gelmo.Levantada`; o passeio dos ociosos fica em `Colonia.Passeio.cs`.
+  A forma vem de `ferramentas/gelmo_bloco.py`; `gelmo.py` faz a versão leve, as animações e as ferramentas de pedra. Os momentos do pulo (`SAIU`, `POUSOU`) se repetem em `Pulo.cs`. "levantar" vai de deitado (0) a sentado (0,5) e em pé (1), e quem escolhe o ponto é `Gelmo.Levantada`; o passeio dos ociosos fica em `Colonia.Passeio.cs`. "pegar" dura o mesmo que `Colonia.DuracaoDoManuseio`; "martelar", "martelar_baixo" e "martelar_alto" seguem a altura da obra; "escalar" toca na escada (para descer, de trás para a frente), e o muro em que ela encosta e a saída pelo alto ficam em `Escalada.cs`.
 - Cabelos, barbas e bigodes dos Gelmos: o mesmo comando, com `ferramentas/gelmo_aparencias.py` e `godot/modelos`; os desenhos de origem (e o das expressões, ainda fora do jogo) estão em `ferramentas/aparencias`. A cor vai nos vértices. Quem escolhe e prende as peças é `BonecoGelmo.Aparencia.cs`; o capacete esconde o cabelo.
 - Árvores do mapa (média, pinheiro e seis frutíferas, com e sem frutas, 3 níveis de detalhe), toco e toras: o mesmo comando, com `ferramentas/arvores.py` e `godot/modelos/arvores.glb godot/modelos/toras.glb`. Fotos, também das frutíferas: `-- foto saida.png macieira,mangueira`. A regra do corte fica em `Colonia.Corte.cs`. A queda e as toras soltas ficam em `TorasSoltas.cs`.
 - Jardim do jogo (flores, horta, cogumelos, cristais, colmeias, mel, lanternas e vasos): o mesmo comando, com `ferramentas/jardim.py` e `godot/modelos/jardim.glb`. Junta os desenhos de `horta.py`, `colmeia.py`, `mel.py` e `decoracao.py`; quem os abre é `ModelosJardim.cs`.

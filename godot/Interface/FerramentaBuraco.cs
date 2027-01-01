@@ -48,11 +48,13 @@ public partial class FerramentaBuraco : Node3D
 
     private readonly MeshInstance3D _paredes = Tracado.Peca(), _moldura = Tracado.Peca(), _alca = Tracado.Peca();
     private readonly MultiMeshInstance3D _escada = new() { CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
+    private readonly MultiMeshInstance3D _puxadores = new() { CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
+    private readonly Cracha _cracha = new();
     private Panel _painel = null!;
     private Label _medidas = null!, _aviso = null!;
     private Control _botoes = null!;
 
-    private static readonly Color Laranja = new("e98a1e"), Aceso = new("ffd166"), Vermelho = new("e5533d");
+    private static readonly Color Ambar = new("f2b50f"), Aceso = new("ffd75a"), Borda = new("c4820f"), Puxador = new("ee9418"), Vermelho = new("e5533d");
 
     public bool TemArea => _plano is not null && _puxando != Puxando.Desenho;
     public PlanoDeBuraco? Plano => _plano;
@@ -63,10 +65,13 @@ public partial class FerramentaBuraco : Node3D
         (_colonia, _mundo, _camera, _catalogos, _confirmar, _desistir) = (colonia, colonia.Mundo, camera, catalogos, confirmar, desistir);
         (_paredes.MaterialOverride, _moldura.MaterialOverride, _alca.MaterialOverride) = (Tracado.Tinta(1f, 1), Tracado.Tinta(1f, 3), Tracado.Tinta(1f, 4));
         var degrau = Tracado.Tinta(1f, 2);
-        (degrau.AlbedoColor, degrau.CullMode) = (new Color(1f, 0.74f, 0.2f, 0.92f), BaseMaterial3D.CullModeEnum.Back);
+        (degrau.AlbedoColor, degrau.CullMode) = (new Color(1f, 0.76f, 0.15f, 0.42f), BaseMaterial3D.CullModeEnum.Back);
         _escada.MaterialOverride = degrau;
         _escada.Multimesh = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, Mesh = VisualPecas.Modelo(catalogos.Blocos, catalogos.Formas["base:escada"]) };
-        foreach (var peca in (Node3D[])[_paredes, _moldura, _alca, _escada]) AddChild(peca);
+        _puxadores.MaterialOverride = new ShaderMaterial { Shader = GD.Load<Shader>("res://Shaders/alca.gdshader"), RenderPriority = 5 };
+        _puxadores.Multimesh = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, UseColors = true, UseCustomData = true, Mesh = new QuadMesh { Size = Vector2.One * 2f }, InstanceCount = 4 };
+        foreach (var peca in (Node3D[])[_paredes, _moldura, _alca, _escada, _puxadores]) AddChild(peca);
+        tela.AddChild(_cracha);
         Visible = false;
 
         _painel = Estilo.Painel(tela, 0, 0, LarguraDoPainel, AlturaDoPainel);
@@ -89,6 +94,7 @@ public partial class FerramentaBuraco : Node3D
     {
         (_plano, _puxando, _borda, _naBolinha, Visible, _painel.Visible, _aviso.Visible) = (null, Puxando.Nada, Vector2I.Zero, false, false, false, false);
         (_setor, _antigo) = (null, null);
+        _cracha.Ligado = false;
     }
 
     /// <summary>Traz de volta a moldura de um buraco já marcado, para puxar as bordas ou ir mais fundo.</summary>
@@ -302,10 +308,11 @@ public partial class FerramentaBuraco : Node3D
         var (alto, meio, algum) = (float.MaxValue, 0f, 0);
         foreach (var quina in (Vector3[])[new(x0, y, z0), new(x1, y, z0), new(x0, y, z1), new(x1, y, z1)])
             if (NaTela(quina) is { } p) (alto, meio, algum) = (Mathf.Min(alto, p.Y), meio + p.X, algum + 1);
+        _cracha.Mostrar(Meio, "buraco", _setor is null ? 0 : _colonia.Gelmos.Count(g => g.Tarefa is { Tipo: TipoTarefa.Cavar } t && t.Setor == _setor), _colonia.Gelmos.Count, Ambar);
         _painel.Visible = TemArea && algum > 0;
         _aviso.Visible = algum > 0 && _aviso.Text != "";
         if (algum == 0) return;
-        _painel.Position = new Vector2(Mathf.Clamp(meio / algum - LarguraDoPainel / 2f, 8, 1912 - LarguraDoPainel), Mathf.Clamp(alto - AlturaDoPainel - 22, 100, 820)).Round();
+        _painel.Position = new Vector2(Mathf.Clamp(meio / algum - LarguraDoPainel / 2f, 8, 1912 - LarguraDoPainel), Mathf.Clamp(alto - AlturaDoPainel - 100, 100, 820)).Round();
         _aviso.Position = _painel.Position + new Vector2((LarguraDoPainel - _aviso.Size.X) / 2f, -28);
     }
 
@@ -314,42 +321,44 @@ public partial class FerramentaBuraco : Node3D
         _refazer = false;
         var (x0, x1, z0, z1, y) = Caixa();
         var fundo = _chao - _fundura + 0.03f;
-        var cor = _plano!.Motivo != Motivo.Nenhum ? Vermelho : Laranja;
+        var cor = _plano!.Motivo != Motivo.Nenhum ? Vermelho : Ambar;
 
-        // Tampa e paredes, bem transparentes, para o tamanho ler como volume.
-        var malha = new Tracado();
+        float grossa = 0.2f * _escala, fina = 0.04f * _escala;
         Vector3[] cima = [new(x0, y, z0), new(x1, y, z0), new(x1, y, z1), new(x0, y, z1)];
         Vector3 Baixo(int i) => cima[i % 4] with { Y = fundo };
-        malha.Quadro(Baixo(0), Baixo(1), Baixo(2), Baixo(3), cor with { A = 0.30f });
-        for (var i = 0; i < 4; i++) malha.Quadro(cima[i], cima[(i + 1) % 4], Baixo(i + 1), Baixo(i), cor with { A = 0.13f });
+
+        // O tampo tingido e as paredes quase invisíveis: o volume se lê pelas arestas.
+        var malha = new Tracado();
+        malha.Quadro(cima[0], cima[1], cima[2], cima[3], cor with { A = 0.22f });
+        for (var i = 0; i < 4; i++) malha.Quadro(cima[i], cima[(i + 1) % 4], Baixo(i + 1), Baixo(i), cor with { A = 0.07f });
         _paredes.Mesh = malha.Fechar();
 
-        // Moldura de cima, grossa, é a que se puxa; a de baixo e as quinas são só linhas.
         malha = new Tracado();
-        float grossa = 0.17f * _escala, fina = 0.045f * _escala;
         for (var i = 0; i < 4; i++)
         {
-            malha.Barra(Baixo(i), Baixo(i + 1), fina, Aceso with { A = 0.8f });
-            malha.Barra(cima[i], Baixo(i), fina, Aceso with { A = 0.45f });
+            malha.Barra(cima[i], Baixo(i), fina * 0.6f, Colors.White with { A = 0.3f });
+            malha.Barra(Baixo(i), Baixo(i + 1), fina * 1.7f, cor with { A = 0.95f });
         }
+        // A beira de cima é larga e chapada; a que está sob o cursor acende.
         Vector2I[] lados = [new(0, -1), new(1, 0), new(0, 1), new(-1, 0)];
+        bool Acesa(int i) => lados[i].X != 0 && lados[i].X == _borda.X || lados[i].Y != 0 && lados[i].Y == _borda.Y;
+        Vector3[] fora = [cima[0] + new Vector3(-1, 0, -1) * grossa / 2, cima[1] + new Vector3(1, 0, -1) * grossa / 2, cima[2] + new Vector3(1, 0, 1) * grossa / 2, cima[3] + new Vector3(-1, 0, 1) * grossa / 2];
+        Vector3[] dentro = [cima[0] + new Vector3(1, 0, 1) * grossa / 2, cima[1] + new Vector3(-1, 0, 1) * grossa / 2, cima[2] + new Vector3(-1, 0, -1) * grossa / 2, cima[3] + new Vector3(1, 0, -1) * grossa / 2];
         for (var i = 0; i < 4; i++)
-        {
-            var acesa = lados[i].X != 0 && lados[i].X == _borda.X || lados[i].Y != 0 && lados[i].Y == _borda.Y;
-            malha.Barra(cima[i], cima[(i + 1) % 4], acesa ? grossa * 1.35f : grossa, acesa ? Aceso : cor);
-        }
+            malha.Quadro(fora[i], fora[(i + 1) % 4], dentro[(i + 1) % 4], dentro[i], Acesa(i) ? Aceso : _plano.Motivo != Motivo.Nenhum ? cor : Borda with { A = 0.95f });
         _moldura.Mesh = malha.Fechar();
 
-        malha = new Tracado();
-        // Seta para fora no meio de cada borda; na que está sob o cursor, ela cresce e aponta para os dois lados.
+        // Uma bolinha no meio de cada beira; sob o cursor ela cresce, com a seta para fora.
         for (var i = 0; i < 4; i++)
         {
-            var acesa = lados[i].X != 0 && lados[i].X == _borda.X || lados[i].Y != 0 && lados[i].Y == _borda.Y;
-            Vector3 centro = (cima[i] + cima[(i + 1) % 4]) / 2f, rumo = new(lados[i].X, 0, lados[i].Y);
-            var tamanho = (acesa ? 1.15f : 0.8f) * _escala;
-            malha.Seta(centro + rumo * grossa * 1.6f, rumo, tamanho, acesa ? Aceso : cor);
-            if (acesa) malha.Seta(centro - rumo * grossa * 1.6f, -rumo, tamanho, Aceso);
+            var rumo = new Vector3(lados[i].X, 0, lados[i].Y);
+            var tamanho = (Acesa(i) ? 0.6f : 0.24f) * _escala;
+            _puxadores.Multimesh.SetInstanceTransform(i, new Transform3D(Basis.Identity.Scaled(Vector3.One * tamanho), (cima[i] + cima[(i + 1) % 4]) / 2f));
+            _puxadores.Multimesh.SetInstanceColor(i, (Acesa(i) ? Puxador : Aceso).SrgbToLinear());
+            _puxadores.Multimesh.SetInstanceCustomData(i, new Color(rumo.X, rumo.Y, rumo.Z));
         }
+
+        malha = new Tracado();
         // A haste da profundidade, do chão ao fundo, com setas para cima e para baixo na mão.
         var pega = _naBolinha || _puxando == Puxando.Fundo;
         malha.Barra(Meio, Bolinha, 0.05f * _escala, new Color(1f, 1f, 1f, 0.8f));

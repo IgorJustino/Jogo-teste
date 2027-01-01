@@ -27,7 +27,7 @@ public partial class BarraDeOrdens : Control
 
     private static readonly Dictionary<string, string> Textos = new()
     {
-        ["colher"] = "Fibra de capim e arbustos.", ["batata"] = "Batatas, hortaliças, cogumelos e frutas. O que é plantado é colhido sozinho.", ["cristal"] = "Só os maduros. Perto da colônia, são colhidos sozinhos.",
+        ["colher"] = "Fibra de capim e arbustos.", ["limpar"] = "Arraste uma área: o que está solto vai na frente para o armazém.", ["reparar"] = "Arraste sobre muros, peças, portas e postos danificados. Não gasta material.", ["batata"] = "Batatas, hortaliças, cogumelos e frutas. O que é plantado é colhido sozinho.", ["cristal"] = "Só os maduros. Perto da colônia, são colhidos sozinhos.",
         ["plantar"] = "Carvalho no vale, pinheiro no alto.",
         ["ponte"] = "Ligue dois pontos firmes. O custo depende do comprimento.",
         ["forma:base:duplo"] = "A pedra padrão: 2 de largura e 1 de altura.", ["forma:base:inteiro"] = "Muro de cubos. R e F mudam a altura.",
@@ -82,6 +82,8 @@ public partial class BarraDeOrdens : Control
         string[] oficinas = [.. catalogos.Postos.Values.Where(p => !p.Fixo && !p.Antigo && p.Colmeia is null && p.Enfeite is null && !catalogos.Postos.Values.Any(q => q.Ala == p.Id)).Select(p => "posto:" + p.Id).Except([.. madeira, .. moradia, .. guardar, .. sentinelas, .. trilhos])];
         string[] defesa = ["forma:base:ameia", "forma:base:ameia_dupla", "forma:base:ameia_canto", "forma:base:parapeito", "posto:base:porta_ferragens", "posto:base:portao_reforcado", .. sentinelas];
 
+        string[] limpar = ["limpar", .. ((string[])["lenha", "bloco_pedra", "cascalho", "fibra", "minerio_cobre", "minerio_ferro", "minerio_estanho"]).Select(i => "limpar:base:" + i)];
+
         Botao[] ordens =
         [
             new("Selecionar", "selecionar", "", [""], "Selecionar (Esc)"),
@@ -91,6 +93,8 @@ public partial class BarraDeOrdens : Control
             new("Pedra", "forma_duplo", "B", pedras, "Construir com pedra"),
             new("Madeira", "grupo_madeira", "O", madeira, "Construir com madeira"),
             new("Guardar", "posto_armazem", "P", guardar, "Guardar materiais"),
+            new("Limpar", "limpar", "Z", limpar, "Recolher o que está solto no chão"),
+            new("Reparar", "reparar", "", ["reparar"], "Consertar o que está rachado"),
             new("Trilhos", "posto_trilho_ferro", "", trilhos, "Trilhos, carrinho e estações"),
             new("Oficinas", "grupo_oficina", "", oficinas, "Oficinas e bancadas"),
             new("Moradia", "grupo_moradia", "", moradia, "Moradia"),
@@ -195,6 +199,8 @@ public partial class BarraDeOrdens : Control
         // Da horta se mostra o que se colhe; das outras plantas, a própria planta.
         _ when ordem.StartsWith("plantar:") && _catalogos.Plantas[ordem[8..]] is var planta => planta.Grupo is "horta" or "cogumelo" ? Estilo.Icone(planta.Solta) : Estilo.Icone(planta.Id, "planta_"),
         _ when ordem.StartsWith("forma:") => Estilo.Icone(ordem[6..], "forma_"),
+        _ when ordem.StartsWith("limpar:") => Estilo.Icone(ordem[7..]),
+        "reparar" => Estilo.Icone("reparar"),
         _ when ordem.StartsWith("posto:") => Estilo.Icone(ordem[6..], "posto_"),
         _ => Estilo.Icone(ordem),
     };
@@ -204,6 +210,9 @@ public partial class BarraDeOrdens : Control
         "colher" => "Colher fibra", "batata" => "Colher comida", "cristal" => "Colher cristais", "plantar" => "Plantar árvores",
         _ when ordem.StartsWith("plantar:") && _catalogos.Plantas[ordem[8..]].Nome is var nome => char.ToUpper(nome[0]) + nome[1..],
         "ponte" => "Ponte de corda",
+        "limpar" => "Recolher tudo",
+        "reparar" => "Reparar",
+        _ when ordem.StartsWith("limpar:") => "Recolher só " + _catalogos.Itens[ordem[7..]].Nome,
         _ when ordem.StartsWith("forma:") => _catalogos.Formas[ordem[6..]].Nome,
         _ when ordem.StartsWith("posto:") && _catalogos.Postos[ordem[6..]].Nome is var nome => char.ToUpper(nome[0]) + nome[1..],
         _ => ordem,

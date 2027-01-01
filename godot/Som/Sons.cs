@@ -83,6 +83,8 @@ public partial class Sons : Node3D
         colonia.OcoCaiu += AoCairOco;
         colonia.GelmoNasceu += AoNascer;
         colonia.GelmoVestiu += AoVestir;
+        colonia.ArvoreGolpeada += AoMachadar;
+        colonia.ArvoreDerrubada += AoDerrubar;
         colonia.BlocoCaiu += AoCairBloco;
         colonia.PlantaRemovida += AoTirarPlanta;
         colonia.PlantaCriada += AoCriarPlanta;
@@ -98,6 +100,8 @@ public partial class Sons : Node3D
         _colonia.OcoCaiu -= AoCairOco;
         _colonia.GelmoNasceu -= AoNascer;
         _colonia.GelmoVestiu -= AoVestir;
+        _colonia.ArvoreGolpeada -= AoMachadar;
+        _colonia.ArvoreDerrubada -= AoDerrubar;
         _colonia.BlocoCaiu -= AoCairBloco;
         _colonia.PlantaRemovida -= AoTirarPlanta;
         _colonia.PlantaCriada -= AoCriarPlanta;
@@ -226,8 +230,15 @@ public partial class Sons : Node3D
 
     private static Vector3 Centro(Posto posto) => new(posto.Canto.X + posto.Largura / 2f, posto.Canto.Y + 0.5f, posto.Canto.Z + posto.Profundidade / 2f);
 
-    private void AoGolpear(System.Numerics.Vector3 onde) =>
-        Tocar(_colonia.GolpeDeEspada ? "espada" : "golpe", VisualColonia.ParaGodot(onde), _colonia.GolpeDeEspada ? -2f : 0f);
+    private void AoGolpear(System.Numerics.Vector3 onde)
+    {
+        var (nome, volume) = _colonia.GolpeDeInimigo ? ("golpe_pedra", -1f) : _colonia.GolpeDeEspada ? ("espada", -2f) : ("golpe", 0f);
+        Tocar(nome, VisualColonia.ParaGodot(onde), volume);
+    }
+
+    // A simulação avisa no instante em que a lâmina entra, junto com o balanço da árvore.
+    private void AoMachadar(Planta arvore, (int X, int Z) rumo) => Tocar("machado", new Vector3(arvore.X, arvore.Y + 1f, arvore.Z), -2f);
+    private void AoDerrubar(Planta arvore, Item tora, (int X, int Z) rumo) => AoMachadar(arvore, rumo);
     /// <summary>Quanto mais depressa a tora vinha, mais alto ela soa; encostar devagar não faz barulho.</summary>
     private void AoBaterTora(Vector3 onde, float rapidez)
     {
@@ -262,6 +273,8 @@ public partial class Sons : Node3D
     {
         // Na luta, quem avisa do golpe é a simulação.
         if (gelmo.Inimigo is not null || gelmo.Tarefa is not { } tarefa) return;
+        // O machado na árvore soa pelo aviso da simulação.
+        if (tarefa.Tipo == TipoTarefa.Coletar && tarefa.Categoria == Categoria.Cortar && _colonia.TipoDaPlantaEm(tarefa.Destino) is { } alvo && ModelosArvores.EmPe(alvo)) return;
         var nome = tarefa.Tipo switch
         {
             TipoTarefa.Cavar => Macio(tarefa.Destino) ? "cavar_terra" : "bater_pedra",

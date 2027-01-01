@@ -1,6 +1,6 @@
 namespace Simulacao.Colonia;
 
-public enum TipoTarefa { Ir, Pegar, Largar, Levar, Comer, Descansar, Vestir, Tirar, Encher, Cavar, Coletar, Produzir, Plantar, Construir, ColherMel, Empurrar }
+public enum TipoTarefa { Ir, Pegar, Largar, Levar, Comer, Descansar, Vestir, Tirar, Encher, Cavar, Coletar, Produzir, Plantar, Construir, ColherMel, Empurrar, Reparar }
 
 public enum EstadoTarefa { Livre, Reservada, EmExecucao, Bloqueada, Concluida, Cancelada }
 
@@ -77,6 +77,8 @@ public sealed class Item
     public Gelmo? VestidoPor { get; internal set; }
     /// <summary>Troncos de uma árvore que ainda está caindo: até este instante, a colônia não os recolhe.</summary>
     internal double PousaEm { get; set; }
+    /// <summary>O jogador mandou recolher este monte: ele vai na frente para o armazém.</summary>
+    public bool Recolher { get; internal set; }
     /// <summary>As abelhas e os favos de uma colmeia que está sendo levada.</summary>
     public Enxame? Enxame { get; internal set; }
 }
@@ -112,6 +114,8 @@ public sealed class Tarefa
 
     /// <summary>O que o Gelmo faz, nas tarefas em que isso vem do conteúdo: "cortando pinheiro".</summary>
     public string? Descricao { get; init; }
+    /// <summary>O jogador apontou isto para destruir (Ctrl + botão direito): ganha caixa vermelha e ícone próprio.</summary>
+    public bool Demolir { get; internal set; }
 
     public Categoria Categoria { get; internal set; }
     /// <summary>Prioridade só desta tarefa; null segue a do setor.</summary>

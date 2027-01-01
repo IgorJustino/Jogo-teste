@@ -122,14 +122,14 @@ public class ObrasTestes
     }
 
     [Fact]
-    public void Gelmo_leva_25_por_viagem()
+    public void Gelmo_leva_um_monte_cheio_de_cascalho_numa_viagem()
     {
         var gelmo = _colonia.CriarGelmo("A", Em(5, 5));
-        var monte = _colonia.CriarItem(Colonia.Colonia.Cascalho, Em(8, 5), 40);
+        var monte = _colonia.CriarItem(Colonia.Colonia.Cascalho, Em(8, 5), 100);
         _colonia.OrdenarPegar(gelmo, monte);
         Passar(_colonia, 3);
-        Assert.Equal(25, gelmo.Item!.Quantidade);
-        Assert.Equal(15, monte.Quantidade);
+        Assert.Equal(100, gelmo.Item!.Quantidade);
+        Assert.DoesNotContain(monte, _colonia.Itens.Where(i => i.Carregador is null));
     }
 
     [Fact]

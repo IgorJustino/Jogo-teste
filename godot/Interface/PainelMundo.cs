@@ -34,6 +34,10 @@ public partial class PainelMundo : JanelaViva
     private readonly Dictionary<string, int> _noComeco = [];
     private int _diaContado;
 
+    /// <summary>O espaço entre os botões da placa do mundo.</summary>
+    public Control MeioDaPlaca { get; private set; } = null!;
+    private Panel _cantoDoNome = null!;
+
     protected override bool Aberta => _janela != Janela.Nenhuma;
     public bool TemJanela => Aberta;
 
@@ -49,8 +53,11 @@ public partial class PainelMundo : JanelaViva
         _botoes[Janela.Marcos] = Quadro.Criar(_placa, null, 262, 6, 38, () => Abrir(Janela.Marcos), "Marcos: os objetivos da colônia", claro: true);
         _botoes[Janela.Marcos].Em(new Estrela { Acesa = true }, 4, 4, 30, 30);
         Botao(Janela.Invasoes, 304, "oco", "Invasões e defesa");
-        _nome = Estilo.Botao(_placa, "", 90, 5, 168, 40, Rebatizar, "Clique para mudar o nome do mundo", Colors.Transparent, Colors.Transparent);
-        _nome.AddThemeFontSizeOverride("font_size", 23);
+        // O meio da placa é dos botões de tempo (PainelTopo); o nome do mundo fica no canto direito do alto.
+        MeioDaPlaca = _placa.Em(new Control { MouseFilter = MouseFilterEnum.Ignore }, 90, 5, 168, 40);
+        _cantoDoNome = Estilo.Painel(this, 1788, 8, 124, 28);
+        _nome = Estilo.Botao(_cantoDoNome, "", 2, 1, 120, 26, Rebatizar, "Nome do mundo: clique para mudar", Colors.Transparent, Colors.Transparent);
+        _nome.AddThemeFontSizeOverride("font_size", 15);
         (_nome.ClipText, _nome.TextOverrunBehavior) = (true, TextServer.OverrunBehavior.TrimEllipsis);
 
         var marcos = colonia.Marcos;
@@ -85,10 +92,10 @@ public partial class PainelMundo : JanelaViva
     private void Rebatizar()
     {
         _nome.Visible = false;
-        Pecas.Nomear(_placa, _colonia.NomeDoMundo, 92, 9, 164, 32, nome =>
+        Pecas.Nomear(_cantoDoNome, _colonia.NomeDoMundo, 2, 1, 120, 26, nome =>
         {
             _colonia.BatizarMundo(nome);
-            _placa.GetChildren().OfType<LineEdit>().ToList().ForEach(c => c.QueueFree());
+            _cantoDoNome.GetChildren().OfType<LineEdit>().ToList().ForEach(c => c.QueueFree());
             _nome.Visible = true;
             MostrarPlaca();
         });
@@ -132,7 +139,7 @@ public partial class PainelMundo : JanelaViva
         if (_corpo.GetChildren().OfType<ScrollContainer>().FirstOrDefault() is { } antes) _rolado = antes.ScrollVertical;
         Estilo.Esvaziar(_corpo);
         var largura = _janela == Janela.Colonia ? 1060f : 480f;
-        (_corpo.Position, _corpo.Size) = (new Vector2(_janela == Janela.Colonia ? 430 : 720, Topo), new Vector2(largura, 200));
+        (_corpo.Position, _corpo.Size) = (Pecas.LugarDa(_corpo, new Vector2(_janela == Janela.Colonia ? 430 : 720, Topo)), new Vector2(largura, 200));
         var altura = _janela switch { Janela.Colonia => MontarColonia(largura), Janela.Estoque => MontarEstoque(largura), Janela.Marcos => MontarMarcos(largura), _ => MontarInvasoes(largura) };
         _corpo.Size = new Vector2(largura, altura);
     }

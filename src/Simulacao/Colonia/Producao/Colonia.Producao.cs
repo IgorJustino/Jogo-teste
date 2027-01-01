@@ -411,6 +411,7 @@ public sealed partial class Colonia
         DevolverCoracao();
         AssentarColmeias();
         CuidarDoMel();
+        EsquecerReparosPerdidos();
         if (_postos.Count == 0) return;
         TransformarCheios();
         CuidarDosCarrinhos();
@@ -438,12 +439,13 @@ public sealed partial class Colonia
         foreach (var item in _itens)
         {
             if (!Disponivel(item) || _comTarefa.Contains(item)) continue;
-            var guardado = _lugares.TryGetValue(item.Celula, out var atual) && atual.Tipo == item.Tipo;
+            var guardado = _lugares.TryGetValue(item.Celula, out var atual) && atual.Tipo == item.Tipo && !Recusado(item);
             if (guardado && atual.Entrada && !EmCasuloParado(item.Celula)) continue;
             if ((LugarQuePrecisa(item, guardado) ?? (guardado && atual.NaMaquina ? MonteAoLado(atual.Posto!, item) : null)) is not { } destino) continue;
             Destinar(destino, item.Tipo);
             _aCaminho[destino] = _aCaminho.GetValueOrDefault(destino) + Viagem(item);
-            Registrar(TipoTarefa.Levar, destino, item, null, true);
+            var viagem = Registrar(TipoTarefa.Levar, destino, item, null, true);
+            if (item.Recolher) viagem.Propria = Prioridade.Alta;
         }
     }
 
@@ -490,6 +492,7 @@ public sealed partial class Colonia
             // Saída sob encomenda guarda apenas o que a própria bancada produziu, sem recolher peças do chão.
             if (lugar is { Entrada: false, Posto.Tipo.SobEncomenda: true } or { NaMaquina: true } or { NoCorpo: true, Entrada: false, Abrigo: false }) continue;
             if (lugar.Abrigo && lugar.Posto != enchendo) continue;
+            if (lugar.Posto?.Aceita(item.Tipo) == false) continue;
             if ((lugar.Tipo != item.Tipo && !PodeTrocar(c, lugar, item.Tipo)) || (guardado && !lugar.Entrada && !lugar.Abrigo && !(prontos && lugar.Posto is { Tipo.Guarda: true })) || lugar is { Entrada: true, Posto: { Impedimento: not Motivo.Nenhum, Tipo.Cabe: null } }) continue;
             if (_trechosEmEspera.Contains(c)) continue;
             var importancia = lugar.Entrada && lugar.Posto is { } destino ? PrioridadeDaObra(destino) : Prioridade.Normal;

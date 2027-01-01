@@ -343,6 +343,30 @@ public class PecaTestes
     }
 
     [Theory]
+    [InlineData("base:inteiro", 0)]
+    [InlineData("base:duplo", 3)]
+    public void Peca_presa_de_lado_fica_em_balanco_sem_blocos_embaixo(string forma, int rot)
+    {
+        for (var y = 8; y < 10; y++) _mundo.Definir(13, y, 14, ComL.Blocos.IndiceDe(Talhada));
+        _colonia.CriarItem(Colonia.Colonia.BlocoDePedra, Em(8, 8), 1);
+        _colonia.CriarGelmo("A", Em(9, 9));
+        var plano = _colonia.Planejar(forma, Em(14, 14, 9), Em(14, 14, 9), rot);
+        Assert.Empty(plano.Base);
+        Assert.Equal(Motivo.Nenhum, _colonia.Pedir(plano));
+        Ate(() => _colonia.Tarefas.Count == 0);
+        Assert.NotEqual(0, _mundo.Obter(14, 9, 14));
+        Assert.Equal(0, _mundo.Obter(14, 8, 14));
+    }
+
+    [Fact]
+    public void Fileira_em_balanco_so_ganha_blocos_embaixo_alem_do_alcance()
+    {
+        for (var y = 8; y < 10; y++) _mundo.Definir(13, y, 14, ComL.Blocos.IndiceDe(Talhada));
+        Assert.Empty(_colonia.Planejar("base:inteiro", Em(14, 14, 9), Em(16, 14, 9)).Base);
+        Assert.Equal([Em(17, 14, 8)], _colonia.Planejar("base:inteiro", Em(14, 14, 9), Em(17, 14, 9)).Base);
+    }
+
+    [Theory]
     [InlineData(0)]
     [InlineData(1)]
     [InlineData(2)]

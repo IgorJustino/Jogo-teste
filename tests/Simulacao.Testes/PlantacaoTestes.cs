@@ -106,16 +106,18 @@ public class PlantacaoTestes(ITestOutputHelper saida)
     }
 
     [Fact]
-    public void Interromper_devolve_a_batata_e_cancelar_encerra_o_pedido()
+    public void Quem_e_mandado_ir_leva_a_batata_e_cancelar_encerra_o_pedido()
     {
         var (_, colonia) = Criar(1, 4);
         var gelmo = colonia.Gelmos[0];
         var plantio = colonia.PedirPlantio(Em(20, 14), Pe)!;
         for (var i = 0; i < 600 && gelmo.Item is null; i++) colonia.Tick();
         Assert.Equal(1, gelmo.Item?.Quantidade);
+        var batata = gelmo.Item;
         colonia.OrdenarIr([gelmo], Em(4, 4));
-        Assert.Null(gelmo.Item);
-        Assert.Equal(4, colonia.Comida);
+        for (var i = 0; i < 600 && gelmo.Celula != Em(4, 4); i++) colonia.Tick();
+        Assert.Same(batata, gelmo.Item);
+        // Passada a espera, volta ao canteiro sozinho.
         Passar(colonia, 60);
         Assert.Equal(EstadoTarefa.Concluida, plantio.Estado);
         Assert.Equal(3, colonia.Comida);

@@ -539,7 +539,7 @@ public class SalvamentoTestes(ITestOutputHelper saida)
         // Antes de a onda seguinte chegar: ela destrói a forja que achar no caminho.
         Assert.Empty(colonia.Postos.Single(p => p.Id == armeiro.Id).Encomendas);
         Assert.Empty(carregada.Postos.Single(p => p.Id == armeiro.Id).Encomendas);
-        Passar(colonia, 110); Passar(carregada, 110);
+        Passar(colonia, 60); Passar(carregada, 60);
         Assert.All(obras, o => Assert.True(o.Estado == EstadoTarefa.Concluida, $"{o.Tipo} em {o.Destino}: {o.Estado}, {o.Motivo}"));
         Assert.DoesNotContain(carregada.Tarefas, t => obras.Any(o => o.Id == t.Id));
         Assert.All(carregada.Postos.Where(p => p.Tipo.Id is "base:estrado" or "base:bancada" or "base:armeiro"), p => Assert.True(p.Pronto));

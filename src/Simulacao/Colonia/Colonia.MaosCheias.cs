@@ -12,7 +12,8 @@ public sealed partial class Colonia
         var item = gelmo.Item!;
         gelmo.Motivo = Motivo.Pensando;
         if (gelmo.PensandoNo != item) (gelmo.PensandoNo, gelmo.PensandoDesde) = (item, Agora);
-        var cansou = Agora - gelmo.PensandoDesde >= TempoPensando;
+        // Quem juntou a própria carga já sabe o que fazer com ela: leva sem parar para pensar.
+        var cansou = gelmo.Recolhendo || Agora - gelmo.PensandoDesde >= TempoPensando;
         if (!cansou && (_tick + gelmo.Id) % TicksEntreIdeias != 0) return;
 
         if (ObraPara(gelmo, item) is { } obra && Assumir(gelmo, obra, item)) return;
@@ -60,4 +61,65 @@ public sealed partial class Colonia
         EstadoTarefa.Bloqueada => tarefa.Tipo is TipoTarefa.Construir or TipoTarefa.Plantar or TipoTarefa.ColherMel,
         _ => false,
     };
+}
+
+// A bolsa: o que o Gelmo colhe, minera ou cava entra direto nela, e ele segue no serviço até encher.
+public sealed partial class Colonia
+{
+    /// <summary>Até que distância vai atrás de mais do mesmo antes de levar o que já juntou.</summary>
+    private const float AlcanceDaBolsa = 64f;
+
+    // Quem está terminando a coleta agora, e onde: o que cair ali vai para a bolsa dele.
+    private Gelmo? _coletor;
+    private Celula _coletando;
+    private bool _soParaABolsa;
+
+    /// <summary>O item que a tarefa põe na mão de quem a faz. Árvore derrubada fica no chão.</summary>
+    private string? Rende(Tarefa tarefa)
+    {
+        var c = tarefa.Destino;
+        if (tarefa.Tipo == TipoTarefa.Cavar) return _blocos?[Mundo.Obter(c.X, c.Y, c.Z)].Solta;
+        if (tarefa.Tipo != TipoTarefa.Coletar || !_plantas.TryGetValue(c, out var planta) || TipoDa(planta) is not { } tipo) return null;
+        return tipo.Vida > 0f && Corta(tarefa) is not null ? null : tipo.Solta;
+    }
+
+    private bool CabeNaBolsa(Gelmo gelmo, Tarefa tarefa) =>
+        gelmo is { Recolhendo: true, Item: { } levado } && Rende(tarefa) == levado.Tipo && levado.Quantidade < CargaDe(levado.Tipo);
+
+    private int CargaDe(string tipo) => _tiposDeItem?[tipo].Carga ?? 1;
+
+    /// <summary>O que a coleta rendeu: primeiro na bolsa de quem colheu, e o que não couber no chão.</summary>
+    private void Render(string tipo, Celula onde, int total)
+    {
+        if (_coletor is { } gelmo && onde.X == _coletando.X && onde.Z == _coletando.Z && (gelmo.Item is null || (gelmo.Recolhendo && gelmo.Item.Tipo == tipo)))
+        {
+            var passa = Math.Min(total, CargaDe(tipo) - (gelmo.Item?.Quantidade ?? 0));
+            if (passa > 0)
+            {
+                if (gelmo.Item is { } levado) levado.Quantidade += passa;
+                else
+                {
+                    gelmo.Item = new Item { Id = _proximoId++, Tipo = tipo, Quantidade = passa, Celula = gelmo.Celula, Carregador = gelmo };
+                    _itens.Add(gelmo.Item);
+                }
+                gelmo.Recolhendo = true;
+                total -= passa;
+            }
+        }
+        if (total > 0) CriarItem(tipo, onde, total, true);
+    }
+
+    /// <summary>Com a bolsa pela metade, procura por perto mais do mesmo.</summary>
+    private bool ContinuarRecolhendo(Gelmo gelmo)
+    {
+        if (!gelmo.Recolhendo || gelmo.ComFome) return false;
+        // Serviço mais urgente passa na frente: leva o que tem e fica livre para ele.
+        var urgencia = MaisProxima(gelmo) is { } outra ? Nivel(outra) : 0;
+        _soParaABolsa = true;
+        var aceitou = false;
+        while (!aceitou && MaisProxima(gelmo) is { } tarefa && Nivel(tarefa) >= urgencia && Navegacao.Distancia(gelmo.Celula, tarefa.Local) <= AlcanceDaBolsa)
+            aceitou = Aceitar(gelmo, tarefa);
+        _soParaABolsa = false;
+        return aceitou;
+    }
 }

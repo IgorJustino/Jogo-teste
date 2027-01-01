@@ -48,10 +48,11 @@ public partial class FerramentaTunel : Node3D
     private readonly MultiMeshInstance3D _alcas = new() { CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
     private readonly MultiMeshInstance3D _escada = new() { CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
     private Panel _painel = null!;
+    private readonly Cracha _cracha = new();
     private Label _medidas = null!, _aviso = null!;
     private Control _botoes = null!;
 
-    private static readonly Color Novo = new("ffc933"), Aceso = new("ffe08a"), Vermelho = new("e5533d"), Branco = new("ffffff"), Cinza = new("cfd6da"), Rocha = new("9a8f86");
+    private static readonly Color Novo = new("f2b50f"), Aceso = new("ffd75a"), Borda = new("c4820f"), Puxador = new("ee9418"), Vermelho = new("e5533d"), Branco = new("ffffff"), Cinza = new("cfd6da"), Rocha = new("9a8f86");
 
     /// <summary>O túnel que está na mão, novo ou crescendo.</summary>
     public bool TemMolde => _tunel is not null;
@@ -67,12 +68,13 @@ public partial class FerramentaTunel : Node3D
         _alcas.MaterialOverride = new ShaderMaterial { Shader = GD.Load<Shader>("res://Shaders/alca.gdshader"), RenderPriority = 4 };
         _alcas.Multimesh = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, UseColors = true, UseCustomData = true, Mesh = new QuadMesh { Size = Vector2.One * 2f }, InstanceCount = 64 };
         var degrau = Tracado.Tinta(1f, 2);
-        (degrau.AlbedoColor, degrau.CullMode) = (new Color(1f, 0.74f, 0.2f, 0.85f), BaseMaterial3D.CullModeEnum.Back);
+        (degrau.AlbedoColor, degrau.CullMode) = (new Color(1f, 0.76f, 0.15f, 0.42f), BaseMaterial3D.CullModeEnum.Back);
         _escada.MaterialOverride = degrau;
         _escada.Multimesh = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, Mesh = VisualPecas.Modelo(catalogos.Blocos, catalogos.Formas["base:escada"]) };
         foreach (var peca in (Node3D[])[_outros, _volumes, _linhas, _alcas, _escada]) AddChild(peca);
         Visible = false;
 
+        tela.AddChild(_cracha);
         _painel = Estilo.Painel(tela, 0, 0, Largura, Altura);
         _painel.Visible = false;
         Estilo.Figura(_painel, Estilo.Icone("tunel"), 7, 3, 30);
@@ -96,6 +98,7 @@ public partial class FerramentaTunel : Node3D
     {
         (_tunel, _antigo, _setor, _plano, _sob, _puxando) = (null, null, null, null, null, null);
         _puxadas.Clear();
+        _cracha.Ligado = false;
         (_painel.Visible, _aviso.Visible, _refazer) = (false, false, true);
         _outrosVistos = "";
     }
@@ -423,9 +426,12 @@ public partial class FerramentaTunel : Node3D
             foreach (var ponto in (Vector3[])[Base(t), Ate(t, t.Comprimento)])
                 if (NaTela(ponto + Vector3.Up * Tunel.Altura) is { } p) (alto, meio, algum) = (Mathf.Min(alto, p.Y), meio + p.X, algum + 1);
         _painel.Visible = algum > 0 && _puxando is null;
+        var ultimo = _tunel.Trechos[^1];
+        _cracha.Mostrar(Ate(ultimo, ultimo.Comprimento / 2f) + Vector3.Up * Tunel.Altura, "cavar",
+            _setor is null ? 0 : _colonia.Gelmos.Count(g => g.Tarefa is { Tipo: TipoTarefa.Cavar } t && t.Setor == _setor), _colonia.Gelmos.Count, Novo);
         _aviso.Visible = algum > 0 && _aviso.Text != "";
         if (algum == 0) return;
-        _painel.Position = new Vector2(Mathf.Clamp(meio / algum - Largura / 2f, 8, 1912 - Largura), Mathf.Clamp(alto - Altura - 40, 130, 820)).Round();
+        _painel.Position = new Vector2(Mathf.Clamp(meio / algum - Largura / 2f, 8, 1912 - Largura), Mathf.Clamp(alto - Altura - 100, 130, 820)).Round();
         _aviso.Position = _painel.Position + new Vector2((Largura - _aviso.Size.X) / 2f, -28);
     }
 
@@ -441,7 +447,7 @@ public partial class FerramentaTunel : Node3D
         if (outros.Count == 0) return;
         var malha = new Tracado();
         foreach (var setor in outros)
-            foreach (var t in ((Tunel)setor.Molde!).Trechos) Caixa(malha, malha, (Tunel)setor.Molde, t, 0, t.Comprimento, Cinza, 0.05f, 0.45f, 0.06f);
+            foreach (var t in ((Tunel)setor.Molde!).Trechos) Caixa(malha, malha, (Tunel)setor.Molde, t, 0, t.Comprimento, Borda, 0.04f, 0.4f, 0.06f);
         _outros.Mesh = malha.Fechar();
     }
 
@@ -453,7 +459,7 @@ public partial class FerramentaTunel : Node3D
         if (_plano is null) return;
         var tunel = _plano.Molde;
         var ruim = _plano.Motivo != Motivo.Nenhum;
-        // Só fica amarelo o que entra mesmo na terra; o resto do molde é branco.
+        // O que entra mesmo na terra é mais cheio que o que passa pelo ar.
         var naTerra = new HashSet<(int, int)>();
         var celulas = tunel.Celulas();
         foreach (var c in _plano.Cavar.Concat(_plano.Escada.Select(e => e.Lugar))) if (celulas.TryGetValue(c, out var fatia)) naTerra.Add((fatia.Trecho, fatia.Fatia));
@@ -462,17 +468,19 @@ public partial class FerramentaTunel : Node3D
         {
             var t = tunel.Trechos[i];
             var velho = _antigo is not null && i < _antigo.Trechos.Count ? _antigo.Trechos[i].Comprimento : 0;
-            if (velho > 0) Caixa(volumes, linhas, tunel, t, 0, velho, Cinza, 0.07f, 0.9f, 0.03f * _escala);
+            if (velho > 0) Caixa(volumes, linhas, tunel, t, 0, velho, Borda, 0.06f, 0.9f, 0.04f * _escala);
             for (int de = velho, ate; de < t.Comprimento; de = ate)
             {
                 var dentro = naTerra.Contains((i, de));
                 for (ate = de + 1; ate < t.Comprimento && naTerra.Contains((i, ate)) == dentro; ate++) { }
-                Caixa(volumes, linhas, tunel, t, de, ate, ruim ? Vermelho : dentro ? Novo : Branco, dentro || ruim ? 0.24f : 0.12f, 0.95f, 0.035f * _escala);
+                Caixa(volumes, linhas, tunel, t, de, ate, ruim ? Vermelho : Novo, dentro || ruim ? 0.16f : 0.07f, 0.95f, 0.045f * _escala);
             }
         }
-        // A entrada, com a moldura mais grossa.
-        var boca = Quina(tunel, tunel.Trechos[0], 0);
-        for (var i = 0; i < 4; i++) linhas.Barra(boca[i], boca[(i + 1) % 4], 0.07f * _escala, Branco);
+        // A boca e o fundo de cada ponta ganham a beira larga e escura.
+        var beira = ruim ? Vermelho : Borda;
+        Moldura(linhas, Quina(tunel, tunel.Trechos[0], 0), 0.2f * _escala, beira);
+        for (var i = 0; i < tunel.Trechos.Count; i++)
+            if (tunel.Ponta(i)) Moldura(linhas, Quina(tunel, tunel.Trechos[i], tunel.Trechos[i].Comprimento), 0.2f * _escala, beira);
         foreach (var coluna in _plano.Pilares.GroupBy(p => (p.X, p.Z)))
         {
             float baixo = coluna.Min(p => p.Y), alto = coluna.Max(p => p.Y) + 1;
@@ -492,17 +500,22 @@ public partial class FerramentaTunel : Node3D
         {
             var (alca, acesa) = (mostradas[i], mostradas[i] == _sob);
             // As da lateral são menores, para as pontas chamarem primeiro.
-            var tamanho = (alca.Lado == 0 ? 0.48f : 0.33f) * (acesa ? 1.2f : 1f) * _escala;
+            var tamanho = (alca.Lado == 0 ? 0.55f : 0.34f) * (acesa ? 1.2f : 1f) * _escala;
             var rumo = Rumo(_tunel, alca).Normalized();
             alcas.SetInstanceTransform(i, new Transform3D(Basis.Identity.Scaled(Vector3.One * tamanho), Lugar(_tunel, alca)));
-            alcas.SetInstanceColor(i, (acesa ? Aceso : Branco).SrgbToLinear());
+            alcas.SetInstanceColor(i, (acesa ? Aceso : Puxador).SrgbToLinear());
             alcas.SetInstanceCustomData(i, new Color(rumo.X, rumo.Y, rumo.Z));
         }
         alcas.VisibleInstanceCount = mostradas.Count;
     }
 
+    private static void Moldura(Tracado linhas, Vector3[] quinas, float grossura, Color cor)
+    {
+        for (var i = 0; i < 4; i++) linhas.Barra(quinas[i], quinas[(i + 1) % 4], grossura, cor);
+    }
+
     /// <summary>As quatro quinas do corredor nesta distância da entrada: piso, piso, teto, teto.</summary>
-    private static Vector3[] Quina(Tunel tunel, Trecho t, float comprimento)
+    internal static Vector3[] Quina(Tunel tunel, Trecho t, float comprimento)
     {
         var (meio, lado) = (Ate(t, comprimento) + Vector3.Up * 0.03f, ParaOLado(t) * (tunel.Raio + 0.5f));
         return [meio - lado, meio + lado, meio + lado + Vector3.Up * Tunel.Altura, meio - lado + Vector3.Up * Tunel.Altura];
@@ -513,10 +526,10 @@ public partial class FerramentaTunel : Node3D
         var (a, b) = (Quina(tunel, t, de), Quina(tunel, t, ate));
         for (var i = 0; i < 4; i++)
         {
-            volume.Quadro(a[i], a[(i + 1) % 4], b[(i + 1) % 4], b[i], cor with { A = i == 0 ? cheio * 1.6f : cheio });
+            volume.Quadro(a[i], a[(i + 1) % 4], b[(i + 1) % 4], b[i], cor with { A = i == 2 ? cheio * 1.4f : cheio });
             linhas.Barra(b[i], b[(i + 1) % 4], grossura, cor with { A = traco * 0.7f });
-            // As beiradas do piso são as mais claras: é por elas que se lê o caminho.
-            linhas.Barra(a[i], b[i], i < 2 ? grossura * 1.7f : grossura, (i < 2 ? cor.Lerp(Branco, 0.7f) : cor) with { A = i < 2 ? traco : traco * 0.7f });
+            // O piso tem o contorno amarelo e firme; as arestas de cima são claras e finas.
+            linhas.Barra(a[i], b[i], i < 2 ? grossura * 1.5f : grossura * 0.7f, i < 2 ? cor with { A = traco } : Colors.White with { A = traco * 0.35f });
         }
     }
 }

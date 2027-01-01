@@ -14,7 +14,7 @@ public partial class VisualPorta : Node3D
 
     private static readonly Dictionary<string, Mesh> Modelos = ModelosArmazem.Abrir("portas").Malhas;
     private static readonly StandardMaterial3D Material = new() { VertexColorUseAsAlbedo = true, Roughness = 0.75f };
-    private static readonly StandardMaterial3D Fantasma = new() { VertexColorUseAsAlbedo = true, Transparency = BaseMaterial3D.TransparencyEnum.Alpha, AlbedoColor = new Color(1.15f, 1.2f, 1.3f, 0.62f) };
+    private static readonly ShaderMaterial Fantasma = Silhueta.De(Silhueta.Azul);
 
     private readonly Posto? _posto;
     private readonly Node3D _folha;
@@ -25,6 +25,8 @@ public partial class VisualPorta : Node3D
     private float _lado = 1f;
 
     public TipoPosto Tipo { get; }
+    /// <summary>A silhueta enquanto a porta está em obra; muda com o foco.</summary>
+    public Material Obra { get; set; } = Fantasma;
 
     public VisualPorta(Posto posto) : this(posto.Tipo)
     {
@@ -67,7 +69,7 @@ public partial class VisualPorta : Node3D
     public void Atualizar(Colonia colonia, float delta)
     {
         if (_posto is null) return;
-        foreach (var malha in _malhas) malha.MaterialOverride = _posto.Pronto ? Material : Fantasma;
+        foreach (var malha in _malhas) malha.MaterialOverride = _posto.Pronto ? Material : Obra;
         _tranca.Visible = _posto is { Pronto: true, Trancada: true };
 
         var perto = false;

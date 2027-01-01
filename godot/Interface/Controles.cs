@@ -11,7 +11,7 @@ namespace Jogo;
 /// <summary>Transforma cliques e teclas em ordens, com resposta imediata: som e marcador no chão.</summary>
 public partial class Controles : Node
 {
-    private enum Ferramenta { Nenhuma, Cavar, Buraco, Tunel, Construir, Peca, Posto, Cortar, Colher, Batata, Plantar, Semear, Ponte, Urgente, Cristal, Criar, Trilho, Setor }
+    private enum Ferramenta { Nenhuma, Cavar, Buraco, Tunel, Construir, Peca, Posto, Cortar, Colher, Batata, Plantar, Semear, Ponte, Urgente, Cristal, Criar, Trilho, Setor, Limpar, Reparar }
 
     private const int AlturaMaxima = 12;
     private const int LadoMaximo = 40;
@@ -19,10 +19,10 @@ public partial class Controles : Node
     public const string CriarGelmo = "gelmo";
     private const int MaximoDeProblemas = 6;
     private const string Ajuda =
-        "Clique: selecionar Gelmo ou item (Shift soma)     1 a 9: escolher Gelmo     T: todos     Esc: soltar\n" +
-        "Segure o esquerdo e arraste: escolher Gelmos, obras e construções     Delete: desmarcar ou desmontar\n" +
-        "Com Gelmos escolhidos, clique (esquerdo ou direito): ir, pegar do chão ou do armazém, atacar     Shift + direito: largar     X: cancelar\n" +
-        "Botão direito segurado: roda de ferramentas, ou, com Gelmos escolhidos, ordens para eles (atacar, largar, parar, trabalhar)\n" +
+        "Direito num Gelmo: escolher (Shift soma)     Arraste o direito: vários     1 a 9: um Gelmo     T: todos     Esquerdo ou Esc: soltar\n" +
+        "Esquerdo: escolher Gelmos; no vazio, soltar. Arraste sobre obras: escolher     Delete: desmarcar ou desmontar     Clique num item: selecionar\n" +
+        "Com Gelmos escolhidos, botão direito: ir, pegar, atacar, entregar numa obra ou bancada o que têm na mão     Shift + direito no chão: largar     X: cancelar\n" +
+        "Botão direito segurado: roda de ferramentas, ou, com Gelmos escolhidos, ordens para eles (ir, entrar na tarefa, atacar, pegar, largar, parar)\n" +
         "Item selecionado + direito no chão: pedir que alguém leve\n" +
         "Clique numa bancada: ver receita, opções e fila     Clique numa porta: trancar ou abrir\n" +
         "Clique numa colmeia: ver abelhas e mel; depois, direito no chão: levar para lá\n\n" +
@@ -33,7 +33,10 @@ public partial class Controles : Node
         "Túnel (C de novo): clique na parede, puxe as bolinhas de 4 em 4; T desce, segue reto ou sobe; F volta um; Enter confirma\n" +
         "Clique num túnel ou buraco já marcado, com a ferramenta na mão, para aumentar\n" +
         "Picareta (C outra vez): arraste sobre minérios e pedras da superfície; R passa a cavar o chão também\n" +
-        "Ctrl + direito num bloco, do chão ou de construção: marcar para tirar; de novo, desmarca\n" +
+        "Limpar (Z): arraste a área e o que está solto vai na frente para o armazém; Ctrl + direito desmarca\n" +
+        "Clique num armazém pronto: escolher o que ele aceita\n" +
+        "Reparar (martelo verde na barra, ou a roda): arraste sobre o que está rachado; o conserto não gasta material\n" +
+        "Ctrl + direito num projeto: apaga; puxando, apaga os da área. Num bloco sem projeto: marca para tirar\n" +
         "Espaço: pausar e continuar     WASD e Q/E: câmera     Roda: aproximar\n" +
         "Ctrl + roda: ver por camadas, dentro de túneis, cavernas e casas; Home mostra tudo\n" +
         "F3: tirar equipamento dos Gelmos selecionados\n" +
@@ -60,6 +63,8 @@ public partial class Controles : Node
     private readonly List<TipoForma> _formas = [];
     private TipoForma _forma = null!;
     private int _rot;
+    // A lateral em que a mira encostou, em (x, z); zero quando é por cima.
+    private Vector2I _face;
     private bool _espelho;
     private Vector2 _cursor;
     private readonly MultiMeshInstance3D _previaDasPecas = CriarPrevia();
@@ -79,7 +84,14 @@ public partial class Controles : Node
     private Vector3I _fim;
     private bool _naLateral;
     private VisualPorta? _previaDaPorta;
+    // O desenho azul da construção na mão; refeito quando muda o tipo, o giro ou o lugar.
+    private Node3D? _previaDoPosto;
+    private (TipoPosto Tipo, bool Girado, Vector3I Canto) _postoDaPrevia;
     private readonly AreaFina _previa = new() { Name = "Area", Visible = false };
+    // O que a mineração vai pegar: a casca nos blocos e cantoneiras nas pedras soltas.
+    private readonly AreaDeCavar _previaDosBlocos = new() { Name = "PreviaDosBlocos", Visible = false };
+    private readonly MultiMeshInstance3D _previaDasRochas = new() { Name = "PreviaDasRochas", Visible = false, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
+    private static readonly Color CorDeMinerar = new("ffb52e");
     private MeshInstance3D _previaDaPonte = null!;
     private readonly LoteDeTrilhos _previaDoTrilho = new() { Visible = false };
     private (Celula, Celula, string, int)? _trilhoDaPrevia;
@@ -178,7 +190,6 @@ public partial class Controles : Node
 
         var estoque = new Estoque(colonia);
         interfaceDoJogo.AddChild(_topo);
-        _topo.Iniciar(jogo, colonia, _itens, estoque, camera.Focar, sons);
         interfaceDoJogo.AddChild(_barra);
         _barra.Iniciar(catalogos, this, estoque);
         interfaceDoJogo.AddChild(_janela);
@@ -187,8 +198,21 @@ public partial class Controles : Node
         _setores.Iniciar(colonia, catalogos, this, estoque, camera.Focar);
         interfaceDoJogo.AddChild(_ficha);
         _ficha.Iniciar(colonia, catalogos, estoque, _setores);
+        _visual.AoEscolherSetor = setor =>
+        {
+            _ficha.Fechar();
+            _setores.Abrir(setor);
+            _setores.Atualizar();
+        };
+        _visual.AoDesignar = setor =>
+        {
+            var quantos = colonia.Designar(_visual.Selecionados, setor);
+            _aviso.Text = quantos == 0 ? $"{setor.Nome}: nenhum dos escolhidos pode trabalhar agora" : $"{quantos} {(quantos == 1 ? "Gelmo designado" : "Gelmos designados")} para {setor.Nome}";
+        };
         interfaceDoJogo.AddChild(_placa);
         _placa.Iniciar(colonia, catalogos, estoque, _setores, camera.Focar);
+        // Depois da placa: os botões de tempo moram no meio dela.
+        _topo.Iniciar(jogo, colonia, _itens, estoque, camera.Focar, sons, _placa.MeioDaPlaca);
         _placa.Abriu += () =>
         {
             _ficha.Fechar();
@@ -237,7 +261,11 @@ public partial class Controles : Node
         var marcado = _janela.Atual ?? _ficha.Posto ?? _colmeia;
         if (_postoMarcado != marcado) MarcarPosto(marcado);
         _visual.ObraEscolhida = _ficha.Tarefa;
-        if (_direito is not null && !_roda.Aberto && (_segurando += Relogio.Real) >= EsperaDaRoda) AbrirRoda();
+        // Com uma ferramenta na mão, o que já foi pedido fica discreto; a cor volta para quem o jogador olha.
+        _visual.PostoEscolhido = _ficha.Posto;
+        _visual.SetorEmFoco = _buraco.Setor ?? _setores.EmFoco;
+        _visual.CrachasClicaveis = _ferramenta == Ferramenta.Nenhuma;
+        if (_direito is { CtrlPressed: false } && !_roda.Aberto && !_arrastandoDireito && (_segurando += Relogio.Real) >= EsperaDaRoda) AbrirRoda();
         if (_colonia is not null) _linha.Mostrar(_colonia, _visual.Selecionados, _visual);
         _espera -= Relogio.Real;
         if (_colonia is null || _espera > 0) return;
@@ -271,11 +299,34 @@ public partial class Controles : Node
         // Antes da interface: a roda pode abrir por cima de um painel, e o botão pode ser solto sobre ele.
         if (_direito is null) return;
         if (evento is InputEventMouseMotion && _roda.Aberto) _roda.Apontar(_roda.GetLocalMousePosition());
-        if (evento is not InputEventMouseButton { Pressed: false, ButtonIndex: MouseButton.Right }) return;
+        // Arrastar antes de a roda abrir vira o retângulo que escolhe Gelmos.
+        if (evento is InputEventMouseMotion movimento && !_roda.Aberto && (_ferramenta == Ferramenta.Nenhuma || _direito.CtrlPressed))
+        {
+            _arrastandoDireito |= movimento.Position.DistanceTo(_direito.Position) > ArrastoMinimo;
+            if (_arrastandoDireito)
+            {
+                var area = Area(_direito.Position, movimento.Position);
+                (_retangulo.Visible, _retangulo.Position, _retangulo.Size) = (true, area.Position, area.Size);
+            }
+        }
+        if (evento is not InputEventMouseButton { Pressed: false, ButtonIndex: MouseButton.Right } solto) return;
         var clique = _direito;
         _direito = null;
         GetViewport().SetInputAsHandled();
-        if (_roda.Aberto)
+        if (clique.CtrlPressed)
+        {
+            var arrastou = _arrastandoDireito;
+            (_arrastandoDireito, _retangulo.Visible) = (false, false);
+            if (_colonia is null) return;
+            if (arrastou) ApagarProjetos(_colonia, Area(clique.Position, solto.Position));
+            else if (!ApagarProjeto(_colonia, clique.Position)) MarcarBloco(_colonia, clique.Position);
+        }
+        else if (_arrastandoDireito)
+        {
+            (_arrastandoDireito, _retangulo.Visible) = (false, false);
+            if (_colonia is not null) EscolherGelmos(_colonia, Area(clique.Position, solto.Position), clique.ShiftPressed);
+        }
+        else if (_roda.Aberto)
         {
             // A ordem que já está na mão continua nela.
             if (_roda.Fechar() is not { } ordem) return;
@@ -283,7 +334,7 @@ public partial class Controles : Node
             else if (ordem != Ordem) Ordenar(ordem);
         }
         else if (_ferramenta != Ferramenta.Nenhuma) Empunhar(Ferramenta.Nenhuma, 1);
-        else if (_colonia is not null) Mandar(_colonia, clique);
+        else if (_colonia is not null) ClicarComODireito(_colonia, clique);
     }
 
     public override void _UnhandledInput(InputEvent evento)
@@ -291,8 +342,8 @@ public partial class Controles : Node
         if (_colonia is null) return;
         if (evento is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Right } direito)
         {
-            if (direito.CtrlPressed) MarcarBloco(_colonia, direito.Position);
-            else (_direito, _segurando) = (direito, 0);
+            // Com Ctrl, o botão direito apaga projetos: age ao soltar, para dar tempo de puxar a área.
+            (_direito, _segurando) = (direito, 0);
             return;
         }
         if (evento is InputEventMouseButton { Pressed: true, CtrlPressed: true, ButtonIndex: MouseButton.WheelUp or MouseButton.WheelDown } roda)
@@ -507,6 +558,9 @@ public partial class Controles : Node
             case Key.V:
                 Empunhar(Ferramenta.Cortar, 1);
                 break;
+            case Key.Z:
+                Empunhar(Ferramenta.Limpar, 1);
+                break;
             case Key.F9 or Key.F10 when !_jogo.Debug:
                 _aviso.Text = "Tecla do modo debug: ligue em Esc, Modo debug";
                 break;
@@ -599,26 +653,20 @@ public partial class Controles : Node
 
     private void Selecionar(Colonia colonia, InputEventMouseButton clique)
     {
-        var (gelmo, item, _) = Apontar(colonia, clique.Position);
+        var (_, item, _) = Apontar(colonia, clique.Position);
         var posto = PostoSobOCursor(colonia, clique.Position);
-        // Quem está atrás de uma porta não rouba o clique dela.
-        var portaNaFrente = posto?.Tipo.Porta is not null && gelmo is not null &&
-            Ocupa(posto).GetCenter().DistanceTo(_camera.GlobalPosition) < VisualColonia.ParaGodot(gelmo.Posicao).DistanceTo(_camera.GlobalPosition);
-        // Quem trabalha fica colado na bancada: ali só vale o clique bem em cima dele.
-        var naBancada = posto is not null && gelmo is not null && JanelaBancada.Serve(posto) && !EmCima(gelmo, clique.Position);
-        if (gelmo is not null && !portaNaFrente && !naBancada)
-        {
-            Escolher(gelmo, clique.ShiftPressed);
-            return;
-        }
-        if (!clique.ShiftPressed && _visual.Selecionados.Count > 0 && MandarComOEsquerdo(colonia, clique, posto, item)) return;
-
-        if (!clique.ShiftPressed) _visual.Selecionados.Clear();
         _visual.ItemSelecionado = item;
         _colmeia = null;
         _ficha.Fechar();
         _placa.Fechar();
         if (posto is { Pronto: false })
+        {
+            _janela.Fechar();
+            _barra.Fechar();
+            _ficha.Mostrar(posto);
+            return;
+        }
+        if (posto is { Tipo.Universal: true })
         {
             _janela.Fechar();
             _barra.Fechar();
@@ -824,34 +872,58 @@ public partial class Controles : Node
         Confirmar(VisualColonia.ParaGodot(destino.Centro));
     }
 
-    /// <summary>
-    /// Com Gelmos escolhidos, o clique esquerdo manda: atacar o inimigo, pegar do chão ou de onde se guarda, ou ir até o ponto.
-    /// Devolve falso quando o clique é em outra coisa (uma bancada, uma obra), que continua abrindo como sempre.
-    /// </summary>
-    private bool MandarComOEsquerdo(Colonia colonia, InputEventMouseButton clique, Posto? posto, Item? item)
+    /// <summary>Num Gelmo, escolhe (Shift soma); com Gelmos escolhidos, manda: atacar, pegar ou ir.</summary>
+    private void ClicarComODireito(Colonia colonia, InputEventMouseButton clique)
     {
-        if (OcoSobOCursor(colonia, clique.Position) is null)
+        var posto = PostoSobOCursor(colonia, clique.Position);
+        var gelmo = GelmoSobOCursor(colonia, clique.Position, posto);
+        // O inimigo vem antes de um Gelmo que esteja na frente dele.
+        var atacando = _visual.Selecionados.Count > 0 && OcoSobOCursor(colonia, clique.Position) is not null;
+        if (gelmo is not null && !atacando) EscolherGelmo(gelmo, clique.ShiftPressed);
+        else if (atacando || clique.ShiftPressed || !(Entregar(colonia, clique, posto) || PegarDoArmazem(colonia, posto))) Mandar(colonia, clique);
+    }
+
+    /// <summary>Clique numa obra, bancada ou armazém com a mão cheia: leva o item até lá. Falso se o clique é só para andar.</summary>
+    private bool Entregar(Colonia colonia, InputEventMouseButton clique, Posto? posto)
+    {
+        var comCarga = _visual.Selecionados.Where(g => g.Item is not null && !colonia.SoLuta(g)).ToList();
+        if (comCarga.Count == 0) return false;
+        if (posto is not null)
         {
-            if (posto is { Pronto: true, Tipo.Guarda: true })
+            posto = posto.Principal ?? posto;
+            var foram = comCarga.Where(g => colonia.OrdenarEntregar(g, posto)).ToList();
+            if (foram.Count > 0)
             {
-                var canto = posto.Canto;
-                var guardado = colonia.Itens.FirstOrDefault(i => i.Carregador is null && i.VestidoPor is null && i.Quantidade > 0 && i.Celula.Y == canto.Y &&
-                    i.Celula.X >= canto.X && i.Celula.X < canto.X + posto.Largura && i.Celula.Z >= canto.Z && i.Celula.Z < canto.Z + posto.Profundidade);
-                if (guardado is null)
-                {
-                    _aviso.Text = $"{posto.Tipo.Nome}: não há nada para pegar";
-                    return true;
-                }
-                var quem = _visual.Selecionados.MinBy(m => (m.Item is null && !colonia.SoLuta(m) ? 0f : 10000f) + Navegacao.Distancia(m.Celula, guardado.Celula))!;
-                colonia.OrdenarPegar(quem, guardado);
-                _aviso.Text = $"{quem.Nome} vai pegar {_itens[guardado.Tipo].Nome}";
-                Confirmar(VisualColonia.ParaGodot(guardado.Celula.Centro));
+                _aviso.Text = $"{string.Join(", ", foram.Select(g => g.Nome))}: levando {_itens[foram[0].Item!.Tipo].Nome} para {posto.Tipo.Nome}";
+                Confirmar(new Vector3(posto.Canto.X + posto.Largura / 2f, posto.Canto.Y, posto.Canto.Z + posto.Profundidade / 2f));
                 return true;
             }
-            // Gelmo de mãos cheias ou equipado não pega; o resto do que tem dono abre como sempre.
-            if (posto is not null || (item is null && ObraSobOCursor(colonia, clique.Position) is not null)) return false;
+            // Numa obra ou bancada que não quer aquilo, ele fica onde está e o aviso diz por quê.
+            if (posto.Entradas.Count == 0 && !posto.Tipo.Guarda) return false;
+            _aviso.Text = $"{posto.Tipo.Nome}: não precisa de {_itens[comCarga[0].Item!.Tipo].Nome} agora";
+            return true;
         }
-        Mandar(colonia, clique);
+        if (ObraSobOCursor(colonia, clique.Position) is not { } obra) return false;
+        var quem = comCarga.OrderBy(g => Navegacao.Distancia(g.Celula, obra.Destino)).FirstOrDefault(g => colonia.OrdenarFazer(g, obra));
+        if (quem is null) return false;
+        _aviso.Text = $"{quem.Nome}: levando {_itens[quem.Item!.Tipo].Nome} para a obra";
+        Confirmar(VisualColonia.ParaGodot(obra.Destino.Centro));
+        return true;
+    }
+
+    /// <summary>Clique num armazém ou monte: quem está de mãos vazias vai pegar. Falso se não há o que pegar ou quem pegue.</summary>
+    private bool PegarDoArmazem(Colonia colonia, Posto? posto)
+    {
+        if (posto is not { Pronto: true, Tipo.Guarda: true }) return false;
+        var canto = posto.Canto;
+        var guardado = colonia.Itens.FirstOrDefault(i => i.Carregador is null && i.VestidoPor is null && i.Quantidade > 0 && i.Celula.Y == canto.Y &&
+            i.Celula.X >= canto.X && i.Celula.X < canto.X + posto.Largura && i.Celula.Z >= canto.Z && i.Celula.Z < canto.Z + posto.Profundidade);
+        var livres = _visual.Selecionados.Where(m => m.Item is null && !colonia.SoLuta(m)).ToList();
+        if (guardado is null || livres.Count == 0) return false;
+        var quem = livres.MinBy(m => Navegacao.Distancia(m.Celula, guardado.Celula))!;
+        colonia.OrdenarPegar(quem, guardado);
+        _aviso.Text = $"{quem.Nome} vai pegar {_itens[guardado.Tipo].Nome}";
+        Confirmar(VisualColonia.ParaGodot(guardado.Celula.Centro));
         return true;
     }
 
@@ -861,8 +933,32 @@ public partial class Controles : Node
         if (_colonia is not null && _ferramenta == Ferramenta.Nenhuma && _visual.Selecionados.Count == 0 && Apontar(_colonia, _direito!.Position).Gelmo is { } apontado)
             _visual.Selecionados.Add(apontado);
         var aosGelmos = _ferramenta == Ferramenta.Nenhuma && _visual.Selecionados.Count > 0;
-        _roda.Abrir(_roda.GetLocalMousePosition(), aosGelmos);
+        if (!aosGelmos || _colonia is not { } colonia)
+        {
+            _roda.Abrir(_roda.GetLocalMousePosition(), false);
+            return;
+        }
+
+        // A roda dos Gelmos vale para o lugar onde o botão foi apertado.
+        var tela = _direito!.Position;
+        var (_, item, chao) = Apontar(colonia, tela);
+        var setor = ObraSobOCursor(colonia, tela)?.Setor ?? (PostoSobOCursor(colonia, tela) is { Pronto: false } obra ? obra.Setor : null) ?? _setores.EmFoco;
+        _naRoda = (item, chao, OcoSobOCursor(colonia, tela), setor);
+
+        var grupo = _visual.Selecionados;
+        Dictionary<string, string> semUso = [], nomes = [];
+        if (chao is null) semUso["gelmo:ir"] = "Não dá para ir aí";
+        if (item is null) semUso["gelmo:pegar"] = "Nenhum item aqui";
+        else nomes["gelmo:pegar"] = (_itens[item.Tipo].Equipamento is null ? "Pegar " : "Vestir ") + _itens[item.Tipo].Nome;
+        if (grupo.All(g => g.Item is null)) semUso["gelmo:soltar"] = "Mãos vazias";
+        if (grupo.All(g => g.Equipamentos.Count == 0)) semUso["gelmo:tirar"] = "Sem arma nem roupa";
+        if (setor is null) semUso["gelmo:entrar"] = "Nenhuma tarefa aqui";
+        else nomes["gelmo:entrar"] = (grupo.All(g => g.Setor == setor) ? "Sair de " : "Entrar em ") + setor.Nome;
+        if (_naRoda.Oco is not null) nomes["gelmo:atacar"] = "Atacar este";
+        _roda.Abrir(_roda.GetLocalMousePosition(), true, semUso, nomes);
     }
+
+    private (Item? Item, Celula? Chao, Oco? Oco, Setor? Setor) _naRoda;
 
     private const string PrefixoDoGelmo = "gelmo:";
 
@@ -872,12 +968,31 @@ public partial class Controles : Node
         if (grupo.Count == 0) return;
         switch (ordem[PrefixoDoGelmo.Length..])
         {
+            case "ir" when _naRoda.Chao is { } destino:
+                colonia.OrdenarIr(grupo, destino);
+                _aviso.Text = "A caminho";
+                break;
+            case "entrar" when _naRoda.Setor is { } setor:
+                var (quantos, entraram) = colonia.AlternarNoSetor(grupo, setor);
+                _aviso.Text = quantos == 0 ? "Quem está equipado para lutar não entra em tarefa" : $"{quantos} {(entraram ? "em" : "fora de")} {setor.Nome}";
+                _setores.Atualizar();
+                break;
             case "atacar":
-                _aviso.Text = colonia.OrdenarAtacarPerto(grupo) ? "Atacando" : "Nenhum inimigo à vista";
+                if (_naRoda.Oco is { } alvo && colonia.Ocos.Contains(alvo))
+                {
+                    colonia.OrdenarAtacar(grupo, alvo);
+                    _aviso.Text = "Atacando";
+                }
+                else _aviso.Text = colonia.OrdenarAtacarPerto(grupo) ? "Atacando" : "Nenhum inimigo à vista";
+                break;
+            case "pegar" when _naRoda.Item is { Quantidade: > 0 } item:
+                if (_itens[item.Tipo].Equipamento is not null) colonia.OrdenarVestir(grupo.MinBy(g => Navegacao.Distancia(g.Celula, item.Celula))!, item);
+                else colonia.OrdenarPegar(grupo.MinBy(g => (g.Item is null && !colonia.SoLuta(g) ? 0f : 10000f) + Navegacao.Distancia(g.Celula, item.Celula))!, item);
+                _aviso.Text = $"Indo pegar {_itens[item.Tipo].Nome}";
                 break;
             case "soltar":
-                _aviso.Text = grupo.Any(g => g.Item is not null) ? "Largando o que carrega" : "Mãos vazias";
-                colonia.OrdenarSoltar(grupo);
+                colonia.OrdenarSoltar(grupo, _naRoda.Chao);
+                _aviso.Text = "Levando até aí para largar";
                 break;
             case "parar":
                 colonia.OrdenarParar(grupo);
@@ -989,7 +1104,20 @@ public partial class Controles : Node
         Visible = false,
     };
 
-    private PlanoDePecas Plano(Colonia colonia) => colonia.Planejar(_forma.Id, ParaCelula(_inicio ?? _fim), ParaCelula(_fim), _rot, _espelho);
+    private PlanoDePecas Plano(Colonia colonia)
+    {
+        var fora = ParaForaDaFace();
+        return colonia.Planejar(_forma.Id, ParaCelula((_inicio ?? _fim) + fora), ParaCelula(_fim + fora), _rot, _espelho);
+    }
+
+    /// <summary>Peça comprida encostada de lado: anda para fora o quanto entraria no muro, e a outra ponta é que encosta.</summary>
+    private Vector3I ParaForaDaFace()
+    {
+        if (_face == Vector2I.Zero) return Vector3I.Zero;
+        var peca = new Peca(0, _forma, _catalogos.Blocos.IndiceDe("base:pedra"), ParaCelula(_fim), _rot, _espelho);
+        var dentro = System.Linq.Enumerable.Min(peca.Celulas, p => (p.X - _fim.X) * _face.X + (p.Z - _fim.Z) * _face.Y);
+        return dentro < 0 ? new Vector3I(-dentro * _face.X, 0, -dentro * _face.Y) : Vector3I.Zero;
+    }
 
     private string DescreverPeca() =>
         $"{_forma.Nome}: " + (_forma.Escada is null ? "arraste para fazer uma fileira" : "arraste no sentido da subida para um lance; de lado, para alargar") +
@@ -1023,6 +1151,8 @@ public partial class Controles : Node
             Ferramenta.Posto => DescreverPosto(),
             Ferramenta.Trilho => $"{NomeDoPosto}: arraste de um ponto ao outro",
             Ferramenta.Cortar => "Cortar árvores",
+            Ferramenta.Reparar => "Consertar: arraste sobre o que está rachado",
+            Ferramenta.Limpar => _limpar is null ? "Limpar: arraste sobre o que está no chão" : $"Limpar, só {_itens[_limpar].Nome}: arraste sobre a área",
             Ferramenta.Plantar => "Plantar árvores: carvalho no vale, pinheiro no alto",
             Ferramenta.Semear => DescreverPlantio(),
             Ferramenta.Cristal => "Colher cristais: só os maduros",
@@ -1037,7 +1167,7 @@ public partial class Controles : Node
         Ordem = _ferramenta switch
         {
             Ferramenta.Nenhuma => "", Ferramenta.Construir => "forma:base:inteiro", Ferramenta.Peca => "forma:" + _forma.Id, Ferramenta.Posto or Ferramenta.Trilho => "posto:" + _posto.Id,
-            Ferramenta.Semear => "plantar:" + _especie, Ferramenta.Criar => "criar:" + _criar, Ferramenta.Tunel => $"tunel:{_moldeDoTunel}", _ => _ferramenta.ToString().ToLowerInvariant(),
+            Ferramenta.Semear => "plantar:" + _especie, Ferramenta.Limpar when _limpar is not null => "limpar:" + _limpar, Ferramenta.Criar => "criar:" + _criar, Ferramenta.Tunel => $"tunel:{_moldeDoTunel}", _ => _ferramenta.ToString().ToLowerInvariant(),
         };
         MostrarPrevia();
     }
@@ -1058,6 +1188,11 @@ public partial class Controles : Node
         {
             _moldeDoTunel = int.Parse(ordem[6..]);
             Empunhar(Ferramenta.Tunel, 1);
+        }
+        else if (ordem == "limpar" || ordem.StartsWith("limpar:"))
+        {
+            _limpar = ordem.Length > 7 ? ordem[7..] : null;
+            Empunhar(Ferramenta.Limpar, 1);
         }
         else if (ordem.StartsWith("plantar:"))
         {
@@ -1081,6 +1216,9 @@ public partial class Controles : Node
             Empunhar(ferramenta, ferramenta is Ferramenta.Urgente ? AlturaMaxima : 1);
         }
     }
+
+    // O tipo que a limpeza recolhe; nulo é tudo.
+    private string? _limpar;
 
     private string NomeDoCriado() => _criar == CriarGelmo ? "Gelmo" : Colonia.Soldados.ContainsKey(_criar) ? _criar : _catalogos.Inimigos[_criar].Nome;
 
@@ -1227,7 +1365,8 @@ public partial class Controles : Node
         var problema = colonia.ConferirPonte(a, b);
         _previaDaPonte.Visible = problema is not (ProblemaDePonte.CurtaDemais or ProblemaDePonte.LongaDemais);
         if (_previaDaPonte.Visible) VisualPontes.Encaixar(_previaDaPonte, a, b);
-        _previaDaPonte.MaterialOverride = problema == ProblemaDePonte.Nenhum ? _corBoa : _corRuim;
+        // As mesmas cores das outras prévias: azul onde pode, vermelho onde não.
+        _previaDaPonte.MaterialOverride = Silhueta.Com(problema == ProblemaDePonte.Nenhum ? Silhueta.Azul : new Color(1f, 0.28f, 0.22f, 0.62f));
         _aviso.Text = problema == ProblemaDePonte.Nenhum
             ? $"Ponte: {Colonia.Comprimento(a, b):0} blocos, custa {Colonia.CordasPara(a, b)} corda(s)"
             : "Ponte: " + Explicar(problema);
@@ -1253,7 +1392,10 @@ public partial class Controles : Node
         Vector3 o = _camera.ProjectRayOrigin(tela), d = _camera.ProjectRayNormal(tela);
         if (Raio.Lancar(_mundo, new(o.X, o.Y, o.Z), new(d.X, d.Y, d.Z), Alcance, Corte.Altura, colonia.Marcado) is not { } b) return null;
         var c = new Celula(b.X + b.NormalX, b.Y + b.NormalY, b.Z + b.NormalZ);
-        while (c.Y > 0 && !Firme(c with { Y = c.Y - 1 })) c = c with { Y = c.Y - 1 };
+        _face = b.NormalY == 0 ? new Vector2I(b.NormalX, b.NormalZ) : Vector2I.Zero;
+        // Por cima, a peça assenta no que houver embaixo. Pela lateral, fica na altura clicada, em balanço.
+        if (_face == Vector2I.Zero)
+            while (c.Y > 0 && !Firme(c with { Y = c.Y - 1 })) c = c with { Y = c.Y - 1 };
         return Firme(c) ? null : (new Vector3I(c.X, c.Y, c.Z), false);
 
         bool Firme(Celula onde) => _mundo.Obter(onde.X, onde.Y, onde.Z) != CatalogoBlocos.Ar || colonia.Marcado(onde);
@@ -1293,7 +1435,7 @@ public partial class Controles : Node
                 maior = menor + (_girado ? new Vector3I(_posto.Profundidade - 1, _posto.Porta.Altura - 1, _posto.Largura - 1) : new Vector3I(_posto.Largura - 1, _posto.Porta.Altura - 1, _posto.Profundidade - 1));
                 break;
             // Um clique só pega também em volta: acertar o pé de uma árvore é difícil.
-            case Ferramenta.Cortar or Ferramenta.Colher or Ferramenta.Batata or Ferramenta.Cristal when inicio.X == fim.X && inicio.Z == fim.Z:
+            case Ferramenta.Cortar or Ferramenta.Colher or Ferramenta.Batata or Ferramenta.Cristal or Ferramenta.Limpar or Ferramenta.Reparar when inicio.X == fim.X && inicio.Z == fim.Z:
                 (menor, maior) = (menor - new Vector3I(1, 0, 1), maior + new Vector3I(1, 0, 1));
                 break;
             case Ferramenta.Criar:
@@ -1310,6 +1452,8 @@ public partial class Controles : Node
     {
         _previa.Visible = _ferramenta is not (Ferramenta.Nenhuma or Ferramenta.Buraco or Ferramenta.Tunel) && _fim != Vector3I.Zero;
         _previaDasPecas.Visible = _previaDaBase.Visible = _motivo.Visible = _previaDoTrilho.Visible = false;
+        _previaDosBlocos.Visible = _previaDasRochas.Visible = false;
+        if (_previaDoPosto is not null) _previaDoPosto.Visible = false;
         if (_previaDaPorta is { } antes && !(_previa.Visible && _ferramenta == Ferramenta.Posto && antes.Tipo == _posto))
         {
             antes.QueueFree();
@@ -1363,7 +1507,62 @@ public partial class Controles : Node
         }
         // Cavar para baixo ou pela lateral pega um volume; o resto é uma área no chão.
         var volume = _ferramenta == Ferramenta.Cavar && (_altura > 0 || _naLateral);
+        if (_ferramenta == Ferramenta.Cavar) cor = CorDeMinerar;
+        if (_ferramenta == Ferramenta.Posto) MostrarPreviaDoPosto(menor, cor == AreaFina.Ruim);
         _previa.Mostrar(menor, maior, cor, volume ? null : _ferramenta == Ferramenta.Posto || Corte.Ligado ? (_, _) => (_inicio ?? _fim).Y : _mundo.AlturaDoChao);
+        if (_ferramenta == Ferramenta.Cavar && _colonia is { } mineradora) MostrarPreviaDaMineracao(mineradora, menor, maior);
+    }
+
+    private void MostrarPreviaDoPosto(Vector3I canto, bool ruim)
+    {
+        if (_previaDoPosto is null || _postoDaPrevia != (_posto, _girado, canto))
+        {
+            _previaDoPosto?.QueueFree();
+            AddChild(_previaDoPosto = _visual.PreviaDoPosto(_posto, ParaCelula(canto), _girado));
+            _postoDaPrevia = (_posto, _girado, canto);
+        }
+        _previaDoPosto.Visible = true;
+        // Vermelho onde não pode: o mesmo aviso da área no chão.
+        Silhueta.Vestir(_previaDoPosto, Silhueta.Com(ruim ? new Color(1f, 0.28f, 0.22f, 0.62f) : Silhueta.Azul));
+    }
+
+    /// <summary>Segue as mesmas escolhas de <see cref="Aplicar"/>, sem marcar nada.</summary>
+    private void MostrarPreviaDaMineracao(Colonia colonia, Vector3I menor, Vector3I maior)
+    {
+        if (_previaDosBlocos.GetParent() is null)
+        {
+            _previaDasRochas.Multimesh = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, Mesh = VisualColonia.Moldura(0.98f, 0.09f) };
+            var tinta = VisualColonia.MaterialFantasma(CorDeMinerar);
+            tinta.NoDepthTest = true;
+            _previaDasRochas.MaterialOverride = tinta;
+            AddChild(_previaDosBlocos);
+            AddChild(_previaDasRochas);
+        }
+        var soMinerio = _altura == 0 && !(_naLateral && _inicio == _fim) && !Corte.Ligado;
+        var inicio = (_inicio ?? _fim).Y;
+        var cor = CorDeMinerar.SrgbToLinear();
+        _previaDosBlocos.Comecar();
+        for (var z = menor.Z; z <= maior.Z; z++)
+        for (var x = menor.X; x <= maior.X; x++)
+        {
+            if (!_mundo.Contem(x, 0, z)) continue;
+            if (soMinerio)
+            {
+                var chao = _mundo.AlturaDoChao(x, z);
+                if (!Colonia.AoAlcanceDaMineracao(chao, inicio)) continue;
+                foreach (var c in colonia.BlocosAMinerar(x, chao, z)) _previaDosBlocos.Marcar(c, cor);
+            }
+            else
+                for (var y = maior.Y + (_naLateral || Corte.Ligado ? 0 : 3); y >= menor.Y; y--)
+                    if (y >= 1 && _mundo.Contem(x, y, z) && _mundo.Obter(x, y, z) != CatalogoBlocos.Ar) _previaDosBlocos.Marcar(new Celula(x, y, z), cor);
+        }
+        _previaDosBlocos.Terminar();
+        _previaDosBlocos.Visible = true;
+
+        var rochas = colonia.Plantas.Where(p => _catalogos.Plantas[p.Tipo].Coleta == "minerar"
+            && p.X >= menor.X && p.X < maior.X + 1 && p.Z >= menor.Z && p.Z < maior.Z + 1
+            && (soMinerio ? Colonia.AoAlcanceDaMineracao(p.Y, inicio) : p.Y >= menor.Y && p.Y <= maior.Y + 3)).ToList();
+        Preencher(_previaDasRochas, rochas.Count, i => new Transform3D(Basis.Identity, new Vector3(Mathf.Floor(rochas[i].X) + 0.5f, rochas[i].Y + 0.5f, Mathf.Floor(rochas[i].Z) + 0.5f)));
     }
 
     /// <summary>Os blocos do muro. Em terreno irregular, a base desce até encontrar o chão.</summary>
@@ -1444,6 +1643,20 @@ public partial class Controles : Node
             for (var x = menor.X; x <= maior.X; x++)
                 if (colonia.PedirColeta(new Celula(x, _mundo.AlturaDoChao(x, z), z), coleta) is not null) total++;
             _aviso.Text = total == 0 ? $"Nada para {verbo} aqui" : $"Marcadas para {verbo}: {total}";
+            if (total == 0) return;
+        }
+        else if (_ferramenta == Ferramenta.Reparar)
+        {
+            var total = colonia.PedirReparos(ParaCelula(menor), ParaCelula(maior));
+            _aviso.Text = total == 0 ? "Nada danificado aqui" : $"A consertar: {total}";
+            if (total == 0) return;
+        }
+        else if (_ferramenta == Ferramenta.Limpar)
+        {
+            var (total, semLugar) = colonia.PedirLimpeza(ParaCelula(menor), ParaCelula(maior), _limpar);
+            _aviso.Text = total == 0 ? "Nada solto no chão aqui"
+                : semLugar == 0 ? $"Montes a recolher: {total}"
+                : $"Montes a recolher: {total}. Sem armazém que os receba: {semLugar}, que esperam marcados";
             if (total == 0) return;
         }
         else if (_ferramenta == Ferramenta.Criar)

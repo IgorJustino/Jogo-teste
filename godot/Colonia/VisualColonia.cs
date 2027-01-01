@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using Godot;
 using Simulacao.Colonia;
@@ -20,6 +21,10 @@ public partial class VisualColonia : Node3D
         public required MeshInstance3D Anel { get; init; }
         public required Node3D Estrelas { get; init; }
         public Pulo Pulo { get; } = new();
+        public Escalada Escalada { get; } = new();
+        /// <summary>De 0 a 1: quanto o corpo já se ajeitou na escada.</summary>
+        public float NaEscada { get; set; }
+        public (int X, int Z) Muro { get; set; }
         public (TipoTarefa? Tarefa, string? Descricao, Item? Item, Motivo Motivo, bool Tonto, bool ComFome, bool Comendo, int Saude, (bool DeGuarda, bool Atirando, int Flechas, Motivo Aviso) Armas) Mostrado { get; set; } = (null, null, null, (Motivo)(-1), false, false, false, 0, default);
     }
 
@@ -90,11 +95,13 @@ public partial class VisualColonia : Node3D
         public bool Pronto { get; set; }
         /// <summary>Da obra: a caixa translúcida na cor do setor.</summary>
         public MeshInstance3D? Caixa { get; set; }
-        public ShaderMaterial? Silhueta { get; set; }
+        public Material? Obra { get; set; }
     }
 
     private readonly Dictionary<Posto, VisualDePosto> _postos = [];
     private readonly Dictionary<TipoTarefa, MultiMesh> _obras = [];
+    private readonly AreaDeCavar _cavar = new() { Name = "AreaDeCavar" };
+    private readonly MoldesMarcados _moldesMarcados = new() { Name = "MoldesMarcados" };
     // Marca amarela sobre cada tarefa urgente.
     private readonly MultiMesh _urgentes = new()
     {
@@ -105,6 +112,7 @@ public partial class VisualColonia : Node3D
     private readonly Dictionary<(TipoForma Forma, bool Espelho), MultiMesh> _pecas = [];
     private readonly Dictionary<TipoForma, MultiMesh> _rachadurasDeEscada = [];
     private readonly ShaderMaterial _corDaPeca = new();
+    private ShaderMaterial _obraDePedra = null!;
     /// <summary>As obras dentro do retângulo de seleção, em destaque.</summary>
     public IReadOnlySet<Tarefa> ObrasEscolhidas { private get; set; } = new HashSet<Tarefa>();
     private ShaderMaterial _racha = null!;
@@ -128,6 +136,20 @@ public partial class VisualColonia : Node3D
     public Item? ItemSelecionado { get; set; }
     /// <summary>A obra aberta na ficha: a silhueta dela fica laranja.</summary>
     public Tarefa? ObraEscolhida { get; set; }
+    public Posto? PostoEscolhido { get; set; }
+    /// <summary>O setor que o jogador está olhando: só as obras em foco ficam coloridas.</summary>
+    public Setor? SetorEmFoco { get; set; }
+
+    private bool EmFoco(Tarefa t) => t == ObraEscolhida || ObrasEscolhidas.Contains(t) || (t.Setor is { } s && (s == SetorEmFoco || s == ObraEscolhida?.Setor));
+    private bool EmFoco(Posto p) => p == PostoEscolhido || (p.Setor is { } s && s == SetorEmFoco);
+    // Cavar e minerar: a marcação só aparece na tarefa escolhida; nas outras fica só o crachá.
+    // Sem setor não há como escolher depois, então continua à vista.
+    private bool Escondida(Tarefa t) => t.Setor is not null && !EmFoco(t);
+    /// <summary>O clique no crachá de um setor. Só vale sem ferramenta na mão, para não roubar o clique dela.</summary>
+    public Action<Setor>? AoEscolherSetor { get; set; }
+    /// <summary>Clique no crachá de um serviço com Gelmos escolhidos.</summary>
+    public Action<Setor>? AoDesignar { get; set; }
+    public bool CrachasClicaveis { get; set; }
 
     /// <summary>Um Gelmo acabou de bater no que está trabalhando.</summary>
     public event System.Action<Gelmo>? GelmoBateu;
@@ -142,15 +164,18 @@ public partial class VisualColonia : Node3D
         AddChild(_anelDoItem);
         AddChild(_toras);
         _toras.Iniciar(colonia);
-        CriarFantasmas(TipoTarefa.Cavar, new Color(1f, 0.5f, 0.12f, 0.4f), 1.03f, true);
+        AddChild(_cavar);
+        AddChild(_moldesMarcados);
+        _moldesMarcados.Iniciar(VisualPecas.Modelo(_blocos, catalogos.Formas["base:escada"]));
         CriarFantasmas(TipoTarefa.Coletar, new Color(1f, 0.6f, 0.25f, 0.85f), 0.94f);
         // Uma caixa cobriria a planta: a marca de colher é só uma moldura no chão, em volta dela.
-        _obras[TipoTarefa.Coletar].Mesh = Moldura(0.94f, 0.07f);
+        _obras[TipoTarefa.Coletar].Mesh = Moldura(0.98f, 0.09f);
         CriarFantasmas(TipoTarefa.Plantar, new Color(0.5f, 0.9f, 0.4f, 0.4f), 0.5f);
-        VisualPecas.Pintar(_corDaPeca, new Color(1f, 1f, 1f, 0.8f), 0.2f);
+        VisualPecas.Pintar(_corDaPeca, new Color(1f, 1f, 1f, 0.72f), 0.94f);
+        _obraDePedra = Silhueta.Envolver(_corDaPeca);
         // O bloco a construir já aparece como a pedra que vai ser.
         _obras.Add(TipoTarefa.Construir, new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, UseColors = true, Mesh = VisualPecas.Modelo(_blocos, catalogos.Formas["base:inteiro"]) });
-        AddChild(new MultiMeshInstance3D { Multimesh = _obras[TipoTarefa.Construir], MaterialOverride = _corDaPeca, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
+        AddChild(new MultiMeshInstance3D { Multimesh = _obras[TipoTarefa.Construir], MaterialOverride = _obraDePedra, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
         _escadas.Mesh = ModelosColonia.Escada();
         _caixotes.Mesh = ModelosArmazem.Caixote;
         foreach (var tipo in _catalogo.Todos)
@@ -294,16 +319,27 @@ public partial class VisualColonia : Node3D
         {
             var pes = System.Numerics.Vector3.Lerp(gelmo.PosicaoAnterior, gelmo.Posicao, mistura);
             pes.Y = _colonia.AlturaDosPes(gelmo, pes);
-            var lugar = boneco.Pulo.Ajustar(_colonia, gelmo, VisualPontes.Ajustar(_colonia, ParaGodot(pes)));
+            var velocidade = (gelmo.Posicao - gelmo.PosicaoAnterior).Length() * Colonia.TicksPorSegundo;
+            var naPonte = VisualPontes.Ajustar(_colonia, ParaGodot(pes));
+            var lugar = boneco.Pulo.Ajustar(_colonia, gelmo, boneco.Escalada.Ajustar(_colonia, gelmo, naPonte, velocidade));
             boneco.Raiz.Position = boneco.Pulo.Parte is null && !gelmo.Caindo && !gelmo.Voando ? VisualTrilhos.Ajustar(_colonia, lugar) : lugar;
             boneco.Raiz.Visible = !Corte.Esconde(lugar.Y);
             boneco.Corpo.Pulo = boneco.Pulo.Parte is { } parte ? (parte, boneco.Pulo.ParaCima) : null;
             boneco.Anel.Visible = Selecionados.Contains(gelmo);
 
             var direcao = gelmo.Posicao - gelmo.PosicaoAnterior;
+            var escalada = boneco.Escalada;
+            boneco.Corpo.Subida = escalada.Subida;
+            if (escalada.Parede is { } muro) boneco.Muro = muro;
+            boneco.NaEscada = Mathf.MoveToward(boneco.NaEscada, escalada.Subida is null ? 0f : 1f, delta / 0.15f);
+            // A barriga dele quase encosta na escada.
+            boneco.Raiz.Position -= new Vector3(boneco.Muro.X, 0f, boneco.Muro.Z) * (0.06f * boneco.NaEscada);
             // A cabeceira da cama fica em -Z: de costas para ela, ele cai com a cabeça no travesseiro.
             if (BonecoGelmo.NaCama(gelmo))
                 boneco.Corpo.Rotation = new Vector3(0, Mathf.LerpAngle(boneco.Corpo.Rotation.Y, Mathf.Pi, 1f - Mathf.Exp(-12f * delta)), 0);
+            // Na escada, sempre de frente para o muro.
+            else if (escalada.Parede is { } de)
+                boneco.Corpo.Rotation = new Vector3(0, Mathf.LerpAngle(boneco.Corpo.Rotation.Y, Mathf.Atan2(-de.X, -de.Z), 1f - Mathf.Exp(-12f * delta)), 0);
             else if (new Vector2(direcao.X, direcao.Z).LengthSquared() > 1e-6f)
             {
                 // Arremessado, voa de costas.
@@ -339,7 +375,7 @@ public partial class VisualColonia : Node3D
             }
 
             // Quem corta, minera, planta ou constrói olha para o que está fazendo.
-            else if (gelmo is { Trabalhando: true, Tarefa: { Tipo: TipoTarefa.Cavar or TipoTarefa.Coletar or TipoTarefa.Plantar or TipoTarefa.Construir } servico })
+            else if (gelmo is { Trabalhando: true, Tarefa: { Tipo: TipoTarefa.Cavar or TipoTarefa.Coletar or TipoTarefa.Plantar or TipoTarefa.Construir or TipoTarefa.Reparar } servico })
             {
                 var ate = servico.Destino.Centro - gelmo.Posicao;
                 if (new Vector2(ate.X, ate.Z).LengthSquared() > 0.1f)
@@ -506,14 +542,18 @@ public partial class VisualColonia : Node3D
         AddChild(new MultiMeshInstance3D { Multimesh = lote, MaterialOverride = material, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
     }
 
-    private static ArrayMesh Moldura(float lado, float largura)
+    internal static ArrayMesh Moldura(float lado, float largura)
     {
-        var barra = new BoxMesh { Size = new Vector3(lado, 0.05f, largura) };
+        var comprido = lado * 0.3f;
+        var barra = new BoxMesh { Size = new Vector3(comprido, 0.07f, largura) };
         var partes = new List<(Mesh, Transform3D)>();
         for (var i = 0; i < 4; i++)
         {
             var giro = new Basis(Vector3.Up, i * Mathf.Pi / 2f);
-            partes.Add((barra, new Transform3D(giro, giro * new Vector3(0f, -0.46f, (lado - largura) / 2f))));
+            var fora = (lado - largura) / 2f;
+            // Um L em cada canto: uma perna ao longo de cada lado.
+            foreach (var x in (float[])[-1f, 1f])
+                partes.Add((barra, new Transform3D(giro, giro * new Vector3(x * (lado - comprido) / 2f, -0.45f, fora))));
         }
         return ModelosArmazem.Juntar(partes);
     }
@@ -538,19 +578,24 @@ public partial class VisualColonia : Node3D
     /// <summary>Redesenha as marcas de obra, as escadas e os estrados novos.</summary>
     private void AtualizarObras()
     {
+        _buracosGuardados.Clear();
+        foreach (var t in _colonia.Tarefas)
+            if (t is { Tipo: TipoTarefa.Cavar, Setor: { Molde: Buraco } buraco } && buraco != SetorEmFoco) _buracosGuardados.Add(buraco);
         foreach (var (tipo, lote) in _obras)
         {
             var total = 0;
             foreach (var t in _colonia.Tarefas)
-                if (t.Tipo == tipo && t.Peca is null) total += _colonia.PecaCavada(t)?.Celulas.Count ?? 1;
+                if (t.Tipo == tipo && t.Peca is null && !ColetaEscondida(t)) total += _colonia.PecaCavada(t)?.Celulas.Count ?? 1;
             // Aumentar a capacidade apaga o conteúdo, mas tudo é reescrito logo abaixo.
             if (lote.InstanceCount < total) lote.InstanceCount = Mathf.Max(total, lote.InstanceCount * 2);
             var i = 0;
             foreach (var t in _colonia.Tarefas)
             {
-                if (t.Tipo != tipo || t.Peca is not null) continue;
+                if (t.Tipo != tipo || t.Peca is not null || ColetaEscondida(t)) continue;
                 // O que vai virar degrau tem outra cor.
                 var cor = t.Degrau is not null && t != ObraEscolhida ? CorDoDegrau : CorDa(t);
+                // Obra é sempre azul; só a escolhida muda de cor.
+                if (tipo == TipoTarefa.Construir) cor = CorDaObra(t);
                 // O shader de bloco recebe a cor já em valores de luz; o material comum converte sozinho.
                 if (tipo is TipoTarefa.Construir or TipoTarefa.Cavar) cor = cor.SrgbToLinear();
                 if (_colonia.PecaCavada(t) is not { } peca) Marcar(t.Destino, cor);
@@ -565,8 +610,10 @@ public partial class VisualColonia : Node3D
                 lote.SetInstanceColor(i++, cor);
             }
         }
+        AtualizarCavar();
         AtualizarPecas();
         AtualizarMarcas();
+        AtualizarIconesDeObra();
 
         var urgentes = 0;
         foreach (var t in _colonia.Tarefas)
@@ -585,7 +632,11 @@ public partial class VisualColonia : Node3D
         if (_escadas.InstanceCount < _colonia.Escadas.Count) _escadas.InstanceCount = _colonia.Escadas.Count * 2;
         var degrau = 0;
         foreach (var c in _colonia.Escadas)
-            if (c.Y < Corte.Altura) _escadas.SetInstanceTransform(degrau++, new Transform3D(Basis.Identity, ParaGodot(c.Centro)));
+        {
+            if (c.Y >= Corte.Altura) continue;
+            var (x, z) = Escalada.Muro(_colonia, c);
+            _escadas.SetInstanceTransform(degrau++, new Transform3D(new Basis(Vector3.Up, Mathf.Atan2(x, z)), ParaGodot(c.Centro) + new Vector3(x, 0, z) * Escalada.Encosto));
+        }
         _escadas.VisibleInstanceCount = degrau;
 
         var rachados = 0;
@@ -605,7 +656,46 @@ public partial class VisualColonia : Node3D
         AtualizarPostos();
     }
 
-    private static readonly Color CorDoDegrau = new("fff0a0");
+    // Pedra marcada para minerar, ou mato que um buraco por cavar manda limpar (este fica num setor de colheita).
+    private bool ColetaEscondida(Tarefa t)
+    {
+        if (t.Tipo != TipoTarefa.Coletar) return false;
+        if (t.Categoria == Categoria.Cavar) return Escondida(t);
+        foreach (var setor in _buracosGuardados)
+            if (((Buraco)setor.Molde!).Contem(t.Destino.X, t.Destino.Z)) return true;
+        return false;
+    }
+
+    // Os buracos ainda por cavar que não são o escolhido.
+    private readonly HashSet<Setor> _buracosGuardados = [];
+
+    private static readonly Color CorDoDegrau = new("fff0a0"), CorDeCavar = new("ffb52e");
+
+    private void AtualizarCavar()
+    {
+        _cavar.Comecar();
+        _moldesMarcados.Comecar();
+        foreach (var t in _colonia.Tarefas)
+        {
+            if (t.Tipo != TipoTarefa.Cavar || Escondida(t)) continue;
+            // Buraco e túnel aparecem como a caixa do desenho; a casca por bloco é para o que foi marcado um a um.
+            if (t.Setor is { Molde: not null } desenhado)
+            {
+                if (t.Destino.Y < Corte.Altura) _moldesMarcados.Marcar(desenhado, _colonia.DegrauDe(t), true);
+                continue;
+            }
+            // Sem setor é âmbar, para não se confundir com o azul do que vai ser construído.
+            var cor = !EmFoco(t) ? new Color(1f, 1f, 1f, 0.5f)
+                : t.Degrau is not null && t != ObraEscolhida ? CorDoDegrau : t.Setor is null && t != ObraEscolhida && !ObrasEscolhidas.Contains(t) ? CorDeCavar : CorDa(t);
+            cor = cor.SrgbToLinear();
+            if (_colonia.PecaCavada(t) is not { } peca) _cavar.Marcar(t.Destino, cor);
+            else foreach (var c in peca.Celulas) _cavar.Marcar(c, cor);
+        }
+        _cavar.Terminar();
+        _moldesMarcados.Terminar();
+    }
+    private Color CorDaObra(Tarefa t) => t == ObraEscolhida || ObrasEscolhidas.Contains(t) ? Estilo.Laranja : Silhueta.Azul with { A = EmFoco(t) ? 1f : 0.72f };
+
     private Color CorDa(Tarefa tarefa) => tarefa == ObraEscolhida || ObrasEscolhidas.Contains(tarefa) ? Estilo.Laranja : Pecas.CorDe(tarefa.Setor);
 
     // Um lote de marcas por ferramenta: machado nas árvores, foice nas plantas, picareta nas rochas.
@@ -616,7 +706,7 @@ public partial class VisualColonia : Node3D
         foreach (var lote in _marcas.Values) lote.VisibleInstanceCount = 0;
         foreach (var t in _colonia.Tarefas)
         {
-            if (t.Tipo != TipoTarefa.Coletar || t.Automatica || t.Setor is null || Corte.Esconde(t.Destino.Y)) continue;
+            if (t.Tipo != TipoTarefa.Coletar || t.Automatica || t.Setor is null || t.Categoria == Categoria.Cavar || Corte.Esconde(t.Destino.Y) || ColetaEscondida(t)) continue;
             var ferramenta = t.Categoria switch { Categoria.Cortar => Categoria.Cortar, Categoria.Cavar => Categoria.Cavar, _ => Categoria.Colher };
             if (!_marcas.TryGetValue(ferramenta, out var lote))
             {
@@ -633,6 +723,127 @@ public partial class VisualColonia : Node3D
         }
     }
 
+    // Um ícone por tarefa, em cima dela: construir, cavar, minerar, cortar, colher ou plantar.
+    private static readonly string[] IconesDeObra = ["martelo", "buraco", "cavar", "cortar", "colher", "plantar", "destruir"];
+    private readonly List<Cracha> _crachas = [];
+    // Por baixo da interface, que é a camada 1.
+    private readonly CanvasLayer _camadaDosCrachas = new() { Layer = 0 };
+    private readonly HashSet<Tarefa> _emMaos = [];
+    private readonly Dictionary<(Setor? Setor, int Tipo, int X, int Z), (Vector3 Soma, int Quantos, float Alto, int Gelmos)> _grupos = [];
+
+    private static readonly Color Vermelho = new("e8402c");
+    private readonly MultiMesh _caixasVermelhas = new() { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D };
+    // Os montes que o jogador mandou recolher.
+    private readonly MultiMesh _caixasDeLimpeza = new() { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D };
+    private readonly MultiMesh _caixasDeReparo = new() { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D };
+
+    /// <summary>Só as arestas de um cubo de um bloco, para a caixa vermelha do que vai ser destruído.</summary>
+    private void PrepararCaixas(MultiMesh caixas, Color cor)
+    {
+        var arestas = new SurfaceTool();
+        var barra = new BoxMesh();
+        const float lado = 1.06f, grossura = 0.07f;
+        for (var eixo = 0; eixo < 3; eixo++)
+            for (var canto = 0; canto < 4; canto++)
+            {
+                Vector3 tamanho = Vector3.One * grossura, centro = Vector3.Zero;
+                tamanho[eixo] = lado + grossura;
+                centro[(eixo + 1) % 3] = (canto & 1) == 0 ? -lado / 2 : lado / 2;
+                centro[(eixo + 2) % 3] = (canto & 2) == 0 ? -lado / 2 : lado / 2;
+                arestas.AppendFrom(barra, 0, new Transform3D(Basis.FromScale(tamanho), centro));
+            }
+        caixas.Mesh = arestas.Commit();
+        caixas.InstanceCount = 32;
+        caixas.VisibleInstanceCount = 0;
+        AddChild(new MultiMeshInstance3D { Multimesh = caixas, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+            MaterialOverride = new StandardMaterial3D { ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded, AlbedoColor = cor } });
+    }
+
+    private void CaixaDeDestruir(Tarefa tarefa)
+    {
+        var i = Reservar(_caixasVermelhas);
+        _caixasVermelhas.SetInstanceTransform(i, new Transform3D(Basis.Identity, ParaGodot(tarefa.Destino.Centro) + Vector3.Up * 0.5f));
+    }
+
+    private void AtualizarIconesDeObra()
+    {
+        _grupos.Clear();
+        _emMaos.Clear();
+        if (_caixasVermelhas.Mesh is null)
+        {
+            PrepararCaixas(_caixasVermelhas, Vermelho);
+            PrepararCaixas(_caixasDeLimpeza, new Color("ffd34d"));
+            PrepararCaixas(_caixasDeReparo, new Color("6fe05f"));
+        }
+        _caixasVermelhas.VisibleInstanceCount = 0;
+        _caixasDeLimpeza.VisibleInstanceCount = 0;
+        _caixasDeReparo.VisibleInstanceCount = 0;
+        foreach (var item in _colonia.ParaRecolher())
+        {
+            if (item.Celula.Y >= Corte.Altura) continue;
+            var i = Reservar(_caixasDeLimpeza);
+            _caixasDeLimpeza.SetInstanceTransform(i, new Transform3D(Basis.Identity.Scaled(Vector3.One * 0.8f), ParaGodot(item.Celula.Centro) + Vector3.Up * 0.4f));
+        }
+        foreach (var g in _colonia.Gelmos)
+            if (g.Tarefa is { } atual) _emMaos.Add(atual);
+        foreach (var t in _colonia.Tarefas)
+        {
+            var tipo = t.Demolir ? 6 : t.Tipo switch
+            {
+                TipoTarefa.Construir or TipoTarefa.Reparar => 0, TipoTarefa.Cavar => 1, TipoTarefa.Plantar => 5,
+                TipoTarefa.Coletar => t.Categoria switch { Categoria.Cavar => 2, Categoria.Cortar => 3, _ => t.Setor is null ? -1 : 4 },
+                _ => -1,
+            };
+            if (tipo < 0 || t.Automatica || Corte.Esconde(t.Destino.Y)) continue;
+            if (t.Demolir) CaixaDeDestruir(t);
+            if (t.Tipo == TipoTarefa.Reparar)
+                foreach (var c in _colonia.CelulasDoReparo(t))
+                {
+                    var i = Reservar(_caixasDeReparo);
+                    _caixasDeReparo.SetInstanceTransform(i, new Transform3D(Basis.Identity, ParaGodot(c.Centro) + Vector3.Up * 0.5f));
+                }
+            // Na árvore, o crachá fica acima da copa.
+            Juntar(t.Setor, tipo, ParaGodot(t.Destino.Centro) + Vector3.Up * (tipo == 3 ? 3.6f : tipo == 4 ? 1.6f : 1f), _emMaos.Contains(t) ? 1 : 0);
+        }
+        foreach (var p in _colonia.Postos)
+            if (p is { Pronto: false, Principal: null, Ponte: null, Trecho: null } && !Corte.Esconde(p.Canto.Y))
+                Juntar(p.Setor, 0, new Vector3(p.Canto.X + p.Largura / 2f, p.Canto.Y + (p.Tipo.Porta?.Altura ?? 2f), p.Canto.Z + p.Profundidade / 2f), 0);
+
+        if (_camadaDosCrachas.GetParent() is null) AddChild(_camadaDosCrachas);
+        var usados = 0;
+        foreach (var ((setor, tipo, _, _), (soma, quantos, alto, gelmos)) in _grupos)
+        {
+            if (usados == _crachas.Count)
+            {
+                _crachas.Add(new Cracha());
+                _camadaDosCrachas.AddChild(_crachas[^1]);
+            }
+            var meio = soma / quantos;
+            var icone = tipo == 1 && setor?.Tipo == TipoSetor.Mineracao ? (setor.Molde is null ? "cavar" : "tunel") : IconesDeObra[tipo];
+            _crachas[usados].AoClicar = CrachasClicaveis && setor is not null ? () => AoEscolherSetor?.Invoke(setor) : null;
+            _crachas[usados].AoDesignar = CrachasClicaveis && setor is not null && Selecionados.Count > 0 ? () => AoDesignar?.Invoke(setor) : null;
+            // Na derrubada e na colheita, o número é o de designados, e o próprio crachá muda.
+            var total = _colonia.Gelmos.Count;
+            if (tipo is >= 3 and < 6 && setor is not null)
+            {
+                var designados = System.Linq.Enumerable.Count(_colonia.Gelmos, g => g.Setor == setor);
+                if (designados > 0) total = designados;
+                _crachas[usados].Ajustes(!CrachasClicaveis ? null : () => _colonia.Dispensar(setor), !CrachasClicaveis ? null : () => _colonia.Designar(setor));
+            }
+            else _crachas[usados].Ajustes(null, null);
+            _crachas[usados++].Mostrar(new Vector3(meio.X, alto, meio.Z), icone, gelmos, total, tipo == 6 ? Vermelho : setor is not null ? Pecas.CorDe(setor) : tipo == 0 ? Silhueta.Azul : CorDeCavar);
+        }
+        for (var i = usados; i < _crachas.Count; i++) _crachas[i].Ligado = false;
+
+        void Juntar(Setor? setor, int tipo, Vector3 topo, int gelmo)
+        {
+            // Sem setor, e nas pedras soltas, cada pedaço do mapa tem o próprio ícone, para ele não cair no meio do nada.
+            var chave = setor is null || tipo == 2 ? (setor, tipo, (int)topo.X / 12, (int)topo.Z / 12) : (setor, tipo, 0, 0);
+            var antes = _grupos.GetValueOrDefault(chave);
+            _grupos[chave] = (antes.Soma + topo, antes.Quantos + 1, Mathf.Max(antes.Alto, topo.Y), antes.Gelmos + gelmo);
+        }
+    }
+
     /// <summary>Peças a construir, no formato delas. Quando já chegou parte dos blocos, ficam mais opacas.</summary>
     private void AtualizarPecas()
     {
@@ -641,10 +852,12 @@ public partial class VisualColonia : Node3D
         {
             if (t.Peca is not { } peca || t.Destino.Y >= Corte.Altura) continue;
             if (!_pecas.TryGetValue((peca.Forma, peca.Espelho), out var lote))
-                _pecas.Add((peca.Forma, peca.Espelho), lote = CriarLote(VisualPecas.Modelo(_blocos, peca.Forma, peca.Espelho), _corDaPeca, false));
+                _pecas.Add((peca.Forma, peca.Espelho), lote = CriarLote(VisualPecas.Modelo(_blocos, peca.Forma, peca.Espelho), _obraDePedra, false));
             var i = Reservar(lote);
             lote.SetInstanceTransform(i, VisualPecas.Lugar(peca, 0.995f));
-            lote.SetInstanceColor(i, new Color(CorDa(t), 1f + 0.2f * t.Entregues / peca.Forma.Custo).SrgbToLinear());
+            var chegou = 1f + 0.2f * t.Entregues / peca.Forma.Custo;
+            var azul = CorDaObra(t);
+            lote.SetInstanceColor(i, (azul with { A = azul.A * chegou }).SrgbToLinear());
         }
 
         foreach (var lote in _rachadurasDeEscada.Values) lote.VisibleInstanceCount = 0;
@@ -717,7 +930,8 @@ public partial class VisualColonia : Node3D
                 // Até ficar pronto, o posto é só uma plataforma recebendo material.
                 var modelo = new MeshInstance3D
                 {
-                    Mesh = posto.Ponte is null && posto.Trecho is null && posto.Tipo.Porta is null && posto.Principal is null ? ModelosArmazem.Estrado(posto.Largura, posto.Profundidade) : null,
+                    // Em obra, o estrado faz parte da silhueta: o de madeira por baixo dela piscava.
+                    Mesh = posto.Pronto && posto.Ponte is null && posto.Trecho is null && posto.Tipo.Porta is null && posto.Principal is null ? ModelosArmazem.Estrado(posto.Largura, posto.Profundidade) : null,
                     Position = new Vector3(posto.Canto.X, posto.Canto.Y, posto.Canto.Z),
                 };
                 var texto = CriarTexto(new Vector3(posto.Ala is not null ? 1.5f : posto.Principal is not null ? 3.5f : posto.Largura / 2f, posto.Tipo.Porta is { } vao ? vao.Altura + 0.5f : posto.Tipo.Sentinela is not null ? 3.4f : 2.3f, posto.Profundidade / 2f));
@@ -726,14 +940,7 @@ public partial class VisualColonia : Node3D
                 _postos.Add(posto, visual = new VisualDePosto { Modelo = modelo, Texto = texto });
                 if (posto is { Pronto: false, Ponte: null, Trecho: null, Tipo.Porta: null, Principal: null })
                 {
-                    // A silhueta cobre os blocos que o posto vai ocupar; a altura é inteira para casar com a grade.
-                    var altura = posto.Largura * posto.Profundidade >= 6 ? 2f : 1f;
-                    visual.Silhueta = MaterialDeObra(Pecas.CorDe(posto.Setor) with { A = 0.3f });
-                    modelo.AddChild(visual.Caixa = new MeshInstance3D
-                    {
-                        Mesh = new BoxMesh { Size = new Vector3(posto.Largura, altura, posto.Profundidade) - Vector3.One * 0.02f }, Position = new Vector3(posto.Largura, altura, posto.Profundidade) / 2f,
-                        MaterialOverride = visual.Silhueta, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
-                    });
+                    modelo.AddChild(visual.Caixa = SilhuetaDoPosto(posto, Silhueta.Discreta));
                 }
                 if (posto.Tipo.Porta is not null)
                 {
@@ -742,79 +949,48 @@ public partial class VisualColonia : Node3D
                 }
             }
 
-            visual.Silhueta?.SetShaderParameter("cor", Pecas.CorDe(posto.Setor) with { A = 0.3f });
+            if (!posto.Pronto)
+            {
+                var obra = Silhueta.Com(EmFoco(posto) ? Silhueta.Azul : Silhueta.Discreta);
+                if (visual.Porta is { } porta) porta.Obra = obra;
+                if (visual.Caixa is { } caixa && visual.Obra != obra) Silhueta.Vestir(caixa, visual.Obra = obra);
+            }
             if (posto.Pronto && !visual.Pronto)
             {
                 visual.Caixa?.QueueFree();
-                (visual.Caixa, visual.Silhueta) = (null, null);
+                visual.Caixa = null;
                 visual.Pronto = true;
                 if (visual.Porta is null) Vestir(visual.Modelo, ModelosColonia.Posto(posto.Tipo));
-                if (posto.Enxame is not null)
+                var (peca, noLugarDoEstrado) = MontarPeca(posto, obra: false);
+                if (noLugarDoEstrado) visual.Modelo.Mesh = null;
+                if (peca is not null) visual.Modelo.AddChild(peca);
+                // O que mexe depois de pronto é guardado aqui, para ser atualizado a cada quadro.
+                switch (peca)
                 {
-                    visual.Modelo.Mesh = null;
-                    visual.Modelo.AddChild(visual.Colmeia = new VisualColmeia());
+                    case VisualColmeia colmeia: visual.Colmeia = colmeia; break;
+                    case VisualSentinela sentinela: visual.Sentinela = sentinela; break;
+                    case VisualSerraria serraria: visual.Serraria = serraria; break;
+                    case VisualBancada bancada: visual.Bancada = bancada; break;
+                    case VisualCasulo casulo: visual.Casulo = casulo; break;
+                    case VisualForja forja: visual.Forja = forja; break;
+                    case VisualBancadaDeArco mesa: visual.BancadaDeArco = mesa; break;
+                    case VisualBancadaAvancada avancada: visual.Avancada = avancada; break;
+                    case VisualCaixaDeFlechas caixa: visual.CaixaDeFlechas = caixa; break;
+                    case VisualArmeiro armeiro: visual.Armeiro = armeiro; break;
+                    case VisualForno forno: visual.Forno = forno; break;
+                    case MeshInstance3D pote when posto.Tipo.Enfeite is not null:
+                        visual.Vaso = pote;
+                        visual.Lanterna = pote.GetChildOrNull<OmniLight3D>(0);
+                        if (visual.Lanterna is null) pote.Mesh = ModelosJardim.Vaso(posto.Tipo, visual.NoVaso = posto.Planta);
+                        break;
                 }
-                if (posto.Tipo.Enfeite is { } enfeite)
-                {
-                    visual.Modelo.Mesh = null;
-                    visual.Modelo.AddChild(visual.Vaso = new MeshInstance3D { Position = new Vector3(0.5f, 0f, 0.5f) });
-                    if (enfeite.Luz is { } corDaLuz)
-                    {
-                        (visual.Vaso.Mesh, var chama) = ModelosJardim.Lanterna(posto.Tipo, posto.Pendurada && _colonia.TetoDe(posto.Canto) is { } teto ? teto - posto.Canto.Y : null);
-                        visual.Lanterna = new OmniLight3D { Position = chama, LightColor = new Color(corDaLuz), OmniRange = 7f, LightEnergy = 0f, Visible = false };
-                        visual.Vaso.AddChild(visual.Lanterna);
-                    }
-                    else visual.Vaso.Mesh = ModelosJardim.Vaso(posto.Tipo, visual.NoVaso = posto.Planta);
-                }
-                if (posto.Tipo.Sentinela is not null)
-                {
-                    visual.Modelo.Mesh = null;
-                    visual.Modelo.AddChild(visual.Sentinela = new VisualSentinela());
-                }
-                if (posto.Tipo.Id is "base:serraria" or "base:serraria_v10") visual.Modelo.AddChild(visual.Serraria = new VisualSerraria(posto));
-                if (posto.Tipo.Id == "base:bancada") visual.Modelo.AddChild(visual.Bancada = new VisualBancada());
-                if (posto.Tipo.Id == "base:casulo") visual.Modelo.AddChild(visual.Casulo = new VisualCasulo(_colonia, posto));
+                if (posto.Principal is { } principal) visual.Avancada = _postos.GetValueOrDefault(principal)?.Avancada;
                 if (posto.Tipo.Id == "base:coracao")
                 {
                     visual.Luz = new OmniLight3D { Position = ArvoreMae.NoOco + new Vector3(0, 0.1f, 0.75f), LightColor = new Color("ff9a45"), OmniRange = 9f };
                     visual.Cristal = new MeshInstance3D { Mesh = ArvoreMae.Semente, MaterialOverride = _brilhoDoCoracao, Position = ArvoreMae.NoOco };
                     visual.Modelo.AddChild(visual.Luz);
                     visual.Modelo.AddChild(visual.Cristal);
-                }
-                if (posto.Tipo.Id == "base:armeiro")
-                {
-                    visual.Modelo.Mesh = null;
-                    visual.Modelo.AddChild(visual.Forja = new VisualForja(posto, id => ModeloDe(_catalogo[id])));
-                }
-                if (posto.Tipo.Id == "base:bancada_arco")
-                {
-                    visual.Modelo.Mesh = null;
-                    visual.Modelo.AddChild(visual.BancadaDeArco = new VisualBancadaDeArco(id => _catalogo[id].Flecha > 0f ? ModelosColonia.Item(_catalogo[id], posto.Receita.Quantidade) : ModeloDe(_catalogo[id])));
-                }
-                if (posto.Tipo.Id == "base:bancada_avancada")
-                {
-                    visual.Modelo.Mesh = null;
-                    visual.Modelo.AddChild(visual.Avancada = new VisualBancadaAvancada(posto, (id, quantos) => ModelosArmazem.Pilha(_catalogo[id], quantos) ?? ModeloDe(_catalogo[id])));
-                }
-                if (posto.Principal is { } principal)
-                {
-                    visual.Modelo.Mesh = null;
-                    visual.Avancada = _postos.GetValueOrDefault(principal)?.Avancada;
-                }
-                if (posto.Tipo.Id == "base:caixa_flechas")
-                {
-                    visual.Modelo.Mesh = null;
-                    visual.Modelo.AddChild(visual.CaixaDeFlechas = new VisualCaixaDeFlechas(posto));
-                }
-                if (posto.Tipo.Id == "base:suporte_armas")
-                {
-                    visual.Modelo.Mesh = null;
-                    visual.Modelo.AddChild(visual.Armeiro = new VisualArmeiro(posto));
-                }
-                if (posto.Tipo.Id is "base:fornalha" or "base:fundicao")
-                {
-                    visual.Modelo.Mesh = null;
-                    visual.Modelo.AddChild(visual.Forno = new VisualForno(posto));
                 }
             }
             if (posto.Pronto && posto.Mesa && visual.Luz is null)
@@ -1032,7 +1208,7 @@ public partial class VisualColonia : Node3D
             TipoTarefa.Largar => $"largando {nome}",
             TipoTarefa.Cavar => "cavando",
             TipoTarefa.Plantar or TipoTarefa.ColherMel when tarefa.Item is not null && gelmo.Item is null => $"buscando {nome}",
-            TipoTarefa.Coletar or TipoTarefa.Produzir or TipoTarefa.Plantar or TipoTarefa.ColherMel or TipoTarefa.Empurrar => tarefa.Descricao ?? "",
+            TipoTarefa.Coletar or TipoTarefa.Produzir or TipoTarefa.Plantar or TipoTarefa.ColherMel or TipoTarefa.Empurrar or TipoTarefa.Reparar => tarefa.Descricao ?? "",
             TipoTarefa.Construir => gelmo.Item is null ? "buscando bloco" : "construindo",
             _ => gelmo.Item is null ? $"buscando {nome}" : $"levando {nome}",
         };

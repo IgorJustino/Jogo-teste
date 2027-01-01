@@ -42,6 +42,20 @@ public partial class VisualCarrinhos : Node3D
         return malhas;
     }
 
+    /// <summary>O que a estação terá em cima do estrado, para a silhueta da obra.</summary>
+    public static Node3D EmObra(bool descarga)
+    {
+        var raiz = new Node3D();
+        Peca("poste", raiz);
+        if (descarga) Peca("esteira", raiz);
+        else
+        {
+            Peca("braco", raiz, Vector3.Up * AltoDoPoste);
+            Peca("cacamba", raiz);
+        }
+        return raiz;
+    }
+
     /// <summary>A peça de perto e a de longe, que se trocam pela distância da câmera.</summary>
     private static Node3D Peca(string nome, Node pai, Vector3 onde = default, Material? tinta = null)
     {

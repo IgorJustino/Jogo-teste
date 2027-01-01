@@ -197,9 +197,20 @@ void fragment() {
 	}
 #ifdef FANTASMA
 	vec4 cor_da_obra = tinta * COLOR;
-	ALBEDO = mix(ALBEDO, cor_da_obra.rgb, quanto_tinge);
-	EMISSION = ALBEDO * 0.22;
-	ALPHA = clamp(cor_da_obra.a, 0.0, 0.96);
+	float claro = dot(ALBEDO, vec3(0.299, 0.587, 0.114));
+	float aba = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.0);
+	ALBEDO = mix(ALBEDO, cor_da_obra.rgb * (0.55 + 1.2 * claro), quanto_tinge);
+	ALPHA = clamp(cor_da_obra.a + aba * 0.15, 0.0, 0.96);
+	// Na obra marcada a cor vem de dentro: o sol não a deixa branca.
+	if (quanto_tinge > 0.5) {
+		// O topo é mais claro que os lados, para os blocos não virarem uma mancha só.
+		vec3 rumo = (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz;
+		EMISSION = ALBEDO * (0.5 + 0.55 * max(rumo.y, 0.0) + 0.3 * abs(rumo.x)) + vec3(0.05, 0.12, 0.2) * aba;
+		ALBEDO = vec3(0.0);
+		SPECULAR = 0.0;
+	} else {
+		EMISSION = ALBEDO * 0.25;
+	}
 #endif
 #ifdef CORTE
 	if (!FRONT_FACING) {

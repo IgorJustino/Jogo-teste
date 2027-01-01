@@ -18,7 +18,7 @@ public sealed partial class Colonia
 
     // Nos degraus não se guarda nada: é passagem.
     private bool Cabe(Celula c, string tipo) =>
-        Mundo.SubidaSob(c) is null && (!_lugares.TryGetValue(c, out var aceito) || aceito.Tipo == tipo) &&
+        Mundo.SubidaSob(c) is null && (!_lugares.TryGetValue(c, out var aceito) || (aceito.Tipo == tipo && aceito.Posto?.Aceita(tipo) != false)) &&
         (ItemEm(c) is not { } monte || (monte.Tipo == tipo && monte.Quantidade < Capacidade(c, tipo)));
 
     private Motivo Lotado(Celula c) => _lugares.ContainsKey(c) ? Motivo.EstradoCheio : Motivo.DestinoOcupado;
@@ -53,6 +53,7 @@ public sealed partial class Colonia
         }
 
         levado.Carregador = gelmo;
+        levado.Recolher = false;
         gelmo.Item = levado;
     }
 
