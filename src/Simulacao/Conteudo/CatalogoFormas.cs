@@ -54,8 +54,15 @@ public sealed record TipoForma(string Id, string Nome, IReadOnlyList<Celula> Cel
     bool AndavelEmCima, bool Rotaciona, bool Espelha, PerfilDeEscada? Escada,
     IReadOnlyList<Faces>? CheiasPorCelula = null, PerfilDeArco? Arco = null, PerfilDeColuna? Coluna = null,
     Faces SoNoApoio = Faces.Nenhuma, PerfilDeAmeia? Ameia = null, PerfilDeParapeito? Parapeito = null, PerfilDeMaoFrancesa? MaoFrancesa = null,
-    string? Viga = null, string? Material = null, bool Escora = false)
+    string? Viga = null, string? Material = null, bool Escora = false,
+    string? Desenho = null, IReadOnlyList<(float X, float Z)>? Contorno = null, string? Fina = null, bool Oculta = false, string? EmPe = null)
 {
+    /// <summary>Parede ou piso fino: não ocupa a célula, fica na borda ou no chão dela.</summary>
+    public const string Parede = "parede", Piso = "piso";
+
+    /// <summary>Escadas que sobem por um lado só, em linha: as únicas que formam lance e se juntam de lado.</summary>
+    public bool EscadaReta => Escada is not null && Desenho is null;
+
     /// <summary>As faces cheias da célula de número <paramref name="celula"/>, na ordem de Celulas.</summary>
     public Faces CheiasDe(int celula) => CheiasPorCelula?[celula] ?? Cheias;
 
@@ -85,7 +92,8 @@ public sealed class CatalogoFormas
     private sealed record FormaJson(string? Id, string? Nome, int[]?[]? Celulas, int Custo, JsonElement? Cheias,
         bool AndavelEmCima = false, bool Rotaciona = false, bool Espelha = false, string? Navegacao = null, PerfilDeEscada? Perfil = null,
         ArcoJson? Arco = null, PerfilDeColuna? Coluna = null, JsonElement? SoNoApoio = null, PerfilDeAmeia? Ameia = null,
-        PerfilDeParapeito? Parapeito = null, PerfilDeMaoFrancesa? MaoFrancesa = null, int? Viga = null, string? Material = null, bool Escora = false);
+        PerfilDeParapeito? Parapeito = null, PerfilDeMaoFrancesa? MaoFrancesa = null, int? Viga = null, string? Material = null, bool Escora = false,
+        string? Desenho = null, float[]?[]? Contorno = null, string? Fina = null, bool Oculta = false, string? EmPe = null);
 
     private sealed record ArcoJson(float[]?[]? Curva);
 
@@ -142,7 +150,6 @@ public sealed class CatalogoFormas
                 "a viga só leva id, nome, viga, material e escora: o resto sai do comprimento.");
             return Vigas(id, forma.Nome!, forma.Material, maximo, forma.Escora);
         }
-        Exigir(forma.Material is null, "material só existe na viga.");
         Exigir(forma.Custo >= 1, "o custo deve ser pelo menos 1.");
         Exigir(forma.Celulas is { Length: > 0 } && forma.Celulas.All(c => c is { Length: 3 }), "cada célula precisa de três números: x, y e z.");
         var celulas = forma.Celulas!.Select(c => new Celula(c![0], c[1], c[2])).ToArray();
@@ -244,8 +251,22 @@ public sealed class CatalogoFormas
             Exigir(coluna.Fuste is > 0f and <= 1f && coluna.Placa is > 0f and < 0.5f, "o fuste vai de 0 a 1 e a placa fica abaixo de 0,5.");
         }
 
+        Exigir(forma.Desenho is null or "canto_fora" or "canto_dentro" or "caracol" or "prisma" or "toras" or "parede" or "estrutura" or "tabuas" or "lajes",
+            $"desenho desconhecido: '{forma.Desenho}'.");
+        Exigir(forma.Desenho is not ("canto_fora" or "canto_dentro" or "caracol") || forma.Perfil is not null, "escada de canto e caracol precisam de navegacao 'escada' e perfil.");
+        Exigir(forma.Desenho == "prisma" == forma.Contorno is not null, "o desenho 'prisma' e o contorno andam juntos.");
+        (float X, float Z)[]? contorno = null;
+        if (forma.Contorno is { } pontosDoContorno)
+        {
+            Exigir(pontosDoContorno is { Length: >= 3 } && pontosDoContorno.All(p => p is { Length: 2 }), "o contorno precisa de pelo menos três pontos [x, z].");
+            contorno = pontosDoContorno.Select(p => (p![0], p[1])).ToArray();
+        }
+        Exigir(forma.Fina is null or TipoForma.Parede or TipoForma.Piso, $"fina desconhecida: '{forma.Fina}'. Use 'parede' ou 'piso'.");
+        Exigir(forma.Fina is null || (celulas.Length == 1 && desenhos == 0 && forma.Desenho is not null), "parede e piso finos ocupam uma célula e dizem o desenho.");
+
         return [new TipoForma(id, forma.Nome!, celulas, forma.Custo, cheias, forma.AndavelEmCima, forma.Rotaciona, forma.Espelha, forma.Perfil,
-            porCelula, arco, forma.Coluna, soNoApoio, forma.Ameia, forma.Parapeito, forma.MaoFrancesa)];
+            porCelula, arco, forma.Coluna, soNoApoio, forma.Ameia, forma.Parapeito, forma.MaoFrancesa,
+            Material: forma.Material, Desenho: forma.Desenho, Contorno: contorno, Fina: forma.Fina, Oculta: forma.Oculta, EmPe: forma.EmPe)];
     }
 
     /// <summary>Uma viga é uma forma por comprimento, "id_1" até "id_maximo", para o salvamento guardar só o id. Custa 1 a cada 2 de vão.</summary>

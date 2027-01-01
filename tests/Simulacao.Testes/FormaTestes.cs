@@ -18,8 +18,10 @@ public class FormaTestes
     public void O_mod_base_traz_as_formas_de_pedra()
     {
         var formas = Base.Tudo.Formas;
-        Assert.Equal(["base:ameia", "base:ameia_canto", "base:ameia_dupla", "base:coluna", "base:duplo", "base:escada", "base:inteiro",
-            "base:mao_francesa", "base:meio_arco", "base:parapeito"], formas.Todas.Values.Where(f => f.Viga is null).Select(f => f.Id).Order(StringComparer.Ordinal));
+        Assert.Equal(["base:ameia", "base:ameia_canto", "base:ameia_dupla", "base:coluna", "base:duplo", "base:escada", "base:escada_canto",
+            "base:escada_canto_dentro", "base:escada_caracol", "base:inteiro", "base:mao_francesa", "base:meio_arco", "base:parapeito",
+            "base:parede_estrutura", "base:parede_madeira", "base:piso_madeira", "base:piso_pedra", "base:ponta_redonda",
+            "base:quarto_redondo", "base:quina_redonda", "base:toras", "base:toras_em_pe"], formas.Todas.Values.Where(f => f.Viga is null).Select(f => f.Id).Order(StringComparer.Ordinal));
         // Cada viga é uma forma por comprimento.
         Assert.Equal([("base:viga", 10), ("base:viga_madeira", 10)], formas.Todas.Values.Where(f => f.Viga is not null).GroupBy(f => f.Viga!).Select(g => (g.Key, g.Count())).Order());
 

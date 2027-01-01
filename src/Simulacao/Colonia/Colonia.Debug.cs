@@ -63,6 +63,15 @@ public sealed partial class Colonia
     private void ErguerNaHora(Tarefa tarefa)
     {
         var peca = tarefa.Peca;
+        if (EhFina(peca))
+        {
+            if (!Apoiada(Borda.De(peca!))) return;
+            tarefa.Entregues = 0;
+            ContarFeito(tarefa);
+            Mundo.PorFina(peca!);
+            Cancelar(tarefa);
+            return;
+        }
         IReadOnlyList<Celula> lugar = peca?.Celulas ?? [tarefa.Destino];
         if (peca is null ? !Sustenta(tarefa.Destino) : !Mundo.Cabe(peca) || !Sustenta(peca)) return;
         if (lugar.Any(c => _navegacao.Cheio(c.X, c.Y, c.Z) || _navegacao.TemObstaculo(c))) return;

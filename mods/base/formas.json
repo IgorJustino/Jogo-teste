@@ -13,7 +13,7 @@
     "ameia": { "caixa": 0.6, "beiral": 0.19, "fora": 0.75, "dentro": 1.43 } },
   { "id": "base:ameia_dupla", "nome": "Ameia dupla", "celulas": [[0, 0, 0], [1, 0, 0]], "custo": 1,
     "cheias": ["baixo", "sul"], "rotaciona": true,
-    "ameia": { "caixa": 0.6, "beiral": 0.19, "fora": 0.75, "dentro": 1.0, "cumeeira": 1.09 } },
+    "ameia": { "caixa": 0.6, "beiral": 0.19, "fora": 0.75, "dentro": 1.43 } },
   { "id": "base:ameia_canto", "nome": "Ameia de canto", "celulas": [[0, 0, 0]], "custo": 1,
     "cheias": ["baixo", "sul", "leste"], "rotaciona": true,
     "ameia": { "caixa": 0.6, "beiral": 0.19, "fora": 0.75, "dentro": 1.43, "canto": true } },
@@ -26,5 +26,17 @@
   { "id": "base:coluna", "nome": "Coluna", "celulas": [[0, 0, 0]], "custo": 1,
     "cheias": ["cima", "baixo"], "andavelEmCima": true, "coluna": { "fuste": 0.73, "placa": 0.2 } },
   { "id": "base:viga", "nome": "Viga de pedra", "viga": 10 },
-  { "id": "base:viga_madeira", "nome": "Viga de madeira", "viga": 10, "material": "base:madeira_talhada", "escora": true }
+  { "id": "base:viga_madeira", "nome": "Viga de madeira", "viga": 10, "material": "base:madeira_talhada", "escora": true },
+  {"id": "base:escada_canto", "nome": "Escada de canto (fora)", "desenho": "canto_fora", "cheias": ["baixo"], "navegacao": "escada", "perfil": {"degraus": 4, "espelho": 0.25}, "rotaciona": true, "custo": 1, "celulas": [[0, 0, 0]]},
+  {"id": "base:escada_canto_dentro", "nome": "Escada de canto (dentro)", "desenho": "canto_dentro", "cheias": ["baixo", "sul", "oeste"], "navegacao": "escada", "perfil": {"degraus": 4, "espelho": 0.25}, "rotaciona": true, "custo": 1, "celulas": [[0, 0, 0]]},
+  {"id": "base:escada_caracol", "nome": "Escada em caracol", "desenho": "caracol", "cheias": ["baixo"], "navegacao": "escada", "perfil": {"degraus": 4, "espelho": 0.25}, "rotaciona": true, "custo": 1, "celulas": [[0, 0, 0]]},
+  {"id": "base:ponta_redonda", "nome": "Ponta redonda", "celulas": [[0, 0, 0], [0, 0, 1]], "custo": 1, "cheias": [["cima", "baixo", "sul"], ["cima", "baixo", "norte", "sul", "leste", "oeste"]], "soNoApoio": ["cima", "baixo"], "andavelEmCima": true, "rotaciona": true, "desenho": "prisma", "contorno": [[0.0, 0.5], [0.017, 0.3706], [0.067, 0.25], [0.1464, 0.1464], [0.25, 0.067], [0.3706, 0.017], [0.5, 0.0], [0.6294, 0.017], [0.75, 0.067], [0.8536, 0.1464], [0.933, 0.25], [0.983, 0.3706], [1.0, 0.5], [1, 2], [0, 2]]},
+  {"id": "base:quina_redonda", "nome": "Quina redonda", "celulas": [[0, 0, 0], [0, 0, 1]], "custo": 1, "cheias": [["cima", "baixo", "sul", "oeste"], ["cima", "baixo", "norte", "sul", "leste", "oeste"]], "soNoApoio": ["cima", "baixo", "oeste"], "andavelEmCima": true, "rotaciona": true, "espelha": true, "desenho": "prisma", "contorno": [[0, 0], [0.1564, 0.0123], [0.309, 0.0489], [0.454, 0.109], [0.5878, 0.191], [0.7071, 0.2929], [0.809, 0.4122], [0.891, 0.546], [0.9511, 0.691], [0.9877, 0.8436], [1.0, 1.0], [1, 2], [0, 2]]},
+  {"id": "base:quarto_redondo", "nome": "Quarto de volta", "celulas": [[0, 0, 0]], "custo": 1, "cheias": ["cima", "baixo", "sul", "oeste"], "soNoApoio": ["cima", "baixo"], "andavelEmCima": true, "rotaciona": true, "desenho": "prisma", "contorno": [[0, 0], [0.1564, 0.0123], [0.309, 0.0489], [0.454, 0.109], [0.5878, 0.191], [0.7071, 0.2929], [0.809, 0.4122], [0.891, 0.546], [0.9511, 0.691], [0.9877, 0.8436], [1.0, 1.0], [0, 1]]},
+  {"id": "base:toras", "nome": "Bloco de toras", "celulas": [[0, 0, 0], [0, 0, 1]], "custo": 2, "cheias": ["cima", "baixo", "norte", "sul", "leste", "oeste"], "soNoApoio": ["cima", "baixo", "norte", "sul", "leste", "oeste"], "andavelEmCima": true, "rotaciona": true, "material": "base:tronco", "desenho": "toras", "emPe": "base:toras_em_pe"},
+  {"id": "base:toras_em_pe", "nome": "Bloco de toras em pé", "celulas": [[0, 0, 0], [0, 1, 0]], "custo": 2, "cheias": ["cima", "baixo", "norte", "sul", "leste", "oeste"], "soNoApoio": ["cima", "baixo", "norte", "sul", "leste", "oeste"], "andavelEmCima": true, "material": "base:tronco", "desenho": "toras", "oculta": true},
+  {"id": "base:parede_madeira", "nome": "Parede de madeira", "celulas": [[0, 0, 0]], "custo": 3, "cheias": [], "rotaciona": true, "material": "base:madeira_talhada", "fina": "parede", "desenho": "parede"},
+  {"id": "base:parede_estrutura", "nome": "Estrutura de parede", "celulas": [[0, 0, 0]], "custo": 3, "cheias": [], "rotaciona": true, "material": "base:madeira_talhada", "fina": "parede", "desenho": "estrutura", "oculta": true},
+  {"id": "base:piso_madeira", "nome": "Piso de madeira", "celulas": [[0, 0, 0]], "custo": 1, "cheias": [], "rotaciona": true, "material": "base:madeira_talhada", "fina": "piso", "desenho": "tabuas"},
+  {"id": "base:piso_pedra", "nome": "Piso de pedra", "celulas": [[0, 0, 0]], "custo": 1, "cheias": [], "rotaciona": true, "material": "base:pedra_talhada", "fina": "piso", "desenho": "lajes"}
 ]

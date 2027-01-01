@@ -53,7 +53,7 @@ public class DebugTestes
     [Fact]
     public void Cada_forma_sobe_na_hora()
     {
-        foreach (var forma in Base.Tudo.Formas.Todas.Values.Where(f => !f.Cubo))
+        foreach (var forma in Base.Tudo.Formas.Todas.Values.Where(f => !f.Cubo && f.Fina is null))
         {
             var colonia = Criar();
             var plano = colonia.Planejar(forma.Id, Em(12, 12), Em(12, 12));

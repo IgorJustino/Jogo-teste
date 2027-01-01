@@ -8,7 +8,8 @@ namespace Simulacao.Testes;
 public class TiroTestes
 {
     private const int Chao = 8;
-    private const string Arco = "base:arco", Flecha = "base:flecha_pedra";
+    // A de mel é gasta e tem o dano da de pedra, que não acaba.
+    private const string Arco = "base:arco", Flecha = "base:flecha_mel", DePedra = "base:flecha_pedra";
     private readonly Mundo _mundo = new(64, 32, 64);
 
     private static Celula Em(int x, int z, int y = Chao) => new(x, y, z);
@@ -138,16 +139,39 @@ public class TiroTestes
     }
 
     [Fact]
-    public void Sem_flechas_busca_na_caixa_e_volta_ao_lugar_e_sem_nenhuma_avisa()
+    public void Sem_flechas_especiais_atira_as_de_pedra_que_nao_acabam()
+    {
+        var colonia = Criar();
+        var gelmo = Arqueiro(colonia, Em(23, 30), 0);
+        colonia.OrdenarIr([gelmo], Em(23, 30));
+        Ate(colonia, 5, () => gelmo.Tarefa is null);
+        var tipos = new List<string>();
+        colonia.Atirou += _ => tipos.Add(colonia.Flechas[^1].Tipo);
+        colonia.ChamarOco();
+        Assert.True(Ate(colonia, 60, () => colonia.Ocos.Count == 0));
+        Assert.All(tipos, t => Assert.Equal(DePedra, t));
+        Assert.NotEmpty(tipos);
+        Assert.Equal((0, Motivo.Nenhum), (gelmo.Flechas, gelmo.AvisoDoTiro));
+        Assert.DoesNotContain(colonia.Itens, i => i.Tipo == DePedra);
+    }
+
+    [Fact]
+    public void As_especiais_saem_primeiro_e_ele_so_busca_mais_em_tempo_de_paz()
     {
         var colonia = Criar();
         var gelmo = Arqueiro(colonia, Em(23, 30), 2);
         colonia.OrdenarIr([gelmo], Em(23, 30));
         Ate(colonia, 5, () => gelmo.Tarefa is null);
+        var tipos = new List<string>();
+        colonia.Atirou += _ => tipos.Add(colonia.Flechas[^1].Tipo);
         colonia.ChamarOco();
-        Assert.True(Ate(colonia, 40, () => gelmo.AvisoDoTiro == Motivo.SemFlechas));
-        Assert.Equal((0, Em(23, 30)), (gelmo.Flechas, gelmo.Celula));
+        Assert.True(Ate(colonia, 40, () => tipos.Count >= 1));
         var monte = colonia.CriarItem(Flecha, Em(10, 30), 30);
+        Assert.True(Ate(colonia, 60, () => colonia.Ocos.Count == 0));
+        // Duas especiais e o resto de pedra, sem sair do lugar para buscar as do monte.
+        Assert.Equal([Flecha, Flecha], tipos.Take(2));
+        Assert.All(tipos.Skip(2), t => Assert.Equal(DePedra, t));
+        Assert.Equal(30, monte.Quantidade);
         Assert.True(Ate(colonia, 40, () => gelmo.Flechas == 20));
         Assert.Equal(10, monte.Quantidade);
         Assert.True(Ate(colonia, 40, () => gelmo.Celula == Em(23, 30)));
@@ -209,7 +233,7 @@ public class TiroTestes
         colonia.Encomendar(bancada, 1, 3);
         foreach (var (item, quantos) in ((string, int)[])[("base:lenha", 2), ("base:corda", 4), ("base:tabua", 3), ("base:cascalho", 15)]) colonia.CriarItem(item, Em(9, 11), quantos);
         Assert.True(Ate(colonia, 300, () => colonia.ItemEm(Em(22, 12))?.Quantidade == 60 && colonia.ItemEm(Em(18, 18))?.Quantidade == 2));
-        Assert.Equal((Flecha, Arco), (colonia.ItemEm(Em(22, 12))!.Tipo, colonia.ItemEm(Em(18, 18))!.Tipo));
+        Assert.Equal((DePedra, Arco), (colonia.ItemEm(Em(22, 12))!.Tipo, colonia.ItemEm(Em(18, 18))!.Tipo));
         Assert.Empty(bancada.Encomendas);
     }
 

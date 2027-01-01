@@ -102,7 +102,8 @@ public partial class JanelaBancada : JanelaViva
         _corpo.AddThemeStyleboxOverride("panel", Estilo.Moldura(new Color(0.118f, 0.098f, 0.082f, 0.96f), Estilo.Traco));
         var y = Titulo(posto);
 
-        var opcoes = Metades.SelectMany(d => Enumerable.Range(0, d.Tipo.Opcoes.Count).Select(i => (Dono: d, Receita: i))).ToList();
+        var opcoes = Metades.SelectMany(d => Enumerable.Range(0, d.Tipo.Opcoes.Count).Select(i => (Dono: d, Receita: i)))
+            .Where(o => !SemFim(o.Dono.Tipo.Opcoes[o.Receita])).ToList();
         var abas = opcoes.Select(o => Aba(o.Dono.Tipo.Opcoes[o.Receita])).Distinct().OrderBy(Ordem).ToList();
         if (abas.Count > 1)
         {
@@ -146,7 +147,13 @@ public partial class JanelaBancada : JanelaViva
 
     private Receita ReceitaVista(Posto posto) => !posto.Pronto && posto.Tipo.Opcoes.Count == 0 || !posto.Pronto && !Colonia.AceitaFila(posto.Tipo) ? posto.Receita
         : posto.Encomendas.Count > 0 ? posto.Tipo.Opcoes[posto.Encomendas[0].Receita]
-        : posto.Tipo.Opcoes[posto.PorFila ? _escolha : posto.Escolhida];
+        : Vista(posto, posto.PorFila ? _escolha : posto.Escolhida);
+
+    // A flecha sem fim não se encomenda: sem fila, a janela mostra a primeira receita que faz sentido.
+    private bool SemFim(Receita receita) => receita.Sai is { } sai && _itens[sai].SemFim;
+
+    private Receita Vista(Posto posto, int escolha) =>
+        SemFim(posto.Tipo.Opcoes[escolha]) ? posto.Tipo.Opcoes.First(r => !SemFim(r)) : posto.Tipo.Opcoes[escolha];
 
     /// <summary>O que entra, o quanto já chegou e o que sai.</summary>
     private float Receita(Posto posto, float y)
@@ -349,7 +356,7 @@ public partial class JanelaBancada : JanelaViva
         {
             if (e.Golpe > 0f) efeitos.Add($"golpe {e.Golpe:0.##}");
             if (e.Defesa > 0f) efeitos.Add($"defesa {e.Defesa * 100f:0.##}%");
-            if (e.Tiro is { } tiro) efeitos.Add($"alcance {tiro.Alcance:0} blocos, um tiro a cada {tiro.Intervalo:0.#} s, leva {tiro.Aljava} flechas" + (tiro.Forca != 1f ? $", {tiro.Forca:0.#}x o dano da flecha" : "") + (tiro.Atravessa > 0f ? ", atravessa o primeiro inimigo" : ""));
+            if (e.Tiro is { } tiro) efeitos.Add($"alcance {tiro.Alcance:0} blocos, um tiro a cada {tiro.Intervalo:0.#} s, leva {tiro.Aljava} flechas especiais (a de pedra não acaba)" + (tiro.Forca != 1f ? $", {tiro.Forca:0.#}x o dano da flecha" : "") + (tiro.Atravessa > 0f ? ", atravessa o primeiro inimigo" : ""));
             if (e.Lentidao > 0f) efeitos.Add($"anda {e.Lentidao * 100f:0.##}% mais devagar");
         }
         if (_itens[sai].Flecha > 0f) efeitos.Add($"dano {_itens[sai].Flecha:0.#}");

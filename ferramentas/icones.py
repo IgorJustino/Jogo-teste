@@ -363,6 +363,47 @@ def p_mao_francesa():
     return [P().bloco((0, 0, 0), (16, 9, 17), PED).tirar(lambda x, y, z: z < 13 and x > z + 3)]
 
 
+@icone()
+def p_escada_canto():
+    return [P().bloco((0, 0, 4 * i), (16 - 4 * i, 16 - 4 * i, 4 * i + 4), PED, i) for i in range(4)]
+
+
+@icone()
+def p_escada_canto_dentro():
+    return [P().bloco((0, 0, 4 * i), (16 - 4 * i, 16, 4 * i + 4), PED, i).bloco((0, 0, 4 * i), (16, 16 - 4 * i, 4 * i + 4), PED, i) for i in range(4)]
+
+
+@icone()
+def p_escada_caracol():
+    def fatia(i):
+        return lambda x, y, z: math.hypot(x, y - 16) < 16.4 and i * 22.5 <= math.degrees(math.atan2(16 - y, x)) < (i + 1) * 22.5
+    return [P().forma((0, 0, 0), (16, 16, 4 * i + 4), fatia(3 - i), mancha(PED[2 if i % 2 else 1:], i)) for i in range(4)]
+
+
+def _redonda(largura, fundo, dentro):
+    return [P().bloco((0, 0, 0), (largura, fundo, 12), PED).tirar(lambda x, y, z: not dentro(x, y))]
+
+
+@icone()
+def p_ponta_redonda():
+    return _redonda(24, 14, lambda x, y: x < 17 or math.hypot(x - 17, y - 7) < 7.2)
+
+
+@icone()
+def p_quina_redonda():
+    return _redonda(24, 16, lambda x, y: x < 8 or math.hypot(x - 8, y - 16) < 16.4)
+
+
+@icone()
+def p_quarto_redondo():
+    return _redonda(16, 16, lambda x, y: math.hypot(x, y - 16) < 16.4)
+
+
+@icone()
+def p_piso_pedra():
+    return [P().bloco((x, y, 0), (x + 10, y + 10, 3), PED, x + y) for x in (0, 10) for y in (0, 10)]
+
+
 # ---- Peças de madeira ----
 
 @icone()
@@ -373,6 +414,36 @@ def p_parede():
 @icone()
 def p_piso():
     return [tabua_em(0, 5 * i, 0, 20, 5, 3, i, 0, MAD if i % 2 else CLARA) for i in range(4)]
+
+
+@icone()
+def p_toras():
+    return [tora_em(0, y, z, 22, y + z) for y in (0, 9) for z in (0, 9)]
+
+
+@icone()
+def p_toras_em_pe():
+    partes = [tora_em(0, 0, 0, 22, x + y) for x in (0, 1) for y in (0, 1)]
+    for i, p in enumerate(partes):
+        x, y = i // 2 * 9, i % 2 * 9
+        p.d = {(x + v, y + w, u): c for (u, v, w), c in p.d.items()}
+    return partes
+
+
+@icone()
+def p_parede_fina():
+    e = ESC + ["7d5a40"]
+    return [tabua_em(4 * i, 0, 0, 4, 2, 26, i, 2, MAD if i % 2 else CLARA) for i in range(4)] + [tabua_em(-2, -1, 0, 2, 4, 26, 5, 2, e), tabua_em(16, -1, 0, 2, 4, 26, 6, 2, e), tabua_em(0, -1, 12, 16, 1, 3, 7, 0, e)]
+
+
+@icone()
+def p_piso_madeira():
+    return [tabua_em(0, 5 * i, 2, 20, 5, 2, i, 0, MAD if i % 2 else CLARA) for i in range(4)] + [tabua_em(x, 0, 0, 3, 20, 2, x, 1, ESC + ["7d5a40"]) for x in (2, 15)]
+
+
+@icone()
+def g_toras():
+    return [tora_em(0, 0, 0, 20, 1), tora_em(0, 9, 0, 20, 2), tora_em(0, 4, 8, 20, 3)]
 
 
 @icone()
@@ -1048,9 +1119,9 @@ def porta_ferragens():
 NOMES = {"bloco": "bloco_pedra", "batata": "batata_geodo", "semente": "lasca_coracao", "cama": "posto_cama", "arvore": "posto_coracao", "casulo": "posto_casulo",
          "g_guardar": "posto_armazem", "estrado": "posto_estrado", "deposito": "posto_deposito_madeira", "fogueira": "posto_fogueira", "b_serra": "posto_serraria", "b_forno": "posto_fornalha",
          "b_fundicao": "posto_fundicao", "estrado_barras": "posto_estrado_barras", "b_forja": "posto_armeiro", "suporte_armas": "posto_suporte_armas", "b_corda": "posto_bancada", "b_arco": "posto_bancada_arco", "b_avancada": "posto_bancada_avancada", "caixa_flechas": "posto_caixa_flechas", "p_porta": "posto_porta_madeira", "porta_ferragens": "posto_porta_ferragens", "p_portao": "posto_portao_reforcado", "p_ponte": "ponte",
-         "p_parede": "grupo_madeira", "g_casa": "grupo_moradia", "g_oficina": "grupo_oficina", "g_defesa": "grupo_defesa"}
+         "p_parede": "grupo_madeira", "g_toras": "grupo_construcao_madeira", "p_parede_fina": "forma_parede_madeira", "g_casa": "grupo_moradia", "g_oficina": "grupo_oficina", "g_defesa": "grupo_defesa"}
 # Peças de construir que são de pedra: a forma leva o nome do id.
-NOMES |= {"p_" + n: "forma_" + n for n in "duplo inteiro escada coluna meio_arco ameia ameia_dupla ameia_canto parapeito mao_francesa".split()}
+NOMES |= {"p_" + n: "forma_" + n for n in "duplo inteiro escada coluna meio_arco ameia ameia_dupla ameia_canto parapeito mao_francesa escada_canto escada_canto_dentro escada_caracol ponta_redonda quina_redonda quarto_redondo piso_pedra piso_madeira toras toras_em_pe".split()}
 
 
 NOMES |= {"p_viga_2": "forma_viga_2", "p_viga_madeira_2": "forma_viga_madeira_2"}

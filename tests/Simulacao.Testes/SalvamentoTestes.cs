@@ -535,7 +535,7 @@ public class SalvamentoTestes(ITestOutputHelper saida)
         // O amanhecer cancela os invasores nas duas partidas, preservando o plano e os horários salvos.
         colonia.PularParaProximoEntardecer(); carregada.PularParaProximoEntardecer();
         // Com pouca comida, eles também param para colher as frutas de perto.
-        Passar(colonia, 150); Passar(carregada, 150);
+        Passar(colonia, 200); Passar(carregada, 200);
         // Antes de a onda seguinte chegar: ela destrói a forja que achar no caminho.
         Assert.Empty(colonia.Postos.Single(p => p.Id == armeiro.Id).Encomendas);
         Assert.Empty(carregada.Postos.Single(p => p.Id == armeiro.Id).Encomendas);

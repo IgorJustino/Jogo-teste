@@ -32,8 +32,9 @@ public sealed partial class Colonia
     public PlanoDePecas Planejar(string forma, Celula inicio, Celula fim, int rot = 0, bool espelho = false)
     {
         var tipo = _catalogos!.Formas[forma];
+        if (tipo.Fina is not null) return PlanejarFinas(tipo, inicio, fim, rot);
         if (tipo.Viga is { } familia) return PlanejarVigas(familia, inicio, fim, Rumos[rot]);
-        var material = _catalogos.Blocos.IndiceDe(PedraTalhada);
+        var material = _catalogos.Blocos.IndiceDe(tipo.Material ?? PedraTalhada);
         var modelo = new Peca(0, tipo, material, inicio, rot, espelho);
         int dx = fim.X - inicio.X, dz = fim.Z - inicio.Z;
         var emX = Math.Abs(dx) >= Math.Abs(dz);
@@ -42,7 +43,7 @@ public sealed partial class Colonia
             : modelo.Celulas.Max(c => c.Z) - modelo.Celulas.Min(c => c.Z) + 1);
         var total = Math.Min(Math.Abs(emX ? dx : dz), LadoMaximoDoPlano - 1) / tamanho + 1;
         var (px, pz) = emX ? (sentido * tamanho, 0) : (0, sentido * tamanho);
-        var sobe = modelo.Subida is { } s ? Math.Sign(s.X * px + s.Z * pz) : 0;
+        var sobe = tipo.EscadaReta && modelo.Subida is { } s ? Math.Sign(s.X * px + s.Z * pz) : 0;
 
         // O lance parte do chão na ponta mais baixa, esteja ela no começo ou no fim do arrasto.
         var pe = inicio.Y;
@@ -133,6 +134,12 @@ public sealed partial class Colonia
                 PedirConstruir(peca.Ancora);
                 continue;
             }
+            if (EhFina(peca))
+            {
+                var fina = new Peca(_proximoId++, peca.Forma, peca.Material, peca.Ancora, peca.Rot);
+                _obrasFinas.Add(Borda.De(fina), Registrar(TipoTarefa.Construir, peca.Ancora, null, null, descricao: peca.Forma.Nome.ToLowerInvariant(), peca: fina));
+                continue;
+            }
             // Só sobraram colheitas que a colônia marcou sozinha; o pedido do jogador toma o lugar delas.
             foreach (var c in peca.Celulas)
                 if (_obras.GetValueOrDefault(c) is { } automatica) Cancelar(automatica);
@@ -145,6 +152,7 @@ public sealed partial class Colonia
 
     private Motivo Conferir(Peca peca)
     {
+        if (EhFina(peca)) return ConferirFina(peca);
         if (!Mundo.Cabe(peca)) return Motivo.NaoCabe;
         if (peca.Celulas.Any(Tomado)) return Motivo.DestinoOcupado;
         foreach (var c in peca.Celulas)
@@ -212,6 +220,11 @@ public sealed partial class Colonia
     /// <summary>Chegou um bloco. A peça só aparece no mapa, inteira, quando chega o último.</summary>
     private void TerminarPeca(Gelmo gelmo, Tarefa tarefa, Peca peca)
     {
+        if (EhFina(peca))
+        {
+            TerminarFina(gelmo, tarefa, peca);
+            return;
+        }
         var ultimo = tarefa.Entregues + 1 >= peca.Forma.Custo;
         // Quem veio com uma pilha de tábuas gasta uma e segue com o resto.
         if (ultimo && !Mundo.Cabe(peca))
@@ -224,13 +237,7 @@ public sealed partial class Colonia
             Bloquear(tarefa, Motivo.SemApoio);
             return;
         }
-        var usado = gelmo.Item!;
-        if (--usado.Quantidade == 0)
-        {
-            gelmo.Item = null;
-            _itens.Remove(usado);
-        }
-        else tarefa.Item = null;
+        GastarUm(gelmo, tarefa);
         if (!ultimo)
         {
             tarefa.Entregues++;
@@ -248,6 +255,17 @@ public sealed partial class Colonia
         Mundo.Colocar(peca);
     }
 
+    private void GastarUm(Gelmo gelmo, Tarefa tarefa)
+    {
+        var usado = gelmo.Item!;
+        if (--usado.Quantidade == 0)
+        {
+            gelmo.Item = null;
+            _itens.Remove(usado);
+        }
+        else tarefa.Item = null;
+    }
+
     /// <summary>
     /// Altura dos pés para desenhar quem anda. A simulação vai de centro a centro das células; na escada
     /// de pedra, o caminho é uma rampa que começa e termina nas bordas dela.
@@ -261,7 +279,8 @@ public sealed partial class Colonia
     internal float AlturaDosPes(Celula onde, Celula? proxima, Vector3 posicao)
     {
         var sobe = Mundo.SubidaSob(onde);
-        if (sobe is null && (proxima is not { } destino || Mundo.SubidaSob(destino) is null)) return posicao.Y;
+        // Em cima do piso fino, os pés ficam sobre a espessura dele.
+        if (sobe is null && (proxima is not { } destino || Mundo.SubidaSob(destino) is null)) return Mundo.TemPiso(onde) ? posicao.Y + 0.09f : posicao.Y;
         var c = proxima is { } p && p.X == (int)posicao.X && p.Z == (int)posicao.Z ? p : onde;
         if (Mundo.SubidaSob(c) is not { } s) return c.Y;
         var avanco = 0.5f + (posicao.X - c.X - 0.5f) * s.X + (posicao.Z - c.Z - 0.5f) * s.Z;

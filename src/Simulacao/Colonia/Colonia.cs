@@ -64,6 +64,7 @@ public sealed partial class Colonia
         // Antes da colônia, para ela já encontrar as distâncias atualizadas.
         _estabilidade = new Estabilidade(navegacao.Mundo);
         navegacao.Mundo.BlocoMudou += AoMudarBloco;
+        navegacao.Mundo.FinaMudou += AoMudarFina;
     }
 
     public Gelmo CriarGelmo(string nome, Celula perto)
@@ -722,6 +723,7 @@ public sealed partial class Colonia
         SoltarPendurada(x, y, z);
         if (_pontes.Count > 0) ConferirPontes(x, y, z);
         if (_trilhos.Count > 0) ConferirTrilhos(x, y, z);
+        ConferirFinas(x, y, z);
 
         foreach (var gelmo in _gelmos)
             if (gelmo.Tarefa is not null && gelmo.Busca != EstadoBusca.Pendente && CaminhoPassaPor(gelmo, x, y, z))

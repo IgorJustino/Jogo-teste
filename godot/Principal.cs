@@ -99,6 +99,9 @@ public partial class Principal : Node3D
         var pontes = new VisualPontes { Name = "Pontes" };
         AddChild(pontes);
         pontes.Iniciar(_colonia);
+        var finas = new VisualFinas { Name = "Finas" };
+        AddChild(finas);
+        finas.Iniciar(_colonia, catalogo);
         var trilhos = new VisualTrilhos { Name = "Trilhos" };
         AddChild(trilhos);
         trilhos.Iniciar(_colonia);

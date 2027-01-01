@@ -48,7 +48,7 @@ public class ArmazemTestes
     [InlineData(Pedra, 4)]
     [InlineData("base:minerio_ferro", 100)]
     [InlineData("base:barra_ferro", 32)]
-    [InlineData("base:maca", 32)]
+    [InlineData("base:maca", 80)]
     [InlineData("base:flecha_pedra", 100)]
     [InlineData("base:espada", 4)]
     public void Enche_com_o_que_chegar_e_nao_passa_do_limite(string item, int cabe)

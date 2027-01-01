@@ -32,6 +32,9 @@ public static class VisualPecas
     private static ShaderMaterial? _doTerreno;
     private static Shader? _fantasma;
 
+    /// <summary>O material do terreno, para o que é bloco de verdade mas fica fora da grade.</summary>
+    public static Material? DoTerreno => _doTerreno;
+
     /// <summary>O terreno empresta as texturas dele às silhuetas.</summary>
     internal static void Preparar(ShaderMaterial doTerreno, Shader inteiro)
     {

@@ -36,6 +36,7 @@ public sealed partial class Colonia
         foreach (var (c, _) in posto.Celulas().Concat(posto.Ala?.Celulas() ?? []))
             if (!_navegacao.PodeFicar(c) || !_navegacao.Cheio(c.X, c.Y - 1, c.Z) || Mundo.SubidaSob(c) is not null || _lugares.ContainsKey(c) || _obras.ContainsKey(c) || NoTrilho(c)) return null;
         if (posto.Pendurada && TetoDe(posto.Canto) is null) return null;
+        if (ParedeNoMeio(posto) || (posto.Ala is { } anexo && ParedeNoMeio(anexo))) return null;
         // O cristal da sentinela precisa de espaço em cima do pé.
         if (posto.Tipo.Sentinela is { } sentinela)
             for (var y = posto.Canto.Y + 1; y <= posto.Canto.Y + sentinela.Altura; y++)

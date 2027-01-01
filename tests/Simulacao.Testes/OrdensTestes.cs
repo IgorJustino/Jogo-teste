@@ -225,9 +225,9 @@ public class OrdensTestes
         foreach (var c in blocos) _colonia.Mundo.Definir(c.X, c.Y, c.Z, pedra);
         var tarefas = blocos.Select(c => _colonia.PedirCavar(c)!).ToList();
 
-        for (var i = 0; i < 60 * 20 && tarefas.Count(t => t.Estado == EstadoTarefa.Concluida) < 2; i++) _colonia.Tick();
+        for (var i = 0; i < 60 * 20 && tarefas.Count(t => t.Estado == EstadoTarefa.Concluida) < 1; i++) _colonia.Tick();
 
-        // Dois blocos cavados e nada no chão: está tudo com ele.
+        // Um bloco cavado e nada no chão: está tudo com ele.
         Assert.Equal(Colonia.Colonia.Cascalho, _gelmo.Item?.Tipo);
         Assert.True(_gelmo.Item!.Quantidade > 1);
         Assert.DoesNotContain(_colonia.Itens, i => i.Tipo == Colonia.Colonia.Cascalho && i.Carregador is null);

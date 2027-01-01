@@ -111,10 +111,10 @@ public class FilaTestes
     public void O_conjunto_do_arqueiro_sai_inteiro_da_bancada_de_arco()
     {
         var bancada = Pronto("base:bancada_arco");
-        Assert.Equal(["base:arco", "base:flecha_pedra", "base:capacete_chapeu", "base:armadura_gibao"], bancada.Tipo.Conjuntos![0].Pecas);
+        Assert.Equal(["base:arco", "base:capacete_chapeu", "base:armadura_gibao"], bancada.Tipo.Conjuntos![0].Pecas);
         _colonia.EncomendarConjunto(bancada, bancada.Tipo.Conjuntos[0]);
         var x = 4;
-        foreach (var (item, quantos) in (( string, int)[])[("base:lenha", 1), (Corda, 2), ("base:tabua", 1), ("base:cascalho", 5), ("base:barra_ferro", 2), (Tecido, 5)])
+        foreach (var (item, quantos) in (( string, int)[])[("base:lenha", 1), (Corda, 2), ("base:barra_ferro", 2), (Tecido, 5)])
             _colonia.CriarItem(item, Em(x += 2, 20), quantos);
         _colonia.CriarPosto("base:deposito", Em(8, 10));
         _colonia.CriarPosto("base:deposito", Em(20, 10));
@@ -122,7 +122,7 @@ public class FilaTestes
         _colonia.CriarPosto("base:deposito", Em(24, 14));
         Passar(_colonia, 300);
         Assert.Empty(bancada.Encomendas);
-        Assert.Equal((1, 20, 1, 1), (Total("base:arco"), Total("base:flecha_pedra"), Total("base:capacete_chapeu"), Total("base:armadura_gibao")));
+        Assert.Equal((1, 1, 1), (Total("base:arco"), Total("base:capacete_chapeu"), Total("base:armadura_gibao")));
     }
 
     [Fact]

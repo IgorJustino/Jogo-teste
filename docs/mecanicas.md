@@ -25,7 +25,7 @@ Decisão: a função do Gelmo vem do equipamento que ele usa, não de uma profis
 **B. Pedra e estoque**
 - Cavar o chão ou minerar rocha externa gera cascalho.
 - Armazém (`base:deposito`, tecla P): o único, 2x2, por 2 toras. Guarda qualquer item, um tipo por vez, e toma a forma do que está dentro: toras entre estacas, caixa para material solto, pilhas para o resto. Vazio, é só o estrado e aceita outra coisa. É um caixote fechado: os Gelmos dão a volta e alcançam o que está nele por qualquer lado.
-  Cabem 9 toras, 4 pedras, 100 de cascalho, minério, fibra ou flechas, e quatro pilhas dos outros itens. Os Gelmos enchem o que já tem aquele item antes de ocupar um vazio. A caixa que chega a 100 cascalhos vira ali mesmo uma pilha de 4 pedras, sem ninguém talhar.
+  Cabem 9 toras, 4 pedras, 100 de cascalho, minério, fibra ou flechas, e quatro pilhas dos outros itens (80 de fruta, legume ou outra colheita). Os Gelmos enchem o que já tem aquele item antes de ocupar um vazio. A caixa que chega a 100 cascalhos vira ali mesmo uma pilha de 4 pedras, sem ninguém talhar.
   Só não entram as lascas e o cristal do Coração e as colmeias (`foraDoArmazem`, em `itens.json`). Os guardadores antigos (estrado 4x4, armazém 4x4, depósito de madeira, estrado de barras, caixa de flechas e armeiro) continuam nas partidas salvas, mas saíram do menu (`antigo`, em `postos.json`).
   As pilhas mostram a quantidade, e cada camada de pedras, tábuas ou barras cruza a de baixo (só visual).
 - A pedra talhada mede 2x1x1 em todo lugar: no muro, no chão, no estrado, no armazém e na mochila. Num lugar cabem 2 por camada, em 2 camadas.
@@ -56,9 +56,21 @@ Decisão: a função do Gelmo vem do equipamento que ele usa, não de uma profis
   Ocupa a célula inteira para a passagem; só se apoia em cima e embaixo.
   Alto do muro: a frente (o lado de fora) fica no norte na rotação 0; ameia dupla e parapeito se estendem ao longo do muro, no x.
   Ameia (1 pedra; dupla também, 1): caixa até 0,6, beiral de 0,19 para fora e topo inclinado de 0,75 a 1,43 (a dupla em duas
-  águas, com cumeeira a 1,09). O que passa da célula é só desenho, e o beiral só aparece com a célula da frente vazia.
+  águas). As três chegam à mesma altura, 1,43. O que passa da célula é só desenho, e o beiral só aparece com a célula da frente vazia.
   Ninguém pisa nela, e nada vai em cima: a obra é recusada com "a ameia não aceita nada em cima".
   A de canto tem beiral para os dois lados de fora. A cobertura contra flechas fica para quando houver arqueiros.
+  Escadas de canto (fora e dentro, 1 bloco): viram o lance na quina; sobe-se por dois lados e sai-se pelos mesmos dois.
+  Escada em caracol (1 bloco): entra-se por um lado e sai-se em cima pelo lado a 90°.
+  Ponta redonda e quina redonda (2 blocos, 2 de comprimento) e quarto de volta (1): fecham muros e torres.
+  Bloco de toras (1x1x2, 2 toras): quatro toras, deitadas ou em pé (R passa pelos quatro lados e depois levanta); pisa-se e apoia-se como num bloco.
+  Parede fina de madeira (3 tábuas, 2 de altura): fica na borda da célula, não dentro dela; R escolhe uma das quatro bordas.
+  A primeira tábua monta a estrutura, que já fecha a passagem; as outras duas fecham a parede. Arrastar segue a linha da borda.
+  Do outro lado e na mesma célula pode haver bloco, piso ou objeto; duas paredes na mesma borda e alturas não; objeto grande não se parte ao meio.
+  Piso fino (1 tábua ou 1 bloco de pedra): placa no chão da célula, na altura do topo do bloco ao lado, e serve de andar de cima.
+  Apoia-se em bloco embaixo ou ao lado, em parede embaixo, ou avança até 3 pisos além de um que esteja apoiado. A parede se apoia em bloco, piso ou outra parede.
+  Sem apoio, cai e o material fica no chão. Bloco posto em cima de um piso suspenso não se apoia nele, e posto continua só no chão firme.
+  Parede e piso saem com Ctrl + botão direito, na hora, e devolvem o material. Os inimigos derrubam a parede fina (dano não é salvo).
+  Flechas e pedradas ainda atravessam a parede fina.
   Parapeito (2 blocos): parede de 1/3 rente à fachada até 0,45, e daí uma consola curva para dentro até o topo cheio.
   Ninguém pisa nele; o topo segura o que vai em cima.
   Mão-francesa (1 bloco): placa de 1/3 presa pelas costas num muro ou na rocha, com a ponta para fora; sem muro atrás,
@@ -107,10 +119,10 @@ Decisão: a função do Gelmo vem do equipamento que ele usa, não de uma profis
 - A árvore-mãe sustenta 2, 4, 6 e 8, conforme o tamanho dela. As obras também contam.
 
 ### Arqueiro: arco, flecha de pedra, bancada e caixa
-- Bancada do arqueiro (`base:bancada_arco`, 3x2): 4 toras, 4 tábuas e 2 cordas. Por encomenda: arco (1 tora e 2 cordas, 20 s) e 20 flechas de pedra (1 tábua e 5 cascalhos, 15 s). Também faz o chapéu de ferro (1 barra de ferro, 10 s) e o gibão (1 barra de ferro e 5 tecidos, 10 s), para o conjunto "Arqueiro" sair todo da mesma bancada.
+- Bancada do arqueiro (`base:bancada_arco`, 3x2): 4 toras, 4 tábuas e 2 cordas. Por encomenda: arco (1 tora e 2 cordas, 20 s). Também faz o chapéu de ferro (1 barra de ferro, 10 s) e o gibão (1 barra de ferro e 5 tecidos, 10 s), para o conjunto "Arqueiro" sair todo da mesma bancada.
 - Flechas: 100 por armazém.
 - Arco: alcance 18, um tiro a cada 2 s, dano da flecha (pedra: 16, medido em simulação). Cada bloco de altura acima do alvo soma 1 de alcance, até 6. Ocupa as duas mãos: vestir o arco tira espada e escudo, e vice-versa.
-- A aljava vem com o arco e leva 20 flechas de um tipo. O arqueiro vai buscá-las sozinho quando não há Ocos ou quando acabam: é a única exceção ao "equipado só luta". Não vai a um monte com um Oco a 8 blocos.
+- A flecha de pedra não acaba (`semFim` em `itens.json`) e não se fabrica: com a aljava vazia o arqueiro atira com ela. As de cobre, ferro, liga e mel são um bônus gasto: a aljava leva 20 de um tipo, e ele vai buscá-las sozinho quando não há Ocos: é a única exceção ao "equipado só luta". Não vai a um monte com um Oco a 8 blocos.
 - Alvo: quem mexe no Coração, depois o mais perto; ninguém atira em quem já vai cair com as flechas que estão no ar. Bloco e porta tapam a visão; a ameia encostada no arqueiro e a beira do piso dele, não: ele se debruça para acertar quem está ao pé do muro.
 - Mandar um arqueiro a um lugar o deixa de guarda ali: atira só dali e volta para lá depois de se reabastecer. Sem lugar marcado, ele se aproxima até ver o alvo.
 - Encostado num Oco, larga o tiro e bate com o martelo (golpe 8). Os inimigos perseguem quem atira, se houver caminho até ele.
@@ -120,7 +132,7 @@ Decisão: a função do Gelmo vem do equipamento que ele usa, não de uma profis
 - Bancada avançada (`base:bancada_avancada`, 5x2): 16 tábuas, 4 cordas, 4 barras de ferro e 4 de cobre. Dois Gelmos trabalham ao mesmo tempo, cada um na sua fila: armas à esquerda, flechas à direita. Falta de material de um lado não para o outro.
 - Por dentro são dois postos no mesmo canto: o principal e a "ala" (`base:bancada_avancada_flechas`), que não aparece no menu. Nascem, somem, ficam urgentes e se salvam juntos; a janela mostra as duas filas.
 - Armas: besta (4 tábuas, 2 cordas e 2 barras de ferro, 30 s) e arco (o mesmo da bancada comum).
-- Flechas, 15 s por leva: pedra 16 de dano, cobre 22, ferro 32 (20 por leva) e liga 42 (40 por leva: 2 tábuas, 1 barra de ferro e 1 de cobre). Arco e besta usam as mesmas, e quem atira pega a mais forte que houver.
+- Flechas, 15 s por leva (a de pedra, de 16 de dano, não se fabrica): cobre 22, ferro 32 (20 por leva) e liga 42 (40 por leva: 2 tábuas, 1 barra de ferro e 1 de cobre). Arco e besta usam as mesmas, e quem atira pega a mais forte que houver.
 - Besta: alcance 24, um tiro a cada 4 s, 1,8 vez o dano da flecha. Atravessa o primeiro Oco e acerta com metade da força o que estiver em fila até 3 blocos atrás; muro no meio segura.
 - A caixa guarda um tipo de flecha por vez. As de outro tipo pedem outra caixa ou ficam no chão.
 - As receitas dos cinco conjuntos estão em `plano-receitas-soldados.md`; aqui, as do guerreiro de ferro.
@@ -351,7 +363,7 @@ Decisão: a função do Gelmo vem do equipamento que ele usa, não de uma profis
 - Selecionar Gelmos é no botão direito: clique num deles (Shift soma) ou arraste um retângulo. O esquerdo solta a seleção. Sem Gelmo escolhido, segurar o esquerdo abre um retângulo que pega obras marcadas e construções. Com obras escolhidas, o painel oferece desmarcar (Delete também). As áreas de cavar, cortar e colher são uma folha fina no chão.
 - Pedra em cima de pedra marcada: a silhueta é a pedra de verdade, e o cursor para nas obras marcadas, então dá para empilhar sem esperar a de baixo.
 - Ordens diretas: ao selecionar um Gelmo aparece em cima dele o nome e, se carrega algo, o item e a quantidade (`BalaoDoItem.cs`). Com Gelmos escolhidos, o botão direito no chão manda ir; num armazém ou monte, pegar; num inimigo, atacar. Bancadas e obras continuam abrindo. O clique esquerdo ou Esc solta a seleção.
-  O que foi pego por ordem fica na mão até outra ordem. Com Gelmos escolhidos, clicar no ícone de um serviço no mapa (túnel, cavar, minerar, cortar, colher, plantar, obra) os designa para aquele setor. O botão esquerdo também escolhe Gelmos, no clique ou no retângulo, e no vazio os solta. O bloco, a rocha ou o toco apontado com Ctrl para tirar ganha caixa vermelha e ícone de lixeira; num bloco com rocha, toco ou árvore em cima, o que sai é isso, e a terra fica. Ctrl + botão direito apaga o projeto debaixo do mouse (obra, marca ou posto por construir); puxando, apaga todos da área; onde não há projeto, o clique marca o bloco para tirar. As janelas se movem puxando a faixa do título. A bolsa leva 100 de cascalho e 60 de minério ou fibra, e só vai guardar quando enche ou não há mais do mesmo por perto. Com o item na mão, o botão direito numa obra, bancada, forja, armazém ou bloco marcado entrega ali o que falta; o resto continua com ele. Mandar ir a um lugar ou parar não faz largar a carga, mesmo no meio de um serviço: ele a segura. Só o transporte pedido pelo jogador e a comida são deixados no chão. Quem foi mandado a um lugar espera ali 8 segundos por outra ordem e volta à atividade.
+  O que foi pego por ordem fica na mão até outra ordem. Com Gelmos escolhidos, clicar no ícone de um serviço no mapa (túnel, cavar, minerar, cortar, colher, plantar, obra) os designa para aquele setor. O botão esquerdo também escolhe Gelmos, no clique ou no retângulo, e no vazio os solta. O bloco, a rocha ou o toco apontado com Ctrl para tirar ganha caixa vermelha e ícone de lixeira; num bloco com rocha, toco ou árvore em cima, o que sai é isso, e a terra fica. Ctrl + botão direito apaga o projeto debaixo do mouse (obra, marca ou posto por construir); puxando, apaga todos da área; onde não há projeto, o clique marca o bloco para tirar. As janelas se movem puxando a faixa do título. A bolsa leva 20 de cascalho, minério ou fibra, e só vai guardar quando enche ou não há mais do mesmo por perto. Com o item na mão, o botão direito numa obra, bancada, forja, armazém ou bloco marcado entrega ali o que falta; o resto continua com ele. Mandar ir a um lugar ou parar não faz largar a carga, mesmo no meio de um serviço: ele a segura. Só o transporte pedido pelo jogador e a comida são deixados no chão. Quem foi mandado a um lugar espera ali 8 segundos por outra ordem e volta à atividade.
   Derrubada e colheita têm crachá com − e + em cima do que foi marcado: com Gelmos designados, só eles fazem; sem nenhum, qualquer livre ajuda. Segurando o botão direito, a roda é dos Gelmos e vale para o lugar apertado: ir até ali, entrar no setor da obra apontada (ou sair dele), atacar, pegar ou vestir o item, largar ali, voltar ao trabalho, tirar a arma e ficar parado; o que não serve no lugar fica apagado (`Colonia.Ordens.cs`). Sem Gelmo escolhido, a roda é de ferramentas. Parado não pega serviço nem passeia, mas come, descansa e se defende.
 - Bolsa: o que o Gelmo colhe, minera ou cava entra direto no cesto ou no shoiko dele, e ele segue para o próximo do mesmo tipo, a até 16 blocos, até encher a carga. Aí leva ao armazém. Serviço mais urgente ou fome fazem ele levar antes. Árvore derrubada continua no chão, em toras; o que não couber também.
 - Mãos cheias: se a tarefa acabou antes de o Gelmo chegar, ele pensa 3 s, procura por perto outra que use o que está levando e, se não houver, guarda o item e segue (`Colonia.MaosCheias.cs`).
@@ -396,7 +408,7 @@ Decisão: a função do Gelmo vem do equipamento que ele usa, não de uma profis
 - Barras: 32 por armazém, 8 por camada, no máximo 4 camadas.
 - No `postos.json`, um lugar que começa com `#` fica dentro do corpo: ninguém pisa, e quem está ao lado põe ou tira. `#1` e `#2` são ingredientes, `#>` é a saída e `#>>` é o abrigo. `cabe` diz quanto cada um guarda.
   O jogador escolhe o metal com um clique na fornalha; trocar devolve ao chão o material que não serve mais.
-- Carga por viagem: 2 toras; 4 barras; 4 cordas; 20 fibras ou minérios; 25 cascalhos.
+- Carga por viagem: 2 toras; 4 barras; 4 cordas; 20 de cascalho, fibra, minério ou colheita.
 - Desmontar um posto devolve o custo inteiro.
 
 ## Trilho
@@ -439,7 +451,7 @@ Vale para todo posto de um trabalhador que tenha mais de uma receita de item, ou
 
 - Em "Fazer", o clique soma 1 e o botão direito tira 1. O número no canto é quanto está pedido.
 - A fila mostra uma peça por quadro, na ordem em que sai; clicar num quadro tira aquela peça. "Limpar" esvazia. "Repetir" manda o que saiu de volta para o fim da fila.
-- Conjuntos (campo `conjuntos` em `postos.json`): um clique põe todas as peças na fila, marcadas com o nome do conjunto. Forja: guerreiro de cobre, e guerreiro e lanceiro de ferro e de bronze. Bancada do arqueiro: arqueiro (arco, 20 flechas de pedra, chapéu de ferro e gibão). A bancada avançada não tem conjunto.
+- Conjuntos (campo `conjuntos` em `postos.json`): um clique põe todas as peças na fila, marcadas com o nome do conjunto. Forja: guerreiro de cobre, e guerreiro e lanceiro de ferro e de bronze. Bancada do arqueiro: arqueiro (arco, chapéu de ferro e gibão). A bancada avançada não tem conjunto.
 - Bancada e fornalha sem pedido continuam produzindo sem parar (quadro "∞" na fila). Com o primeiro pedido, passam a fazer só a fila. "Limpar" e depois "Repetir" volta à produção sem parar.
 
 ## Problema nº 1: trabalhador que trava ou ignora ordem

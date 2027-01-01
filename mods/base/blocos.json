@@ -7,5 +7,6 @@
   { "id": "base:pedra_cobre", "nome": "Pedra com cobre", "textura": "pedra_cobre", "dureza": 3.5, "solta": "base:minerio_cobre", "quantidade": 10 },
   { "id": "base:pedra_estanho", "nome": "Pedra com estanho", "textura": "pedra_estanho", "dureza": 4, "solta": "base:minerio_estanho", "quantidade": 10 },
   { "id": "base:pedra_talhada", "nome": "Pedra talhada", "textura": "pedra_talhada", "topo": "pedra_talhada_topo", "talhe": "viga_talhe_pedra", "dureza": 3, "solta": "base:bloco_pedra", "quantidade": 1, "bordaDaPeca": true },
-  { "id": "base:madeira_talhada", "nome": "Madeira talhada", "textura": "madeira_talhada", "talhe": "viga_talhe_madeira", "dureza": 1.5, "solta": "base:tabua", "quantidade": 1, "bordaDaPeca": true }
+  { "id": "base:madeira_talhada", "nome": "Madeira talhada", "textura": "madeira_talhada", "talhe": "viga_talhe_madeira", "dureza": 1.5, "solta": "base:tabua", "quantidade": 1, "bordaDaPeca": true },
+  { "id": "base:tronco", "nome": "Bloco de toras", "textura": "casca", "topo": "tronco_topo", "emPe": "casca_em_pe", "dureza": 1.5, "solta": "base:lenha", "quantidade": 1 }
 ]

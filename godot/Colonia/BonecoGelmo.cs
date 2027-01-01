@@ -254,7 +254,7 @@ public partial class BonecoGelmo : Node3D
         Animar(gelmo, delta);
         Detalhar(distancia, delta);
         PorNasMaos();
-        if (_modelo.Visible) _arco?.Atualizar(_animacao.CurrentAnimation == _arco.Animacao ? (float)(_animacao.CurrentAnimationPosition / _animacao.CurrentAnimationLength) : null, gelmo.Flechas, gelmo.TipoDeFlecha);
+        if (_modelo.Visible) _arco?.Atualizar(_animacao.CurrentAnimation == _arco.Animacao ? (float)(_animacao.CurrentAnimationPosition / _animacao.CurrentAnimationLength) : null, Mathf.Max(gelmo.Flechas, 1), gelmo.TipoDeFlecha); // a aljava nunca se vê vazia: a flecha de pedra não acaba
         Piscar(delta);
 
         // Deita de costas e se levanta devagar.

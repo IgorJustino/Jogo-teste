@@ -10,7 +10,7 @@ public sealed partial class Colonia
 
     /// <summary>As peças das obras de construir entre estas tarefas. O resto fica de fora.</summary>
     public IReadOnlyList<Peca> CopiarProjeto(IEnumerable<Tarefa> tarefas) =>
-        [.. tarefas.Where(t => t.Tipo == TipoTarefa.Construir && t.Estado != EstadoTarefa.Concluida).Select(t => t.Peca ??
+        [.. tarefas.Where(t => t.Tipo == TipoTarefa.Construir && t.Estado != EstadoTarefa.Concluida && !EhFina(t.Peca)).Select(t => t.Peca ??
             new Peca(0, _catalogos!.Formas[FormaDoCubo], _catalogos.Blocos.IndiceDe(PedraTalhada), t.Destino))];
 
     /// <summary>
@@ -52,7 +52,7 @@ public sealed partial class Colonia
     /// <summary>Muda as obras de lugar, todas ou nenhuma. Os blocos que já tinham chegado voltam para o chão.</summary>
     public Motivo MoverProjeto(IReadOnlyList<Tarefa> tarefas, Celula passo)
     {
-        var obras = tarefas.Where(t => t.Tipo == TipoTarefa.Construir && t.Estado != EstadoTarefa.Concluida).ToList();
+        var obras = tarefas.Where(t => t.Tipo == TipoTarefa.Construir && t.Estado != EstadoTarefa.Concluida && !EhFina(t.Peca)).ToList();
         var plano = PlanejarProjeto(CopiarProjeto(obras), [passo], obras);
         if (plano.Motivo != Motivo.Nenhum) return plano.Motivo;
         foreach (var tarefa in obras) Cancelar(tarefa);

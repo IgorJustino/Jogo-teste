@@ -1,3 +1,5 @@
+using Simulacao.Terreno;
+
 namespace Simulacao.Colonia;
 
 // Os Ocos: entram pela borda, derrubam o que fecha o caminho, arrancam o Coração e fogem com ele.
@@ -21,7 +23,7 @@ public sealed partial class Colonia
     private const int QuedaMaximaDoOco = 4;
     private const int PassosDaBuscaPorTick = 800;
 
-    private readonly record struct Barreira(Celula Celula, Posto? Posto, float Resta);
+    private readonly record struct Barreira(Celula Celula, Posto? Posto, float Resta, Borda? Parede = null);
 
     private readonly List<Oco> _ocos = [];
     private readonly Dictionary<Celula, float> _danos = [];
@@ -385,11 +387,23 @@ public sealed partial class Colonia
     }
 
     private bool Pisa(Celula c) =>
-        (_navegacao.Cheio(c.X, c.Y - 1, c.Z) || _navegacao.TemPonte(c) || _navegacao.TemEscada(c)) && !_navegacao.FundoDemais(c);
+        (_navegacao.Cheio(c.X, c.Y - 1, c.Z) || _navegacao.TemPonte(c) || _navegacao.TemEscada(c) || Mundo.TemPiso(c)) && !_navegacao.FundoDemais(c);
 
     /// <summary>O que precisa cair para ir de uma célula à vizinha, na ordem em que ele bate.</summary>
     private void ListarBarreiras(Celula de, Celula para, List<Barreira> lista)
     {
+        // A parede fina está na borda: é o primeiro que se bate.
+        if (Mundo.TemParedes && (de.X != para.X) != (de.Z != para.Z))
+        {
+            var borda = Borda.Entre(de, para);
+            for (var y = Math.Min(de.Y, para.Y) - (Mundo.AlturaDaParede - 1); y <= Math.Max(de.Y, para.Y) + 1; y++)
+            {
+                var aqui = borda with { Celula = borda.Celula with { Y = y } };
+                if (Mundo.FinaEm(aqui) is not { } parede) continue;
+                var resta = _catalogos!.Blocos[parede.Material].Dureza * ResistenciaPorDureza - _danosDeParede.GetValueOrDefault(aqui);
+                lista.Add(new Barreira(para, null, resta, aqui));
+            }
+        }
         if (para.Y > de.Y) Bloco(de with { Y = de.Y + 2 });
         for (var y = Math.Max(para.Y + 1, de.Y + 1); y >= para.Y; y--) Bloco(para with { Y = y });
 
@@ -421,6 +435,12 @@ public sealed partial class Colonia
     private void Danificar(Barreira b, float golpe)
     {
         var caiu = b.Resta <= golpe;
+        if (b.Parede is { } borda)
+        {
+            if (caiu) DerrubarFina(borda, 0.5f);
+            else _danosDeParede[borda] = _danosDeParede.GetValueOrDefault(borda) + golpe;
+            return;
+        }
         if (b.Posto is { } posto)
         {
             posto.Dano += golpe;
@@ -469,7 +489,7 @@ public sealed partial class Colonia
             else if (!_navegacao.Cheio(lado.X, lado.Y, lado.Z))
                 for (var y = lado.Y - 1; y >= Math.Max(1, lado.Y - QuedaMaximaDoOco); y--)
                 {
-                    if (!_navegacao.Cheio(lado.X, y - 1, lado.Z)) continue;
+                    if (!_navegacao.Cheio(lado.X, y - 1, lado.Z) && !Mundo.TemPiso(lado with { Y = y })) continue;
                     if (Pisa(lado with { Y = y })) Tentar(lado with { Y = y });
                     break;
                 }
@@ -481,7 +501,7 @@ public sealed partial class Colonia
         for (var z = 2; z < 4; z++)
         {
             var quina = c with { X = c.X + AoLado[x].X, Z = c.Z + AoLado[z].Z };
-            if (livres[x] && livres[z] && _navegacao.PodeFicar(quina) && !_portas.ContainsKey(quina)) passos.Add((quina, 1.4142f));
+            if (livres[x] && livres[z] && _navegacao.PodeFicar(quina) && !_portas.ContainsKey(quina) && !Mundo.ParedeNaQuina(c, quina)) passos.Add((quina, 1.4142f));
         }
         // O corpo largo passa raspando no aperto, mas dá a volta se houver caminho com folga.
         if (tipo.Corpo > 1)
@@ -507,7 +527,8 @@ public sealed partial class Colonia
             foreach (var b in _barreiras)
             {
                 if (float.IsPositiveInfinity(b.Resta)) return;
-                if (b.Posto?.Tipo.Porta is { } porta)
+                if (b.Parede is not null) custo += MathF.Ceiling(b.Resta / tipo.Obra) * tipo.Intervalo * tipo.Velocidade;
+                else if (b.Posto?.Tipo.Porta is { } porta)
                     custo += (porta.Resistencia >= PortaReforcada ? CustoDaPortaReforcada : CustoDaPorta) * b.Resta / porta.Resistencia;
                 else if (b.Posto is null && _navegacao.Cheio(b.Celula.X, b.Celula.Y, b.Celula.Z) && Construido(b.Celula))
                 {

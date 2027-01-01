@@ -178,7 +178,7 @@ public partial class Controles : Node
         AddChild(_previaDoTrilho);
         foreach (var forma in catalogos.Formas.Todas.Values)
             // A viga entra uma vez: o comprimento quem escolhe é o vão.
-            if (!forma.Cubo && (forma.Viga is null || forma.Id == forma.Viga + "_2")) _formas.Add(forma);
+            if (!forma.Cubo && !forma.Oculta && (forma.Viga is null || forma.Id == forma.Viga + "_2")) _formas.Add(forma);
         VisualPecas.Pintar(_pecaBoa, new Color(1f, 1f, 1f, 0.88f), 0.05f);
         VisualPecas.Pintar(_vigaBoa, Silhueta.Azul with { A = 0.82f }, 0.94f);
         VisualPecas.Pintar(_pecaRuim, new Color(1f, 0.25f, 0.2f, 0.75f), 0.55f);
@@ -403,7 +403,15 @@ public partial class Controles : Node
     private void MarcarBloco(Colonia colonia, Vector2 tela)
     {
         Vector3 o = _camera.ProjectRayOrigin(tela), d = _camera.ProjectRayNormal(tela);
-        if (Raio.Lancar(_mundo, new(o.X, o.Y, o.Z), new(d.X, d.Y, d.Z), Alcance, Corte.Altura) is not { } b) return;
+        var impacto = Raio.Lancar(_mundo, new(o.X, o.Y, o.Z), new(d.X, d.Y, d.Z), Alcance, Corte.Altura);
+        // A parede ou o piso fino na frente do bloco sai primeiro, na hora.
+        if (FinaSobOCursor(colonia, o, d, impacto?.Distancia ?? Alcance) is { } fina && colonia.RemoverFina(fina))
+        {
+            _aviso.Text = "Desmontado: o material ficou no chão";
+            _sons.Confirmar();
+            return;
+        }
+        if (impacto is not { } b) return;
         var marcou = colonia.AlternarCavar(new(b.X, b.Y, b.Z));
         _aviso.Text = marcou switch { true => "Bloco marcado para tirar", false => "Bloco desmarcado", _ => "Este bloco não pode ser tirado: há algo montado aqui" };
         if (marcou is not null) Confirmar(new Vector3(b.X + 0.5f, b.Y + 1, b.Z + 0.5f));
@@ -560,7 +568,7 @@ public partial class Controles : Node
                 {
                     Ferramenta.Construir => 1,
                     Ferramenta.Peca when _forma == _formas[0] => -1,
-                    Ferramenta.Peca => _formas.IndexOf(_forma) + 1,
+                    Ferramenta.Peca => _formas.IndexOf(Deitada(_forma)) + 1,
                     _ => 0,
                 };
                 if (proxima < 0) Empunhar(Ferramenta.Construir, 3);
@@ -651,7 +659,10 @@ public partial class Controles : Node
                 MudarAltura(0);
                 break;
             case Key.R when _ferramenta == Ferramenta.Peca:
-                if (_forma.Rotaciona) _rot = (_rot + 1) % 4;
+                // Depois dos quatro lados, quem tem versão em pé se levanta; mais um toque e deita de novo.
+                if (_forma.EmPe is { } levantada && _rot == 3) (_forma, _rot) = (_catalogos.Formas[levantada], 0);
+                else if (Deitada(_forma) is var deitada && deitada != _forma) (_forma, _rot) = (deitada, 0);
+                else if (_forma.Rotaciona) _rot = (_rot + 1) % 4;
                 MudarAltura(0);
                 break;
             case Key.R when _ferramenta != Ferramenta.Nenhuma:
@@ -774,6 +785,57 @@ public partial class Controles : Node
         return new Aabb(canto, tamanho);
     }
 
+    /// <summary>O espaço que uma parede ou um piso fino ocupa, com um pouco de folga para o clique.</summary>
+    private static Aabb Caixa(Borda borda)
+    {
+        var c = borda.Celula;
+        var canto = new Vector3(c.X, c.Y, c.Z);
+        return borda.Eixo switch
+        {
+            Borda.Oeste => new(canto + new Vector3(-0.1f, 0, 0), new Vector3(0.2f, Mundo.AlturaDaParede, 1)),
+            Borda.Norte => new(canto + new Vector3(0, 0, -0.1f), new Vector3(1, Mundo.AlturaDaParede, 0.2f)),
+            _ => new(canto, new Vector3(1, 0.12f, 1)),
+        };
+    }
+
+    /// <summary>A que distância o raio entra na caixa; nulo se passa por fora.</summary>
+    private static float? NaCaixa(Aabb caixa, Vector3 origem, Vector3 direcao)
+    {
+        var (entra, sai) = (0f, Alcance);
+        for (var eixo = 0; eixo < 3; eixo++)
+        {
+            var (a, b) = ((caixa.Position[eixo] - origem[eixo]) / direcao[eixo], (caixa.End[eixo] - origem[eixo]) / direcao[eixo]);
+            (entra, sai) = (Mathf.Max(entra, Mathf.Min(a, b)), Mathf.Min(sai, Mathf.Max(a, b)));
+        }
+        return entra < sai ? entra : null;
+    }
+
+    private Borda? FinaSobOCursor(Colonia colonia, Vector3 origem, Vector3 direcao, float limite)
+    {
+        Borda? melhor = null;
+        limite += 0.15f;
+        foreach (var borda in colonia.Mundo.Finas.Keys)
+            if (!Corte.Esconde(borda.Celula.Y) && NaCaixa(Caixa(borda), origem, direcao) is { } ate && ate < limite) (melhor, limite) = (borda, ate);
+        return melhor;
+    }
+
+    /// <summary>A célula do piso fino que o cursor vê por cima, antes de bater no terreno.</summary>
+    private Celula? PisoSobOCursor(Colonia colonia, Vector3 origem, Vector3 direcao, float limite)
+    {
+        if (direcao.Y >= 0) return null;
+        Celula? melhor = null;
+        foreach (var borda in colonia.Mundo.Finas.Keys)
+        {
+            var c = borda.Celula;
+            if (borda.Eixo != Borda.Chao || Corte.Esconde(c.Y)) continue;
+            var ate = (c.Y + 0.09f - origem.Y) / direcao.Y;
+            if (ate <= 0 || ate >= limite) continue;
+            var ponto = origem + direcao * ate;
+            if (Mathf.FloorToInt(ponto.X) == c.X && Mathf.FloorToInt(ponto.Z) == c.Z) (melhor, limite) = (c, ate);
+        }
+        return melhor;
+    }
+
     /// <summary>A marca de obra mais à frente sob o cursor, sem atravessar o terreno.</summary>
     private Tarefa? ObraSobOCursor(Colonia colonia, Vector2 tela)
     {
@@ -783,7 +845,11 @@ public partial class Controles : Node
         foreach (var tarefa in colonia.Tarefas)
         {
             if (tarefa.Automatica || tarefa.Dono is not null || tarefa.Setor is null) continue;
-            if ((tarefa.Peca ?? colonia.PecaCavada(tarefa)) is { } peca) foreach (var c in peca.Celulas) Testar(c, 1f);
+            if (tarefa.Peca is { Forma.Fina: not null } fina)
+            {
+                if (NaCaixa(Caixa(Borda.De(fina)), origem, direcao) is { } ate && ate < limite) (melhor, limite) = (tarefa, ate);
+            }
+            else if ((tarefa.Peca ?? colonia.PecaCavada(tarefa)) is { } peca) foreach (var c in peca.Celulas) Testar(c, 1f);
             // Da planta marcada vale o corpo todo; do canteiro, só o chão.
             else Testar(tarefa.Destino, tarefa.Tipo switch { TipoTarefa.Coletar => tarefa.Categoria == Categoria.Cortar ? 3.5f : 1f, TipoTarefa.Plantar => 0.4f, _ => 1f });
 
@@ -1084,8 +1150,8 @@ public partial class Controles : Node
         var gelmo = MaisPertoDoRaio(colonia.Gelmos, m => VisualColonia.ParaGodot(m.Posicao) + Vector3.Up * 0.75f, 0.75f);
         var item = MaisPertoDoRaio(colonia.Itens.Where(i => i.Carregador is null && i.VestidoPor is null && i.Quantidade > 0), i => VisualColonia.ParaGodot(i.Celula.Centro) + Vector3.Up * 0.2f, 0.5f);
 
-        Celula? celula = null;
-        if (impacto is { } b)
+        Celula? celula = PisoSobOCursor(colonia, origem, direcao, impacto?.Distancia ?? Alcance);
+        if (celula is null && impacto is { } b)
         {
             var c = new Celula(b.X + b.NormalX, b.Y + b.NormalY, b.Z + b.NormalZ);
             // Clicou na lateral de um bloco: desce até o chão em frente.
@@ -1202,10 +1268,21 @@ public partial class Controles : Node
         _motivo.Position = _cursor + new Vector2(24, 8);
     }
 
-    private string DescreverPeca() => _forma.Viga is not null
-        ? $"{_forma.Nome}: aponte a lateral de uma parede e arraste"
-        : $"{_forma.Nome}: " + (_forma.Escada is null ? "arraste para fazer uma fileira" : "arraste no sentido da subida para um lance; de lado, para alargar") +
-        (_forma.Rotaciona ? ", R gira" : "") + (_forma.Espelha ? ", T espelha" : "") + $" ({_forma.Custo} {(_forma.Custo == 1 ? "bloco" : "blocos")} cada)";
+    /// <summary>A forma como aparece na barra: a versão em pé responde pela deitada.</summary>
+    private TipoForma Deitada(TipoForma forma) => _formas.Find(f => f.EmPe == forma.Id) ?? forma;
+
+    private string DescreverPeca()
+    {
+        if (_forma.Viga is not null) return $"{_forma.Nome}: aponte a lateral de uma parede e arraste";
+        var gesto = _forma.Fina switch
+        {
+            TipoForma.Parede => "arraste para fazer uma fileira, R escolhe o lado do bloco",
+            TipoForma.Piso => "arraste para encher a área",
+            _ => (_forma.EscadaReta ? "arraste no sentido da subida para um lance; de lado, para alargar" : "arraste para fazer uma fileira") + (Deitada(_forma).EmPe is not null ? ", R gira e põe em pé" : _forma.Rotaciona ? ", R gira" : ""),
+        };
+        var (um, muitos) = _forma.Material switch { "base:madeira_talhada" => ("tábua", "tábuas"), "base:tronco" => ("tora", "toras"), _ => ("bloco", "blocos") };
+        return $"{_forma.Nome}: {gesto}" + (_forma.Espelha ? ", T espelha" : "") + $" ({_forma.Custo} {(_forma.Custo == 1 ? um : muitos)} cada)";
+    }
 
     private void MostrarPreviaDasPecas(Colonia colonia)
     {
@@ -1258,7 +1335,7 @@ public partial class Controles : Node
         _guardar.Visible = _ferramenta is Ferramenta.Cavar or Ferramenta.Buraco or Ferramenta.Tunel;
         Ordem = _ferramenta switch
         {
-            Ferramenta.Nenhuma => "", Ferramenta.Construir => "forma:base:inteiro", Ferramenta.Peca => "forma:" + _forma.Id, Ferramenta.Posto or Ferramenta.Trilho => "posto:" + _posto.Id,
+            Ferramenta.Nenhuma => "", Ferramenta.Construir => "forma:base:inteiro", Ferramenta.Peca => "forma:" + Deitada(_forma).Id, Ferramenta.Posto or Ferramenta.Trilho => "posto:" + _posto.Id,
             Ferramenta.Semear => "plantar:" + _especie, Ferramenta.Limpar when _limpar is not null => "limpar:" + _limpar, Ferramenta.Criar => "criar:" + _criar, Ferramenta.Tunel => $"tunel:{_moldeDoTunel}", _ => _ferramenta.ToString().ToLowerInvariant(),
         };
         MostrarPrevia();
@@ -1496,6 +1573,16 @@ public partial class Controles : Node
     /// <summary>Onde a ferramenta age. A de cavar pega o próprio bloco apontado, também pela lateral.</summary>
     private (Vector3I Celula, bool Lateral)? Mirar(Colonia colonia, Vector2 tela)
     {
+        // Arrastando piso, o cursor fica na altura em que o arrasto começou.
+        if (_ferramenta == Ferramenta.Peca && _forma.Fina == TipoForma.Piso && _inicio is { } comeco)
+        {
+            Vector3 olho = _camera.ProjectRayOrigin(tela), rumo = _camera.ProjectRayNormal(tela);
+            if (rumo.Y < -0.01f && (comeco.Y - olho.Y) / rumo.Y is > 0 and var ate)
+            {
+                var ponto = olho + rumo * ate;
+                return (new Vector3I(Mathf.FloorToInt(ponto.X), comeco.Y, Mathf.FloorToInt(ponto.Z)), false);
+            }
+        }
         if (_ferramenta is Ferramenta.Peca or Ferramenta.Construir) return Empilhar(colonia, tela);
         if (_ferramenta != Ferramenta.Cavar)
             return Apontar(colonia, tela).Celula is { } c ? (new Vector3I(c.X, c.Y, c.Z), false) : null;
@@ -1511,7 +1598,14 @@ public partial class Controles : Node
     private (Vector3I Celula, bool Lateral)? Empilhar(Colonia colonia, Vector2 tela)
     {
         Vector3 o = _camera.ProjectRayOrigin(tela), d = _camera.ProjectRayNormal(tela);
-        if (Raio.Lancar(_mundo, new(o.X, o.Y, o.Z), new(d.X, d.Y, d.Z), Alcance, Corte.Altura, colonia.Marcado) is not { } b) return null;
+        var bloco = Raio.Lancar(_mundo, new(o.X, o.Y, o.Z), new(d.X, d.Y, d.Z), Alcance, Corte.Altura, colonia.Marcado);
+        // Em cima de um piso fino se constrói como em cima de um bloco.
+        if (PisoSobOCursor(colonia, o, d, bloco?.Distancia ?? Alcance) is { } piso)
+        {
+            _face = Vector2I.Zero;
+            return (new Vector3I(piso.X, piso.Y, piso.Z), false);
+        }
+        if (bloco is not { } b) return null;
         var c = new Celula(b.X + b.NormalX, b.Y + b.NormalY, b.Z + b.NormalZ);
         _face = b.NormalY == 0 ? new Vector2I(b.NormalX, b.NormalZ) : Vector2I.Zero;
         // Por cima, a peça assenta no que houver embaixo. Pela lateral, fica na altura clicada, em balanço.
@@ -1639,7 +1733,7 @@ public partial class Controles : Node
         var cor = AreaFina.Comum;
         if (_colonia is { } colonia)
         {
-            if (_ferramenta == Ferramenta.Posto && (colonia.LongeDe(_posto.Id, ParaCelula(menor)) is not null || colonia.NoLimite(_posto.Id) || (_girado && _posto.Enfeite?.Luz is not null && colonia.TetoDe(ParaCelula(menor)) is null))) cor = AreaFina.Ruim;
+            if (_ferramenta == Ferramenta.Posto && (colonia.LongeDe(_posto.Id, ParaCelula(menor)) is not null || colonia.NoLimite(_posto.Id) || colonia.ParedeNoMeio(_posto.Id, ParaCelula(menor), _girado, Giro) || (_girado && _posto.Enfeite?.Luz is not null && colonia.TetoDe(ParaCelula(menor)) is null))) cor = AreaFina.Ruim;
             else if (_ferramenta == Ferramenta.Semear && _catalogos.Plantas[_especie].Crescimento <= 0f) cor = Cultivaveis(colonia, menor, maior).Any() ? AreaFina.Boa : AreaFina.Ruim;
         }
         // Cavar para baixo ou pela lateral pega um volume; o resto é uma área no chão.
@@ -1760,6 +1854,8 @@ public partial class Controles : Node
             {
                 _aviso.Text = colonia.LongeDe(_posto.Id, ParaCelula(menor)) is { } perto
                     ? $"Longe demais: precisa ficar a até {perto.Distancia} blocos de: {_catalogos.Postos[perto.Posto].Nome}"
+                    : colonia.ParedeNoMeio(_posto.Id, new Celula(menor.X, menor.Y, menor.Z), _girado, Giro)
+                    ? "Aqui não cabe: tem parede no meio"
                     : colonia.NoLimite(_posto.Id)
                     ? $"A árvore-mãe já sustenta {colonia.LimiteDe(_posto.Id)} de: {_posto.Nome}" + (colonia.OndaDoProximoLimite is { } onda ? $". Ela cresce depois da invasão {onda}" : ", o máximo")
                     : _posto.Sentinela is not null

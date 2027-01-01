@@ -93,6 +93,22 @@ madeira.Nuvens(0.05f, 6);
 madeira.Veios(520, ["#7C5230", "#87592F", "#B0804E", "#6B4528"]);
 madeira.Salvar(pasta, "madeira_talhada");
 
+// O bloco de toras: casca com veios ao comprido e, no corte, os anéis. Cada tora tem meio bloco de largura.
+var casca = new Tela(Lado, 12, "#5C3C24");
+casca.Nuvens(0.07f, 7);
+casca.Veios(900, ["#47301C", "#6E4A2C", "#3B2716", "#7A5433"]);
+casca.Salvar(pasta, "casca");
+// Na tora em pé, os mesmos veios correm para cima.
+casca.Deitar().Salvar(pasta, "casca_em_pe");
+var corte = new Tela(Lado, 13, "#C9975C");
+corte.Nuvens(0.05f, 8);
+corte.Talhar((x, y) =>
+{
+    var r = MathF.Sqrt(MathF.Pow(x % 64 - 31.5f, 2) + MathF.Pow(y % 64 - 31.5f, 2)) / 64f;
+    return r < 0.05f || (r >= 0.15f && r < 0.2f) || (r >= 0.29f && r < 0.33f) || r >= 0.43f;
+});
+corte.Salvar(pasta, "tronco_topo");
+
 // Os talhes da viga. Aqui a imagem tem 2 blocos deitados e 1 de altura, em três faixas: a viga (de 0 a 0,46),
 // a beirada da laje (até 0,66) e a almofada das escoras e dos degraus (o resto). As alturas se repetem em MalhaPedaco.Viga.cs.
 foreach (var (nome, origem, deMadeira) in new[] { ("viga_talhe_madeira", madeira, true), ("viga_talhe_pedra", talhada, false) })
@@ -394,6 +410,15 @@ sealed class Tela
 
     /// <summary>Clareia e escurece em áreas grandes, sem borda. forca: quanto o brilho muda, para mais e para menos.</summary>
     /// <summary>Riscos deitados, compridos e finos, que somem nas pontas. Emendam nas bordas.</summary>
+    /// <summary>Uma cópia virada: o que corria para o lado passa a correr para cima.</summary>
+    public Tela Deitar()
+    {
+        var virada = new Tela(_lado, 0, "#000000");
+        for (var y = 0; y < _lado; y++)
+        for (var x = 0; x < _lado; x++) virada.Pintar(x, y, [_rgb[Indice(y, x) * 3], _rgb[Indice(y, x) * 3 + 1], _rgb[Indice(y, x) * 3 + 2]], 1);
+        return virada;
+    }
+
     public void Veios(int quantidade, string[] tons)
     {
         for (var n = 0; n < quantidade; n++)

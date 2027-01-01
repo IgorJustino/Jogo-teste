@@ -88,7 +88,7 @@ public sealed class Navegacao
 
     /// <summary>Precisa de chão (ou escada, ou ponte), dois blocos livres de altura e água no máximo pela cintura.</summary>
     public bool PodeFicar(Celula c) =>
-        ((Cheio(c.X, c.Y - 1, c.Z) && Mundo.Pisavel(c with { Y = c.Y - 1 })) || (_escadas.Count > 0 && _escadas.Contains(c)) || (_pontes.Count > 0 && _pontes.Contains(c))) && !Cheio(c.X, c.Y, c.Z) && !Cheio(c.X, c.Y + 1, c.Z) &&
+        ((Cheio(c.X, c.Y - 1, c.Z) && Mundo.Pisavel(c with { Y = c.Y - 1 })) || (_escadas.Count > 0 && _escadas.Contains(c)) || (_pontes.Count > 0 && _pontes.Contains(c)) || Mundo.TemPiso(c)) && !Cheio(c.X, c.Y, c.Z) && !Cheio(c.X, c.Y + 1, c.Z) && !Mundo.TemPiso(c with { Y = c.Y + 1 }) &&
         !Agua.FundaEm(c.X, c.Y, c.Z) && _alturaDoObstaculo[c.X + Mundo.Largura * c.Z] != c.Y;
 
     /// <summary>
@@ -132,9 +132,10 @@ public sealed class Navegacao
             var plano = new Celula(c.X + dx, c.Y, c.Z + dz);
             Celula para;
             if (PodeFicar(plano)) para = plano;
-            else if (PodeFicar(plano with { Y = c.Y + 1 }) && !Cheio(c.X, c.Y + 2, c.Z)) para = plano with { Y = c.Y + 1 };
-            else if (PodeFicar(plano with { Y = c.Y - 1 }) && !Cheio(plano.X, c.Y + 1, plano.Z)) para = plano with { Y = c.Y - 1 };
+            else if (PodeFicar(plano with { Y = c.Y + 1 }) && !Cheio(c.X, c.Y + 2, c.Z) && !Mundo.TemPiso(c with { Y = c.Y + 2 })) para = plano with { Y = c.Y + 1 };
+            else if (PodeFicar(plano with { Y = c.Y - 1 }) && !Cheio(plano.X, c.Y + 1, plano.Z) && !Mundo.TemPiso(plano with { Y = c.Y + 1 })) para = plano with { Y = c.Y - 1 };
             else continue;
+            if (Mundo.ParedeEntre(c, para)) continue;
             if (EscadaDeixa(c, para)) saida[total++] = (para, para.Y == c.Y ? 1f : (1f + CustoDoDegrau) / (comCarga ? Ritmo(c, para) : 1f));
         }
 
@@ -143,6 +144,7 @@ public sealed class Navegacao
         for (var dx = -1; dx <= 1 && !naEscada; dx += 2)
         for (var dz = -1; dz <= 1; dz += 2)
             if (PodeFicar(new Celula(c.X + dx, c.Y, c.Z + dz)) && PodeFicar(c with { X = c.X + dx }) && PodeFicar(c with { Z = c.Z + dz }) &&
+                !Mundo.ParedeNaQuina(c, new Celula(c.X + dx, c.Y, c.Z + dz)) &&
                 Mundo.SubidaSob(new Celula(c.X + dx, c.Y, c.Z + dz)) is null && Mundo.SubidaSob(c with { X = c.X + dx }) is null && Mundo.SubidaSob(c with { Z = c.Z + dz }) is null)
                 saida[total++] = (new Celula(c.X + dx, c.Y, c.Z + dz), Diagonal);
 
@@ -163,19 +165,22 @@ public sealed class Navegacao
     /// </summary>
     private bool EscadaDeixa(Celula de, Celula para)
     {
-        var (sobeDe, sobePara) = (Mundo.SubidaSob(de), Mundo.SubidaSob(para));
+        var (sobeDe, sobePara) = (Mundo.EscadaSob(de), Mundo.EscadaSob(para));
         if (sobeDe is null && sobePara is null) return true;
-        if (sobeDe == sobePara && de.Y == para.Y && EhLado(sobeDe!.Value, de, para)) return true;
+        if (sobeDe is { Forma.EscadaReta: true } && sobePara is { Forma.EscadaReta: true } && sobeDe.Subida == sobePara.Subida && de.Y == para.Y && EhLado(sobeDe.Subida!.Value, de, para)) return true;
         return Aceita(sobePara, de, para) && Aceita(sobeDe, para, de);
 
         static bool EhLado((int X, int Z) sobe, Celula a, Celula b) => (b.X - a.X) * sobe.X + (b.Z - a.Z) * sobe.Z == 0;
 
-        // O caminho vale nos dois sentidos, então basta saber entrar.
-        static bool Aceita((int X, int Z)? sobe, Celula fora, Celula escada)
+        // O caminho vale nos dois sentidos, então basta saber entrar: de baixo por uma entrada, ou pelo alto por uma saída.
+        static bool Aceita(Peca? peca, Celula fora, Celula escada)
         {
-            if (sobe is not { } s) return true;
-            var passo = (escada.X - fora.X) * s.X + (escada.Z - fora.Z) * s.Z;
-            return passo < 0 || (passo > 0 && escada.Y == fora.Y + 1);
+            if (peca is null) return true;
+            foreach (var s in peca.Saidas)
+                if ((escada.X - fora.X) * s.X + (escada.Z - fora.Z) * s.Z < 0) return true;
+            foreach (var s in peca.Entradas)
+                if ((escada.X - fora.X) * s.X + (escada.Z - fora.Z) * s.Z > 0 && escada.Y == fora.Y + 1) return true;
+            return false;
         }
     }
 
@@ -204,7 +209,7 @@ public sealed class Navegacao
     /// </summary>
     public Celula Assentar(Celula c, Func<Celula, bool>? aceita = null)
     {
-        while (c.Y > 0 && !Cheio(c.X, c.Y, c.Z) && !Cheio(c.X, c.Y - 1, c.Z)) c = c with { Y = c.Y - 1 };
+        while (c.Y > 0 && !Cheio(c.X, c.Y, c.Z) && !Cheio(c.X, c.Y - 1, c.Z) && !Mundo.TemPiso(c)) c = c with { Y = c.Y - 1 };
         while (c.Y < Mundo.Altura && (Cheio(c.X, c.Y, c.Z) || Cheio(c.X, c.Y + 1, c.Z))) c = c with { Y = c.Y + 1 };
 
         for (var raio = 0; raio <= 8; raio++)

@@ -62,6 +62,10 @@ Sem mudar a versão: `Giro` no posto, de 0 a 3 quartos de volta. Partidas sem el
 
 Sem mudar a versão: no posto, `SoFila` (bancada ou fornalha que passou a fazer só a fila) e `Repetir`; no pedido, `Conjunto` (nome) e `Lote` (separa dois pedidos do mesmo conjunto). Partidas sem eles abrem com a produção contínua de antes.
 
+## Campo opcional: paredes e pisos finos
+
+Sem mudar a versão: a partida ganhou `finas`, no mesmo formato de `pecas`, com as paredes, as estruturas e os pisos de pé. Eles não estão na grade de blocos; a rotação da parede diz a borda. A obra deles é uma tarefa de construir comum. Partidas sem o campo abrem sem nenhum.
+
 ## Campos opcionais: posturas e material cavado
 
 Sem mudar a versão: no item, `Fica` (deixado no chão de propósito); na tarefa, `Deixar`; no Gelmo, `Postura`, `Avancando` e `Voltar`. Partidas sem eles abrem com o padrão.

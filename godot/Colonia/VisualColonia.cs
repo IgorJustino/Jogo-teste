@@ -1228,7 +1228,7 @@ public partial class VisualColonia : Node3D
     private string Atividade(Gelmo gelmo)
     {
         if (gelmo.Nadando) return "saindo da água";
-        if (gelmo.Tarefa is not { } tarefa) return !_colonia.SoLuta(gelmo) ? "" : gelmo.Flechas switch { 0 => "de guarda", 1 => "de guarda, 1 flecha", var n => $"de guarda, {n} flechas" };
+        if (gelmo.Tarefa is not { } tarefa) return !_colonia.SoLuta(gelmo) ? "" : gelmo.Flechas switch { 0 => "de guarda", 1 => "de guarda, 1 flecha especial", var n => $"de guarda, {n} flechas especiais" };
         var nome = (gelmo.Item ?? tarefa.Item) is { } item ? _catalogo[item.Tipo].Nome : "";
         return tarefa.Tipo switch
         {

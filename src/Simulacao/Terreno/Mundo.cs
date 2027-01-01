@@ -10,7 +10,7 @@ public readonly record struct PosicaoPedaco(int X, int Y, int Z);
 /// Grade limitada de blocos de 1 m, com Y para cima. É dividida em pedaços de 16³ para
 /// que uma mudança só obrigue a refazer o desenho de uma parte pequena do mapa.
 /// </summary>
-public sealed class Mundo
+public sealed partial class Mundo
 {
     public const int LadoPedaco = 16;
 
@@ -78,6 +78,9 @@ public sealed class Mundo
     /// A busca de caminhos pergunta isto o tempo todo: sem escadas no mapa, a resposta sai na hora.
     /// </summary>
     public (int X, int Z)? SubidaSob(Celula c) => _escadas == 0 ? null : PecaEm(c with { Y = c.Y - 1 })?.Subida;
+
+    /// <summary>A escada inteira, para saber por quais lados se entra nela.</summary>
+    internal Peca? EscadaSob(Celula c) => _escadas == 0 ? null : PecaEm(c with { Y = c.Y - 1 }) is { Subida: not null } escada ? escada : null;
 
     /// <summary>Dá para ficar em pé em cima da célula, se ela for cheia? Não nas ameias, nos parapeitos e nas mãos-francesas.</summary>
     public bool Pisavel(Celula c) => _naoPisaveis == 0 || PecaEm(c) is not { } peca || !NaoPisavel(peca.Forma);

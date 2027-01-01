@@ -147,8 +147,10 @@ public sealed partial class Colonia
                 }
         if (gelmo.Inimigo is { } colado && _ocos.Contains(colado) && AoAlcance(gelmo.Celula, colado)) return null;
 
-        if (gelmo.Tarefa?.Tipo == TipoTarefa.Encher && gelmo.Flechas == 0) return Esperar(gelmo);
-        if (gelmo.Flechas == 0)
+        // Com uma flecha sem fim, a aljava vazia não o tira da luta: as especiais são um bônus.
+        var semFlecha = gelmo.Flechas == 0 && _tiposDeItem!.FlechaSemFim is null;
+        if (gelmo.Tarefa?.Tipo == TipoTarefa.Encher && semFlecha) return Esperar(gelmo);
+        if (semFlecha)
         {
             if (Agora >= gelmo.ProximaFlecha)
             {
@@ -231,8 +233,9 @@ public sealed partial class Colonia
     {
         var de = OlhoDe(gelmo) - new Vector3(0f, 0.45f, 0f);
         var voo = Math.Max(DuracaoDoTick, (PeitoDe(alvo) - de).Length() / VelocidadeDaFlecha);
-        _flechas.Add(new FlechaNoAr { Tipo = gelmo.TipoDeFlecha!, De = de, Alvo = alvo, Dano = _tiposDeItem![gelmo.TipoDeFlecha!].Flecha * tiro.Forca * ForcaDe(gelmo), Voo = voo, Falta = voo, Atravessa = tiro.Atravessa });
-        if (--gelmo.Flechas == 0) gelmo.TipoDeFlecha = null;
+        var tipo = gelmo.TipoDeFlecha ?? _tiposDeItem!.FlechaSemFim!;
+        _flechas.Add(new FlechaNoAr { Tipo = tipo, De = de, Alvo = alvo, Dano = _tiposDeItem![tipo].Flecha * tiro.Forca * ForcaDe(gelmo), Voo = voo, Falta = voo, Atravessa = tiro.Atravessa });
+        if (gelmo.Flechas > 0 && --gelmo.Flechas == 0) gelmo.TipoDeFlecha = null;
         Atirou?.Invoke(de);
     }
 
@@ -279,17 +282,19 @@ public sealed partial class Colonia
 
     // ---- Aljava e lugar de guarda ----
 
-    /// <summary>O monte de flechas mais forte e, entre iguais, o mais perto. Com flechas na aljava, só serve o mesmo tipo ou um melhor.</summary>
+    /// <summary>O monte de flechas mais forte e, entre iguais, o mais perto. Com flechas na aljava, só serve o mesmo tipo ou um melhor.
+    /// A flecha sem fim ninguém vai buscar.</summary>
     private Item? AcharFlechas(Gelmo gelmo)
     {
         Item? melhor = null;
         var (forca, menor) = (0f, float.MaxValue);
         var haLonge = false;
-        var atual = gelmo.TipoDeFlecha is { } tem ? _tiposDeItem![tem].Flecha : 0f;
+        var semFim = _tiposDeItem!.FlechaSemFim;
+        var atual = gelmo.TipoDeFlecha is { } tem && tem != semFim ? _tiposDeItem[tem].Flecha : 0f;
         foreach (var item in _itens)
         {
             var dano = _tiposDeItem![item.Tipo].Flecha;
-            if (dano <= 0f || !Disponivel(item) || (item.Tipo != gelmo.TipoDeFlecha && dano <= atual) || dano < forca) continue;
+            if (dano <= 0f || item.Tipo == semFim || !Disponivel(item) || (item.Tipo != gelmo.TipoDeFlecha && dano <= atual) || dano < forca) continue;
             var distancia = Navegacao.Distancia(gelmo.Celula, item.Celula);
             if (dano == forca && distancia >= menor) continue;
             if (_ocos.Exists(o => Navegacao.Distancia(o.Celula, item.Celula) <= PerigoPertoDasFlechas))
@@ -299,7 +304,7 @@ public sealed partial class Colonia
             }
             (melhor, forca, menor) = (item, dano, distancia);
         }
-        if (gelmo.Flechas == 0) gelmo.AvisoDoTiro = melhor is not null ? Motivo.Nenhum : haLonge ? Motivo.FlechasForaDeAlcance : Motivo.SemFlechas;
+        if (gelmo.Flechas == 0 && semFim is null) gelmo.AvisoDoTiro = melhor is not null ? Motivo.Nenhum : haLonge ? Motivo.FlechasForaDeAlcance : Motivo.SemFlechas;
         return melhor;
     }
 
@@ -307,7 +312,8 @@ public sealed partial class Colonia
     private void CuidarDaGuarda(Gelmo gelmo)
     {
         if (TiroDe(gelmo) is not { } tiro) return;
-        if (gelmo.Flechas < tiro.Aljava && (gelmo.Flechas == 0 || _ocos.Count == 0) && Agora >= gelmo.ProximaFlecha)
+        // Quem tem a flecha sem fim só vai buscar as outras em tempo de paz.
+        if (gelmo.Flechas < tiro.Aljava && (_ocos.Count == 0 || gelmo.Flechas == 0 && _tiposDeItem!.FlechaSemFim is null) && Agora >= gelmo.ProximaFlecha)
         {
             gelmo.ProximaFlecha = Agora + EntreBuscasDeFlecha;
             if (AcharFlechas(gelmo) is { } monte && Aceitar(gelmo, Registrar(TipoTarefa.Encher, monte.Celula, monte, gelmo, true, "buscando flechas"))) return;
@@ -342,7 +348,8 @@ public sealed partial class Colonia
     /// <summary>As flechas voltam para o chão.</summary>
     private void EsvaziarAljava(Gelmo gelmo)
     {
-        if (gelmo is { Flechas: > 0, TipoDeFlecha: { } tipo }) CriarItem(tipo, gelmo.Celula, gelmo.Flechas, true);
+        // As sem fim de uma partida antiga somem: no chão, só ocupariam lugar.
+        if (gelmo is { Flechas: > 0, TipoDeFlecha: { } tipo } && tipo != _tiposDeItem!.FlechaSemFim) CriarItem(tipo, gelmo.Celula, gelmo.Flechas, true);
         (gelmo.Flechas, gelmo.TipoDeFlecha) = (0, null);
     }
 

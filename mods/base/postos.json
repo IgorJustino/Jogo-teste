@@ -131,7 +131,7 @@
     "lugares": [["#", "#>", "#"], ["1", "x", "2"]],
     "custo": { "base:lenha": 4, "base:tabua": 4, "base:corda": 2 }, "montagem": 8,
     "conjuntos": [
-      { "nome": "Arqueiro", "pecas": ["base:arco", "base:flecha_pedra", "base:capacete_chapeu", "base:armadura_gibao"] }
+      { "nome": "Arqueiro", "pecas": ["base:arco", "base:capacete_chapeu", "base:armadura_gibao"] }
     ],
     "receitas": [
       { "entra": { "base:lenha": 1, "base:corda": 2 }, "sai": "base:arco", "segundos": 20, "acao": "entalhando arco" },

@@ -147,6 +147,15 @@ public sealed partial class Colonia
         if (tarefa.Tipo == TipoTarefa.Cavar) TirarDoGrupo(tarefa);
         if (_obras.GetValueOrDefault(tarefa.Destino) == tarefa) _obras.Remove(tarefa.Destino);
         if (tarefa.Peca is not { } peca) return;
+        if (EhFina(peca))
+        {
+            var borda = Borda.De(peca);
+            if (_obrasFinas.GetValueOrDefault(borda) != tarefa) return;
+            _obrasFinas.Remove(borda);
+            // A estrutura é parte da obra; a parede pronta fica.
+            if (Mundo.FinaEm(borda) is { Forma.Oculta: true }) Mundo.TirarFina(borda);
+            return;
+        }
         foreach (var c in peca.Celulas)
             if (_obras.GetValueOrDefault(c) == tarefa) _obras.Remove(c);
     }
@@ -165,7 +174,13 @@ public sealed partial class Colonia
         }
         else if (tarefa.Tipo == TipoTarefa.Construir)
         {
-            if (tarefa.Peca is { } peca ? EsperaEmbaixo(tarefa, peca) : ConstruirEm(c with { Y = c.Y - 1 }) is not null) espera = Motivo.AguardaCamada;
+            if (tarefa.Peca is { Forma.Fina: not null } fina)
+            {
+                var borda = Borda.De(fina);
+                if (!Apoiada(borda)) espera = Apoiada(borda, prevendo: true) ? Motivo.AguardaCamada : Motivo.SemApoio;
+                else if (MaterialDaObra(fina) is var daFina && !HaMaterial(daFina)) espera = FaltaDe(daFina);
+            }
+            else if (tarefa.Peca is { } peca ? EsperaEmbaixo(tarefa, peca) : ConstruirEm(c with { Y = c.Y - 1 }) is not null) espera = Motivo.AguardaCamada;
             else if (tarefa.Peca is { } nova ? !Sustenta(nova) : !Sustenta(c))
                 espera = (tarefa.Peca is { Eixo: not null } viga ? ApoioPrevisto(viga) : tarefa.Peca?.Celulas.All(TeraApoio) ?? TeraApoio(c)) ? Motivo.AguardaCamada : Motivo.SemApoio;
             else if (MaterialDaObra(tarefa.Peca) is var material && !HaMaterial(material)) espera = FaltaDe(material);
@@ -226,13 +241,22 @@ public sealed partial class Colonia
             case TipoTarefa.Reparar:
                 return Estrago(tarefa) > 0f ? Motivo.Nenhum : Motivo.DestinoInvalido;
             default:
-                if (tarefa.Peca is { } peca)
+                if (EhFina(tarefa.Peca))
                 {
-                    if (!Mundo.Cabe(peca)) return Motivo.DestinoOcupado;
-                    if (peca.Celulas.Any(_navegacao.TemObstaculo)) return Motivo.PlantaEmCima;
+                    // Um objeto na mesma célula pode ficar; árvore e rocha saem antes.
+                    if (_navegacao.Cheio(c.X, c.Y, c.Z)) return Motivo.DestinoOcupado;
+                    if (_navegacao.TemObstaculo(c) && _plantas.ContainsKey(c)) return Motivo.PlantaEmCima;
                 }
-                if (_navegacao.Cheio(c.X, c.Y, c.Z)) return Motivo.DestinoOcupado;
-                if (_navegacao.TemObstaculo(c)) return Motivo.PlantaEmCima;
+                else
+                {
+                    if (tarefa.Peca is { } peca)
+                    {
+                        if (!Mundo.Cabe(peca)) return Motivo.DestinoOcupado;
+                        if (peca.Celulas.Any(_navegacao.TemObstaculo)) return Motivo.PlantaEmCima;
+                    }
+                    if (_navegacao.Cheio(c.X, c.Y, c.Z)) return Motivo.DestinoOcupado;
+                    if (_navegacao.TemObstaculo(c)) return Motivo.PlantaEmCima;
+                }
                 var material = MaterialDaObra(tarefa.Peca);
                 if (comItem || AcharItem(gelmo, material) is not null) return Motivo.Nenhum;
                 _haMaterial[material] = false;
@@ -275,6 +299,13 @@ public sealed partial class Colonia
     /// <summary>Antes de erguer o bloco: ninguém no lugar, e quem constrói não pode ficar fechado.</summary>
     private bool PodeErguer(Gelmo gelmo, Tarefa tarefa)
     {
+        if (EhFina(tarefa.Peca))
+        {
+            if (gelmo.Trabalho > 0f || !FicariaMurado(gelmo, tarefa.Peca!)) return true;
+            gelmo.PosicoesRecusadas.Add(gelmo.Celula);
+            BuscarCaminho(gelmo);
+            return false;
+        }
         // Ainda falta bloco para a peça: por ora, este só fica ao lado.
         if (tarefa.Peca is { } peca && tarefa.Entregues + 1 < peca.Forma.Custo) return true;
         IReadOnlyList<Celula> lugar = tarefa.Peca?.Celulas ?? [tarefa.Destino];

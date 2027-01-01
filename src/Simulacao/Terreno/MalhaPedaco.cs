@@ -86,6 +86,11 @@ public sealed partial class MalhaPedaco
             Viga(mundo, tipo, peca, new Celula(x, y, z), new Vector3(lx, ly, lz));
             return;
         }
+        if (peca?.Forma.Desenho is not null)
+        {
+            Desenhado(tipo, peca, new Celula(x, y, z), new Vector3(lx, ly, lz));
+            return;
+        }
         if (peca?.Subida is not null)
         {
             Escada(mundo, tipo, peca, new Vector3(lx, ly, lz));

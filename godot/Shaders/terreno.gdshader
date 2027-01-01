@@ -36,6 +36,11 @@ const float DESGASTE = 0.018;
 const float MATIZ = 0.02;
 // Quanto a luz contorna o volume.
 const float ENVOLVE = 0.3;
+// O passo com que o relevo compara os tons, na imagem: um quadradinho do desenho.
+const float PASSO = 1.0 / 48.0;
+
+// Relevo só na luz: o claro da própria textura faz as vezes de altura. A imagem e a forma do bloco não mudam. Zero desliga.
+uniform float relevo = 0.45;
 
 varying vec2 plano;
 varying flat int camada;
@@ -90,19 +95,33 @@ float sorteio(vec2 lugar, float muro) {
 	return fract(sin(dot(vec3(lugar, muro), vec3(12.9898, 78.233, 37.719))) * 43758.5453);
 }
 
+float claro_de(vec3 cor) {
+	return sqrt(dot(cor, vec3(0.299, 0.587, 0.114)));
+}
+
 // O chão solto: escolhe um dos quatro quadrantes de uma das versões, numa das oito posições, e pinta manchas grandes por cima.
-vec4 chao_solto(vec2 lugar, int base, int primeira, int quantas, float muro) {
+// Em subida vai o quanto o tom sobe um passo adiante em u e em v, já desfeitos o giro e o espelho do pedaço.
+vec4 chao_solto(vec2 lugar, int base, int primeira, int quantas, float muro, bool medir, out vec2 subida) {
 	vec2 pedaco = floor(lugar * 2.0), dentro = fract(lugar * 2.0) - 0.5, dx = dFdx(lugar), dy = dFdy(lugar);
 	float s = sorteio(pedaco + 0.5, muro), s2 = fract(s * 57.31), s3 = fract(s * 911.7);
 	// Um terço é a versão lisa; o resto se divide entre as que têm detalhes.
 	int extra = int(s2 * 1.5 * float(quantas - 1));
 	int desenho = extra >= quantas - 1 ? base : primeira + extra;
-	if (s3 > 0.5) { dentro.x = -dentro.x; dx.x = -dx.x; dy.x = -dy.x; }
-	if (fract(s3 * 4.0) > 0.5) { dentro.y = -dentro.y; dx.y = -dx.y; dy.y = -dy.y; }
-	if (fract(s3 * 16.0) > 0.5) { dentro = dentro.yx; dx = dx.yx; dy = dy.yx; }
+	// O pedaço mede metade da imagem, daí o passo em dobro.
+	vec2 em_u = vec2(PASSO * 2.0, 0.0), em_v = vec2(0.0, PASSO * 2.0);
+	if (s3 > 0.5) { dentro.x = -dentro.x; dx.x = -dx.x; dy.x = -dy.x; em_u.x = -em_u.x; }
+	if (fract(s3 * 4.0) > 0.5) { dentro.y = -dentro.y; dx.y = -dx.y; dy.y = -dy.y; em_v.y = -em_v.y; }
+	if (fract(s3 * 16.0) > 0.5) { dentro = dentro.yx; dx = dx.yx; dy = dy.yx; em_u = em_u.yx; em_v = em_v.yx; }
 	// Um fio para dentro, para a imagem menor usada de longe não puxar a cor do quadrante ao lado.
 	vec2 canto = floor(vec2(fract(s * 23.7), fract(s * 131.3)) * 2.0) * 0.5;
-	vec4 cor = textureGrad(texturas, vec3(canto + (dentro * 0.996 + 0.5) * 0.5, float(desenho)), dx, dy);
+	vec3 aqui = vec3(canto + (dentro * 0.996 + 0.5) * 0.5, float(desenho));
+	vec4 cor = textureGrad(texturas, aqui, dx, dy);
+	subida = vec2(0.0);
+	if (medir) {
+		float daqui = claro_de(cor.rgb);
+		subida = vec2(claro_de(textureGrad(texturas, aqui + vec3(em_u * 0.5, 0.0), dx, dy).rgb),
+			claro_de(textureGrad(texturas, aqui + vec3(em_v * 0.5, 0.0), dx, dy).rgb)) - daqui;
+	}
 	// As manchas seguem os quadradinhos do desenho: 48 em cada 4 blocos.
 	vec2 miudo = (floor(lugar * 48.0) + 0.5) / 48.0;
 	float tom = textureLod(manchas, miudo / 16.0 + muro * 0.37, 0.0).r;
@@ -139,8 +158,22 @@ void fragment() {
 #endif
 	// As duas versões têm a mesma borda: trocar a cada 4x4 blocos não deixa emenda.
 	vec4 cor;
-	if (quantas_versoes > 2) cor = chao_solto(plano, camada, primeira_versao, quantas_versoes, parede);
-	else cor = texture(texturas, vec3(plano, float(sorteio(floor(plano) + 0.5, parede) < 0.5 ? camada : primeira_versao)));
+	vec2 subida = vec2(0.0);
+	// De longe o quadradinho fica menor que um pixel: o relevo some aos poucos, para não cintilar, e deixa de custar.
+	float visivel = relevo * (1.0 - smoothstep(PASSO * 0.7, PASSO * 2.0, max(length(dFdx(plano)), length(dFdy(plano)))));
+#ifdef FANTASMA
+	visivel = 0.0;
+#endif
+	if (quantas_versoes > 2) cor = chao_solto(plano, camada, primeira_versao, quantas_versoes, parede, visivel > 0.0, subida);
+	else {
+		vec3 aqui = vec3(plano, float(sorteio(floor(plano) + 0.5, parede) < 0.5 ? camada : primeira_versao));
+		cor = texture(texturas, aqui);
+		if (visivel > 0.0) {
+			vec2 dx = dFdx(plano), dy = dFdy(plano);
+			subida = vec2(claro_de(textureGrad(texturas, aqui + vec3(PASSO, 0.0, 0.0), dx, dy).rgb),
+				claro_de(textureGrad(texturas, aqui + vec3(0.0, PASSO, 0.0), dx, dy).rgb)) - claro_de(cor.rgb);
+		}
+	}
 	// Pouco mais de um terço dos trechos de 2 blocos tem cristal, para o desenho não se repetir pelo muro inteiro.
 	vec2 trecho = floor(plano * 2.0);
 	float cristal = (1.0 - cor.a) * step(sorteio(trecho, parede), 0.35);
@@ -152,6 +185,8 @@ void fragment() {
 	EMISSION = cor.rgb * cristal * mix(0.15, 2.5, escuridao);
 	ROUGHNESS = 0.95;
 	SPECULAR = 0.2;
+	// Onde o tom sobe, a face se inclina para o outro lado, como a encosta de uma pedrinha.
+	NORMAL = normalize(NORMAL - mat3(VIEW_MATRIX) * (rumo_u * clamp(subida.x, -0.08, 0.08) + rumo_v * clamp(subida.y, -0.08, 0.08)) * visivel * 8.0);
 	if (tamanho.x != 0.0) {
 		// Tudo aqui sai da posição no mundo: as faces que dividem uma quina ou um canto fazem a mesma conta e combinam.
 		// De longe o traço fica menor que um pixel: some aos poucos, para não cintilar.

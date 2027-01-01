@@ -78,7 +78,7 @@ internal sealed record DadosPartida(CabecalhoSalvo Cabecalho, MundoSalvo Mundo, 
     OcoSalvo[] Ocos, QuedaSalva[] Quedas, DanoSalvo[] Danos, EscadaSalva[] Escadas, PrioridadeSalva[] Prioridades,
     SobraSalva[] Sobras, OndaSalva? Onda, CameraSalva? Camera, PecaSalva[]? Pecas = null,
     int? OndasVencidas = null, FlechaSalva[]? Flechas = null, PedraSalva[]? Pedras = null, TrilhoSalvo[]? Trilhos = null,
-    SetorSalvo[]? Setores = null, string? NomeDoMundo = null, MarcosSalvos? Marcos = null);
+    SetorSalvo[]? Setores = null, string? NomeDoMundo = null, MarcosSalvos? Marcos = null, PecaSalva[]? Finas = null);
 
 [JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase, UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow,
     RespectNullableAnnotations = true, RespectRequiredConstructorParameters = true)]

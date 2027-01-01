@@ -14,6 +14,7 @@ namespace Jogo;
 public partial class BarraDeOrdens : Control
 {
     public const float Lado = 60, Passo = 65;
+    private const float Vao = 14;
     private const float Altura = Lado + 14, Topo = 1078 - Altura;
     // Os tipos de planta são muitos: quebram em fileiras.
     private const int PorFileira = 16;
@@ -38,6 +39,12 @@ public partial class BarraDeOrdens : Control
         ["forma:base:coluna"] = "Sustenta o que fica em cima e deixa passagem dos lados.", ["forma:base:ameia"] = "Protege quem fica no alto do muro.",
         ["forma:base:ameia_dupla"] = "Duas ameias numa pedra só.", ["forma:base:ameia_canto"] = "Fecha a quina do muro.",
         ["forma:base:parapeito"] = "Mureta fina para a beira de um piso.", ["forma:base:mao_francesa"] = "Apoia um piso que avança para fora do muro.",
+        ["forma:base:escada_canto"] = "Vira a escada na quina de fora.", ["forma:base:escada_canto_dentro"] = "Vira a escada na quina de dentro.",
+        ["forma:base:escada_caracol"] = "Sobe um bloco virando um quarto de volta.", ["forma:base:ponta_redonda"] = "Fim de muro arredondado.",
+        ["forma:base:quina_redonda"] = "Canto de torre. T espelha.", ["forma:base:quarto_redondo"] = "Quatro formam uma torre redonda de 2x2.",
+        ["forma:base:piso_pedra"] = "Placa fina. Faz o andar de cima e avança até 3 além do apoio.", ["forma:base:toras"] = "Quatro toras empilhadas, 2 de comprimento.",
+        ["forma:base:parede_madeira"] = "Fina, na borda do bloco, com 2 de altura. Sobe em dois estágios.",
+        ["forma:base:piso_madeira"] = "Placa fina. Faz o andar de cima e avança até 3 além do apoio.",
         ["posto:base:deposito"] = "Guarda qualquer coisa, um tipo por vez: fica do jeito do que os Gelmos puserem nele.",
         ["posto:base:serraria"] = "Serra cada tora em 4 tábuas.", ["posto:base:bancada"] = "Trança folhas em corda ou tece pano.",
         ["posto:base:fornalha"] = "Funde minério em barras. Dois lado a lado viram um forno grande.", ["posto:base:fundicao"] = "Metade do minério por barra, e a única que mistura ferro, cobre e estanho em bronze.",
@@ -72,8 +79,9 @@ public partial class BarraDeOrdens : Control
         SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         MouseFilter = MouseFilterEnum.Ignore;
 
-        string[] pedras = [.. catalogos.Formas.Todas.Values.Where(f => f.Viga is null || f.Id == "base:viga_2").OrderBy(f => f.Id == "base:duplo" ? 0 : f.Cubo ? 1 : 2).Select(f => "forma:" + f.Id)];
-        string[] madeira = ["forma:base:viga_madeira_2", "posto:base:porta_madeira", "posto:base:porta_ferragens", "posto:base:portao_reforcado", "ponte"], moradia = ["posto:base:cama", "posto:base:casulo", "posto:base:fogueira"];
+        string[] pedras = [.. catalogos.Formas.Todas.Values.Where(f => f.Id == "base:viga_2" || (f is { Viga: null, Oculta: false } && f.Material is null or "base:pedra_talhada")).OrderBy(f => f.Id == "base:duplo" ? 0 : f.Cubo ? 1 : 2).Select(f => "forma:" + f.Id)];
+        string[] construcao = ["forma:base:toras", "forma:base:parede_madeira", "forma:base:piso_madeira", "forma:base:viga_madeira_2"];
+        string[] madeira = ["posto:base:porta_madeira", "posto:base:porta_ferragens", "posto:base:portao_reforcado", "ponte"], moradia = ["posto:base:cama", "posto:base:casulo", "posto:base:fogueira"];
         string[] guardar = [.. catalogos.Postos.Values.Where(p => p is { Guarda: true, Carrinho: 0, Descarga: false, Antigo: false }).Select(p => "posto:" + p.Id)];
         string[] jardim = [.. catalogos.Postos.Values.Where(p => p.Enfeite is not null || p.Colmeia is { Natural: false }).Select(p => "posto:" + p.Id)];
         string[] sentinelas = [.. catalogos.Postos.Values.Where(p => p.Sentinela is not null).Select(p => "posto:" + p.Id)];
@@ -94,7 +102,8 @@ public partial class BarraDeOrdens : Control
         Botao[] grupos =
         [
             new("Pedra", "forma_duplo", "B", pedras, "Construir com pedra"),
-            new("Madeira", "grupo_madeira", "O", madeira, "Construir com madeira"),
+            new("Madeira", "grupo_construcao_madeira", "", construcao, "Construir com madeira"),
+            new("Portas", "grupo_madeira", "O", madeira, "Portas e ponte"),
             new("Guardar", "posto_armazem", "P", guardar, "Guardar materiais"),
             new("Limpar", "limpar", "Z", limpar, "Recolher o que está solto no chão"),
             new("Reparar", "reparar", "", ["reparar"], "Consertar o que está rachado"),
@@ -110,18 +119,25 @@ public partial class BarraDeOrdens : Control
         Botao[] daDireita = [new("Colher", "colher", "G", ["colher", "batata", "cristal"], ""), new("Plantar", "plantar", "H", plantar, "")];
         foreach (var dados in daDireita) _botoes.Add((dados, null));
 
-        var largura = (ordens.Length + grupos.Length) * Passo + 24;
+        // Um vão separa cada função: construir, cuidar do terreno, produzir, e morar e defender.
+        string[] abrem = ["Pedra", "Guardar", "Trilhos", "Moradia"];
+        var largura = (ordens.Length + grupos.Length) * Passo + abrem.Length * Vao + 5;
         // Chega para a esquerda o quanto for preciso para não encostar nos botões de serviço, à direita.
         var barra = Estilo.Painel(this, Mathf.Min((1920 - largura) / 2, 1920 - PainelSetores.LarguraDaBarra - 20 - largura), Topo, largura, Altura);
         barra.AddThemeStyleboxOverride("panel", Estilo.Moldura(Marrom, Estilo.Traco));
+        var vaos = 0;
         for (var i = 0; i < ordens.Length + grupos.Length; i++)
         {
             var grupo = i >= ordens.Length;
             var dados = grupo ? grupos[i - ordens.Length] : ordens[i];
-            var quadro = Quadro.Criar(barra, Estilo.Icone(dados.Icone), 5 + i * Passo + (grupo ? 14 : 0), 7, Lado, () => Clicar(dados), dados.Dica, dados.Tecla, dados.Nome, claro: true);
+            if (abrem.Contains(dados.Nome))
+            {
+                barra.Em(new ColorRect { Color = Estilo.Traco with { A = 0.4f }, MouseFilter = MouseFilterEnum.Ignore }, 5 + i * Passo + vaos * Vao + 4, 14, 1, Lado - 14);
+                vaos++;
+            }
+            var quadro = Quadro.Criar(barra, Estilo.Icone(dados.Icone), 5 + i * Passo + vaos * Vao, 7, Lado, () => Clicar(dados), dados.Dica, dados.Tecla, dados.Nome, claro: true);
             _botoes.Add((dados, quadro));
         }
-        barra.Em(new ColorRect { Color = Estilo.Traco with { A = 0.4f }, MouseFilter = MouseFilterEnum.Ignore }, 5 + ordens.Length * Passo + 4, 14, 1, Lado - 14);
         _fileira = Estilo.Painel(this, 0, Topo - 92, 60, 60);
         _fileira.AddThemeStyleboxOverride("panel", Estilo.Moldura(Marrom, Estilo.Traco));
         _ficha = Estilo.Painel(this, 0, Topo - 220, 320, 118);

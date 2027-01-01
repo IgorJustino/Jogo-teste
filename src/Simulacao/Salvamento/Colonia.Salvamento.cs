@@ -69,7 +69,8 @@ public sealed partial class Colonia
             _setores.Select(s => new SetorSalvo(s.Id, s.Tipo.ToString(), s.Nome, s.Prioridade.ToString(), s.Ajudam, Ativo(s.Tipo) == s, new(s._feitos), new(s._gastos),
                 s.Molde is Buraco b ? new(b.Menor, b.Maior, b.Lado, b.EscadaMenor, b.EscadaMaior, [.. b.Chao]) : null,
                 s.Molde is Tunel u ? new(u.Largura, u.Trechos.Select(t => new TrechoSalvo(t.Entrada, t.Dx, t.Dz, t.Passo, t.Comprimento)).ToArray()) : null)).ToArray(),
-            NomeDoMundo, new(new(_contadores), _cumpridos.ToArray()));
+            NomeDoMundo, new(new(_contadores), _cumpridos.ToArray()),
+            Mundo.Finas.Count == 0 ? null : Mundo.Finas.Values.Select(RetratoDaPeca).ToArray());
         return new RetratoPartida(dados, Mundo.CopiarBlocos());
     }
 
@@ -133,6 +134,13 @@ public sealed partial class Colonia
         }
         foreach (var p in d.Pecas ?? [])
             Exigir(mundo.Religar(Peca(p)), $"a peça '{p.Forma}' não corresponde aos blocos do mapa");
+        foreach (var p in d.Finas ?? [])
+        {
+            var fina = Peca(p);
+            // Um bloco pode ter entrado de um dos lados depois: só a borda precisa estar livre.
+            Exigir(fina.Forma.Fina is not null && mundo.Contem(p.Ancora.X, p.Ancora.Y, p.Ancora.Z) && mundo.FinaEm(Borda.De(fina)) is null, "parede ou piso inválido ou sobreposto");
+            mundo.Guardar(Borda.De(fina), fina);
+        }
         // A colônia calcula o apoio ao nascer: as peças já precisam estar ligadas, com as faces delas.
         var colonia = new Colonia(nav, catalogos) { _tick = d.Tick, _proximoId = d.ProximoId,
             _ultimoDiaDoCalendario = d.UltimoDia, _ocosQueVieram = d.OcosQueVieram, Acabou = d.Acabou };
@@ -417,7 +425,12 @@ public sealed partial class Colonia
                 if (tarefa.Assento is { } a0) colonia._reservas.ReservarDestino(a0, tarefa);
             }
             colonia._tarefas.Add(tarefa);
-            if (tarefa.Estado != EstadoTarefa.Concluida && tarefa.Tipo is TipoTarefa.Cavar or TipoTarefa.Coletar or TipoTarefa.Plantar or TipoTarefa.Construir or TipoTarefa.Reparar)
+            if (tarefa.Peca is { Forma.Fina: not null } daBorda)
+            {
+                CelulaValida(tarefa.Destino);
+                if (tarefa.Estado != EstadoTarefa.Concluida) Exigir(colonia._obrasFinas.TryAdd(Borda.De(daBorda), tarefa), "obras sobrepostas");
+            }
+            else if (tarefa.Estado != EstadoTarefa.Concluida && tarefa.Tipo is TipoTarefa.Cavar or TipoTarefa.Coletar or TipoTarefa.Plantar or TipoTarefa.Construir or TipoTarefa.Reparar)
                 foreach (var c in tarefa.Peca?.Celulas ?? [tarefa.Destino])
                 {
                     CelulaValida(c);

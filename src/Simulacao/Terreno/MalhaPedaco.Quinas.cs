@@ -46,7 +46,7 @@ public sealed partial class MalhaPedaco
     private const int MaximoDeProntas = 1024;
 
     private static bool TemQuinasProprias(Peca peca) => peca.Forma is { } f &&
-        (f.Escada is not null || f.Coluna is not null || f.Ameia is not null || f.Parapeito is not null || f.MaoFrancesa is not null || f.Arco is not null);
+        (f.Desenho is "canto_fora" or "canto_dentro" or "caracol" or "prisma" || f.Escada is not null || f.Coluna is not null || f.Ameia is not null || f.Parapeito is not null || f.MaoFrancesa is not null || f.Arco is not null);
 
     /// <summary>Nas peças de partes finas, como o degrau de 1/4 de bloco, o chanfro do bloco inteiro comeria a forma.</summary>
     private static float ChanfroDe(Peca peca) => peca.Forma.Escada is not null ? 0.55f

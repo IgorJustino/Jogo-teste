@@ -18,6 +18,12 @@ public sealed class Peca
     public int Rot { get; }
     public bool Espelho { get; }
 
+    /// <summary>Nas escadas, por onde se sobe vindo de baixo: um ou dois passos de X ou Z. Vazia nas outras formas.</summary>
+    public IReadOnlyList<(int X, int Z)> Entradas { get; } = [];
+
+    /// <summary>Nas escadas, os lados do alto: sair por um deles é andar no sentido do passo.</summary>
+    public IReadOnlyList<(int X, int Z)> Saidas { get; } = [];
+
     /// <summary>Nas escadas, para que lado se sobe: um passo de X ou Z. Null nas outras formas.</summary>
     public (int X, int Z)? Subida { get; }
 
@@ -34,6 +40,14 @@ public sealed class Peca
         {
             var passo = Girar(new Celula(0, 0, 1), rot, false);
             Subida = (passo.X, passo.Z);
+            // A de canto sobe para o sul e para o oeste; a caracol entra pelo norte e sai pelo leste.
+            var segundo = Girar(new Celula(forma.Desenho == "caracol" ? 1 : -1, 0, 0), rot, false);
+            (Entradas, Saidas) = forma.Desenho switch
+            {
+                "canto_fora" or "canto_dentro" => ([(passo.X, passo.Z), (segundo.X, segundo.Z)], [(passo.X, passo.Z), (segundo.X, segundo.Z)]),
+                "caracol" => (new (int, int)[] { (passo.X, passo.Z) }, new (int, int)[] { (segundo.X, segundo.Z) }),
+                _ => (new (int, int)[] { (passo.X, passo.Z) }, new (int, int)[] { (passo.X, passo.Z) }),
+            };
         }
         Celulas = forma.Celulas.Select(local =>
         {
