@@ -374,7 +374,7 @@ public class AceitacaoObrasTestes(ITestOutputHelper saida)
         for (var y = 0; y < 3; y++)
         for (var z = 0; z < 12; z++)
         for (var x = 0; x < 12; x++)
-            if (x is 0 or 11 || z is 0 or 11) tarefas.Add(colonia.PedirConstruir(new Celula(132 + x, 9 + y, 132 + z))!);
+            if (x is 0 or 11 || z is 0 or 11) tarefas.Add(colonia.PedirConstruir(new Celula(132 + x, mundo.AlturaDoChao(132 + x, 132 + z) + y, 132 + z))!);
         while (tarefas.Count < 500) 
         {
             // Se cair sobre outro monte, junta-se a ele e deixa de existir: sorteia de novo.
